@@ -723,6 +723,8 @@
   },
   "encryption": {
     "armored_key": "Armored key",
+    "auto_encrypt": "Encrypt automatically",
+    "auto_encrypt_description": "Turn on encryption by itself when every recipient has a key. Keys are looked up in each recipient's own key directory (WKD) as you add them, while you have a key of your own.",
     "banner": {
       "checking": "Checking encryption and signature…",
       "decrypted": "Decrypted ({kind})",
@@ -795,6 +797,7 @@
     "unlock_title": "Unlock key",
     "unlocked": "Unlocked",
     "unlocking": "Unlocking…",
+    "writing_title": "When you write",
     "wrong_passphrase": "That passphrase is not right."
   },
   "files": {

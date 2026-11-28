@@ -687,6 +687,11 @@ export default function ComposeScreen({ route, navigation }: Props) {
   const [secureMode, setSecureMode] = React.useState<SecureMode>('pgp');
   const [secureSign, setSecureSign] = React.useState(false);
   const [secureEncrypt, setSecureEncrypt] = React.useState(false);
+  // Encryption turned on by itself (Settings → Encryption → Encrypt
+  // automatically), and whether the user has set it by hand since.
+  const autoEncryptedRef = React.useRef(false);
+  const encryptChosenRef = React.useRef(false);
+  const autoEncrypt = useSettingsStore((s) => s.autoEncrypt);
   const [unlockRecord, setUnlockRecord] = React.useState<CryptoKeyRecord | null>(null);
   const unlockResolveRef = React.useRef<((ok: boolean) => void) | null>(null);
   const composerOptions = React.useMemo<ComposerOptions>(
@@ -704,7 +709,12 @@ export default function ComposeScreen({ route, navigation }: Props) {
     if (next.priority !== undefined) setPriority(next.priority);
     if (next.secureMode !== undefined) setSecureMode(next.secureMode);
     if (next.sign !== undefined) setSecureSign(next.sign);
-    if (next.encrypt !== undefined) setSecureEncrypt(next.encrypt);
+    if (next.encrypt !== undefined) {
+      setSecureEncrypt(next.encrypt);
+      // Chosen by hand: automatic encryption leaves this message alone from now on.
+      encryptChosenRef.current = true;
+      autoEncryptedRef.current = false;
+    }
   }, []);
   const [subAddressTag, setSubAddressTag] = React.useState('');
   const [fromOverride, setFromOverride] = React.useState<{ name: string; email: string } | null>(null);
@@ -1656,8 +1666,9 @@ export default function ComposeScreen({ route, navigation }: Props) {
     () => [...expandRecipients(finalTo), ...expandRecipients(finalCc), ...expandRecipients(finalBcc)].map((r) => toAddress(r).email),
     [finalTo, finalCc, finalBcc],
   );
+  const lookUpKeys = secureAvailable.pgp && ((secureEncrypt && secureMode === 'pgp') || autoEncrypt);
   React.useEffect(() => {
-    if (!secureEncrypt || secureMode !== 'pgp') return;
+    if (!lookUpKeys) return;
     const { missing } = resolveRecipientKeys('pgp', secureRecipientEmails, useContactsStore.getState().contacts);
     if (!missing.length) return;
     let cancelled = false;
@@ -1666,7 +1677,7 @@ export default function ComposeScreen({ route, navigation }: Props) {
       void discoverPgpKeys(missing).finally(() => { if (!cancelled) setKeyLookupPending([]); });
     }, 600);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [secureEncrypt, secureMode, secureRecipientEmails]);
+  }, [lookUpKeys, secureRecipientEmails]);
   // Recipients a key is known for, in the mode the From address can use:
   // their chips get a lock, as in webmail.
   const keyedRecipients = React.useMemo(() => {
@@ -1677,6 +1688,20 @@ export default function ComposeScreen({ route, navigation }: Props) {
     return new Set(emails.filter((e) => !without.has(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [secureAvailable, secureMode, secureRecipientEmails, cryptoKeys]);
+  // Encrypt automatically while every recipient has a key, and stop again
+  // (only if it was turned on this way) when one without a key is added.
+  React.useEffect(() => {
+    if (!autoEncrypt || encryptChosenRef.current) return;
+    const emails = [...new Set(secureRecipientEmails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
+    const allKeyed = emails.length > 0 && emails.every((e) => keyedRecipients.has(e));
+    if (allKeyed && !secureEncrypt) {
+      autoEncryptedRef.current = true;
+      setSecureEncrypt(true);
+    } else if (!allKeyed && secureEncrypt && autoEncryptedRef.current) {
+      autoEncryptedRef.current = false;
+      setSecureEncrypt(false);
+    }
+  }, [autoEncrypt, keyedRecipients, secureRecipientEmails, secureEncrypt]);
   const chipHasKey = React.useCallback(
     (r: { email?: string; group?: unknown }) => !r.group && !!r.email && keyedRecipients.has(r.email.trim().toLowerCase()),
     [keyedRecipients],

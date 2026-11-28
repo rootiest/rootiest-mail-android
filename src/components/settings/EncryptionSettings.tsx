@@ -2,7 +2,8 @@ import React from 'react';
 import { View, Text, StyleSheet, Alert, Share, Modal, TextInput, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { SettingsSection, SettingItem } from './settings-section';
+import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
+import { useSettingsStore } from '../../stores/settings-store';
 import Button from '../Button';
 import Dialog from '../Dialog';
 import { UnlockKeyDialog } from '../crypto/UnlockKeyDialog';
@@ -60,6 +61,8 @@ export function EncryptionSettings() {
 
   const own = React.useMemo(() => keys.filter((k) => k.hasPrivate), [keys]);
   const others = React.useMemo(() => keys.filter((k) => !k.hasPrivate), [keys]);
+  const autoEncrypt = useSettingsStore((s) => s.autoEncrypt);
+  const updateSetting = useSettingsStore((s) => s.updateSetting);
 
   const [busy, setBusy] = React.useState(false);
   const [unlockRecord, setUnlockRecord] = React.useState<CryptoKeyRecord | null>(null);
@@ -206,6 +209,16 @@ export function EncryptionSettings() {
             <Button size="sm" variant="outline" onPress={() => { lockAll(); toast.info(t('encryption.locked_all', 'Keys locked')); }}>{t('encryption.lock', 'Lock')}</Button>
           </SettingItem>
         )}
+      </SettingsSection>
+
+      <SettingsSection title={t('encryption.writing_title', 'When you write')}>
+        <SettingItem
+          label={t('encryption.auto_encrypt', 'Encrypt automatically')}
+          description={t('encryption.auto_encrypt_description', 'Turn on encryption by itself when every recipient has a key. Keys are looked up in each recipient\'s own key directory (WKD) as you add them, while you have a key of your own.')}
+          noBorder
+        >
+          <ToggleSwitch checked={autoEncrypt} onChange={(v) => updateSetting('autoEncrypt', v)} />
+        </SettingItem>
       </SettingsSection>
 
       <SettingsSection
