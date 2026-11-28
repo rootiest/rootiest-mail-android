@@ -19,7 +19,7 @@ import { RecipientChip, RecipientSuggestionList, type ChipRecipient } from './Re
  */
 export function RecipientPicker<R extends ChipRecipient>({
   visible, label, placeholder, recipients, isValid, input, onChangeInput, onSubmitInput,
-  suggestions, onPick, onSearchServer, searchingServer, onRemove, onDone,
+  suggestions, onPick, onSearchServer, searchingServer, onRemove, onDone, hasKey,
 }: {
   visible: boolean;
   /** "To", "Cc" or "Bcc". */
@@ -37,6 +37,8 @@ export function RecipientPicker<R extends ChipRecipient>({
   searchingServer?: boolean;
   onRemove: (index: number) => void;
   onDone: () => void;
+  /** Recipients with a known encryption key get a lock. */
+  hasKey?: (r: R) => boolean;
 }) {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
@@ -79,6 +81,7 @@ export function RecipientPicker<R extends ChipRecipient>({
                 key={`${r.email}-${i}`}
                 recipient={r}
                 invalid={!isValid(r)}
+                hasKey={hasKey?.(r)}
                 onRemove={() => onRemove(i)}
               />
             ))}

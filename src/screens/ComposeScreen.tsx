@@ -1667,6 +1667,20 @@ export default function ComposeScreen({ route, navigation }: Props) {
     }, 600);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [secureEncrypt, secureMode, secureRecipientEmails]);
+  // Recipients a key is known for, in the mode the From address can use:
+  // their chips get a lock, as in webmail.
+  const keyedRecipients = React.useMemo(() => {
+    if (!secureAvailable[secureMode]) return new Set<string>();
+    const emails = secureRecipientEmails.map((e) => e.trim().toLowerCase()).filter(Boolean);
+    const { missing } = resolveRecipientKeys(secureMode, emails, useContactsStore.getState().contacts);
+    const without = new Set(missing);
+    return new Set(emails.filter((e) => !without.has(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secureAvailable, secureMode, secureRecipientEmails, cryptoKeys]);
+  const chipHasKey = React.useCallback(
+    (r: { email?: string; group?: unknown }) => !r.group && !!r.email && keyedRecipients.has(r.email.trim().toLowerCase()),
+    [keyedRecipients],
+  );
   const secureHint = React.useMemo(() => {
     if (!optionsSheetOpen || !secureEncrypt) return null;
     const { missing } = resolveRecipientKeys(secureMode, secureRecipientEmails, useContactsStore.getState().contacts);
@@ -3226,6 +3240,7 @@ export default function ComposeScreen({ route, navigation }: Props) {
               key={`${r.email}-${i}`}
               recipient={r}
               invalid={!chipIsValid(r)}
+              hasKey={chipHasKey(r)}
               onRemove={() => removeChip(field, i)}
               onLongPress={() => setChipMenu({ field, index: i })}
             />
@@ -4109,6 +4124,7 @@ export default function ComposeScreen({ route, navigation }: Props) {
           searchingServer={searchingServer}
           onRemove={(index) => removeChip(pickerField, index)}
           onDone={closeRecipientPicker}
+          hasKey={chipHasKey}
         />
       )}
 

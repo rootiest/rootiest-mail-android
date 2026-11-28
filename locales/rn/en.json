@@ -457,6 +457,7 @@
     "secure_failed_title": "Cannot sign or encrypt",
     "secure_missing_keys": "No key for {recipients}. Import one under Settings → Encryption.",
     "secure_looking_up": "Looking for a key for {recipients}…",
+    "recipient_has_key": "Encryption key found",
     "secure_no_key": "There is no key for {email} on this device. Import one under Settings → Encryption.",
     "secure_offline": "Signed or encrypted messages can't wait in the Outbox. Send it when you are online.",
     "secure_unlock_reason": "Your key signs this message.",
