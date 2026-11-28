@@ -103,6 +103,7 @@ import Dialog from '../components/Dialog';
 import { UnlockKeyDialog } from '../components/crypto/UnlockKeyDialog';
 import { ownKeyFor, isUnlocked, needsPassphrase, unlock } from '../lib/crypto/keyring';
 import { prepareSecureSend, resolveRecipientKeys, SecureSendError, type SecureChoice } from '../lib/crypto/compose-secure';
+import { discoverPgpKeys } from '../lib/crypto/key-discovery';
 import type { SecureMode } from '../lib/crypto/secure-send';
 import { useCryptoKeysStore, type CryptoKeyRecord } from '../stores/crypto-keys-store';
 import { fetchBlobBytes } from '../lib/email-export';
@@ -1647,15 +1648,34 @@ export default function ComposeScreen({ route, navigation }: Props) {
       setSecureMode(secureMode === 'pgp' ? 'smime' : 'pgp');
     }
   }, [secureAvailable, secureMode]);
+  // Recipients without a PGP key are looked up in their domain's key
+  // directory (WKD) while encryption is on; a key found is saved, and the
+  // hint below updates with the store.
+  const [keyLookupPending, setKeyLookupPending] = React.useState<string[]>([]);
+  const secureRecipientEmails = React.useMemo(
+    () => [...expandRecipients(finalTo), ...expandRecipients(finalCc), ...expandRecipients(finalBcc)].map((r) => toAddress(r).email),
+    [finalTo, finalCc, finalBcc],
+  );
+  React.useEffect(() => {
+    if (!secureEncrypt || secureMode !== 'pgp') return;
+    const { missing } = resolveRecipientKeys('pgp', secureRecipientEmails, useContactsStore.getState().contacts);
+    if (!missing.length) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      setKeyLookupPending(missing);
+      void discoverPgpKeys(missing).finally(() => { if (!cancelled) setKeyLookupPending([]); });
+    }, 600);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [secureEncrypt, secureMode, secureRecipientEmails]);
   const secureHint = React.useMemo(() => {
     if (!optionsSheetOpen || !secureEncrypt) return null;
-    const emails = [...expandRecipients(finalTo), ...expandRecipients(finalCc), ...expandRecipients(finalBcc)].map((r) => toAddress(r).email);
-    const { missing } = resolveRecipientKeys(secureMode, emails, useContactsStore.getState().contacts);
-    return missing.length
-      ? t('email_composer.secure_missing_keys', 'No key for {recipients}. Import one under Settings → Encryption.', { recipients: missing.join(', ') })
-      : null;
+    const { missing } = resolveRecipientKeys(secureMode, secureRecipientEmails, useContactsStore.getState().contacts);
+    if (!missing.length) return null;
+    const looking = missing.filter((e) => keyLookupPending.includes(e));
+    if (looking.length) return t('email_composer.secure_looking_up', 'Looking for a key for {recipients}…', { recipients: looking.join(', ') });
+    return t('email_composer.secure_missing_keys', 'No key for {recipients}. Import one under Settings → Encryption.', { recipients: missing.join(', ') });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [optionsSheetOpen, secureEncrypt, secureMode, finalTo, finalCc, finalBcc, cryptoKeys, t]);
+  }, [optionsSheetOpen, secureEncrypt, secureMode, secureRecipientEmails, cryptoKeys, keyLookupPending, t]);
 
   // Unlock the own key for a signed send; resolves false when cancelled.
   const askUnlock = (record: CryptoKeyRecord): Promise<boolean> => new Promise((resolve) => {
@@ -1686,6 +1706,12 @@ export default function ComposeScreen({ route, navigation }: Props) {
       } else {
         await unlock(own, '');
       }
+    }
+    if (choice.encrypt && choice.mode === 'pgp') {
+      // Last chance for recipients whose key wasn't looked up yet (e.g. encryption turned on just now).
+      const recipients = [...outgoing.to, ...(outgoing.cc ?? []), ...(outgoing.bcc ?? [])].map((r) => r.email);
+      const { missing } = resolveRecipientKeys('pgp', recipients, useContactsStore.getState().contacts);
+      if (missing.length) await discoverPgpKeys(missing);
     }
     try {
       return await prepareSecureSend(outgoing, choice, {

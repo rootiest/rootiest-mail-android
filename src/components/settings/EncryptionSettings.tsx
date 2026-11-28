@@ -218,7 +218,7 @@ export function EncryptionSettings() {
           <Button size="sm" variant="outline" disabled={busy} onPress={() => pickPgpFile('public')}>{t('encryption.import_public_file', 'Import public key file')}</Button>
           <Button size="sm" variant="outline" disabled={busy} onPress={() => setPasteMode('public')}>{t('encryption.paste_public', 'Paste public key')}</Button>
           <Button size="sm" variant="outline" disabled={busy} onPress={pickCertificate}>{t('encryption.import_cert', 'Import certificate')}</Button>
-          <Button size="sm" variant="outline" disabled={busy} onPress={() => setLookupOpen(true)}>{t('encryption.find_key', 'Find a key on keys.openpgp.org')}</Button>
+          <Button size="sm" variant="outline" disabled={busy} onPress={() => setLookupOpen(true)}>{t('encryption.find_key_any', 'Find a key')}</Button>
         </View>
       </SettingsSection>
 
@@ -343,7 +343,7 @@ function KeyLookupSheet({ visible, onClose }: { visible: boolean; onClose: () =>
   const importFound = async () => {
     if (!result) return;
     try {
-      const record = await importPgpKey(result.armored, undefined, 'keyserver');
+      const record = await importPgpKey(result.armored, undefined, result.source);
       toast.success(t('encryption.imported', 'Imported {key}', { key: keyLabel(record) }));
       onClose();
     } catch (err) {
@@ -356,7 +356,8 @@ function KeyLookupSheet({ visible, onClose }: { visible: boolean; onClose: () =>
       <Pressable accessible={false} style={[styles.backdrop, { paddingBottom: spacing.lg + bottomInset }]} onPress={onClose}>
         <Pressable accessible={false} style={styles.card} onPress={() => {}}>
           <ScrollView keyboardShouldPersistTaps="handled">
-            <Text style={styles.cardTitle} accessibilityRole="header">{t('encryption.find_key', 'Find a key on keys.openpgp.org')}</Text>
+            <Text style={styles.cardTitle} accessibilityRole="header">{t('encryption.find_key_any', 'Find a key')}</Text>
+            <Text style={styles.lookupMessage}>{t('encryption.lookup_where', "An address is looked up in its own domain's key directory (WKD), then on keys.openpgp.org. A fingerprint or key ID is looked up on keys.openpgp.org.")}</Text>
             <TextInput
               value={query}
               onChangeText={setQuery}
@@ -375,9 +376,11 @@ function KeyLookupSheet({ visible, onClose }: { visible: boolean; onClose: () =>
               <View style={styles.lookupResult}>
                 <Text style={styles.lookupUser}>{result.info.userIDs.map((u) => u.raw).join('\n') || result.info.keyID}</Text>
                 <Text style={styles.fingerprint} selectable>{formatFingerprint(result.info.fingerprint)}</Text>
-                <Text style={[styles.lookupMessage, { color: result.verified ? c.success : c.warning }]}>
+                <Text style={[styles.lookupMessage, { color: result.verified || result.source === 'wkd' ? c.success : c.warning }]}>
                   {result.verified
                     ? t('encryption.lookup_verified', 'The key has the fingerprint you searched for.')
+                    : result.source === 'wkd'
+                    ? t('encryption.lookup_wkd', 'Published for this address by its own domain ({domain}).', { domain: result.query.value.split('@').pop() ?? '' })
                     : t('encryption.lookup_confirm', 'Compare this fingerprint with the one the owner gave you (in person, by phone) before you import it.')}
                 </Text>
               </View>
