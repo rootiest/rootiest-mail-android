@@ -159,6 +159,11 @@ export interface PersistedSettings {
   // Mobile-only, device-local: block screenshots and screen recordings and
   // hide the app's content in the recent-apps switcher (lib/screen-privacy).
   blockScreenshots: boolean;
+  // Mobile-only, device-local: ask for a fingerprint, face or the device PIN
+  // when the app opens, and when it comes back after appLockAfterSeconds in
+  // the background (components/AppLockGate).
+  appLock: boolean;
+  appLockAfterSeconds: number;
 
   // Language, region & time
   dateFormat: DateFormat;
@@ -223,6 +228,13 @@ export interface PersistedSettings {
   // Turn encryption on by itself when every recipient has a key (and the
   // From address has one), looking recipients' keys up as they're added.
   autoEncrypt: boolean;
+  // Sign every message by itself while the From address has a key of its own.
+  autoSign: boolean;
+  // Mobile-only, device-local: how your own encryption keys unlock
+  // (lib/crypto/keyring KeyUnlockMode): their passphrase typed once per app
+  // session, a passphrase kept behind a fingerprint or face, or one kept
+  // with the device.
+  keyUnlock: 'passphrase' | 'biometric' | 'device';
   // Confirm before sending a message without a subject (#684).
   emptySubjectWarningEnabled: boolean;
   // Confirm before sending a message with unfilled placeholders like [TIME] or TODO.
@@ -423,6 +435,8 @@ export const DEFAULT_PERSISTED: PersistedSettings = {
   senderFavicons: false,
   hideInlineImageAttachments: true,
   blockScreenshots: false,
+  appLock: false,
+  appLockAfterSeconds: 60,
 
   groupContactsByLetter: true,
   sortContactsByLastName: false,
@@ -486,6 +500,8 @@ export const DEFAULT_PERSISTED: PersistedSettings = {
   signatureReplyForwardEnabled: true,
   requestReadReceiptDefault: false,
   autoEncrypt: true,
+  autoSign: true,
+  keyUnlock: 'biometric',
   emptySubjectWarningEnabled: true,
   placeholderWarningEnabled: true,
   autoSaveDraftInterval: 60000,
@@ -716,6 +732,9 @@ const intBetween = (min: number, max: number) => (v: unknown) =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 const stringArray = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
+/** How long the app may be in the background before App lock asks again (Settings > Security). */
+export const APP_LOCK_AFTER_SECONDS = [0, 60, 300, 900, 3600] as const;
+
 export const SWIPE_ACTIONS: SwipeAction[] = ['none', 'archive', 'delete', 'spam', 'read', 'star', 'pin', 'move'];
 
 // Per-key validators applied on hydrate and import. A value that fails falls
@@ -738,6 +757,8 @@ const VALIDATORS: Partial<Record<keyof PersistedSettings, (v: unknown) => boolea
   // Same set the webmail accepts (stores/settings-store.ts importSettings).
   sendDelaySeconds: oneOf([0, 5, 10, 30, 60]),
   signaturePosition: oneOf(['above_quote', 'below_quote']),
+  keyUnlock: oneOf(['passphrase', 'biometric', 'device']),
+  appLockAfterSeconds: oneOf(APP_LOCK_AFTER_SECONDS),
   replyIdentityMatch: oneOf(['exact', 'domain']),
   autoSaveDraftInterval: intBetween(1000, 3600000),
   // RFC 5321 atext specials minus alphanumerics and "@" (lib/sub-addressing).
@@ -854,6 +875,9 @@ export const DEVICE_LOCAL_KEYS: ReadonlySet<keyof PersistedSettings> = new Set<k
   'filesShowHiddenFiles',
   'calendarDefaultView',
   'blockScreenshots',
+  'appLock',
+  'appLockAfterSeconds',
+  'keyUnlock',
   'settingsSyncEnabled',
   'settingsSyncAccountId',
 ]);

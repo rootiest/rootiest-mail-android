@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { Lock, ShieldCheck, ShieldAlert, Shield } from '../icons';
 import Button from '../Button';
 import { UnlockKeyDialog } from '../crypto/UnlockKeyDialog';
+import { unlockWithoutTyping } from '../../lib/crypto/unlock-mode';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
@@ -61,7 +62,7 @@ export function SecureMessageBanner({ status, loading, offeredKey }: { status: S
             <Icon size={16} color={color(row.tone)} />
             <Text style={[styles.text, { color: color(row.tone) }]}>{row.text}</Text>
             {row.key === 'locked' && lockedRecord && (
-              <Button size="sm" variant="outline" onPress={() => setUnlockRecord(lockedRecord)}>{t('encryption.unlock', 'Unlock')}</Button>
+              <Button size="sm" variant="outline" onPress={() => { void unlockWithoutTyping(lockedRecord).then((ok) => { if (!ok) setUnlockRecord(lockedRecord); }); }}>{t('encryption.unlock', 'Unlock')}</Button>
             )}
           </View>
         );

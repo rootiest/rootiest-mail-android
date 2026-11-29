@@ -47,3 +47,40 @@ export async function deleteSecret(id: string): Promise<void> {
   const count = Number.isInteger(n) && n > 0 ? n : 0;
   for (let i = 0; i < count; i++) await SecureStore.deleteItemAsync(`${base}.${i}`, options()).catch(() => undefined);
 }
+
+// Passphrases kept behind a fingerprint or face (Settings > Encryption >
+// Unlock your keys): one value each, in a keychain of their own whose
+// Keystore key needs strong biometric authentication for every read and
+// write. A newly enrolled fingerprint invalidates that key, and the values
+// then read as missing.
+const BIOMETRIC_SERVICE = 'bulwark_crypto_biometric';
+
+const biometricOptions = (prompt?: string): SecureStore.SecureStoreOptions => ({
+  keychainService: BIOMETRIC_SERVICE,
+  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  requireAuthentication: true,
+  ...(prompt ? { authenticationPrompt: prompt } : {}),
+});
+
+/** Can a value be kept behind a fingerprint or face here (strong biometrics enrolled)? */
+export function canUseBiometricSecrets(): boolean {
+  try {
+    return SecureStore.canUseBiometricAuthentication();
+  } catch {
+    return false;
+  }
+}
+
+/** Store a value behind a biometric check; asks for it now. Throws when it is cancelled. */
+export async function setBiometricSecret(id: string, value: string, prompt?: string): Promise<void> {
+  await SecureStore.setItemAsync(`${keyFor(id)}.b`, value, biometricOptions(prompt));
+}
+
+/** Read a value stored behind a biometric check; asks for it. Null when there is none (or it was invalidated); throws when cancelled. */
+export async function getBiometricSecret(id: string, prompt?: string): Promise<string | null> {
+  return SecureStore.getItemAsync(`${keyFor(id)}.b`, biometricOptions(prompt));
+}
+
+export async function deleteBiometricSecret(id: string): Promise<void> {
+  await SecureStore.deleteItemAsync(`${keyFor(id)}.b`, { keychainService: BIOMETRIC_SERVICE }).catch(() => undefined);
+}

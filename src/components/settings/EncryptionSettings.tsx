@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Alert, Share, Modal, TextInput, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
+import { SettingsSection, SettingItem, ToggleSwitch, Select } from './settings-section';
 import { useSettingsStore } from '../../stores/settings-store';
 import Button from '../Button';
 import Dialog from '../Dialog';
@@ -15,8 +15,11 @@ import { toast } from '../../stores/toast-store';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
 import {
-  importPgpKey, importPkcs12File, importCertificate, deleteKey, exportPublic, isUnlocked, lockAll, onUnlockChange, needsPassphrase, unlock,
+  importPgpKey, importPkcs12File, importCertificate, deleteKey, exportPublic, isUnlocked, lockAll, onUnlockChange, changeUnlockMode,
+  type KeyUnlockMode,
 } from '../../lib/crypto/keyring';
+import { biometricPrompt, keyUnlockMode, rememberTypedPassphrase, unlockWithoutTyping } from '../../lib/crypto/unlock-mode';
+import { canUseBiometricSecrets } from '../../lib/crypto/secret-store';
 import { formatFingerprint, keyLabel, shortDate, shortFingerprint } from '../../lib/crypto/key-labels';
 import { lookupKey, type KeyLookupResult } from '../../lib/crypto/keyserver';
 import { PgpWrongPassphraseError } from '../../lib/crypto/pgp';
@@ -62,6 +65,10 @@ export function EncryptionSettings() {
   const own = React.useMemo(() => keys.filter((k) => k.hasPrivate), [keys]);
   const others = React.useMemo(() => keys.filter((k) => !k.hasPrivate), [keys]);
   const autoEncrypt = useSettingsStore((s) => s.autoEncrypt);
+  const autoSign = useSettingsStore((s) => s.autoSign);
+  useSettingsStore((s) => s.keyUnlock);
+  const unlockMode = keyUnlockMode();
+  const biometricAvailable = canUseBiometricSecrets();
   const updateSetting = useSettingsStore((s) => s.updateSetting);
 
   const [busy, setBusy] = React.useState(false);
@@ -136,6 +143,7 @@ export function EncryptionSettings() {
     setSecretError(null);
     try {
       const record = pendingPrivate ? await importPgpKey(pendingPrivate, secret) : await importPkcs12File(pendingP12!, secret);
+      await rememberTypedPassphrase(record, secret);
       setPendingPrivate(null);
       setPendingP12(null);
       setSecret('');
@@ -152,9 +160,28 @@ export function EncryptionSettings() {
   });
 
   const onUnlockPress = (record: CryptoKeyRecord) => run(async () => {
-    if (await needsPassphrase(record)) setUnlockRecord(record);
-    else await unlock(record, '');
+    if (!(await unlockWithoutTyping(record))) setUnlockRecord(record);
   });
+
+  const changeMode = (next: string) => run(async () => {
+    const to = next as KeyUnlockMode;
+    if (to === unlockMode) return;
+    await changeUnlockMode(unlockMode, to, biometricPrompt());
+    updateSetting('keyUnlock', to);
+  });
+
+  const unlockModeOptions = [
+    { value: 'passphrase', label: t('encryption.unlock_mode_passphrase', 'Type the passphrase') },
+    ...(biometricAvailable ? [{ value: 'biometric', label: t('encryption.unlock_mode_biometric', 'Fingerprint or face') }] : []),
+    { value: 'device', label: t('encryption.unlock_mode_device', 'With the device') },
+  ];
+  const unlockModeDescription = unlockMode === 'biometric'
+    ? t('encryption.unlock_mode_biometric_description', 'After you type a key\'s passphrase once, it is kept in this device\'s secure hardware behind your fingerprint or face, which then unlocks the key once per app session. Enrolling a new fingerprint clears it.')
+    : unlockMode === 'device'
+    ? t('encryption.unlock_mode_device_description', 'After you type a key\'s passphrase once, it is kept in this device\'s secure storage like the key itself, and your keys unlock by themselves whenever the device is unlocked.')
+    : biometricAvailable
+    ? t('encryption.unlock_mode_passphrase_description', 'Type a key\'s passphrase once per app session. It is never stored.')
+    : t('encryption.unlock_mode_passphrase_no_biometric', 'Type a key\'s passphrase once per app session. It is never stored. Enroll a fingerprint or face on this device to unlock with it instead.');
 
   const runSelfTest = async () => {
     setSelfTestRunning(true);
@@ -195,7 +222,7 @@ export function EncryptionSettings() {
     <View style={styles.container}>
       <SettingsSection
         title={t('encryption.own_title', 'Your keys')}
-        description={t('encryption.own_description', 'Sign and decrypt mail with OpenPGP or S/MIME. Private keys stay in this device\'s secure storage and are unlocked with their passphrase once per app session.')}
+        description={t('encryption.own_description', 'Sign and decrypt mail with OpenPGP or S/MIME. Private keys stay in this device\'s secure storage.')}
       >
         {own.length === 0 && <Text style={styles.empty}>{t('encryption.no_own_keys', 'No keys yet.')}</Text>}
         {own.map((k) => keyRow(k, true))}
@@ -204,6 +231,9 @@ export function EncryptionSettings() {
           <Button size="sm" variant="outline" disabled={busy} onPress={() => setPasteMode('private')}>{t('encryption.paste_pgp', 'Paste PGP key')}</Button>
           <Button size="sm" variant="outline" disabled={busy} onPress={pickP12}>{t('encryption.import_p12', 'Import S/MIME certificate (.p12)')}</Button>
         </View>
+        <SettingItem label={t('encryption.unlock_mode', 'Unlock your keys')} description={unlockModeDescription}>
+          <Select value={unlockMode} onChange={(v) => void changeMode(v)} options={unlockModeOptions} />
+        </SettingItem>
         {own.some((k) => isUnlocked(k)) && (
           <SettingItem label={t('encryption.lock_all', 'Lock all keys')} description={t('encryption.lock_all_description', 'Forget the unlocked keys until you enter their passphrase again.')} noBorder>
             <Button size="sm" variant="outline" onPress={() => { lockAll(); toast.info(t('encryption.locked_all', 'Keys locked')); }}>{t('encryption.lock', 'Lock')}</Button>
@@ -212,6 +242,12 @@ export function EncryptionSettings() {
       </SettingsSection>
 
       <SettingsSection title={t('encryption.writing_title', 'When you write')}>
+        <SettingItem
+          label={t('encryption.auto_sign', 'Sign automatically')}
+          description={t('encryption.auto_sign_description', 'Sign every message you send from an address you have a key for, so recipients can tell it came from you.')}
+        >
+          <ToggleSwitch checked={autoSign} onChange={(v) => updateSetting('autoSign', v)} />
+        </SettingItem>
         <SettingItem
           label={t('encryption.auto_encrypt', 'Encrypt automatically')}
           description={t('encryption.auto_encrypt_description', 'Turn on encryption by itself when every recipient has a key. Keys are looked up in each recipient\'s own key directory (WKD) as you add them, while you have a key of your own.')}
@@ -256,8 +292,8 @@ export function EncryptionSettings() {
         title={pendingP12 ? t('encryption.p12_password_title', 'Certificate password') : t('encryption.passphrase_title', 'Key passphrase')}
         message={[
           pendingP12
-            ? t('encryption.p12_password_message', 'Enter the password the .p12 file was exported with. You will need it again to unlock the key after the app restarts.')
-            : t('encryption.passphrase_message', 'Enter the passphrase of this key. It is checked now and asked again once per app session.'),
+            ? t('encryption.p12_password_check_message', 'Enter the password the .p12 file was exported with.')
+            : t('encryption.passphrase_check_message', 'Enter the passphrase of this key. It is checked now.'),
           secretError,
         ].filter(Boolean).join('\n\n')}
         confirmText={t('encryption.import', 'Import')}
