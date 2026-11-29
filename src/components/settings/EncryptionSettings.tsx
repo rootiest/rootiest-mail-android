@@ -222,7 +222,7 @@ export function EncryptionSettings() {
     <View style={styles.container}>
       <SettingsSection
         title={t('encryption.own_title', 'Your keys')}
-        description={t('encryption.own_description', 'Sign and decrypt mail with OpenPGP or S/MIME. Private keys stay in this device\'s secure storage.')}
+        description={t('encryption.own_keys_description', 'Sign and decrypt mail with OpenPGP or S/MIME. Private keys stay in this device\'s secure storage.')}
       >
         {own.length === 0 && <Text style={styles.empty}>{t('encryption.no_own_keys', 'No keys yet.')}</Text>}
         {own.map((k) => keyRow(k, true))}
@@ -235,7 +235,7 @@ export function EncryptionSettings() {
           <Select value={unlockMode} onChange={(v) => void changeMode(v)} options={unlockModeOptions} />
         </SettingItem>
         {own.some((k) => isUnlocked(k)) && (
-          <SettingItem label={t('encryption.lock_all', 'Lock all keys')} description={t('encryption.lock_all_description', 'Forget the unlocked keys until you enter their passphrase again.')} noBorder>
+          <SettingItem label={t('encryption.lock_all', 'Lock all keys')} description={t('encryption.lock_all_keys_description', 'Lock every unlocked key until it is unlocked again.')} noBorder>
             <Button size="sm" variant="outline" onPress={() => { lockAll(); toast.info(t('encryption.locked_all', 'Keys locked')); }}>{t('encryption.lock', 'Lock')}</Button>
           </SettingItem>
         )}
