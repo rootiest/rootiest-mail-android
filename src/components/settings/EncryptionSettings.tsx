@@ -2,7 +2,8 @@ import React from 'react';
 import { View, Text, StyleSheet, Alert, Share, Modal, TextInput, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { SettingsSection, SettingItem } from './settings-section';
+import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
+import { useSettingsStore } from '../../stores/settings-store';
 import Button from '../Button';
 import Dialog from '../Dialog';
 import { UnlockKeyDialog } from '../crypto/UnlockKeyDialog';
@@ -60,6 +61,8 @@ export function EncryptionSettings() {
 
   const own = React.useMemo(() => keys.filter((k) => k.hasPrivate), [keys]);
   const others = React.useMemo(() => keys.filter((k) => !k.hasPrivate), [keys]);
+  const autoEncrypt = useSettingsStore((s) => s.autoEncrypt);
+  const updateSetting = useSettingsStore((s) => s.updateSetting);
 
   const [busy, setBusy] = React.useState(false);
   const [unlockRecord, setUnlockRecord] = React.useState<CryptoKeyRecord | null>(null);
@@ -208,6 +211,16 @@ export function EncryptionSettings() {
         )}
       </SettingsSection>
 
+      <SettingsSection title={t('encryption.writing_title', 'When you write')}>
+        <SettingItem
+          label={t('encryption.auto_encrypt', 'Encrypt automatically')}
+          description={t('encryption.auto_encrypt_description', 'Turn on encryption by itself when every recipient has a key. Keys are looked up in each recipient\'s own key directory (WKD) as you add them, while you have a key of your own.')}
+          noBorder
+        >
+          <ToggleSwitch checked={autoEncrypt} onChange={(v) => updateSetting('autoEncrypt', v)} />
+        </SettingItem>
+      </SettingsSection>
+
       <SettingsSection
         title={t('encryption.others_title', 'Other people\'s keys')}
         description={t('encryption.others_description', 'Public keys and certificates to encrypt to and to check signatures with. Keys from signed mail and keys in your contacts are used too.')}
@@ -218,7 +231,7 @@ export function EncryptionSettings() {
           <Button size="sm" variant="outline" disabled={busy} onPress={() => pickPgpFile('public')}>{t('encryption.import_public_file', 'Import public key file')}</Button>
           <Button size="sm" variant="outline" disabled={busy} onPress={() => setPasteMode('public')}>{t('encryption.paste_public', 'Paste public key')}</Button>
           <Button size="sm" variant="outline" disabled={busy} onPress={pickCertificate}>{t('encryption.import_cert', 'Import certificate')}</Button>
-          <Button size="sm" variant="outline" disabled={busy} onPress={() => setLookupOpen(true)}>{t('encryption.find_key', 'Find a key on keys.openpgp.org')}</Button>
+          <Button size="sm" variant="outline" disabled={busy} onPress={() => setLookupOpen(true)}>{t('encryption.find_key_any', 'Find a key')}</Button>
         </View>
       </SettingsSection>
 
@@ -343,7 +356,7 @@ function KeyLookupSheet({ visible, onClose }: { visible: boolean; onClose: () =>
   const importFound = async () => {
     if (!result) return;
     try {
-      const record = await importPgpKey(result.armored, undefined, 'keyserver');
+      const record = await importPgpKey(result.armored, undefined, result.source);
       toast.success(t('encryption.imported', 'Imported {key}', { key: keyLabel(record) }));
       onClose();
     } catch (err) {
@@ -356,7 +369,8 @@ function KeyLookupSheet({ visible, onClose }: { visible: boolean; onClose: () =>
       <Pressable accessible={false} style={[styles.backdrop, { paddingBottom: spacing.lg + bottomInset }]} onPress={onClose}>
         <Pressable accessible={false} style={styles.card} onPress={() => {}}>
           <ScrollView keyboardShouldPersistTaps="handled">
-            <Text style={styles.cardTitle} accessibilityRole="header">{t('encryption.find_key', 'Find a key on keys.openpgp.org')}</Text>
+            <Text style={styles.cardTitle} accessibilityRole="header">{t('encryption.find_key_any', 'Find a key')}</Text>
+            <Text style={styles.lookupMessage}>{t('encryption.lookup_where', "An address is looked up in its own domain's key directory (WKD), then on keys.openpgp.org. A fingerprint or key ID is looked up on keys.openpgp.org.")}</Text>
             <TextInput
               value={query}
               onChangeText={setQuery}
@@ -375,9 +389,11 @@ function KeyLookupSheet({ visible, onClose }: { visible: boolean; onClose: () =>
               <View style={styles.lookupResult}>
                 <Text style={styles.lookupUser}>{result.info.userIDs.map((u) => u.raw).join('\n') || result.info.keyID}</Text>
                 <Text style={styles.fingerprint} selectable>{formatFingerprint(result.info.fingerprint)}</Text>
-                <Text style={[styles.lookupMessage, { color: result.verified ? c.success : c.warning }]}>
+                <Text style={[styles.lookupMessage, { color: result.verified || result.source === 'wkd' ? c.success : c.warning }]}>
                   {result.verified
                     ? t('encryption.lookup_verified', 'The key has the fingerprint you searched for.')
+                    : result.source === 'wkd'
+                    ? t('encryption.lookup_wkd', 'Published for this address by its own domain ({domain}).', { domain: result.query.value.split('@').pop() ?? '' })
                     : t('encryption.lookup_confirm', 'Compare this fingerprint with the one the owner gave you (in person, by phone) before you import it.')}
                 </Text>
               </View>

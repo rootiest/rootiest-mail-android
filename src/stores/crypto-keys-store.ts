@@ -26,7 +26,7 @@ export interface PgpKeyRecord {
   publicKeyArmored: string;
   /** The private key is in SecureStore under `pgp.<id>`. */
   hasPrivate: boolean;
-  source: 'import' | 'keyserver' | 'message' | 'contact';
+  source: 'import' | 'keyserver' | 'wkd' | 'message' | 'contact';
   addedAt: string;
 }
 

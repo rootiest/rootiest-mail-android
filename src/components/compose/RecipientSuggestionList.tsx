@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Search, Users, X } from '../icons';
+import { Lock, Search, Users, X } from '../icons';
 import { useColors } from '../../theme/colors';
 import { radius, spacing, typography, type ThemePalette } from '../../theme/tokens';
 import { useLocaleStore } from '../../stores/locale-store';
@@ -17,10 +17,12 @@ export interface ChipRecipient {
 }
 
 export function RecipientChip({
-  recipient, invalid, onRemove, onLongPress,
+  recipient, invalid, hasKey, onRemove, onLongPress,
 }: {
   recipient: ChipRecipient;
   invalid?: boolean;
+  /** A key to encrypt to this recipient is known: a lock shows, as in webmail. */
+  hasKey?: boolean;
   onRemove: () => void;
   onLongPress?: () => void;
 }) {
@@ -36,6 +38,11 @@ export function RecipientChip({
   return (
     <Pressable onLongPress={onLongPress} delayLongPress={350} style={[styles.chip, invalid && styles.chipInvalid]}>
       {recipient.group && <Users size={12} color={c.textSecondary} />}
+      {hasKey && !invalid && (
+        <View accessible accessibilityLabel={t('email_composer.recipient_has_key', 'Encryption key found')}>
+          <Lock size={12} color={c.success} />
+        </View>
+      )}
       <Text style={[styles.chipText, invalid && styles.chipTextInvalid]} numberOfLines={1}>
         {label}
       </Text>

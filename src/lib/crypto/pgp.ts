@@ -91,6 +91,40 @@ export async function inspectKey(armored: string): Promise<PgpKeyInfo> {
   };
 }
 
+/**
+ * Public keys in `bytes` (binary or armored, one or more) that have a user ID
+ * for `email`, each armored with only the user IDs for that address, and only
+ * those that can still encrypt (not revoked or expired). A WKD answer for
+ * one address shouldn't make the key count for the others it names.
+ */
+export async function keysForAddress(bytes: Uint8Array, email: string): Promise<string[]> {
+  const openpgp = await pgp();
+  const address = email.trim().toLowerCase();
+  const head = new TextDecoder().decode(bytes.subarray(0, 64));
+  const keys = head.includes('-----BEGIN PGP')
+    ? await openpgp.readKeys({ armoredKeys: new TextDecoder().decode(bytes) })
+    : await openpgp.readKeys({ binaryKeys: bytes });
+  const out: string[] = [];
+  for (const key of keys) {
+    if (key.isPrivate()) continue;
+    const users = key.users.filter((u) => {
+      const id = u.userID;
+      if (!id) return false;
+      const mail = (id.email || /<([^>]+)>/.exec(id.userID)?.[1] || id.userID).trim().toLowerCase();
+      return mail === address;
+    });
+    if (!users.length) continue;
+    key.users = users;
+    try {
+      await key.getEncryptionKey();
+    } catch {
+      continue;
+    }
+    out.push(key.armor());
+  }
+  return out;
+}
+
 /** Thrown for a key protected with Argon2, whose WebAssembly module Hermes can't run. */
 export class PgpArgon2UnsupportedError extends Error {
   constructor() {

@@ -5,6 +5,7 @@
 // has that fingerprint, and an address lookup is confirmed by the user.
 
 import { inspectKey, type PgpKeyInfo } from './pgp';
+import { lookupWkd } from './wkd';
 
 export const DEFAULT_KEYSERVER = 'https://keys.openpgp.org';
 
@@ -31,6 +32,8 @@ export interface KeyLookupResult {
   info: PgpKeyInfo;
   /** The returned key has the fingerprint asked for. */
   verified: boolean;
+  /** Where it came from: the address's own domain (WKD), or the keyserver. */
+  source: 'wkd' | 'keyserver';
 }
 
 export class KeyserverError extends Error {
@@ -40,10 +43,18 @@ export class KeyserverError extends Error {
   }
 }
 
-/** Look a key up; null when the keyserver has none. */
-export async function lookupKey(raw: string, opts: { baseUrl?: string; fetchImpl?: typeof fetch } = {}): Promise<KeyLookupResult | null> {
+/**
+ * Look a key up; null when none is found. An address is looked up in its
+ * domain's Web Key Directory first, then on the keyserver; a fingerprint or
+ * key ID only on the keyserver.
+ */
+export async function lookupKey(raw: string, opts: { baseUrl?: string; fetchImpl?: typeof fetch; wkd?: boolean } = {}): Promise<KeyLookupResult | null> {
   const query = classifyQuery(raw);
   if (query.kind === 'invalid') throw new KeyserverError('Enter a full fingerprint (40 or 64 hex characters), a 16-character key ID, or an email address.');
+  if (query.kind === 'email' && opts.wkd !== false) {
+    const [armored] = await lookupWkd(query.value, { fetchImpl: opts.fetchImpl });
+    if (armored) return { query, armored, info: await inspectKey(armored), verified: false, source: 'wkd' };
+  }
   const base = (opts.baseUrl || DEFAULT_KEYSERVER).replace(/\/+$/, '');
   const path = query.kind === 'email'
     ? `/vks/v1/by-email/${encodeURIComponent(query.value)}`
@@ -64,5 +75,5 @@ export async function lookupKey(raw: string, opts: { baseUrl?: string; fetchImpl
     throw new KeyserverError('The keyserver returned a different key than the fingerprint asked for.');
   }
   const verified = query.kind === 'fingerprint' || (query.kind === 'keyid' && fp.endsWith(query.value));
-  return { query, armored, info, verified };
+  return { query, armored, info, verified, source: 'keyserver' };
 }

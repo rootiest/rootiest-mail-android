@@ -79,3 +79,6 @@ docs/plans
 docs/specs
 docs/devlogs
 #   ────────────────────────────────────────────────────────
+
+# Python bytecode from the scripts
+__pycache__/

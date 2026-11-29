@@ -136,6 +136,8 @@ export function AboutSettings({ onOpen }: AboutSettingsProps) {
             )
           )}
         </View>
+        {/* On their own line: beside the name, two links left it no room. */}
+        <View style={styles.links}>
         <Pressable
           onPress={() => void Linking.openURL(SOURCE_URL)}
           accessibilityRole="link"
@@ -154,6 +156,7 @@ export function AboutSettings({ onOpen }: AboutSettingsProps) {
             <ExternalLink size={14} color={c.mutedForeground} />
           </Pressable>
         ) : null}
+        </View>
       </View>
 
       <SettingsSection
@@ -211,6 +214,7 @@ function makeStyles(c: ThemePalette) {
     container: { gap: spacing.xxl },
     card: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       gap: 14,
       padding: spacing.lg,
@@ -221,6 +225,7 @@ function makeStyles(c: ThemePalette) {
     },
     logo: { width: 48, height: 48 },
     cardText: { flex: 1, minWidth: 0, gap: 3 },
+    links: { flexBasis: '100%', flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.xs },
     appName: { fontSize: 16, fontWeight: '600', lineHeight: 22, color: c.text },
     version: { ...typography.caption, fontSize: 13, lineHeight: 18, color: c.mutedForeground },
     updateLine: { ...typography.caption },
