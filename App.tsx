@@ -92,6 +92,7 @@ import { MAX_ACCOUNTS } from './src/lib/account-utils';
 import { addShareListener, getInitialShare, shareAttachments } from './src/lib/share-intent';
 import { OfflineCacheBanner } from './src/components/OfflineCacheBanner';
 import { SessionTimeoutGuard } from './src/components/SessionTimeoutGuard';
+import { AppLockGate } from './src/components/AppLockGate';
 import { useOfflineCacheStore } from './src/stores/offline-cache-store';
 import { useOutboxStore } from './src/stores/outbox-store';
 import { runOfflineSync } from './src/lib/offline-sync';
@@ -985,6 +986,7 @@ export default function App() {
           )}
         </Stack.Screen>
       </Stack.Navigator>
+      <AppLockGate />
     </NavigationContainer>
   );
 }
