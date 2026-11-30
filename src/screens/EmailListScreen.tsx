@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable, TextInput, Image, ActivityIndicator, Modal, Platform, ScrollView, TouchableWithoutFeedback, Alert, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExtendingFab } from '../components/ExtendingFab';
+import { haptic } from '../lib/haptics';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as DocumentPicker from 'expo-document-picker';
 import {
@@ -244,7 +245,11 @@ const EmailRow = React.memo(function EmailRow({
   // spanning accounts (#1082).
   const key = rowKeyOf(item);
   const handlePress = React.useCallback(() => onPress(key), [onPress, key]);
-  const handleLongPress = React.useCallback(() => onLongPress(key), [onLongPress, key]);
+  // A long press starts a selection (or adds to one): Android's long-press buzz.
+  const handleLongPress = React.useCallback(() => {
+    haptic('longPress');
+    onLongPress(key);
+  }, [onLongPress, key]);
   const verificationCode = useListVerificationCode(item);
   // The row's parts, loaded once it is on screen: the chips show them and
   // the paperclip goes when they are only inline images.
@@ -920,6 +925,7 @@ export default function EmailListScreen({
 
   const handleRowPress = React.useCallback((id: string) => {
     if (selectionModeRef.current) {
+      haptic('selection');
       toggleSelect(id);
     } else {
       const email = emailsRef.current.find((e) => rowKeyOf(e) === id);

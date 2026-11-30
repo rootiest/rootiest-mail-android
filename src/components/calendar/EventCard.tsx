@@ -15,6 +15,7 @@ import {
 import { useCalendarLocale } from '../../lib/calendar-locale';
 import { isInactiveEvent } from '../../lib/calendar-participants';
 import { gridTitle } from '../../lib/calendar-reply-state';
+import { withLongPressHaptic } from '../../lib/haptics';
 
 interface EventCardProps {
   event: CalendarEvent;
@@ -58,7 +59,7 @@ export function EventCard({ event, calendars, timeFormat, currentUserEmails, onP
     <Pressable
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
       onPress={() => onPress?.(event)}
-      onLongPress={() => onLongPress?.(event)}
+      onLongPress={withLongPressHaptic(() => onLongPress?.(event))}
     >
       <View style={[styles.dot, inactive ? [styles.dotHollow, { borderColor: color }] : { backgroundColor: color }]} />
       <View style={styles.body}>

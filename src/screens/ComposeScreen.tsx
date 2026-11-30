@@ -151,6 +151,7 @@ import { discardDraft, draftThreadOf, refreshDraftThread } from '../lib/draft-th
 import ToggleSwitch from '../components/ToggleSwitch';
 import { AttachmentPreviewModal } from '../components/email/AttachmentPreviewModal';
 import { useFilePreview } from '../components/email/use-file-preview';
+import { withLongPressHaptic } from '../lib/haptics';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Compose'>;
 
@@ -3277,7 +3278,7 @@ export default function ComposeScreen({ route, navigation }: Props) {
               invalid={!chipIsValid(r)}
               hasKey={chipHasKey(r)}
               onRemove={() => removeChip(field, i)}
-              onLongPress={() => setChipMenu({ field, index: i })}
+              onLongPress={withLongPressHaptic(() => setChipMenu({ field, index: i }))}
             />
           ))}
           <TextInput
@@ -3468,7 +3469,7 @@ export default function ComposeScreen({ route, navigation }: Props) {
             <Text style={[styles.fieldLabel, fieldLabelWidth]} numberOfLines={1}>{t('email_composer.from', 'From')}</Text>
             <Pressable
               onPress={openIdentityPicker}
-              onLongPress={openFromOptions}
+              onLongPress={withLongPressHaptic(openFromOptions)}
               disabled={identities.length <= 1 && !primaryIdentity}
               style={styles.fieldContent}
             >

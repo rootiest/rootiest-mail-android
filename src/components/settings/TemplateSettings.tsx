@@ -20,6 +20,7 @@ import { useLocaleStore } from '../../stores/locale-store';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetInsets } from '../../lib/use-layout';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
+import { withLongPressHaptic } from '../../lib/haptics';
 
 export function TemplateSettings() {
   // Centred on a wide window, clear of side insets in landscape.
@@ -170,7 +171,7 @@ export function TemplateSettings() {
               <Pressable
                 key={t.id}
                 onPress={() => openEdit(t)}
-                onLongPress={() => confirmDelete(t)}
+                onLongPress={withLongPressHaptic(() => confirmDelete(t))}
                 style={({ pressed }) => [styles.listRow, pressed && styles.listRowPressed]}
               >
                 {t.isFavorite && <Star size={14} color={c.primary} fill={c.primary} />}

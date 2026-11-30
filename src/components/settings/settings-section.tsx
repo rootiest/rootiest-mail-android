@@ -13,6 +13,7 @@ import { FlaskConical, Lock, ChevronDown, ChevronRight, Check, ExternalLink, typ
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import ToggleSwitchComponent from '../ToggleSwitch';
+import { haptic } from '../../lib/haptics';
 import { useLocaleStore } from '../../stores/locale-store';
 import { useSearchHighlight } from './search-highlight';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
@@ -83,7 +84,10 @@ const SettingToggleContext = React.createContext<React.MutableRefObject<(() => v
 
 /** The row tap for a switch: flips it; null while it is disabled. */
 export function switchRowPress(checked: boolean, onChange: (v: boolean) => void, disabled?: boolean): (() => void) | null {
-  return disabled ? null : () => onChange(!checked);
+  return disabled ? null : () => {
+    haptic(checked ? 'toggleOff' : 'toggleOn');
+    onChange(!checked);
+  };
 }
 
 interface SettingItemProps {

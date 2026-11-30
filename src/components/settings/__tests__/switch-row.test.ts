@@ -9,6 +9,8 @@ vi.mock('../../../theme/colors', () => ({ useColors: () => ({}) }));
 vi.mock('../search-highlight', () => ({ useSearchHighlight: () => ({}) }));
 vi.mock('../../../lib/modal-orientations', () => ({ MODAL_ORIENTATIONS: [] }));
 vi.mock('react-native', () => ({ StyleSheet: { create: (s: unknown) => s } }));
+const haptics = vi.hoisted(() => ({ haptic: vi.fn() }));
+vi.mock('../../../lib/haptics', () => haptics);
 
 import { switchRowPress } from '../settings-section';
 
@@ -22,6 +24,13 @@ describe('a settings row with a switch', () => {
     expect(onChange).toHaveBeenLastCalledWith(true);
     switchRowPress(true, onChange)!();
     expect(onChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('buzzes as the switch flips (Haptic feedback)', () => {
+    switchRowPress(false, vi.fn())!();
+    expect(haptics.haptic).toHaveBeenLastCalledWith('toggleOn');
+    switchRowPress(true, vi.fn())!();
+    expect(haptics.haptic).toHaveBeenLastCalledWith('toggleOff');
   });
 
   it('leaves a disabled switch alone', () => {

@@ -192,6 +192,8 @@ export interface PersistedSettings {
   // device is short of memory), not only those next to the current one
   // (navigation/PagerTabs). Device-local.
   preloadTabs: 'auto' | 'on' | 'off';
+  // A short buzz on long presses, selections, switches and swipe actions (lib/haptics). Device-local.
+  hapticFeedback: boolean;
   emailAlwaysLightMode: boolean;
   activeThemeId: string | null;
 
@@ -452,6 +454,7 @@ export const DEFAULT_PERSISTED: PersistedSettings = {
   showToolbarLabels: true,
   animationsEnabled: true,
   preloadTabs: 'auto',
+  hapticFeedback: true,
   emailAlwaysLightMode: false,
   // Rootiest Mail starts with its own palette, as the webmail does.
   activeThemeId: isRootiest ? ROOTIEST_THEME.id : null,
@@ -765,6 +768,7 @@ const VALIDATORS: Partial<Record<keyof PersistedSettings, (v: unknown) => boolea
   keyUnlock: oneOf(['passphrase', 'biometric', 'device']),
   appLockAfterSeconds: oneOf(APP_LOCK_AFTER_SECONDS),
   preloadTabs: oneOf(['auto', 'on', 'off']),
+  hapticFeedback: (v) => typeof v === 'boolean',
   replyIdentityMatch: oneOf(['exact', 'domain']),
   autoSaveDraftInterval: intBetween(1000, 3600000),
   // RFC 5321 atext specials minus alphanumerics and "@" (lib/sub-addressing).
@@ -884,6 +888,7 @@ export const DEVICE_LOCAL_KEYS: ReadonlySet<keyof PersistedSettings> = new Set<k
   'appLock',
   'appLockAfterSeconds',
   'preloadTabs',
+  'hapticFeedback',
   'keyUnlock',
   'settingsSyncEnabled',
   'settingsSyncAccountId',

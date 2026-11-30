@@ -34,6 +34,7 @@ import { eventBlockColors } from '../../lib/event-colors';
 import { AllDayEventBar, TimedEventBlock } from './EventBlock';
 import { AllDayToggle } from './AllDayToggle';
 import { packAllDaySegments, shownAllDayRows } from '../../lib/calendar-time-grid';
+import { withLongPressHaptic } from '../../lib/haptics';
 
 const HOUR_HEIGHT = 48;
 const GUTTER_WIDTH = 44;
@@ -272,7 +273,7 @@ function WeekViewInner({
                   {HOURS.map((h) => (
                     <Pressable
                       key={h}
-                      onLongPress={() => handleSlotLongPress(day, h)}
+                      onLongPress={withLongPressHaptic(() => handleSlotLongPress(day, h))}
                       style={[styles.hourSlot, { height: HOUR_HEIGHT }]}
                     />
                   ))}

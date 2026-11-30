@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, View, StyleSheet } from 'react-native';
 import { radius, componentSizes, type ThemePalette } from '../theme/tokens';
 import { useColors } from '../theme/colors';
+import { haptic } from '../lib/haptics';
 
 interface ToggleSwitchProps {
   value: boolean;
@@ -26,7 +27,11 @@ export default function ToggleSwitch({ value, onValueChange, disabled = false, a
         value ? styles.trackOn : styles.trackOff,
         disabled && styles.disabled,
       ]}
-      onPress={() => !disabled && onValueChange(!value)}
+      onPress={() => {
+        if (disabled) return;
+        haptic(value ? 'toggleOff' : 'toggleOn');
+        onValueChange(!value);
+      }}
       // The track is 44 x 24; the touch area reaches 48 dp high.
       hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }}
       accessibilityRole="switch"

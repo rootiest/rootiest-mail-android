@@ -55,6 +55,7 @@ import { showMailFolders } from '../navigation/unified-view';
 import { rowAfterRemoval, useMessagePane } from '../lib/use-message-pane';
 import { spacing, typography, componentSizes, radius, type ThemePalette } from '../theme/tokens';
 import { useColors } from '../theme/colors';
+import { haptic, withLongPressHaptic } from '../lib/haptics';
 
 interface Props {
   navigation: NativeStackNavigationProp<RootStackParamList, 'MainTabs'>;
@@ -525,8 +526,12 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
         >
           {(hovered) => (
             <Pressable
-              onPress={() => (selectionMode ? toggleSelect(item) : onOpen(item))}
-              onLongPress={() => toggleSelect(item)}
+              onPress={() => {
+                if (!selectionMode) { onOpen(item); return; }
+                haptic('selection');
+                toggleSelect(item);
+              }}
+              onLongPress={withLongPressHaptic(() => toggleSelect(item))}
               delayLongPress={300}
               unstable_pressDelay={ROW_PRESS_DELAY_MS}
               style={({ pressed }) => [

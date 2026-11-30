@@ -66,6 +66,7 @@ import { useSheetInsets } from '../../lib/use-layout';
 import { SafeAreaModal } from '../SafeAreaModal';
 import { descriptionAsText } from '../../lib/calendar-description';
 import { useCollectionNames } from '../../lib/use-collection-names';
+import { withLongPressHaptic } from '../../lib/haptics';
 
 type RsvpStatus = 'accepted' | 'declined' | 'tentative';
 
@@ -339,7 +340,7 @@ export function EventDetailSheet({
                   style={[styles.detailText, styles.detailLink]}
                   numberOfLines={3}
                   onPress={openLocation}
-                  onLongPress={copyLocation}
+                  onLongPress={withLongPressHaptic(copyLocation)}
                   accessibilityRole="link"
                   accessibilityHint={t('calendar.detail.location_hint', 'Opens the location; long-press to copy it')}
                 >

@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Button from './Button';
 import { makeDialogStyles } from './dialog-styles';
 import { PredictiveBackView } from './PredictiveBackView';
+import { haptic } from '../lib/haptics';
 import { spacing, radius } from '../theme/tokens';
 import { useColors } from '../theme/colors';
 import { useShouldAnimate } from '../theme/dynamic';
@@ -100,7 +101,11 @@ function AlertCard({ alert, active }: { alert: HostedAlert; active: boolean }) {
               size="lg"
               variant={variants[i]}
               style={stacked ? FULL_WIDTH : PILL}
-              onPress={() => pressAlertButton(alert.id, i)}
+              onPress={() => {
+                // A destructive choice (Delete, Discard) gets Android's "reject" buzz.
+                if (alert.buttons[i].style === 'destructive') haptic('warning');
+                pressAlertButton(alert.id, i);
+              }}
             >
               {alert.buttons[i].text}
             </Button>

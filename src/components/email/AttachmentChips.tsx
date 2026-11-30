@@ -24,6 +24,7 @@ import { supportsFiles } from '../../api/files';
 import { saveAttachmentToFiles } from '../../lib/compose-files';
 import { toast } from '../../stores/toast-store';
 import { FilesPickerSheet } from '../compose/FilesPickerSheet';
+import { withLongPressHaptic } from '../../lib/haptics';
 
 interface Props {
   email: Email;
@@ -264,7 +265,7 @@ export function AttachmentChips({ email, jmapAccountId, calendarBannerShown, tne
               key={item.key}
               style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
               onPress={() => onTap(item)}
-              onLongPress={() => setSheetItem(item)}
+              onLongPress={withLongPressHaptic(() => setSheetItem(item))}
               disabled={!!busyKey}
               accessibilityLabel={item.name}
             >

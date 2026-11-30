@@ -29,6 +29,7 @@ import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetInsets } from '../../lib/use-layout';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
 import Badge from '../Badge';
+import { withLongPressHaptic } from '../../lib/haptics';
 
 const ROLE_ICON: Record<string, any> = {
   inbox: Inbox, drafts: FileText, sent: Send, trash: Trash,
@@ -270,7 +271,7 @@ export function FolderSettings() {
                 <Pressable
                   key={mb.id}
                   onPress={() => openEdit(mb)}
-                  onLongPress={() => !mb.role && confirmDelete(mb)}
+                  onLongPress={withLongPressHaptic(() => !mb.role && confirmDelete(mb))}
                   style={({ pressed }) => [
                     styles.folderRow,
                     pressed && styles.folderRowPressed,
