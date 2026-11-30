@@ -4,6 +4,7 @@ import { AlertTriangle } from './icons';
 import Button from './Button';
 import { spacing, radius } from '../theme/tokens';
 import { makeDialogStyles } from './dialog-styles';
+import { PredictiveBackView } from './PredictiveBackView';
 import { useColors } from '../theme/colors';
 import { useLocaleStore } from '../stores/locale-store';
 import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
@@ -59,10 +60,13 @@ export default function Dialog({
   const bottomInset = useSheetBottomInset(visible);
   const confirmLabel = confirmText ?? t('common.confirm', 'Confirm');
   const cancelLabel = cancelText ?? t('common.cancel', 'Cancel');
+  // On screen: the Back gesture can shrink the card (predictive back).
+  const [shown, setShown] = React.useState(false);
+  React.useEffect(() => { if (!visible) setShown(false); }, [visible]);
   return (
-    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} transparent animationType="fade" onRequestClose={onCancel} onShow={() => setShown(true)}>
       <View style={[styles.backdrop, { paddingBottom: spacing.xxl + bottomInset }]}>
-        <View style={styles.dialog}>
+        <PredictiveBackView active={shown && visible} style={styles.dialog}>
           <View style={styles.content}>
             {variant === 'destructive' && (
               <View style={styles.iconBadge}>
@@ -99,7 +103,7 @@ export default function Dialog({
               {confirmLabel}
             </Button>
           </View>
-        </View>
+        </PredictiveBackView>
       </View>
     </Modal>
   );

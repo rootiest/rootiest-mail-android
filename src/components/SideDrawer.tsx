@@ -6,6 +6,7 @@ import { SafeAreaModal } from './SafeAreaModal';
 import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
 import { useAnimDuration } from '../theme/dynamic';
 import { drawerCloses } from '../lib/drawer-motion';
+import { usePredictiveBack } from '../lib/predictive-back';
 
 // Material 3 motion: emphasized decelerate to come in, emphasized accelerate to leave.
 const ENTER = Easing.bezier(0.05, 0.7, 0.1, 1);
@@ -26,7 +27,8 @@ interface SideDrawerProps {
  * A side drawer over a dimmed screen (the mail, calendar and contacts
  * sidebars). It slides in and out, and the window stays until it has slid
  * out. A drag to the left moves it with the finger, holds where the finger
- * stops, and on release closes it or springs it back.
+ * stops, and on release closes it or springs it back. Holding the Back
+ * gesture shrinks it towards its edge (predictive back).
  */
 export function SideDrawer({ visible, onClose, drawerStyle, children, above }: SideDrawerProps) {
   const [mounted, setMounted] = React.useState(visible);
@@ -40,6 +42,9 @@ export function SideDrawer({ visible, onClose, drawerStyle, children, above }: S
   // The window is on screen: animations started before that are dropped on
   // the first open, so the first slide-in starts from onShow.
   const shownRef = React.useRef(false);
+  const [shown, setShown] = React.useState(false);
+  const anchor = React.useRef<View>(null);
+  const back = usePredictiveBack(shown && visible, anchor);
 
   const open = React.useCallback(() => {
     progress.value = withTiming(1, { duration: openMs, easing: ENTER });
@@ -47,6 +52,7 @@ export function SideDrawer({ visible, onClose, drawerStyle, children, above }: S
 
   const unmount = React.useCallback(() => {
     shownRef.current = false;
+    setShown(false);
     setMounted(false);
   }, []);
 
@@ -83,10 +89,15 @@ export function SideDrawer({ visible, onClose, drawerStyle, children, above }: S
       }
     }), [onClose, openMs, progress, startProgress, width]);
 
+  // Predictive back: the drawer shrinks a little towards its edge and the
+  // dimming lifts, as Material's navigation drawer does.
   const drawerMotion = useAnimatedStyle(() => ({
-    transform: [{ translateX: -(1 - progress.value) * (width.value + 16) }],
+    transform: [
+      { translateX: -(1 - progress.value) * (width.value + 16) - back.value * 16 },
+      { scale: 1 - back.value * 0.1 },
+    ],
   }));
-  const scrimMotion = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const scrimMotion = useAnimatedStyle(() => ({ opacity: progress.value * (1 - back.value * 0.4) }));
 
   const onLayout = (e: LayoutChangeEvent) => {
     width.value = e.nativeEvent.layout.width;
@@ -101,16 +112,17 @@ export function SideDrawer({ visible, onClose, drawerStyle, children, above }: S
       onRequestClose={onClose}
       onShow={() => {
         shownRef.current = true;
+        setShown(true);
         if (visible) open();
       }}
     >
       <GestureHandlerRootView style={styles.fill}>
         <GestureDetector gesture={pan}>
-          <View style={styles.fill}>
+          <View style={styles.fill} ref={anchor} collapsable={false}>
             <Animated.View style={[styles.scrim, scrimMotion]}>
               <Pressable style={styles.fill} onPress={onClose} accessible={false} />
             </Animated.View>
-            <Animated.View style={[drawerStyle, drawerMotion]} onLayout={onLayout}>
+            <Animated.View style={[drawerStyle, styles.edgeOrigin, drawerMotion]} onLayout={onLayout}>
               {children}
             </Animated.View>
           </View>
@@ -123,5 +135,6 @@ export function SideDrawer({ visible, onClose, drawerStyle, children, above }: S
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  edgeOrigin: { transformOrigin: 'left center' },
   scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.5)' },
 });

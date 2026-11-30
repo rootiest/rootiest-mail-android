@@ -75,7 +75,8 @@ module.exports = {
         backgroundColor: '#db2d54',
       },
       edgeToEdgeEnabled: true,
-      predictiveBackGestureEnabled: false,
+      // Back gestures move the drawers and dialogs with the finger (src/lib/predictive-back).
+      predictiveBackGestureEnabled: true,
       package: 'com.anonymous.bulwarkmobile',
       // The AsyncStorage database holds cached message bodies, the outbox and
       // the account registry; the platform backup would ship all of it to the
