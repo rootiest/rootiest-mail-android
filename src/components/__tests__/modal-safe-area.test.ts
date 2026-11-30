@@ -74,8 +74,10 @@ describe('modals that slide in with a SafeAreaView', () => {
     for (const file of drawers) {
       const source = fs.readFileSync(file, 'utf8');
       expect(modalTags(source).filter((tag) => /animationType="none"/.test(tag)), path.relative(SRC, file)).toEqual([]);
-      expect(source).toContain('<SafeAreaModal');
+      // Each opens in SideDrawer, whose window is a SafeAreaModal.
+      expect(source, path.relative(SRC, file)).toContain('<SideDrawer');
     }
+    expect(fs.readFileSync(path.join(SRC, 'components/SideDrawer.tsx'), 'utf8')).toContain('<SafeAreaModal');
   });
 
   // #130: inside the provider the native SafeAreaView still learned the

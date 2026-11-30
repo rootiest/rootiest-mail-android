@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  View, Text, StyleSheet, Pressable, ScrollView, Animated, Dimensions, Easing, TextInput, Alert,
+  View, Text, StyleSheet, Pressable, ScrollView, TextInput, Alert,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -18,8 +18,7 @@ import { getContactDisplayName, getContactKeywords, isGroup } from '../../lib/co
 import { spacing, radius, typography, componentSizes, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
-import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
-import { SafeAreaModal } from '../SafeAreaModal';
+import { SideDrawer } from '../SideDrawer';
 import { useCollectionNames } from '../../lib/use-collection-names';
 import { DrawerPanel } from '../DrawerPanel';
 
@@ -110,30 +109,6 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
   const [renameValue, setRenameValue] = React.useState('');
   const [renameBusy, setRenameBusy] = React.useState(false);
 
-  const slideX = React.useRef(new Animated.Value(-Dimensions.get('window').width)).current;
-  const overlay = React.useRef(new Animated.Value(0)).current;
-
-  // Also kicked from the Modal's onShow — the first open fires this effect
-  // before the modal's native view exists, so that animation is dropped and
-  // the drawer stays parked off-screen until the second open.
-  const runOpen = React.useCallback(() => {
-    Animated.parallel([
-      Animated.timing(slideX, { toValue: 0, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(overlay, { toValue: 1, duration: 240, useNativeDriver: true }),
-    ]).start();
-  }, [slideX, overlay]);
-
-  React.useEffect(() => {
-    if (visible) {
-      runOpen();
-    } else {
-      Animated.parallel([
-        Animated.timing(slideX, { toValue: -Dimensions.get('window').width, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true }),
-        Animated.timing(overlay, { toValue: 0, duration: 200, useNativeDriver: true }),
-      ]).start();
-    }
-  }, [visible, runOpen, slideX, overlay]);
-
   const select = (cat: ContactCategory) => {
     setSelectedCategory(cat);
     onClose();
@@ -193,12 +168,7 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
   );
 
   return (
-    <SafeAreaModal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onClose} onShow={runOpen}>
-      <Animated.View style={[styles.overlay, { opacity: overlay }]}>
-        <Pressable style={styles.overlayPress} onPress={onClose} />
-      </Animated.View>
-
-      <Animated.View style={[styles.drawer, { transform: [{ translateX: slideX }] }]}>
+    <SideDrawer visible={visible} onClose={onClose} drawerStyle={styles.drawer}>
         <DrawerPanel style={styles.drawerSafe}>
           <View style={styles.header}>
             <Pressable
@@ -350,8 +320,7 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
             )}
           </ScrollView>
         </DrawerPanel>
-      </Animated.View>
-    </SafeAreaModal>
+    </SideDrawer>
   );
 }
 
@@ -424,8 +393,6 @@ function CategoryRow({
 
 function makeStyles(c: ThemePalette) {
   return StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.5)' },
-  overlayPress: { flex: 1 },
   drawer: {
     position: 'absolute',
     top: 0, bottom: 0, left: 0,
