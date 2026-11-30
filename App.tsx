@@ -6,7 +6,7 @@ import { useColorScheme } from 'react-native';
 import {
   DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef, useIsFocused,
 } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createPagerTabNavigator } from './src/navigation/PagerTabs';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Mail, Calendar, BookUser, HardDrive, Settings } from './src/components/icons';
 
@@ -102,7 +102,7 @@ import { perfEndAfterPaint, perfMarksEnabled, perfStart } from './src/lib/perf-m
 import { useColors } from './src/theme/colors';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
-const Tab = createBottomTabNavigator<MainTabsParamList>();
+const Tab = createPagerTabNavigator<MainTabsParamList>();
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 // The launch URL is read once per process: Android hands the same intent back
@@ -236,13 +236,11 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
   const hasCalendar = useHasCalendar();
   const hasContacts = useHasContacts();
   const hasFiles = useHasFiles();
-  const disabledTabStyle = { opacity: 0.4 } as const;
   // The organisation policy can turn a whole area off (webmail feature
   // gates); its tab goes away rather than showing as unavailable.
   const calendarAllowed = usePolicyFeature('calendarEnabled');
   const contactsAllowed = usePolicyFeature('contactsEnabled');
   const filesAllowed = usePolicyFeature('filesEnabled');
-  const hiddenTab = { tabBarItemStyle: { display: 'none' as const }, tabBarButton: () => null };
   const t = useLocaleStore((state) => state.t);
   // The webmail's navigation names; a tab the server lacks says so.
   const tabLabels = {
@@ -259,7 +257,6 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
   // Appearance > Show Toolbar Labels covers the tab names too (#128). With
   // it off a tab is its icon, centred in the room the name leaves.
   const showTabLabels = useSettingsStore((state) => state.showToolbarLabels);
-  const tabItemStyle = showTabLabels ? undefined : ({ justifyContent: 'center' } as const);
   // Android has TalkBack read a tab's own text, which an icon-only tab
   // lacks; iOS is given "Mail, tab, 1 of 5" by the navigator either way.
   const iconOnlyTabName = (name: string) =>
@@ -285,32 +282,17 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
         // Tabs out of view stop re-rendering until they are shown again.
         freezeOnBlur: true,
         tabBarPosition: isSplit ? 'left' : 'bottom',
-        tabBarVariant: isSplit ? 'material' : 'uikit',
         tabBarShowLabel: showTabLabels,
-        tabBarItemStyle: tabItemStyle,
-        // A narrow rail (icon over label), not a wide sidebar with labels
-        // beside the icons.
-        ...(isSplit ? { tabBarLabelPosition: 'below-icon' as const } : null),
         tabBarActiveTintColor: c.text,
         tabBarInactiveTintColor: c.textSecondary,
+        // The Material 3 highlight behind the current tab's icon.
+        tabBarActiveBackgroundColor: c.primaryBg,
         tabBarStyle: isSplit ? {
           backgroundColor: c.secondary,
           borderRightColor: c.border,
           borderRightWidth: 1,
-          elevation: 0,
-          shadowOpacity: 0,
-          shadowColor: 'transparent',
         } : {
-          backgroundColor: c.background,
-          borderTopColor: c.border,
-          borderTopWidth: 1,
-          elevation: 0,
-          shadowOpacity: 0,
-          shadowColor: 'transparent',
-        },
-        tabBarLabelStyle: {
-          fontSize: 10,
-          fontWeight: '500',
+          backgroundColor: c.secondary,
         },
       }}
     >
@@ -346,9 +328,9 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
           title: tabLabels.calendar,
           tabBarButtonTestID: 'tab-calendar',
           tabBarIcon: ({ color, size }) => <Calendar size={size} color={color} />,
-          tabBarItemStyle: hasCalendar ? tabItemStyle : [tabItemStyle, disabledTabStyle],
+          tabUnavailable: !hasCalendar,
           tabBarAccessibilityLabel: hasCalendar ? tabLabels.calendar : unavailable(tabLabels.calendar),
-          ...(calendarAllowed ? null : hiddenTab),
+          tabHidden: !calendarAllowed,
         }}
         listeners={{
           tabPress: (e) => {
@@ -363,9 +345,9 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
           title: tabLabels.contacts,
           tabBarButtonTestID: 'tab-contacts',
           tabBarIcon: ({ color, size }) => <BookUser size={size} color={color} />,
-          tabBarItemStyle: hasContacts ? tabItemStyle : [tabItemStyle, disabledTabStyle],
+          tabUnavailable: !hasContacts,
           tabBarAccessibilityLabel: hasContacts ? tabLabels.contacts : unavailable(tabLabels.contacts),
-          ...(contactsAllowed ? null : hiddenTab),
+          tabHidden: !contactsAllowed,
         }}
         listeners={{
           tabPress: (e) => {
@@ -380,9 +362,9 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
           title: tabLabels.files,
           tabBarButtonTestID: 'tab-files',
           tabBarIcon: ({ color, size }) => <HardDrive size={size} color={color} />,
-          tabBarItemStyle: hasFiles ? tabItemStyle : [tabItemStyle, disabledTabStyle],
+          tabUnavailable: !hasFiles,
           tabBarAccessibilityLabel: hasFiles ? tabLabels.files : unavailable(tabLabels.files),
-          ...(filesAllowed ? null : hiddenTab),
+          tabHidden: !filesAllowed,
         }}
         listeners={{
           tabPress: (e) => {

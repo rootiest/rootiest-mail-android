@@ -18,7 +18,7 @@ describe('organisation policy in the UI', () => {
     const app = read('App.tsx');
     for (const [gate, name] of [['calendarEnabled', 'calendar'], ['contactsEnabled', 'contacts'], ['filesEnabled', 'files']]) {
       expect(app).toContain(`const ${name}Allowed = usePolicyFeature('${gate}');`);
-      expect(app).toContain(`...(${name}Allowed ? null : hiddenTab),`);
+      expect(app).toContain(`tabHidden: !${name}Allowed,`);
     }
   });
 
