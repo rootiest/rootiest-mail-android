@@ -67,6 +67,7 @@ import {
 import { supportsSideloadUpdates } from '../lib/platform-capabilities';
 import { usePendingSettingsTab } from '../navigation/pending-settings-tab';
 import { useBackWhileFocused } from '../lib/use-back-while-focused';
+import { useTabReselect } from '../lib/use-tab-reselect';
 import {
   buildSettingsSearchIndex, normalizeSettingsQuery, subResultsForQuery, tabMatchesQuery,
   type SettingsTabId, type SubResult,
@@ -387,6 +388,21 @@ export default function SettingsScreen({ onLogout, onBack, onTabSelect }: Settin
   }, [selectedTab, selectedParent, isSplit, searchQuery, closePane, leaveScope]);
   useBackWhileFocused((!!selectedTab && (!isSplit || !!selectedParent)) || !!searchQuery || !!managedAccount, handleBack);
 
+  // A tap on the Settings tab while it is open: back to the main list
+  // (out of any page, search or shared-account scope), or at the list, to
+  // its top.
+  const listScrollRef = React.useRef<ScrollView>(null);
+  useTabReselect(() => {
+    if (selectedTab || searchQuery || managedAccount) {
+      if (managedAccount) clearManagedAccount();
+      setSearchQuery('');
+      setSelectedTab(null);
+      setPendingHighlight(null);
+      return;
+    }
+    listScrollRef.current?.scrollTo({ y: 0, animated: true });
+  });
+
   // The first row of the open pane whose label matches the tapped result
   // calls this once it is laid out.
   const revealHighlight = React.useCallback((view: View) => {
@@ -557,6 +573,7 @@ export default function SettingsScreen({ onLogout, onBack, onTabSelect }: Settin
 
       <ScrollView
         key="list"
+        ref={listScrollRef}
         style={styles.scrollArea}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"

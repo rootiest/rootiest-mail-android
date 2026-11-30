@@ -116,6 +116,14 @@ export function AppearanceSettings() {
         />
       </SettingItem>
 
+      {/* The colour themes have their own page (Settings > Themes). */}
+      <SettingItem
+        label={t('settings.appearance.themes_link.label', 'Themes')}
+        description={t('settings.appearance.themes_link.description', 'Colour themes, including Material You on Android 12 and newer, are on the Themes page.')}
+        onPress={() => setPendingSettingsTab('themes')}
+        link="page"
+      />
+
       {/* Text size and motion moved to Settings > Accessibility. */}
       <SettingItem
         label={t('settings.appearance.accessibility_link.label', 'Text size and motion')}

@@ -17,6 +17,7 @@ import * as Sharing from 'expo-sharing';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useBackWhileFocused } from '../lib/use-back-while-focused';
+import { useTabReselect } from '../lib/use-tab-reselect';
 import { listBackStep } from '../lib/list-back';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -262,6 +263,28 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
   };
 
   const clearSelection = () => setSelection(new Set());
+
+  // A tap on the Contacts tab while it is open: back to All contacts (out of
+  // a group, address book or tag, a search, filters, the directory or a
+  // selection), or there, to the top of the list.
+  const contactsListRef = React.useRef<SectionList<ContactCard, Section>>(null);
+  useTabReselect(() => {
+    const filtered = countActiveFilters(filters) > 0;
+    if (selectionMode || searchQuery || searchActive || filtered || showDirectory || selectedCategory.type !== 'all') {
+      clearSelection();
+      setSearchQuery('');
+      setSearchActive(false);
+      setFilters(EMPTY_CONTACT_FILTERS);
+      setShowDirectory(false);
+      setSelectedCategory({ type: 'all' });
+      return;
+    }
+    try {
+      contactsListRef.current?.scrollToLocation({ sectionIndex: 0, itemIndex: 0, viewOffset: 1000, animated: true });
+    } catch {
+      // An empty list has nowhere to go.
+    }
+  });
 
   // Back leaves selection mode, then the search, before it leaves the tab.
   const backStep = listBackStep({ selecting: selectionMode, searching: searchActive || searchQuery.length > 0 });
@@ -655,6 +678,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
       )}
 
       {showDirectory && directoryAvailable && !selectionMode ? <DirectoryBrowser query={searchQuery} /> : <SectionList
+        ref={contactsListRef}
         sections={sections}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
