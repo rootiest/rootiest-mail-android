@@ -545,7 +545,13 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
               // Where the row is, for a message that opens out of it (lib/open-from-row).
               onPressIn={(e) => {
                 if (selectionMode) return;
-                (e.currentTarget as unknown as View).measureInWindow?.((x, y, width, height) => setOpenOrigin({ x, y, width, height }));
+                const summary = {
+                  subject: singleLine(item.subject) || t('email_viewer.no_subject', '(No Subject)'),
+                  name: rowName,
+                  email: showRecipient ? item.to?.[0]?.email : item.from?.[0]?.email,
+                  snippet: item.preview ? cleanPreview(item.preview) : undefined,
+                };
+                (e.currentTarget as unknown as View).measureInWindow?.((x, y, width, height) => setOpenOrigin({ x, y, width, height, summary }));
               }}
               delayLongPress={300}
               unstable_pressDelay={ROW_PRESS_DELAY_MS}

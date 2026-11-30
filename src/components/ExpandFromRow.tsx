@@ -4,7 +4,7 @@ import Animated, { Easing, runOnJS, useAnimatedStyle, useFrameCallback, useShare
 import type { NavigationAction } from '@react-navigation/native';
 import { useColors } from '../theme/colors';
 import { useAnimDuration } from '../theme/dynamic';
-import { expandFrame, motionStep, takeOpenOrigin, type RowRect } from '../lib/open-from-row';
+import { expandFrame, motionStep, takeOpenOrigin, type RowRect, type RowSummary } from '../lib/open-from-row';
 
 // Material 3 motion: emphasized to open (as the container transform does),
 // emphasized accelerate to close.
@@ -23,9 +23,12 @@ interface Navigation {
 
 /**
  * The reader opened by a tap on its row (Material's container transform):
- * a card grows from the row to the whole screen, then the message fades in
- * inside it; Back covers the message, lets it go, and shrinks the empty card
- * into the row again before the screen goes. The list stays drawn underneath (the screen is a
+ * a card grows from the row to the whole screen, showing a light preview of
+ * the reader made from what the row showed (`preview`), then the message
+ * fades in over it; Back covers the message with the preview again, lets the
+ * message go, and shrinks the card into the row before the screen goes. The
+ * card clips the preview rather than stretching it: the preview is scaled
+ * back by as much as the card is scaled, so its text keeps its size. The list stays drawn underneath (the screen is a
  * transparent modal, App.tsx). The message mounts once the card is full:
  * mounting it is heavy, and during the growth it would stall the animation.
  * Without the row's place (lib/open-from-row) the reader just shows.
@@ -34,7 +37,12 @@ interface Navigation {
  * screen being pushed or popped can hold the UI thread up for a moment, and a
  * timed animation would jump past what it missed; this one waits instead.
  */
-export function ExpandFromRow({ navigation, children }: { navigation: Navigation; children: React.ReactNode }) {
+export function ExpandFromRow({ navigation, preview, children }: {
+  navigation: Navigation;
+  /** The reader as the row showed it, without the message's own body. */
+  preview?: (summary: RowSummary | undefined) => React.ReactNode;
+  children: React.ReactNode;
+}) {
   const c = useColors();
   const [origin] = React.useState(() => takeOpenOrigin());
   // The row's place relative to this screen (measured in the window, and the
@@ -111,7 +119,7 @@ export function ExpandFromRow({ navigation, children }: { navigation: Navigation
       if (width > 0 && height > 0) screen.value = { width, height };
       if (!origin || startedRef.current) return;
       startedRef.current = true;
-      row.value = { ...origin, x: origin.x - x, y: origin.y - y };
+      row.value = { x: origin.x - x, y: origin.y - y, width: origin.width, height: origin.height };
       run(1, openMs);
     });
   };
@@ -171,24 +179,39 @@ export function ExpandFromRow({ navigation, children }: { navigation: Navigation
     };
   });
 
-  // A cover in the card's colour fades over the message rather than the
-  // message fading itself: fading a WebView draws it through an offscreen
-  // layer every frame.
-  const cover = useAnimatedStyle(() => ({ opacity: 1 - reveal.value }));
+  // The cover (the preview, in the card's colour) fades over the message
+  // rather than the message fading itself: fading a WebView draws it through
+  // an offscreen layer every frame. It is scaled back by the card's scale
+  // from its top left corner, so it shows at its own size, cut by the card.
+  const cover = useAnimatedStyle(() => {
+    const r = row.value;
+    const sc = screen.value;
+    if (!r) return { opacity: 1 - reveal.value, transform: [{ scaleX: 1 }, { scaleY: 1 }] };
+    const f = expandFrame(r, sc, progress.value);
+    return {
+      opacity: 1 - reveal.value,
+      transform: [
+        { scaleX: sc.width / Math.max(1, f.width) },
+        { scaleY: sc.height / Math.max(1, f.height) },
+      ],
+    };
+  });
 
   return (
     <View ref={rootRef} style={StyleSheet.absoluteFill} onLayout={onLayout} pointerEvents="box-none" collapsable={false}>
       <Animated.View style={[styles.card, { backgroundColor: c.background }, card]}>
         {ready ? children : null}
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.background }, cover]} />
+        <Animated.View pointerEvents="none" style={[styles.cover, { backgroundColor: c.background }, cover]}>
+          {preview ? preview(origin?.summary) : null}
+        </Animated.View>
       </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // No shadow and no clipping: the card is empty while it grows (the message
-  // mounts once it is full), and a full-screen shadow redrawn at every scale
-  // cost the animation its frames.
-  card: StyleSheet.absoluteFillObject,
+  // No shadow: a full-screen shadow redrawn at every scale cost the animation
+  // its frames. Clipped, for the preview inside it.
+  card: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
+  cover: { ...StyleSheet.absoluteFillObject, transformOrigin: 'left top' },
 });

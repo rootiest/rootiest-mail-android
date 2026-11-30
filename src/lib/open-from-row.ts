@@ -1,6 +1,6 @@
 // Opening a message out of its row (components/ExpandFromRow): the row that
-// was pressed leaves its place on screen here, and the reader, opening just
-// after, grows out of it. A place older than a moment belongs to some other
+// was pressed leaves its place on screen here, with what it shows of the
+// message, and the reader, opening just after, grows out of it. A place older than a moment belongs to some other
 // press and is ignored.
 
 export interface RowRect {
@@ -10,21 +10,33 @@ export interface RowRect {
   height: number;
 }
 
-const FRESH_MS = 1500;
-let origin: { rect: RowRect; at: number } | null = null;
+/** What the row shows of the message: the card shows it while the message itself loads. */
+export interface RowSummary {
+  subject: string;
+  name: string;
+  email?: string;
+  snippet?: string;
+}
 
-/** The pressed row's place in the window (measureInWindow). */
-export function setOpenOrigin(rect: RowRect, now = Date.now()): void {
+export interface OpenOrigin extends RowRect {
+  summary?: RowSummary;
+}
+
+const FRESH_MS = 1500;
+let origin: { rect: OpenOrigin; at: number } | null = null;
+
+/** The pressed row's place in the window (measureInWindow), and what it shows. */
+export function setOpenOrigin(rect: OpenOrigin, now = Date.now()): void {
   origin = rect.width > 0 && rect.height > 0 ? { rect, at: now } : null;
 }
 
 /** A recent row place, if the next open should grow out of it. */
-export function peekOpenOrigin(now = Date.now()): RowRect | null {
+export function peekOpenOrigin(now = Date.now()): OpenOrigin | null {
   return origin && now - origin.at <= FRESH_MS ? origin.rect : null;
 }
 
 /** The row place for the reader that is opening, used once. */
-export function takeOpenOrigin(now = Date.now()): RowRect | null {
+export function takeOpenOrigin(now = Date.now()): OpenOrigin | null {
   const rect = peekOpenOrigin(now);
   origin = null;
   return rect;

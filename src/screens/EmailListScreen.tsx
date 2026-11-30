@@ -270,8 +270,14 @@ const EmailRow = React.memo(function EmailRow({
   const rowRef = React.useRef<View>(null);
   const measureRow = React.useCallback(() => {
     if (selectionMode) return;
-    rowRef.current?.measureInWindow((x, y, width, height) => setOpenOrigin({ x, y, width, height }));
-  }, [selectionMode]);
+    const summary = {
+      subject: singleLine(item.subject) || tr('email_viewer.no_subject', '(No Subject)'),
+      name: senderName,
+      email: senderEmail,
+      snippet: item.preview ? cleanPreview(item.preview) : undefined,
+    };
+    rowRef.current?.measureInWindow((x, y, width, height) => setOpenOrigin({ x, y, width, height, summary }));
+  }, [selectionMode, item.subject, item.preview, senderName, senderEmail, tr]);
 
   return (
     <Pressable

@@ -26,6 +26,12 @@ describe('the pressed row', () => {
     expect(takeOpenOrigin(4000)).toBeNull();
   });
 
+  it('keeps what the row showed with it', () => {
+    const summary = { subject: 'Hello', name: 'Ada', snippet: 'Hi there' };
+    setOpenOrigin({ ...ROW, summary }, 1000);
+    expect(takeOpenOrigin(1100)?.summary).toEqual(summary);
+  });
+
   it('is not kept when it has no size (not laid out)', () => {
     setOpenOrigin({ x: 0, y: 0, width: 0, height: 0 }, 1000);
     expect(peekOpenOrigin(1000)).toBeNull();
@@ -93,6 +99,20 @@ describe('opening from the row', () => {
     expect(card).toContain('const covered = () => setReady(false);');
     expect(card).toContain('{ready ? children : null}');
     expect(card).toMatch(/opacity: 1 - reveal\.value/);
+  });
+
+  it('carries what the row showed, for the preview the card shows while the message loads', () => {
+    for (const file of ['screens/EmailListScreen.tsx', 'screens/UnifiedInboxScreen.tsx']) {
+      expect(read(file), file).toMatch(/setOpenOrigin\(\{ x, y, width, height, summary \}\)/);
+    }
+    expect(read('screens/EmailThreadScreen.tsx')).toContain('preview={(summary) => <ReaderPreview summary={summary} />}');
+  });
+
+  it('cuts the preview with the card rather than stretching it', () => {
+    const card = read('components/ExpandFromRow.tsx');
+    expect(card).toContain("overflow: 'hidden'");
+    expect(card).toContain("transformOrigin: 'left top'");
+    expect(card).toMatch(/scaleX: sc\.width \/ Math\.max\(1, f\.width\)/);
   });
 
   it('keeps the row and the screen in shared values, which the UI thread reads at once', () => {
