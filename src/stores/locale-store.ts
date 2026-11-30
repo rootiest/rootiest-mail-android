@@ -5,6 +5,7 @@ import {
   detectDeviceLocale,
   getLocaleDirection,
   isSupportedLocale,
+  registerDeviceLocales,
   translate,
   type LocaleCode,
   type MessageParams,
@@ -32,6 +33,8 @@ interface LocaleState {
   plainLanguage: boolean;
   hydrate: () => Promise<void>;
   setOverride: (locale: LocaleCode | null) => void;
+  /** The device's languages changed (Android's per-app language too): follow them unless a language is picked in the app. */
+  refreshDeviceLocale: () => void;
   setPlainLanguage: (on: boolean) => void;
   t: TranslateFn;
 }
@@ -88,6 +91,15 @@ export const useLocaleStore = create<LocaleState>((set, get) => ({
     const directionChangePending = applyLayoutDirection(locale);
     set({ override, locale, directionChangePending, t: translatorFor(locale, get().plainLanguage) });
     void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ override })).catch(() => {});
+  },
+
+  refreshDeviceLocale: () => {
+    registerDeviceLocales();
+    if (get().override) return;
+    const locale = detectDeviceLocale();
+    if (locale === get().locale) return;
+    const directionChangePending = applyLayoutDirection(locale);
+    set({ locale, directionChangePending, t: translatorFor(locale, get().plainLanguage) });
   },
 
   // A new `t` here too, so every component that selects it re-renders.

@@ -1944,6 +1944,10 @@
   "shell": {
     "name_unread": "{name}, {count} unread"
   },
+  "shortcuts": {
+    "new_contact": "New Contact",
+    "search": "Search Mail"
+  },
   "sidebar": {
     "account_error": "Needs attention",
     "account_sign_in_again": "Sign in again",

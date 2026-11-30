@@ -22,6 +22,7 @@
 import type { ThemePalette } from './tokens';
 import { isRootiest } from '../lib/rootiest';
 import { ROOTIEST_THEME } from './rootiest-theme';
+import { MATERIAL_YOU_THEME } from './material-you';
 
 export type PaletteOverride = Partial<Omit<ThemePalette, 'calendar' | 'tags'>>;
 
@@ -36,6 +37,8 @@ export interface BuiltinTheme {
 export const BUILTIN_THEMES: BuiltinTheme[] = [
   // Rootiest Mail: its own palette first (scripts/brand.py).
   ...(isRootiest ? [ROOTIEST_THEME] : []),
+  // Android 12 and newer: the colours of the wallpaper (theme/material-you).
+  ...(MATERIAL_YOU_THEME ? [MATERIAL_YOU_THEME] : []),
   {
     id: 'builtin-qui',
     name: 'Qui',

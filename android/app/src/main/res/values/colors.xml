@@ -10,4 +10,7 @@
   <color name="widget_surface">#ffffff</color>
   <!-- Home-screen widget edge, one colour for both schemes: the app can force a theme the launcher's night mode doesn't know about. -->
   <color name="widget_frame">#4d808080</color>
+  <!-- Launcher shortcut icons (BulwarkShortcutsModule). -->
+  <color name="shortcut_background">#ffffff</color>
+  <color name="shortcut_foreground">#1e293b</color>
 </resources>
