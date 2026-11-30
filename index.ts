@@ -52,7 +52,9 @@ function Root() {
   markUiStarted();
   const App = (require('./App') as typeof import('./App')).default;
   const { GestureHandlerRootView } = require('react-native-gesture-handler') as typeof import('react-native-gesture-handler');
-  return createElement(GestureHandlerRootView, { style: { flex: 1 } }, createElement(App));
+  // Every Alert.alert shows in the app's own dialog (src/lib/alert-host).
+  const { AlertHost } = require('./src/components/AlertHost') as typeof import('./src/components/AlertHost');
+  return createElement(GestureHandlerRootView, { style: { flex: 1 } }, createElement(App), createElement(AlertHost));
 }
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => Root);

@@ -198,6 +198,7 @@
     "create": "Create",
     "dismiss": "Dismiss",
     "done": "Done",
+    "ok": "OK",
     "open": "Open",
     "open_link_message": "This will open {host} outside the app.",
     "open_link_title": "Open link?",
