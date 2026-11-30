@@ -60,9 +60,11 @@ ROOTIEST_ONLY = {
     "email_composer.attach_bulwark_files",
 }
 # Strings that name Bulwark on purpose, because they mean upstream itself (Settings > About's "Based on Bulwark
-# Mobile"): left as they are.
+# Mobile", the Themes page's card for upstream's own palettes): left as they are.
 KEEP_BULWARK = {
     "settings.about.based_on_bulwark",
+    "settings.themes.bulwark_name",
+    "settings.themes.bulwark_description",
 }
 # A key the app reads: t('key' ...) anywhere in src outside the tests.
 USED_KEY = re.compile(r"""\bt\(\s*['"]([a-zA-Z0-9_.-]+)['"]""")
