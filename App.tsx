@@ -10,6 +10,8 @@ import { createPagerTabNavigator } from './src/navigation/PagerTabs';
 import { preloadAllTabs } from './src/navigation/pager-tabs-math';
 import { lowMemoryDevice } from './src/lib/platform-capabilities';
 import { setHapticsEnabled } from './src/lib/haptics';
+import { appShortcuts, syncAppShortcuts } from './src/lib/app-shortcuts';
+import { useLocales } from 'expo-localization';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Mail, Calendar, BookUser, HardDrive, Settings } from './src/components/icons';
 
@@ -254,6 +256,10 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
     settings: t('sidebar.settings', 'Settings'),
   };
   const unavailable = (name: string) => t('sidebar.tab_unavailable', '{name} (unavailable)', { name });
+  // The launcher shortcuts (long-press the app icon), in the app's language.
+  React.useEffect(() => {
+    syncAppShortcuts(appShortcuts(t, { calendar: hasCalendar && calendarAllowed, contacts: hasContacts && contactsAllowed }));
+  }, [t, hasCalendar, calendarAllowed, hasContacts, contactsAllowed]);
   // Side by side layouts move the tabs into a rail on the left, like the
   // webmail's navigation rail.
   const { isSplit } = useLayout();
@@ -395,6 +401,10 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
 }
 
 export default function App() {
+  // A new device language, or one picked for this app in Android's settings
+  // (Android 13 and newer, res/xml/locales_config.xml).
+  const deviceLocales = useLocales();
+  React.useEffect(() => { useLocaleStore.getState().refreshDeviceLocale(); }, [deviceLocales]);
   // Settings > Accessibility > Haptic feedback.
   const hapticFeedback = useSettingsStore((state) => state.hapticFeedback);
   React.useEffect(() => { setHapticsEnabled(hapticFeedback); }, [hapticFeedback]);

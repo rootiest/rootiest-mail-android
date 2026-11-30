@@ -2,6 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { DARK_COLORS, LIGHT_COLORS, type ThemePalette } from '../tokens';
 import { BUILTIN_THEMES } from '../builtin-themes';
 import { ROOTIEST_THEME } from '../rootiest-theme';
+import { materialYouTheme, type SystemPalettes, type TonalPalette } from '../material-you';
+
+// Android's baseline Material You palettes (the purple of an unthemed
+// device), shades 0 to 1000.
+const tones = (v: string[]): TonalPalette => Object.fromEntries(
+  ['0', '10', '50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '1000'].map((k, i) => [k, v[i]]),
+) as TonalPalette;
+const BASELINE: SystemPalettes = {
+  accent1: tones(['#ffffff', '#fffbfe', '#f6edff', '#eaddff', '#d0bcff', '#b69df8', '#9a82db', '#7f67be', '#6750a4', '#4f378b', '#381e72', '#21005d', '#000000']),
+  accent2: tones(['#ffffff', '#fffbfe', '#f6edff', '#e8def8', '#ccc2dc', '#b0a7c0', '#958da5', '#7a7289', '#625b71', '#4a4458', '#332d41', '#1d192b', '#000000']),
+  accent3: tones(['#ffffff', '#fffbfa', '#ffecf1', '#ffd8e4', '#efb8c8', '#d29dac', '#b58392', '#986977', '#7d5260', '#633b48', '#492532', '#31111d', '#000000']),
+  neutral1: tones(['#ffffff', '#fffbfe', '#f4eff4', '#e6e1e5', '#c9c5ca', '#aeaaae', '#939094', '#787579', '#605d62', '#484649', '#313033', '#1c1b1f', '#000000']),
+  neutral2: tones(['#ffffff', '#fffbfe', '#f5eefa', '#e7e0ec', '#cac4d0', '#aea9b4', '#938f99', '#79747e', '#605d66', '#49454f', '#322f37', '#1d1a22', '#000000']),
+};
 
 // Text contrast of every built-in theme, light and dark (WCAG 1.4.3, webmail
 // 9f6c7b99c and lib/__tests__/theme-contrast.test.ts). Grey text used to sit
@@ -47,7 +61,8 @@ const palettes: Array<[string, ThemePalette]> = [
   ['default light', LIGHT_COLORS],
   ['default dark', DARK_COLORS],
   // The Rootiest theme is listed only in the rootiest build; it is checked here all the same.
-  ...[...BUILTIN_THEMES, ROOTIEST_THEME].flatMap((theme): Array<[string, ThemePalette]> => [
+  // Material You is listed only on Android 12 and newer; checked here with the baseline palettes.
+  ...[...BUILTIN_THEMES, ROOTIEST_THEME, materialYouTheme(BASELINE)].flatMap((theme): Array<[string, ThemePalette]> => [
     [`${theme.name} light`, { ...LIGHT_COLORS, ...theme.light } as ThemePalette],
     [`${theme.name} dark`, { ...DARK_COLORS, ...theme.dark } as ThemePalette],
   ]),

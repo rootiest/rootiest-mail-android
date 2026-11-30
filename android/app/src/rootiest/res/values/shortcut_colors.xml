@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher shortcut icons in the Rootiest colours (main res/values/colors.xml has the default). -->
+<resources>
+  <color name="shortcut_background">#a6e3a1</color>
+  <color name="shortcut_foreground">#11111b</color>
+</resources>

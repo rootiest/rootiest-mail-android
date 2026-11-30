@@ -94,7 +94,7 @@ describe('loading all tabs at start-up', () => {
     const root = path.resolve(__dirname, '../../..');
     expect(fs.readFileSync(path.join(root, 'App.tsx'), 'utf8')).toContain('preloadAll={preloadAllTabs(preloadTabs, lowMemoryDevice)}');
     const mod = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/anonymous/bulwarkmobile/BulwarkBuildModule.kt'), 'utf8');
-    expect(mod).toContain('"lowMemory" to lowMemory(),');
+    expect(mod).toContain('put("lowMemory", lowMemory())');
     expect(mod).toContain('if (am.isLowRamDevice) return true');
   });
 });
