@@ -69,6 +69,9 @@ import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
 import { useSheetInsets } from '../lib/use-layout';
 import { useSheetBottomInset } from '../lib/sheet-bottom-inset';
 import { Watermark } from '../components/Watermark';
+import { ExpandFromRow } from '../components/ExpandFromRow';
+import SenderAvatar from '../components/SenderAvatar';
+import type { RowSummary } from '../lib/open-from-row';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EmailThread'> & {
   /** Shown in a split view's detail pane: no back button. */
@@ -106,7 +109,60 @@ function toastFailure(title: string, err: unknown): void {
 export default function EmailThreadScreen(props: Props) {
   const instance = React.useRef<ViewerInstance | null>(null);
   instance.current = viewerInstance(instance.current, props.route.params);
-  return <EmailViewer key={instance.current.key} {...props} />;
+  const viewer = <EmailViewer key={instance.current.key} {...props} />;
+  // Opened by a tap on its row: the reader grows out of it.
+  if (props.route.params?.fromRow) {
+    return (
+      <ExpandFromRow navigation={props.navigation} preview={(summary) => <ReaderPreview summary={summary} />}>
+        {viewer}
+      </ExpandFromRow>
+    );
+  }
+  return viewer;
+}
+
+/**
+ * The reader as the row showed the message (subject, sender, the start of
+ * the text), laid out like the reader itself: the card that grows out of the
+ * row shows it while the message loads, and again as it shrinks back. Light
+ * on purpose (no web view, no store reads), so the card keeps its frames.
+ */
+function ReaderPreview({ summary }: { summary: RowSummary | undefined }) {
+  const c = useColors();
+  const scaledType = useTypography();
+  const styles = React.useMemo(() => makeStyles(c, scaledType), [c, scaledType]);
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <View style={styles.toolbar}>
+        <View style={styles.toolbarBack}>
+          <ArrowLeft size={22} color={c.text} />
+        </View>
+        <View style={styles.previewToolbarFill} />
+      </View>
+      {summary && (
+        <>
+          <View style={styles.subjectBlock}>
+            <View style={styles.subjectRow}>
+              <Text style={styles.subjectText} numberOfLines={3}>{summary.subject}</Text>
+            </View>
+          </View>
+          <View style={styles.skeletonSender}>
+            <SenderAvatar name={summary.name} email={summary.email} size={componentSizes.avatarMd} />
+            <View style={styles.previewSender}>
+              <Text style={styles.previewName} numberOfLines={1}>{summary.name}</Text>
+              {!!summary.email && <Text style={styles.previewAddress} numberOfLines={1}>{summary.email}</Text>}
+            </View>
+          </View>
+          {!!summary.snippet && (
+            <View style={styles.skeletonBody}>
+              <Text style={styles.previewSnippet} numberOfLines={8}>{summary.snippet}</Text>
+            </View>
+          )}
+        </>
+      )}
+    </View>
+  );
 }
 
 function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Props) {
@@ -1947,6 +2003,13 @@ function makeStyles(c: ThemePalette, typography: ScaledTypography = tokenTypogra
   paneContent: { flexGrow: 1 },
   paneFill: { flexGrow: 1 },
   quickReplySlot: { marginTop: 'auto' },
+
+  // The preview the card shows while it grows out of the row (ReaderPreview).
+  previewToolbarFill: { minHeight: 44 },
+  previewSender: { flex: 1, justifyContent: 'center', gap: 2 },
+  previewName: { ...typography.body, fontWeight: '600', color: c.text },
+  previewAddress: { ...typography.small, color: c.textSecondary },
+  previewSnippet: { ...typography.body, color: c.text },
 
   // Loading skeleton
   skeletonBone: {

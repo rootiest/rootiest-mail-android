@@ -15,7 +15,8 @@ describe('unified inbox split view wiring', () => {
   it('opens a message in the pane on a wide window and on the stack otherwise', () => {
     expect(src).toMatch(/const pane = useMessagePane\(navigation, layout\.isSplit, readingPane === 'off'\);/);
     expect(src).toMatch(/if \(layout\.isSplit\) \{\s+showInPane\(\{ params, rowKey: rowKey\(email\), index: /);
-    expect(src).toMatch(/\} else \{\s+navigation\.navigate\('EmailThread', params\);/);
+    // On the stack it grows out of the pressed row when it can (lib/open-from-row).
+    expect(src).toMatch(/\} else \{\s+navigation\.navigate\('EmailThread', animate && peekOpenOrigin\(\) \? \{ \.\.\.params, fromRow: true \} : params\);/);
   });
 
   it('draws the list and the pane side by side, like the Mail tab', () => {

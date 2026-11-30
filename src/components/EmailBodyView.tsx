@@ -563,6 +563,10 @@ export default function EmailBodyView({
   const zoomedRef = React.useRef(false);
   const [cidMap, setCidMap] = React.useState<Record<string, string>>({});
   const webviewRef = React.useRef<WebView>(null);
+  // Bumped when Android stops the WebView's renderer process (memory, a GPU
+  // fault): a new WebView draws the message again, where the dead one would
+  // leave the screen blank.
+  const [renderer, setRenderer] = React.useState(0);
   const settledRef = React.useRef(false);
 
   React.useEffect(() => {
@@ -807,7 +811,9 @@ export default function EmailBodyView({
 
       <View style={[styles.webContainer, containerSize, darkSurface]}>
         <WebView
+          key={renderer}
           ref={webviewRef}
+          onRenderProcessGone={() => setRenderer((n) => n + 1)}
           originWhitelist={['about:blank']}
           source={source}
           javaScriptEnabled

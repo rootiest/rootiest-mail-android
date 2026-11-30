@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, FlatList, Pressable, TextInput, Image, Activity
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExtendingFab } from '../components/ExtendingFab';
 import { haptic } from '../lib/haptics';
+import { setOpenOrigin } from '../lib/open-from-row';
 import { useTabReselect } from '../lib/use-tab-reselect';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -265,8 +266,23 @@ const EmailRow = React.memo(function EmailRow({
     [showRecipient, item, internalDomains],
   );
 
+  // Where the row is, for a message that opens out of it (lib/open-from-row).
+  const rowRef = React.useRef<View>(null);
+  const measureRow = React.useCallback(() => {
+    if (selectionMode) return;
+    const summary = {
+      subject: singleLine(item.subject) || tr('email_viewer.no_subject', '(No Subject)'),
+      name: senderName,
+      email: senderEmail,
+      snippet: item.preview ? cleanPreview(item.preview) : undefined,
+    };
+    rowRef.current?.measureInWindow((x, y, width, height) => setOpenOrigin({ x, y, width, height, summary }));
+  }, [selectionMode, item.subject, item.preview, senderName, senderEmail, tr]);
+
   return (
     <Pressable
+      ref={rowRef}
+      onPressIn={measureRow}
       style={({ pressed }) => [
         styles.emailRow,
         { paddingVertical: density.rowPaddingVertical },

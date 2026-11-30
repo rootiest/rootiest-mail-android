@@ -18,6 +18,8 @@ import { useMailLayout } from '../lib/use-mail-layout';
 import { rowAfterRemoval, useMessagePane, type ThreadParams } from '../lib/use-message-pane';
 import { useColors } from '../theme/colors';
 import type { ThemePalette } from '../theme/tokens';
+import { useShouldAnimate } from '../theme/dynamic';
+import { peekOpenOrigin } from '../lib/open-from-row';
 
 type RootNav = NativeStackNavigationProp<RootStackParamList, 'MainTabs'>;
 
@@ -59,18 +61,23 @@ export default function MailTab({ navigation }: { navigation: RootNav }) {
   const pane = useMessagePane(navigation, layout.isSplit, readingPane === 'off');
   const { show, close, openRef, setActiveKey } = pane;
 
+  // A message opened from its row grows out of it (components/ExpandFromRow).
+  // Grow the reader out of the pressed row: with animations on and the
+  // setting on (Accessibility > Motion).
+  const openFromRow = useSettingsStore((s) => s.openFromRow);
+  const animate = useShouldAnimate() && openFromRow;
   const openEmail = React.useCallback((email: Email) => {
     const params = threadParamsFor(email);
     // Start on the body now: mounting the viewer takes a while.
     prefetchMessage(email, params.jmapAccountId);
     if (!layout.isSplit) {
-      navigation.navigate('EmailThread', params);
+      navigation.navigate('EmailThread', animate && peekOpenOrigin() ? { ...params, fromRow: true } : params);
       return;
     }
     const key = rowKeyOf(email);
     const index = Math.max(0, visibleRows().findIndex((e) => rowKeyOf(e) === key));
     show({ params, rowKey: key, index });
-  }, [layout.isSplit, navigation, show]);
+  }, [layout.isSplit, navigation, show, animate]);
 
   // Another folder: its list has nothing to do with the message on show.
   const currentMailboxId = useEmailStore((s) => s.currentMailboxId);

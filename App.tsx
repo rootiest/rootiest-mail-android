@@ -949,7 +949,15 @@ export default function App() {
           freezes the ones further down. */}
       <Stack.Navigator screenOptions={{ headerShown: false, freezeOnBlur: true }} screenLayout={withHosts}>
         <Stack.Screen name="MainTabs" component={MainTabsNavigator} />
-        <Stack.Screen name="EmailThread" component={EmailThreadScreen} />
+        <Stack.Screen
+          name="EmailThread"
+          component={EmailThreadScreen}
+          // Opened by a tap on its row: the reader grows out of the row itself
+          // (components/ExpandFromRow) over the list, which stays drawn.
+          options={({ route }) => (route.params?.fromRow
+            ? { presentation: 'transparentModal', animation: 'none' }
+            : {})}
+        />
         <Stack.Screen name="EmailSource" getComponent={() => require('./src/screens/EmailSourceScreen').default} />
         <Stack.Screen
           name="Compose"

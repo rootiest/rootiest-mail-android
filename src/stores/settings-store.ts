@@ -194,6 +194,10 @@ export interface PersistedSettings {
   preloadTabs: 'auto' | 'on' | 'off';
   // A short buzz on long presses, selections, switches and swipe actions (lib/haptics). Device-local.
   hapticFeedback: boolean;
+  // A message opened by a tap on its row grows out of the row and shrinks
+  // back into it (components/ExpandFromRow); only while animations are on.
+  // Device-local.
+  openFromRow: boolean;
   emailAlwaysLightMode: boolean;
   activeThemeId: string | null;
 
@@ -455,6 +459,7 @@ export const DEFAULT_PERSISTED: PersistedSettings = {
   animationsEnabled: true,
   preloadTabs: 'auto',
   hapticFeedback: true,
+  openFromRow: true,
   emailAlwaysLightMode: false,
   // Rootiest Mail starts with its own palette, as the webmail does.
   activeThemeId: isRootiest ? ROOTIEST_THEME.id : null,
@@ -769,6 +774,7 @@ const VALIDATORS: Partial<Record<keyof PersistedSettings, (v: unknown) => boolea
   appLockAfterSeconds: oneOf(APP_LOCK_AFTER_SECONDS),
   preloadTabs: oneOf(['auto', 'on', 'off']),
   hapticFeedback: (v) => typeof v === 'boolean',
+  openFromRow: (v) => typeof v === 'boolean',
   replyIdentityMatch: oneOf(['exact', 'domain']),
   autoSaveDraftInterval: intBetween(1000, 3600000),
   // RFC 5321 atext specials minus alphanumerics and "@" (lib/sub-addressing).
@@ -889,6 +895,7 @@ export const DEVICE_LOCAL_KEYS: ReadonlySet<keyof PersistedSettings> = new Set<k
   'appLockAfterSeconds',
   'preloadTabs',
   'hapticFeedback',
+  'openFromRow',
   'keyUnlock',
   'settingsSyncEnabled',
   'settingsSyncAccountId',
