@@ -1749,7 +1749,7 @@
   "encryption": {
     "armored_key": "Clave en formato ASCII",
     "auto_encrypt": "Cifrar automáticamente",
-    "auto_encrypt_description": "Activa el cifrado por sí solo cuando todos los destinatarios tienen clave. Las claves se buscan en el directorio de claves propio de cada destinatario (WKD) a medida que los añades, siempre que tengas una clave propia.",
+    "auto_encrypt_description": "Activa el cifrado automáticamente cuando todos los destinatarios tienen clave. Las claves se buscan en el directorio de claves propio de cada destinatario (WKD) a medida que los añades, siempre que tengas una clave propia.",
     "auto_sign": "Firmar automáticamente",
     "auto_sign_description": "Firma cada mensaje que envías desde una dirección para la que tienes clave, para que los destinatarios sepan que es tuyo.",
     "banner": {
@@ -1820,8 +1820,8 @@
     "tab": "Cifrado",
     "title": "Cifrado",
     "unlock": "Desbloquear",
-    "unlock_keeps_biometric": "A partir de entonces, tu huella digital o tu cara la desbloquea.",
-    "unlock_keeps_device": "Se guarda en este dispositivo y, a partir de entonces, la clave se desbloquea sola.",
+    "unlock_keeps_biometric": "A partir de entonces, tu huella digital o tu cara desbloquea la clave.",
+    "unlock_keeps_device": "La contraseña se guarda en este dispositivo y, a partir de entonces, la clave se desbloquea sola.",
     "unlock_mode": "Desbloquear tus claves",
     "unlock_mode_biometric": "Huella digital o cara",
     "unlock_mode_biometric_description": "Después de escribir una vez la contraseña de una clave, se guarda en el hardware seguro de este dispositivo protegida por tu huella digital o tu cara, que desbloquea la clave una vez por sesión de la app. Si registras una huella digital nueva, se borra.",

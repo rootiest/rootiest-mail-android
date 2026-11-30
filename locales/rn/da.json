@@ -1811,7 +1811,7 @@
     "tab": "Kryptering",
     "title": "Kryptering",
     "unlock": "Lås op",
-    "unlock_keeps_biometric": "Derefter låser dit fingeraftryk eller ansigt den op.",
+    "unlock_keeps_biometric": "Derefter låser dit fingeraftryk eller ansigt nøglen op.",
     "unlock_keeps_device": "Den gemmes på denne enhed, og nøglen låses derefter op af sig selv.",
     "unlock_mode": "Lås dine nøgler op",
     "unlock_mode_biometric": "Fingeraftryk eller ansigt",

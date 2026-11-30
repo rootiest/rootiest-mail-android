@@ -1747,7 +1747,7 @@
   "encryption": {
     "armored_key": "Clé au format ASCII",
     "auto_encrypt": "Chiffrer automatiquement",
-    "auto_encrypt_description": "Active le chiffrement de lui-même quand tous les destinataires ont une clé. Dès que vous ajoutez un destinataire, sa clé est recherchée dans l'annuaire de clés de son propre domaine (WKD), si vous avez vous-même une clé.",
+    "auto_encrypt_description": "Active automatiquement le chiffrement quand tous les destinataires ont une clé. Dès que vous ajoutez un destinataire, sa clé est recherchée dans l'annuaire de clés de son propre domaine (WKD), si vous avez vous-même une clé.",
     "auto_sign": "Signer automatiquement",
     "auto_sign_description": "Signe chaque message envoyé depuis une adresse pour laquelle vous avez une clé, afin que les destinataires sachent qu'il vient de vous.",
     "banner": {
@@ -1818,8 +1818,8 @@
     "tab": "Chiffrement",
     "title": "Chiffrement",
     "unlock": "Déverrouiller",
-    "unlock_keeps_biometric": "Par la suite, votre empreinte digitale ou votre visage la déverrouille.",
-    "unlock_keeps_device": "Elle est conservée sur cet appareil, et la clé se déverrouille ensuite toute seule.",
+    "unlock_keeps_biometric": "Par la suite, votre empreinte digitale ou votre visage déverrouille la clé.",
+    "unlock_keeps_device": "Votre saisie est conservée sur cet appareil, et la clé se déverrouille ensuite toute seule.",
     "unlock_mode": "Déverrouiller vos clés",
     "unlock_mode_biometric": "Empreinte digitale ou visage",
     "unlock_mode_biometric_description": "Une fois saisie, la phrase secrète d'une clé est conservée dans le matériel sécurisé de cet appareil, protégée par votre empreinte digitale ou votre visage, qui déverrouille ensuite la clé une fois par session de l'application. L'enregistrement d'une nouvelle empreinte digitale l'efface.",

@@ -1746,7 +1746,7 @@
   "encryption": {
     "armored_key": "Chave em formato ASCII",
     "auto_encrypt": "Criptografar automaticamente",
-    "auto_encrypt_description": "Ativa a criptografia sozinha quando todos os destinatários têm uma chave. As chaves são procuradas no diretório de chaves de cada destinatário (WKD) conforme você os adiciona, desde que você tenha uma chave própria.",
+    "auto_encrypt_description": "Ativa a criptografia automaticamente quando todos os destinatários têm uma chave. As chaves são procuradas no diretório de chaves de cada destinatário (WKD) conforme você os adiciona, desde que você tenha uma chave própria.",
     "auto_sign": "Assinar automaticamente",
     "auto_sign_description": "Assina cada mensagem enviada de um endereço para o qual você tem uma chave, para que os destinatários saibam que ela veio de você.",
     "banner": {
@@ -1817,8 +1817,8 @@
     "tab": "Criptografia",
     "title": "Criptografia",
     "unlock": "Desbloquear",
-    "unlock_keeps_biometric": "A partir daí, sua impressão digital ou rosto a desbloqueia.",
-    "unlock_keeps_device": "Ela fica guardada neste dispositivo, e a partir daí a chave é desbloqueada sozinha.",
+    "unlock_keeps_biometric": "A partir daí, sua impressão digital ou rosto desbloqueia a chave.",
+    "unlock_keeps_device": "O que você digitou fica guardado neste dispositivo, e a partir daí a chave é desbloqueada sozinha.",
     "unlock_mode": "Desbloquear suas chaves",
     "unlock_mode_biometric": "Impressão digital ou rosto",
     "unlock_mode_biometric_description": "Depois que você digita a frase secreta de uma chave uma vez, ela fica guardada no hardware seguro deste dispositivo, protegida por sua impressão digital ou rosto, que então desbloqueia a chave uma vez por sessão do app. Cadastrar uma nova impressão digital a apaga.",

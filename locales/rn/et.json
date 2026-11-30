@@ -1460,7 +1460,7 @@
     "lookup_search": "Otsi",
     "lookup_verified": "Võtmel on sõrmejälg, mida otsisid.",
     "lookup_where": "Aadressi otsitakse esmalt selle domeeni enda võtmekataloogist (WKD), seejärel saidilt keys.openpgp.org. Sõrmejälge või võtme ID-d otsitakse saidilt keys.openpgp.org.",
-    "lookup_wkd": "Selle aadressi jaoks avaldanud tema enda domeen ({domain}).",
+    "lookup_wkd": "Selle aadressi jaoks avaldanud selle enda domeen ({domain}).",
     "no_other_keys": "Veel pole.",
     "no_own_keys": "Võtmeid veel pole.",
     "not_a_key": "See ei ole võti ega sertifikaat, mida rakendus suudab lugeda.",

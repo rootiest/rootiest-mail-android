@@ -1394,7 +1394,7 @@
         "disable_hint_code": "Introduceți parola și un cod din aplicația de autentificare pentru a dezactiva autentificarea în doi pași."
       },
       "app_lock": {
-        "after": "Blocare din nou",
+        "after": "Reblocare",
         "after_description": "Cât timp poate sta aplicația în fundal înainte de a cere din nou.",
         "after_hour": "După 1 oră",
         "after_immediately": "Imediat",
@@ -1743,7 +1743,7 @@
   "encryption": {
     "armored_key": "Cheie în format ASCII",
     "auto_encrypt": "Criptare automată",
-    "auto_encrypt_description": "Activează singură criptarea când fiecare destinatar are o cheie. Cheile sunt căutate în directorul de chei propriu al fiecărui destinatar (WKD) pe măsură ce îi adăugați, dacă aveți și dvs. o cheie.",
+    "auto_encrypt_description": "Activează automat criptarea când fiecare destinatar are o cheie. Cheile sunt căutate în directorul de chei propriu al fiecărui destinatar (WKD) pe măsură ce îi adăugați, dacă aveți și dvs. o cheie.",
     "auto_sign": "Semnare automată",
     "auto_sign_description": "Semnează fiecare mesaj trimis de la o adresă pentru care aveți o cheie, ca destinatarii să știe că provine de la dvs.",
     "banner": {
@@ -1814,16 +1814,16 @@
     "tab": "Criptare",
     "title": "Criptare",
     "unlock": "Deblocați",
-    "unlock_keeps_biometric": "De atunci înainte, amprenta sau fața o deblochează.",
+    "unlock_keeps_biometric": "De atunci înainte, amprenta sau fața deblochează cheia.",
     "unlock_keeps_device": "Este păstrată pe acest dispozitiv, iar de atunci înainte cheia se deblochează singură.",
     "unlock_mode": "Deblocarea cheilor",
     "unlock_mode_biometric": "Amprentă sau față",
-    "unlock_mode_biometric_description": "După ce introduceți o dată fraza de acces a unei chei, aceasta este păstrată în hardware-ul securizat al acestui dispozitiv, protejată de amprentă sau față, care apoi deblochează cheia o dată pe sesiune a aplicației. Înregistrarea unei amprente noi o șterge.",
+    "unlock_mode_biometric_description": "După ce introduceți o dată fraza de acces a unei chei, aceasta este păstrată în hardware-ul securizat al acestui dispozitiv, protejată de amprentă sau față, care apoi deblochează cheia o dată pentru fiecare sesiune a aplicației. Înregistrarea unei amprente noi o șterge.",
     "unlock_mode_device": "Cu dispozitivul",
     "unlock_mode_device_description": "După ce introduceți o dată fraza de acces a unei chei, aceasta este păstrată în spațiul de stocare securizat al acestui dispozitiv, la fel ca cheia, iar cheile se deblochează singure ori de câte ori dispozitivul este deblocat.",
     "unlock_mode_passphrase": "Introduceți fraza de acces",
-    "unlock_mode_passphrase_description": "Introduceți fraza de acces a unei chei o dată pe sesiune a aplicației. Nu este stocată niciodată.",
-    "unlock_mode_passphrase_no_biometric": "Introduceți fraza de acces a unei chei o dată pe sesiune a aplicației. Nu este stocată niciodată. Înregistrați o amprentă sau fața pe acest dispozitiv pentru a debloca astfel.",
+    "unlock_mode_passphrase_description": "Introduceți fraza de acces a unei chei o dată pentru fiecare sesiune a aplicației. Nu este stocată niciodată.",
+    "unlock_mode_passphrase_no_biometric": "Introduceți fraza de acces a unei chei o dată pentru fiecare sesiune a aplicației. Nu este stocată niciodată. Înregistrați o amprentă sau fața pe acest dispozitiv pentru a debloca astfel.",
     "unlock_pgp_message": "Introduceți fraza de acces a cheii PGP {key}.",
     "unlock_read_reason": "Mesajul este criptat pentru această cheie.",
     "unlock_smime_message": "Introduceți parola certificatului S/MIME {key}.",

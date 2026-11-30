@@ -1745,7 +1745,7 @@
   "encryption": {
     "armored_key": "Chiave in formato ASCII",
     "auto_encrypt": "Cifra automaticamente",
-    "auto_encrypt_description": "Attiva da sola la crittografia quando tutti i destinatari hanno una chiave. Le chiavi vengono cercate nella directory delle chiavi di ciascun destinatario (WKD) man mano che li aggiungi, purché tu abbia una chiave tua.",
+    "auto_encrypt_description": "Attiva automaticamente la crittografia quando tutti i destinatari hanno una chiave. Le chiavi vengono cercate nella directory delle chiavi di ciascun destinatario (WKD) man mano che li aggiungi, purché tu abbia una chiave tua.",
     "auto_sign": "Firma automaticamente",
     "auto_sign_description": "Firma ogni messaggio che invii da un indirizzo per cui hai una chiave, così i destinatari sanno che viene da te.",
     "banner": {
@@ -1816,7 +1816,7 @@
     "tab": "Crittografia",
     "title": "Crittografia",
     "unlock": "Sblocca",
-    "unlock_keeps_biometric": "Da quel momento la sblocchi con l'impronta digitale o il volto.",
+    "unlock_keeps_biometric": "Da quel momento sblocchi la chiave con l'impronta digitale o il volto.",
     "unlock_keeps_device": "Viene conservata su questo dispositivo e da quel momento la chiave si sblocca da sola.",
     "unlock_mode": "Sblocco delle chiavi",
     "unlock_mode_biometric": "Impronta digitale o volto",

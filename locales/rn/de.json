@@ -1636,7 +1636,7 @@
         "description_ios": "Atkinson Hyperlegible und Lexend sind so gestaltet, dass sich die Buchstaben gut unterscheiden; OpenDyslexic hilft manchen Menschen mit Legasthenie. Auf diesem Gerät gilt die Schrift für Nachrichten als reiner Text."
       },
       "haptic_feedback": {
-        "description": "Eine kurze Vibration beim langen Drücken, Auswählen, Wischen oder Umlegen eines Schalters. Richtet sich außerdem nach „Haptisches Feedback“ in den Geräteeinstellungen.",
+        "description": "Eine kurze Vibration beim langen Drücken, Auswählen, Wischen oder Umlegen eines Schalters. Richtet sich außerdem nach „Berührungsfeedback“ in den Geräteeinstellungen.",
         "label": "Haptisches Feedback"
       },
       "open_from_row": {
@@ -2012,8 +2012,8 @@
     "tab": "Verschlüsselung",
     "title": "Verschlüsselung",
     "unlock": "Entsperren",
-    "unlock_keeps_biometric": "Danach entsperren Sie ihn mit Fingerabdruck oder Gesicht.",
-    "unlock_keeps_device": "Sie wird auf diesem Gerät gespeichert, und der Schlüssel entsperrt sich danach von selbst.",
+    "unlock_keeps_biometric": "Danach entsperren Sie den Schlüssel mit Fingerabdruck oder Gesicht.",
+    "unlock_keeps_device": "Die Eingabe wird auf diesem Gerät gespeichert, und der Schlüssel entsperrt sich danach von selbst.",
     "unlock_mode": "Ihre Schlüssel entsperren",
     "unlock_mode_biometric": "Fingerabdruck oder Gesicht",
     "unlock_mode_biometric_description": "Nachdem Sie die Passphrase eines Schlüssels einmal eingegeben haben, wird sie in der sicheren Hardware dieses Geräts gespeichert, geschützt durch Ihren Fingerabdruck oder Ihr Gesicht. Damit entsperren Sie den Schlüssel dann einmal pro App-Sitzung. Wenn Sie einen neuen Fingerabdruck einrichten, wird sie gelöscht.",

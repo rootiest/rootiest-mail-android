@@ -1396,7 +1396,7 @@
       },
       "app_lock": {
         "after": "Yeniden kilitle",
-        "after_description": "Uygulama yeniden sormadan önce ne kadar süre arka planda kalabilir.",
+        "after_description": "Uygulamanın yeniden sormadan önce arka planda ne kadar süre kalabileceği.",
         "after_hour": "1 saat sonra",
         "after_immediately": "Hemen",
         "after_minutes": "{count, plural, one {# dakika sonra} other {# dakika sonra}}",

@@ -575,7 +575,7 @@
       "unknown_key": "Đã ký ({kind}) bằng một khóa bạn chưa nhập.",
       "unsupported": "Được mã hóa bằng {algorithm}, ứng dụng không thể giải mã."
     },
-    "biometric_prompt": "Mở khóa mã hóa của bạn",
+    "biometric_prompt": "Mở khóa cho khóa mã hóa của bạn",
     "biometric_save_prompt": "Bảo vệ cụm mật khẩu bằng vân tay hoặc khuôn mặt",
     "check_description": "Chạy mọi thuật toán mà PGP và S/MIME dùng trên thiết bị này.",
     "check_run": "Chạy kiểm tra",

@@ -10,7 +10,7 @@
   },
   "app_lock": {
     "description": "Desbloquegeu amb l'empremta digital, la cara o el bloqueig de pantalla.",
-    "prompt": "Desbloqueja {app}",
+    "prompt": "Desbloquegeu {app}",
     "title": "{app} està bloquejada",
     "unlock": "Desbloqueja"
   },
@@ -1814,8 +1814,8 @@
     "tab": "Xifratge",
     "title": "Xifratge",
     "unlock": "Desbloqueja",
-    "unlock_keeps_biometric": "A partir d'aleshores, l'empremta digital o la cara la desbloqueja.",
-    "unlock_keeps_device": "Es desa en aquest dispositiu i, a partir d'aleshores, la clau es desbloqueja sola.",
+    "unlock_keeps_biometric": "A partir d'aleshores, l'empremta digital o la cara desbloqueja la clau.",
+    "unlock_keeps_device": "La contrasenya es desa en aquest dispositiu i, a partir d'aleshores, la clau es desbloqueja sola.",
     "unlock_mode": "Desbloqueig de les claus",
     "unlock_mode_biometric": "Empremta digital o cara",
     "unlock_mode_biometric_description": "Després d'escriure una vegada la contrasenya d'una clau, es desa al maquinari segur d'aquest dispositiu protegida per l'empremta digital o la cara, que llavors desbloqueja la clau una vegada per sessió de l'aplicació. Si registreu una empremta digital nova, s'esborra.",
