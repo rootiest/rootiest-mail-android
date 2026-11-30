@@ -527,6 +527,7 @@
     "move_same_account": "Messages can only be moved within the same account",
     "moved_to_trash": "Email moved to Trash",
     "moved_to_trash_count": "{count, plural, one {# email} other {# emails}} moved to Trash",
+    "new_email": "New Email",
     "no_archive_folder": "Could not find an Archive folder on the server.",
     "no_emails_in": "No emails in {folder}",
     "no_junk_folder": "Could not find a Spam/Junk folder on the server.",

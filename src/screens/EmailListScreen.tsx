@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, FlatList, Pressable, TextInput, Image, ActivityIndicator, Modal, Platform, ScrollView, TouchableWithoutFeedback, Alert, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, FlatList, Pressable, TextInput, Image, ActivityIndicator, Modal, Platform, ScrollView, TouchableWithoutFeedback, Alert, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ExtendingFab } from '../components/ExtendingFab';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as DocumentPicker from 'expo-document-picker';
 import {
@@ -510,6 +511,8 @@ const emailKeyExtractor = rowKeyOf;
 
 /** Height of the undo bar plus a gap, for lifting the compose button. */
 const UNDO_BAR_CLEARANCE = 60;
+// Scrolled less than this counts as the top of the list (an overscroll bounce, a row's swipe).
+const LIST_TOP_SLACK = 8;
 
 const LOGO_ON_LIGHT = isRootiest ? ROOTIEST_LOGO_LIGHT : require('../../assets/logos/Bulwark Logo Dark.png');
 const LOGO_ON_DARK = isRootiest ? ROOTIEST_LOGO_DARK : require('../../assets/logos/Bulwark Logo White.png');
@@ -710,6 +713,16 @@ export default function EmailListScreen({
     [departures, departureTick, lastRestored],
   );
   const rowHoverListProps = useRowHoverList(visibleEmails);
+  // The compose button shows "New Email" at the top of the list and folds to
+  // its icon while the list is scrolled (components/ExtendingFab).
+  const [listAtTop, setListAtTop] = React.useState(true);
+  React.useEffect(() => { setListAtTop(true); }, [viewKey]);
+  const hoverOnScroll = (rowHoverListProps as { onScroll?: () => void }).onScroll;
+  const onListScroll = React.useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const atTop = e.nativeEvent.contentOffset.y <= LIST_TOP_SLACK;
+    setListAtTop((prev) => (prev === atTop ? prev : atTop));
+    hoverOnScroll?.();
+  }, [hoverOnScroll]);
   // Performance harness (off unless launched with -perfMarks YES).
   const scrollMonitor = React.useMemo(() => createFrameMonitor('list-scroll'), []);
   React.useEffect(() => { perfOnce('list-mounted'); }, []);
@@ -2068,27 +2081,30 @@ export default function EmailListScreen({
           refreshing={pullRefresh.refreshing}
           onRefresh={pullRefresh.onRefresh}
           {...rowHoverListProps}
+          onScroll={onListScroll}
+          scrollEventThrottle={32}
         />
       )}
 
-      {/* Compose FAB - matches webmail mobile: PenSquare, h-14 w-14, rounded-full, shadow-lg */}
-      <Pressable
+      {/* Compose FAB: the webmail's PenSquare circle, extended with its name at the top of the list. */}
+      <ExtendingFab
+        extended={listAtTop || visibleEmails.length === 0}
+        icon={<SquarePen size={24} color={c.fabForeground ?? c.background} />}
+        label={t('email_list.new_email', 'New Email')}
+        accessibilityLabel={t('sidebar.mobile.compose', 'Compose')}
+        color={c.fabForeground ?? c.background}
+        background={c.fab ?? c.text}
         onPress={() => {
           perfStart('compose-open');
           onComposePress?.();
         }}
-        style={({ pressed }) => [
+        style={[
           styles.fab,
           // Lifted over the phone's undo bar, which used to cover it.
           undoBarUp && { bottom: spacing.lg + UNDO_BAR_CLEARANCE },
           { right: spacing.lg + insets.right },
-          pressed && styles.fabPressed,
         ]}
-        accessibilityRole="button"
-        accessibilityLabel={t('sidebar.mobile.compose', 'Compose')}
-      >
-        <SquarePen size={24} color={c.fabForeground ?? c.background} />
-      </Pressable>
+      />
 
       {!sidebarDocked && <SidebarDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />}
       <GlobalSearchSheet
@@ -3059,26 +3075,11 @@ function makeStyles(c: ThemePalette) {
   tagText: { ...typography.small, fontWeight: '500' },
   separator: { height: 0 }, // borders are on rows now
 
-  // Compose FAB - matches webmail: absolute bottom-4 right-4, h-14 w-14, rounded-full, bg-primary, shadow-lg
+  // Compose FAB - matches webmail: absolute bottom-4 right-4 (ExtendingFab draws the rest).
   fab: {
     position: 'absolute',
     right: spacing.lg,               // right-4
     bottom: spacing.lg,              // bottom-4
-    width: componentSizes.fab,       // 56px (h-14)
-    height: componentSizes.fab,      // 56px (w-14)
-    borderRadius: radius.full,       // rounded-full (circle)
-    backgroundColor: c.fab ?? c.text,    // white - matches webmail mobile FAB, unless the theme sets fab
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4.65,
-    zIndex: 40,                      // z-40
-  },
-  fabPressed: {
-    opacity: 0.9,
   },
   loadingContainer: {
     flex: 1,
