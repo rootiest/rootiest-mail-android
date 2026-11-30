@@ -4,21 +4,38 @@
 // repos/plugins/smime/src/ui.js + pkcs12.js) onto SecureStore.
 //
 // Unlocked keys stay in memory for the app session only (the plugins keep
-// them until reload/logout); passphrases are never stored.
+// them until reload/logout). A passphrase is kept on the device only when the
+// user chooses so (Settings > Encryption > Unlock your keys): behind a
+// fingerprint or face, or with the device, as the private key itself is.
 
 import type * as OpenPgp from 'openpgp';
 import { useCryptoKeysStore, upsertRecord, keysForEmail, isRecordCurrent, type CryptoKeyRecord, type PgpKeyRecord, type SmimeCertRecord } from '../../stores/crypto-keys-store';
-import { setSecret, getSecret, deleteSecret } from './secret-store';
+import { setSecret, getSecret, deleteSecret, setBiometricSecret, getBiometricSecret, deleteBiometricSecret } from './secret-store';
 import { inspectKey, keyNamesOnly, unlockPrivateKey, privateKeyNeedsPassphrase, type PgpKeyInfo } from './pgp';
 import { base64Decode, base64Encode } from './mime';
 
 const pgpSecretId = (id: string) => `pgp.${id}`;
 const smimeSecretId = (id: string) => `smime.${id}`;
+const passphraseId = (record: Pick<CryptoKeyRecord, 'kind' | 'id'>) => `pass.${record.kind}.${record.id}`;
+
+/**
+ * How your own keys unlock: their passphrase typed once per session, a
+ * passphrase kept behind a fingerprint or face, or one kept with the device
+ * (readable whenever the device is unlocked, like the private key).
+ */
+export type KeyUnlockMode = 'passphrase' | 'biometric' | 'device';
 
 // ── session (memory only) ────────────────────────────────────────────
 
 const unlockedPgp = new Map<string, OpenPgp.PrivateKey>();
 const unlockedSmime = new Map<string, { pkcs8: Uint8Array }>();
+// Passphrases typed this session, so a change of unlock mode can keep them
+// in the new place without asking again. Forgotten with the unlocked keys.
+const sessionPassphrases = new Map<string, string>();
+// Keys whose fingerprint check was cancelled: not asked again by itself
+// this session (an Unlock tap still asks).
+const declined = new Set<string>();
+const savedUnlocks = new Map<string, Promise<boolean>>();
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -39,6 +56,7 @@ export function isUnlocked(record: CryptoKeyRecord): boolean {
 export function lockAll(): void {
   unlockedPgp.clear();
   unlockedSmime.clear();
+  sessionPassphrases.clear();
   notify();
 }
 
@@ -84,6 +102,8 @@ export async function unlock(record: CryptoKeyRecord, passphrase: string): Promi
     const opened = await openPkcs12(base64Decode(p12), passphrase);
     unlockedSmime.set(record.id, { pkcs8: opened.pkcs8 });
   }
+  if (passphrase) sessionPassphrases.set(passphraseId(record), passphrase);
+  declined.delete(passphraseId(record));
   notify();
 }
 
@@ -94,6 +114,99 @@ export async function unlockIfUnprotected(record: CryptoKeyRecord): Promise<bool
   if (await needsPassphrase(record)) return false;
   await unlock(record, '');
   return true;
+}
+
+// ── saved passphrases ────────────────────────────────────────────────
+
+async function readSaved(record: CryptoKeyRecord, mode: KeyUnlockMode, prompt?: string): Promise<string | null> {
+  if (mode === 'device') return getSecret(passphraseId(record));
+  if (mode === 'biometric') return getBiometricSecret(passphraseId(record), prompt);
+  return null;
+}
+
+/** Drop the passphrase saved for a key, wherever it is. */
+export async function forgetPassphrase(record: Pick<CryptoKeyRecord, 'kind' | 'id'>): Promise<void> {
+  await deleteSecret(passphraseId(record));
+  await deleteBiometricSecret(passphraseId(record));
+}
+
+/**
+ * Keep a key's passphrase for the next sessions in the way `mode` says
+ * (nothing for 'passphrase'). The biometric way asks for a fingerprint or
+ * face now; resolves false when that is cancelled or fails.
+ */
+export async function rememberPassphrase(record: CryptoKeyRecord, passphrase: string, mode: KeyUnlockMode, prompt?: string): Promise<boolean> {
+  if (mode === 'passphrase' || !passphrase) return false;
+  try {
+    await forgetPassphrase(record);
+    if (mode === 'device') await setSecret(passphraseId(record), passphrase);
+    else await setBiometricSecret(passphraseId(record), passphrase, prompt);
+    return true;
+  } catch (err) {
+    console.warn('[keyring] could not keep the passphrase', err);
+    return false;
+  }
+}
+
+/**
+ * Unlock a key without typing: at once when it has no passphrase, else with
+ * the passphrase saved in the way `mode` says (the biometric way asks for a
+ * fingerprint or face). Resolves whether the key is unlocked. With `auto`
+ * (nobody tapped Unlock), a key whose check was cancelled this session is
+ * left alone. A saved passphrase that no longer fits is dropped.
+ */
+export async function unlockWithSaved(
+  record: CryptoKeyRecord,
+  mode: KeyUnlockMode,
+  opts: { auto?: boolean; prompt?: string } = {},
+): Promise<boolean> {
+  if (isUnlocked(record)) return true;
+  const id = passphraseId(record);
+  const running = savedUnlocks.get(id);
+  if (running) return running;
+  const attempt = (async () => {
+    if (record.kind === 'pgp' && !(await needsPassphrase(record))) {
+      await unlock(record, '');
+      return true;
+    }
+    if (mode === 'passphrase' || (opts.auto && declined.has(id))) return false;
+    let passphrase: string | null;
+    try {
+      passphrase = await readSaved(record, mode, opts.prompt);
+    } catch {
+      // the fingerprint or face check was cancelled or failed
+      declined.add(id);
+      return false;
+    }
+    if (passphrase == null) return false;
+    try {
+      await unlock(record, passphrase);
+      return true;
+    } catch {
+      // changed since it was saved
+      await forgetPassphrase(record);
+      return false;
+    }
+  })().finally(() => savedUnlocks.delete(id));
+  savedUnlocks.set(id, attempt);
+  return attempt;
+}
+
+/**
+ * Move the saved passphrases of your keys from one unlock mode to another:
+ * each is taken from this session or read where it was (which may ask for a
+ * fingerprint), dropped there, and kept the new way. Keys whose passphrase
+ * can't be had are asked for again on their next unlock.
+ */
+export async function changeUnlockMode(from: KeyUnlockMode, to: KeyUnlockMode, prompt?: string): Promise<void> {
+  for (const record of ownKeys()) {
+    let passphrase = sessionPassphrases.get(passphraseId(record)) ?? null;
+    if (passphrase == null && from !== 'passphrase' && to !== 'passphrase') {
+      passphrase = await readSaved(record, from, prompt).catch(() => null);
+    }
+    await forgetPassphrase(record);
+    if (passphrase && to !== 'passphrase') await rememberPassphrase(record, passphrase, to, prompt);
+  }
 }
 
 // ── import / export / delete ─────────────────────────────────────────
@@ -129,6 +242,7 @@ export async function importPgpKey(armored: string, passphrase?: string, source:
     const key = await unlockPrivateKey(text, passphrase ?? '');
     await setSecret(pgpSecretId(info.fingerprint.toLowerCase()), text);
     unlockedPgp.set(info.fingerprint.toLowerCase(), key);
+    if (passphrase) sessionPassphrases.set(passphraseId({ kind: 'pgp', id: info.fingerprint.toLowerCase() }), passphrase);
     notify();
   }
   const record = pgpRecord(info, info.isPrivate, source);
@@ -171,6 +285,7 @@ export async function importPkcs12File(p12: Uint8Array, password: string): Promi
   const record = smimeRecord(opened.info, opened.certificate, opened.chain, true, 'import');
   await setSecret(smimeSecretId(record.id), base64Encode(p12, 1 << 30));
   unlockedSmime.set(record.id, { pkcs8: opened.pkcs8 });
+  if (password) sessionPassphrases.set(passphraseId(record), password);
   upsert(record);
   notify();
   return record;
@@ -188,7 +303,11 @@ export async function importCertificate(bytes: Uint8Array, source: SmimeCertReco
 
 /** Delete a key; its private part goes from SecureStore too. */
 export async function deleteKey(record: CryptoKeyRecord): Promise<void> {
-  if (record.hasPrivate) await deleteSecret(record.kind === 'pgp' ? pgpSecretId(record.id) : smimeSecretId(record.id));
+  if (record.hasPrivate) {
+    await deleteSecret(record.kind === 'pgp' ? pgpSecretId(record.id) : smimeSecretId(record.id));
+    await forgetPassphrase(record);
+  }
+  sessionPassphrases.delete(passphraseId(record));
   if (record.kind === 'pgp') unlockedPgp.delete(record.id);
   else unlockedSmime.delete(record.id);
   useCryptoKeysStore.getState().remove(record.kind, record.id);

@@ -5,7 +5,7 @@ import {
   Key, Smartphone, Lock, Eye, EyeOff, ShieldCheck, Monitor, Trash2,
   Plus, Shield, Terminal, Check, ExternalLink, Calendar, X,
 } from '../icons';
-import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
+import { SettingsSection, SettingItem, ToggleSwitch, Select } from './settings-section';
 import Input from '../Input';
 import Button from '../Button';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
@@ -19,7 +19,8 @@ import {
 } from '../../lib/client-cert';
 import { useLocaleStore } from '../../stores/locale-store';
 import { useAuthStore } from '../../stores/auth-store';
-import { useSettingsStore } from '../../stores/settings-store';
+import { useSettingsStore, APP_LOCK_AFTER_SECONDS } from '../../stores/settings-store';
+import { canLockApp, checkAppLock } from '../../lib/app-lock';
 import { passwordChangeOutcome } from './password-change';
 import { clientCertCopy } from './client-cert-copy';
 import {
@@ -138,6 +139,59 @@ function ClientCertSection() {
           </Button>
         )}
       </View>
+    </SettingsSection>
+  );
+}
+
+// ── App lock (mobile-only) ────────────────────────────────
+// components/AppLockGate shows the lock. Turning it on asks for the check
+// first, so nobody turns on a lock they can't open.
+function AppLockSection() {
+  const t = useLocaleStore((s) => s.t);
+  const appLock = useSettingsStore((s) => s.appLock);
+  const afterSeconds = useSettingsStore((s) => s.appLockAfterSeconds);
+  const update = useSettingsStore((s) => s.updateSetting);
+  const toggle = async (on: boolean) => {
+    if (!on) {
+      update('appLock', false);
+      return;
+    }
+    if (!(await canLockApp())) {
+      Alert.alert(
+        t('settings.security.app_lock.title', 'App lock'),
+        t('settings.security.app_lock.no_screen_lock', 'Set up a screen lock, fingerprint or face on this device first.'),
+      );
+      return;
+    }
+    if (await checkAppLock(t('settings.security.app_lock.confirm_prompt', 'Confirm to turn on App lock'))) update('appLock', true);
+  };
+  const afterLabel = (seconds: number) => seconds === 0
+    ? t('settings.security.app_lock.after_immediately', 'Immediately')
+    : seconds < 3600
+    ? t('settings.security.app_lock.after_minutes', '{count, plural, one {After # minute} other {After # minutes}}', { count: seconds / 60 })
+    : t('settings.security.app_lock.after_hour', 'After 1 hour');
+  return (
+    <SettingsSection title={t('settings.security.app_lock.title', 'App lock')}>
+      <SettingItem
+        label={t('settings.security.app_lock.label', 'Lock the app')}
+        description={t('settings.security.app_lock.description', 'Ask for your fingerprint, face or screen lock when the app opens.')}
+        noBorder={!appLock}
+      >
+        <ToggleSwitch checked={appLock} onChange={(v) => void toggle(v)} />
+      </SettingItem>
+      {appLock && (
+        <SettingItem
+          label={t('settings.security.app_lock.after', 'Lock again')}
+          description={t('settings.security.app_lock.after_description', 'How long the app may be in the background before it asks again.')}
+          noBorder
+        >
+          <Select
+            value={String(afterSeconds)}
+            onChange={(v) => update('appLockAfterSeconds', Number(v))}
+            options={APP_LOCK_AFTER_SECONDS.map((s) => ({ value: String(s), label: afterLabel(s) }))}
+          />
+        </SettingItem>
+      )}
     </SettingsSection>
   );
 }
@@ -1124,6 +1178,7 @@ export function AccountSecuritySettings() {
 
   return (
     <View style={styles.container}>
+      <AppLockSection />
       <ScreenPrivacySection />
 
       {certSupported && <ClientCertSection />}

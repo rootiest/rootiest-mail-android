@@ -7,8 +7,9 @@ import {
   unlockIfUnprotected,
 } from '../../lib/crypto/keyring';
 import { base64Decode } from '../../lib/crypto/mime';
+import { keyUnlockMode, unlockWithoutTyping } from '../../lib/crypto/unlock-mode';
 import { usePolicyFeature } from '../../stores/policy-store';
-import type { PgpKeyRecord, SmimeCertRecord } from '../../stores/crypto-keys-store';
+import { useCryptoKeysStore, type PgpKeyRecord, type SmimeCertRecord } from '../../stores/crypto-keys-store';
 
 /** The key store as the reader sees it (src/lib/crypto/keyring.ts). */
 export function keyringAccess(): SecureKeyAccess {
@@ -90,11 +91,23 @@ export function useSecureMessage(email: Email, jmapAccountId?: string): SecureMe
     void (async () => {
       try {
         const raw = await fetchBlobBytes(email.blobId!, 'message.eml', 'message/rfc822', jmapAccountId);
-        // A key without a passphrase unlocks without asking.
-        for (const k of ownKeys('pgp')) await unlockIfUnprotected(k).catch(() => false);
+        // A key without a passphrase unlocks without asking, and so does one
+        // whose passphrase is kept with the device.
+        if (keyUnlockMode() === 'device') {
+          for (const k of ownKeys()) await unlockWithoutTyping(k, { auto: true });
+        } else {
+          for (const k of ownKeys('pgp')) await unlockIfUnprotected(k).catch(() => false);
+        }
         let result = await openSecureMessage(raw, email.from?.[0]?.email, keyringAccess());
         if (result?.status.kind === 'smime' && !smimeAllowed) result = null;
         if (cancelled) return;
+        // Encrypted to a locked key whose passphrase is behind a fingerprint
+        // or face: ask for it now. Unlocking reads the message again.
+        const lockedIds = result?.status.lockedKeyIds;
+        if (lockedIds?.length && keyUnlockMode() === 'biometric') {
+          const locked = useCryptoKeysStore.getState().keys.find((k) => k.kind === result!.status.kind && k.hasPrivate && lockedIds.includes(k.id));
+          if (locked) void unlockWithoutTyping(locked, { auto: true });
+        }
         cache.set(cacheKey, result);
         rememberProtectedSubject(`${email.id}:${email.blobId ?? ''}`, result);
         setState({ loading: false, result });

@@ -119,6 +119,12 @@
       "url": "https://docs.expo.dev/versions/latest/sdk/intent-launcher/"
     },
     {
+      "name": "expo-local-authentication",
+      "version": "17.0.9",
+      "license": "MIT",
+      "url": "https://docs.expo.dev/versions/latest/sdk/local-authentication/"
+    },
+    {
       "name": "expo-localization",
       "version": "17.0.9",
       "license": "MIT",

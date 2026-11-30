@@ -8,6 +8,12 @@
     "not_starred": "Not starred",
     "smaller_than_kb": "Smaller than {size} KB"
   },
+  "app_lock": {
+    "description": "Unlock with your fingerprint, face or screen lock.",
+    "prompt": "Unlock {app}",
+    "title": "{app} is locked",
+    "unlock": "Unlock"
+  },
   "calendar": {
     "a11y": {
       "event_count": "{count, plural, one {# event} other {# events}}"
@@ -725,6 +731,8 @@
     "armored_key": "Armored key",
     "auto_encrypt": "Encrypt automatically",
     "auto_encrypt_description": "Turn on encryption by itself when every recipient has a key. Keys are looked up in each recipient's own key directory (WKD) as you add them, while you have a key of your own.",
+    "auto_sign": "Sign automatically",
+    "auto_sign_description": "Sign every message you send from an address you have a key for, so recipients can tell it came from you.",
     "banner": {
       "checking": "Checking encryption and signature…",
       "decrypted": "Decrypted ({kind})",
@@ -743,6 +751,8 @@
       "unknown_key": "Signed ({kind}) with a key you have not imported.",
       "unsupported": "Encrypted with {algorithm}, which the app cannot decrypt."
     },
+    "biometric_prompt": "Unlock your encryption key",
+    "biometric_save_prompt": "Keep your passphrase behind your fingerprint or face",
     "check_description": "Runs every algorithm PGP and S/MIME use on this device.",
     "check_run": "Run check",
     "check_title": "Check encryption support",
@@ -761,7 +771,7 @@
     "imported": "Imported {key}",
     "lock": "Lock",
     "lock_all": "Lock all keys",
-    "lock_all_description": "Forget the unlocked keys until you enter their passphrase again.",
+    "lock_all_keys_description": "Lock every unlocked key until it is unlocked again.",
     "locked": "Locked",
     "locked_all": "Keys locked",
     "lookup_confirm": "Compare this fingerprint with the one the owner gave you (in person, by phone) before you import it.",
@@ -776,12 +786,12 @@
     "not_a_key": "This is not a key or certificate the app can read.",
     "others_description": "Public keys and certificates to encrypt to and to check signatures with. Keys from signed mail and keys in your contacts are used too.",
     "others_title": "Other people's keys",
-    "own_description": "Sign and decrypt mail with OpenPGP or S/MIME. Private keys stay in this device's secure storage and are unlocked with their passphrase once per app session.",
+    "own_keys_description": "Sign and decrypt mail with OpenPGP or S/MIME. Private keys stay in this device's secure storage.",
     "own_title": "Your keys",
-    "p12_password_message": "Enter the password the .p12 file was exported with. You will need it again to unlock the key after the app restarts.",
+    "p12_password_check_message": "Enter the password the .p12 file was exported with.",
     "p12_password_title": "Certificate password",
     "passphrase": "Passphrase",
-    "passphrase_message": "Enter the passphrase of this key. It is checked now and asked again once per app session.",
+    "passphrase_check_message": "Enter the passphrase of this key. It is checked now.",
     "passphrase_title": "Key passphrase",
     "password": "Password",
     "paste_pgp": "Paste PGP key",
@@ -791,6 +801,16 @@
     "tab": "Encryption",
     "title": "Encryption",
     "unlock": "Unlock",
+    "unlock_keeps_biometric": "Your fingerprint or face unlocks it from then on.",
+    "unlock_keeps_device": "It is kept on this device, and the key unlocks by itself from then on.",
+    "unlock_mode": "Unlock your keys",
+    "unlock_mode_biometric": "Fingerprint or face",
+    "unlock_mode_biometric_description": "After you type a key's passphrase once, it is kept in this device's secure hardware behind your fingerprint or face, which then unlocks the key once per app session. Enrolling a new fingerprint clears it.",
+    "unlock_mode_device": "With the device",
+    "unlock_mode_device_description": "After you type a key's passphrase once, it is kept in this device's secure storage like the key itself, and your keys unlock by themselves whenever the device is unlocked.",
+    "unlock_mode_passphrase": "Type the passphrase",
+    "unlock_mode_passphrase_description": "Type a key's passphrase once per app session. It is never stored.",
+    "unlock_mode_passphrase_no_biometric": "Type a key's passphrase once per app session. It is never stored. Enroll a fingerprint or face on this device to unlock with it instead.",
     "unlock_pgp_message": "Enter the passphrase of your PGP key {key}.",
     "unlock_read_reason": "The message is encrypted to this key.",
     "unlock_smime_message": "Enter the password of your S/MIME certificate {key}.",
@@ -1751,6 +1771,18 @@
         "open_app": "Add to authenticator app",
         "password_required": "Enter your current password.",
         "section_title": "Two-factor authentication"
+      },
+      "app_lock": {
+        "after": "Lock again",
+        "after_description": "How long the app may be in the background before it asks again.",
+        "after_hour": "After 1 hour",
+        "after_immediately": "Immediately",
+        "after_minutes": "{count, plural, one {After # minute} other {After # minutes}}",
+        "confirm_prompt": "Confirm to turn on App lock",
+        "description": "Ask for your fingerprint, face or screen lock when the app opens.",
+        "label": "Lock the app",
+        "no_screen_lock": "Set up a screen lock, fingerprint or face on this device first.",
+        "title": "App lock"
       }
     },
     "sidebar_apps": {

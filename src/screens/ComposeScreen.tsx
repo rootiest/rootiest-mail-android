@@ -101,7 +101,8 @@ import { addPickedRecipients } from '../lib/compose-recipient-picker';
 import type { DirectoryEntry } from '../lib/contact-directory';
 import Dialog from '../components/Dialog';
 import { UnlockKeyDialog } from '../components/crypto/UnlockKeyDialog';
-import { ownKeyFor, isUnlocked, needsPassphrase, unlock } from '../lib/crypto/keyring';
+import { ownKeyFor, isUnlocked } from '../lib/crypto/keyring';
+import { unlockWithoutTyping } from '../lib/crypto/unlock-mode';
 import { prepareSecureSend, resolveRecipientKeys, SecureSendError, type SecureChoice } from '../lib/crypto/compose-secure';
 import { discoverPgpKeys } from '../lib/crypto/key-discovery';
 import type { SecureMode } from '../lib/crypto/secure-send';
@@ -692,6 +693,10 @@ export default function ComposeScreen({ route, navigation }: Props) {
   const autoEncryptedRef = React.useRef(false);
   const encryptChosenRef = React.useRef(false);
   const autoEncrypt = useSettingsStore((s) => s.autoEncrypt);
+  // Signing turned on by itself (Settings → Encryption → Sign automatically)
+  // until the user sets it by hand.
+  const signChosenRef = React.useRef(false);
+  const autoSign = useSettingsStore((s) => s.autoSign);
   const [unlockRecord, setUnlockRecord] = React.useState<CryptoKeyRecord | null>(null);
   const unlockResolveRef = React.useRef<((ok: boolean) => void) | null>(null);
   const composerOptions = React.useMemo<ComposerOptions>(
@@ -708,7 +713,10 @@ export default function ComposeScreen({ route, navigation }: Props) {
     if (next.requireTls !== undefined) setRequireTls(next.requireTls);
     if (next.priority !== undefined) setPriority(next.priority);
     if (next.secureMode !== undefined) setSecureMode(next.secureMode);
-    if (next.sign !== undefined) setSecureSign(next.sign);
+    if (next.sign !== undefined) {
+      setSecureSign(next.sign);
+      signChosenRef.current = true;
+    }
     if (next.encrypt !== undefined) {
       setSecureEncrypt(next.encrypt);
       // Chosen by hand: automatic encryption leaves this message alone from now on.
@@ -1658,6 +1666,11 @@ export default function ComposeScreen({ route, navigation }: Props) {
       setSecureMode(secureMode === 'pgp' ? 'smime' : 'pgp');
     }
   }, [secureAvailable, secureMode]);
+  // Sign while the From address has a key in the chosen mode, unless signing was set by hand.
+  React.useEffect(() => {
+    if (!autoSign || signChosenRef.current) return;
+    setSecureSign(secureAvailable[secureMode]);
+  }, [autoSign, secureAvailable, secureMode]);
   // Recipients without a PGP key are looked up in their domain's key
   // directory (WKD) while encryption is on; a key found is saved, and the
   // hint below updates with the store.
@@ -1739,12 +1752,9 @@ export default function ComposeScreen({ route, navigation }: Props) {
       Alert.alert(title, t('email_composer.secure_no_key', 'There is no key for {email} on this device. Import one under Settings → Encryption.', { email: outgoing.from[0]?.email ?? '' }));
       return null;
     }
-    if (choice.sign && !isUnlocked(own)) {
-      if (await needsPassphrase(own)) {
-        if (!(await askUnlock(own))) return null;
-      } else {
-        await unlock(own, '');
-      }
+    // A fingerprint or a kept passphrase first (Settings → Encryption), then the passphrase dialog.
+    if (choice.sign && !isUnlocked(own) && !(await unlockWithoutTyping(own))) {
+      if (!(await askUnlock(own))) return null;
     }
     if (choice.encrypt && choice.mode === 'pgp') {
       // Last chance for recipients whose key wasn't looked up yet (e.g. encryption turned on just now).
