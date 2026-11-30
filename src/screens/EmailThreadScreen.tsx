@@ -69,6 +69,7 @@ import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
 import { useSheetInsets } from '../lib/use-layout';
 import { useSheetBottomInset } from '../lib/sheet-bottom-inset';
 import { Watermark } from '../components/Watermark';
+import { ExpandFromRow } from '../components/ExpandFromRow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EmailThread'> & {
   /** Shown in a split view's detail pane: no back button. */
@@ -106,7 +107,10 @@ function toastFailure(title: string, err: unknown): void {
 export default function EmailThreadScreen(props: Props) {
   const instance = React.useRef<ViewerInstance | null>(null);
   instance.current = viewerInstance(instance.current, props.route.params);
-  return <EmailViewer key={instance.current.key} {...props} />;
+  const viewer = <EmailViewer key={instance.current.key} {...props} />;
+  // Opened by a tap on its row: the reader grows out of it.
+  if (props.route.params?.fromRow) return <ExpandFromRow navigation={props.navigation}>{viewer}</ExpandFromRow>;
+  return viewer;
 }
 
 function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Props) {

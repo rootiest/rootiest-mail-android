@@ -67,6 +67,8 @@ export type RootStackParamList = {
   EmailThread: {
     emailId: string;
     threadId: string;
+    /** Opened by a tap on its row: the reader grows out of the row (components/ExpandFromRow). */
+    fromRow?: boolean;
     subject?: string;
     /**
      * JMAP account the message lives in; unset for the user's own mail. The

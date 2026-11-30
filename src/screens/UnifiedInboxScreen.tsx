@@ -57,6 +57,8 @@ import { spacing, typography, componentSizes, radius, type ThemePalette } from '
 import { useColors } from '../theme/colors';
 import { haptic, withLongPressHaptic } from '../lib/haptics';
 import { useTabReselect } from '../lib/use-tab-reselect';
+import { peekOpenOrigin, setOpenOrigin } from '../lib/open-from-row';
+import { useShouldAnimate } from '../theme/dynamic';
 
 interface Props {
   navigation: NativeStackNavigationProp<RootStackParamList, 'MainTabs'>;
@@ -274,6 +276,8 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
     return () => clearTimeout(id);
   }, [searchInput, query]);
 
+  // A message opened from its row grows out of it (components/ExpandFromRow).
+  const animate = useShouldAnimate();
   // `rows` is the list the message is in, for the viewer's pager.
   const openRow = React.useCallback(
     (email: UnifiedEmail, rows: UnifiedEmail[]) => {
@@ -311,14 +315,14 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
           if (layout.isSplit) {
             showInPane({ params, rowKey: rowKey(email), index: Math.max(0, rows.indexOf(email)) });
           } else {
-            navigation.navigate('EmailThread', params);
+            navigation.navigate('EmailThread', animate && peekOpenOrigin() ? { ...params, fromRow: true } : params);
           }
         } finally {
           setOpening(false);
         }
       })();
     },
-    [opening, switchAccount, navigation, reloadTracker, layout.isSplit, showInPane, closePane],
+    [opening, switchAccount, navigation, reloadTracker, layout.isSplit, showInPane, closePane, animate],
   );
   const onOpen = (email: UnifiedEmail) => openRow(email, emails);
 
@@ -538,6 +542,11 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
                 toggleSelect(item);
               }}
               onLongPress={withLongPressHaptic(() => toggleSelect(item))}
+              // Where the row is, for a message that opens out of it (lib/open-from-row).
+              onPressIn={(e) => {
+                if (selectionMode) return;
+                (e.currentTarget as unknown as View).measureInWindow?.((x, y, width, height) => setOpenOrigin({ x, y, width, height }));
+              }}
               delayLongPress={300}
               unstable_pressDelay={ROW_PRESS_DELAY_MS}
               style={({ pressed }) => [
