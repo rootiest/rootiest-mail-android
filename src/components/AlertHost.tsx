@@ -3,6 +3,7 @@ import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View,
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Button from './Button';
 import { makeDialogStyles } from './dialog-styles';
+import { PredictiveBackView } from './PredictiveBackView';
 import { spacing, radius } from '../theme/tokens';
 import { useColors } from '../theme/colors';
 import { useShouldAnimate } from '../theme/dynamic';
@@ -30,6 +31,9 @@ export function AlertHost(): React.ReactElement | null {
   const shown = shownRef.current;
 
   React.useEffect(() => mountAlertHost(() => tRef.current('common.ok', 'OK')), []);
+  // On screen: the Back gesture can shrink the card (predictive back).
+  const [windowShown, setWindowShown] = React.useState(false);
+  React.useEffect(() => { if (!alert) setWindowShown(false); }, [alert]);
 
   return (
     <Modal
@@ -40,9 +44,10 @@ export function AlertHost(): React.ReactElement | null {
       navigationBarTranslucent
       animationType="fade"
       onRequestClose={() => { if (alert) dismissAlert(alert.id, 'back'); }}
+      onShow={() => setWindowShown(true)}
     >
       <SafeAreaProvider>
-        {shown ? <AlertCard key={shown.id} alert={shown} /> : null}
+        {shown ? <AlertCard key={shown.id} alert={shown} active={windowShown && alert?.id === shown.id} /> : null}
       </SafeAreaProvider>
     </Modal>
   );
@@ -50,8 +55,10 @@ export function AlertHost(): React.ReactElement | null {
 
 const PILL: ViewStyle = { borderRadius: radius.full };
 const FULL_WIDTH: ViewStyle = { ...PILL, alignSelf: 'stretch' };
+// The card's room (dialog-styles' dialog fills it).
+const CARD_FRAME: ViewStyle = { width: '100%', maxWidth: 400, maxHeight: '100%' };
 
-function AlertCard({ alert }: { alert: HostedAlert }) {
+function AlertCard({ alert, active }: { alert: HostedAlert; active: boolean }) {
   const c = useColors();
   const styles = React.useMemo(() => makeDialogStyles(c), [c]);
   const animate = useShouldAnimate();
@@ -72,6 +79,7 @@ function AlertCard({ alert }: { alert: HostedAlert }) {
   return (
     <View style={[styles.backdrop, { paddingBottom: spacing.xxl + bottomInset }]}>
       <Pressable style={StyleSheet.absoluteFill} onPress={() => dismissAlert(alert.id, 'outside')} accessible={false} />
+      <PredictiveBackView active={active} style={CARD_FRAME}>
       <Animated.View
         style={[styles.dialog, {
           opacity: appear,
@@ -99,6 +107,7 @@ function AlertCard({ alert }: { alert: HostedAlert }) {
           ))}
         </View>
       </Animated.View>
+      </PredictiveBackView>
     </View>
   );
 }

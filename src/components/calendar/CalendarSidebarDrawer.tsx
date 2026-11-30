@@ -1,8 +1,5 @@
 import React from 'react';
 import {
-  Animated,
-  Dimensions,
-  Easing,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,13 +13,11 @@ import {
 import type { Calendar } from '../../api/types';
 import { radius, spacing, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors, useCvdColor } from '../../theme/colors';
-import { useAnimDuration } from '../../theme/dynamic';
 import { CALENDAR_COLOR_PALETTE, calendarColorName, getCalendarColor } from '../../lib/calendar-utils';
 import { BIRTHDAY_CALENDAR_ID } from '../../lib/birthday-calendar';
 import { isWritableCalendar } from '../../lib/calendar-editability';
 import { useLocaleStore } from '../../stores/locale-store';
-import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
-import { SafeAreaModal } from '../SafeAreaModal';
+import { SideDrawer } from '../SideDrawer';
 import { useCollectionNames } from '../../lib/use-collection-names';
 import { DrawerPanel } from '../DrawerPanel';
 
@@ -94,52 +89,13 @@ export function CalendarSidebarDrawer({
 }: CalendarSidebarDrawerProps) {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
-  const slideX = React.useRef(new Animated.Value(-Dimensions.get('window').width)).current;
-  const overlayOpacity = React.useRef(new Animated.Value(0)).current;
-  const openDuration = useAnimDuration(240);
-  const closeDuration = useAnimDuration(200);
   const t = useLocaleStore((s) => s.t);
   const [expandedId, setExpandedId] = React.useState<string | null>(null);
 
-  // Also kicked from the Modal's onShow — the first open fires this effect
-  // before the modal's native view exists, so that animation is dropped and
-  // the drawer stays parked off-screen until the second open.
-  const runOpen = React.useCallback(() => {
-    Animated.parallel([
-      Animated.timing(slideX, {
-        toValue: 0,
-        duration: openDuration,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(overlayOpacity, {
-        toValue: 1,
-        duration: openDuration,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [slideX, overlayOpacity, openDuration]);
-
+  // A calendar left open shows closed the next time.
   React.useEffect(() => {
-    if (visible) {
-      runOpen();
-    } else {
-      setExpandedId(null);
-      Animated.parallel([
-        Animated.timing(slideX, {
-          toValue: -Dimensions.get('window').width,
-          duration: closeDuration,
-          easing: Easing.in(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.timing(overlayOpacity, {
-          toValue: 0,
-          duration: closeDuration,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }
-  }, [visible, runOpen, slideX, overlayOpacity, closeDuration]);
+    if (!visible) setExpandedId(null);
+  }, [visible]);
 
   const hiddenSet = React.useMemo(() => new Set(hiddenCalendarIds), [hiddenCalendarIds]);
 
@@ -164,21 +120,7 @@ export function CalendarSidebarDrawer({
   };
 
   return (
-    <SafeAreaModal supportedOrientations={MODAL_ORIENTATIONS}
-      visible={visible}
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      onRequestClose={onClose}
-      onShow={runOpen}
-    >
-      <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
-        <Pressable style={styles.overlayPress} onPress={onClose} />
-      </Animated.View>
-
-      <Animated.View
-        style={[styles.drawer, { transform: [{ translateX: slideX }] }]}
-      >
+    <SideDrawer visible={visible} onClose={onClose} drawerStyle={styles.drawer}>
         <DrawerPanel style={styles.drawerSafe}>
           <View style={styles.header}>
             <Pressable
@@ -286,8 +228,7 @@ export function CalendarSidebarDrawer({
             )}
           </ScrollView>
         </DrawerPanel>
-      </Animated.View>
-    </SafeAreaModal>
+    </SideDrawer>
   );
 }
 
@@ -498,11 +439,6 @@ function Section({
 
 function makeStyles(c: ThemePalette) {
   return StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  overlayPress: { flex: 1 },
   drawer: {
     position: 'absolute',
     top: 0,

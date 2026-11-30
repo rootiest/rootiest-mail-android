@@ -14,12 +14,14 @@ describe('tab bar labels', () => {
     expect(app).toContain('tabBarShowLabel: showTabLabels,');
   });
 
-  // The navigator leaves an icon at the top of the room its name had.
+  // Without names the tab bar centres the icons (navigation/PagerTabs),
+  // dimmed tabs too.
   it('centre the icons when the names are off, on dimmed tabs too', () => {
-    expect(app).toContain("const tabItemStyle = showTabLabels ? undefined : ({ justifyContent: 'center' } as const);");
-    expect(app).toContain('tabBarItemStyle: tabItemStyle,');
+    const bar = fs.readFileSync(path.resolve(__dirname, '..', '..', 'navigation', 'PagerTabs.tsx'), 'utf8');
+    expect(bar).toContain("const showLabel = focusedOptions.tabBarShowLabel !== false;");
+    expect(bar).toContain('!showLabel && (vertical ? styles.railItemIconOnly : styles.itemIconOnly),');
     for (const has of ['hasCalendar', 'hasContacts', 'hasFiles']) {
-      expect(app).toContain(`tabBarItemStyle: ${has} ? tabItemStyle : [tabItemStyle, disabledTabStyle],`);
+      expect(app).toContain(`tabUnavailable: !${has},`);
     }
   });
 
