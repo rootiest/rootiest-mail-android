@@ -1155,6 +1155,10 @@
         "description": "A short vibration when you long-press, select, swipe or flip a switch. Follows Touch feedback in your device settings too.",
         "label": "Haptic feedback"
       },
+      "open_from_row": {
+        "description": "A message grows out of the row you tap, and shrinks back into it when you go back.",
+        "label": "Open messages from their row"
+      },
       "plain_language": {
         "description_mobile": "Simpler wording for settings and error messages. Available in English, German and Vietnamese.",
         "label": "Plain language"

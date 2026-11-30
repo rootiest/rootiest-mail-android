@@ -19,6 +19,7 @@ import {
 import { TOAST_DURATION_CHOICES } from '../../lib/toast-duration';
 import { lowMemoryDevice } from '../../lib/platform-capabilities';
 import { preloadAllTabs } from '../../navigation/pager-tabs-math';
+import { useShouldAnimate } from '../../theme/dynamic';
 
 // Font names are names: the same in every language (webmail
 // accessibility-settings.tsx).
@@ -84,6 +85,9 @@ export function AccessibilitySettings() {
   const plainLanguage = useSettingsStore((s) => s.plainLanguage);
   const animationsEnabled = useSettingsStore((s) => s.animationsEnabled);
   const preloadTabs = useSettingsStore((s) => s.preloadTabs);
+  const openFromRow = useSettingsStore((s) => s.openFromRow);
+  // Motion on (here and on the device): only then do the motion choices apply.
+  const animate = useShouldAnimate();
   const hapticFeedback = useSettingsStore((s) => s.hapticFeedback);
   const toastDuration = useSettingsStore((s) => s.toastDuration);
   const sendConfirmation = useSettingsStore((s) => s.sendConfirmation);
@@ -231,6 +235,18 @@ export function AccessibilitySettings() {
             accessibilityLabel={t('settings.accessibility.reduce_motion.label', 'Reduce motion')}
           />
         </SettingItem>
+        {animate && (
+          <SettingItem
+            label={t('settings.accessibility.open_from_row.label', 'Open messages from their row')}
+            description={t('settings.accessibility.open_from_row.description', 'A message grows out of the row you tap, and shrinks back into it when you go back.')}
+          >
+            <ToggleSwitch
+              checked={openFromRow}
+              onChange={(v) => update('openFromRow', v)}
+              accessibilityLabel={t('settings.accessibility.open_from_row.label', 'Open messages from their row')}
+            />
+          </SettingItem>
+        )}
         <SettingItem
           label={t('settings.accessibility.preload_tabs.label', 'Load all tabs at start-up')}
           description={lowMemoryDevice

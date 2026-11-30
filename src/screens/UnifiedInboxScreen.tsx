@@ -277,7 +277,10 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
   }, [searchInput, query]);
 
   // A message opened from its row grows out of it (components/ExpandFromRow).
-  const animate = useShouldAnimate();
+  // Grow the reader out of the pressed row: with animations on and the
+  // setting on (Accessibility > Motion).
+  const openFromRow = useSettingsStore((s) => s.openFromRow);
+  const animate = useShouldAnimate() && openFromRow;
   // `rows` is the list the message is in, for the viewer's pager.
   const openRow = React.useCallback(
     (email: UnifiedEmail, rows: UnifiedEmail[]) => {

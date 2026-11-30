@@ -86,6 +86,20 @@ describe('opening from the row', () => {
     }
   });
 
+  it('has its own setting, on by default and kept on the device', () => {
+    for (const file of ['screens/MailTab.tsx', 'screens/UnifiedInboxScreen.tsx']) {
+      expect(read(file), file).toContain('const animate = useShouldAnimate() && openFromRow;');
+    }
+    const store = read('stores/settings-store.ts');
+    expect(store).toContain('openFromRow: true,');
+    expect(store).toMatch(/DEVICE_LOCAL_KEYS[\s\S]*'openFromRow'/);
+  });
+
+  it('offers the setting only while animations are on', () => {
+    const settings = read('components/settings/AccessibilitySettings.tsx');
+    expect(settings).toMatch(/\{animate && \(\s+<SettingItem\s+label=\{t\('settings\.accessibility\.open_from_row\.label'/);
+  });
+
   it('shows the reader over the list, which stays drawn underneath', () => {
     expect(read('../App.tsx')).toMatch(/fromRow\s+\? \{ presentation: 'transparentModal', animation: 'none' \}/);
   });

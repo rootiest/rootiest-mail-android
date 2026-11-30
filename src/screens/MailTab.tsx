@@ -62,7 +62,10 @@ export default function MailTab({ navigation }: { navigation: RootNav }) {
   const { show, close, openRef, setActiveKey } = pane;
 
   // A message opened from its row grows out of it (components/ExpandFromRow).
-  const animate = useShouldAnimate();
+  // Grow the reader out of the pressed row: with animations on and the
+  // setting on (Accessibility > Motion).
+  const openFromRow = useSettingsStore((s) => s.openFromRow);
+  const animate = useShouldAnimate() && openFromRow;
   const openEmail = React.useCallback((email: Email) => {
     const params = threadParamsFor(email);
     // Start on the body now: mounting the viewer takes a while.
