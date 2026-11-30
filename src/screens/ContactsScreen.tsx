@@ -59,6 +59,7 @@ import { spacing, radius, typography, componentSizes, type ThemePalette } from '
 import { useColors } from '../theme/colors';
 import { useCollectionNames } from '../lib/use-collection-names';
 import { OrgAnnouncementBanner } from '../components/OrgAnnouncementBanner';
+import { withLongPressHaptic } from '../lib/haptics';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -551,7 +552,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
               </Pressable>
               <Pressable
                 onPress={() => navigation.navigate('ContactForm', { addressBookId: createBookId })}
-                onLongPress={openNewMenu}
+                onLongPress={withLongPressHaptic(openNewMenu)}
                 style={styles.addBtn}
                 hitSlop={8}
                 accessibilityRole="button"
@@ -660,7 +661,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
           <ContactListRow
             contact={item}
             onPress={() => handleRowPress(item)}
-            onLongPress={() => handleLongPress(item)}
+            onLongPress={withLongPressHaptic(() => handleLongPress(item))}
             selected={selection.has(item.id)}
             active={item.id === activeContactId}
             selectionMode={selectionMode}

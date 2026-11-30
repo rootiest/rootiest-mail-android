@@ -20,6 +20,7 @@ import { useLocaleStore } from '../../stores/locale-store';
 import { SideDrawer } from '../SideDrawer';
 import { useCollectionNames } from '../../lib/use-collection-names';
 import { DrawerPanel } from '../DrawerPanel';
+import { withLongPressHaptic } from '../../lib/haptics';
 
 /** A calendar view listed at the top of the drawer. */
 export interface DrawerViewOption {
@@ -299,7 +300,7 @@ function Section({
           <View key={cal.id}>
             <Pressable
               onPress={() => onToggle(cal.id)}
-              onLongPress={hasActions ? () => onExpand(expanded ? null : cal.id) : undefined}
+              onLongPress={withLongPressHaptic(hasActions ? () => onExpand(expanded ? null : cal.id) : undefined)}
               style={({ pressed }) => [
                 styles.row,
                 pressed && styles.rowPressed,

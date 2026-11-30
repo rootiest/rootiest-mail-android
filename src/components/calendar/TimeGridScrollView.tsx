@@ -54,6 +54,7 @@ import {
 } from '../../lib/calendar-time-grid';
 import { AllDayEventBar, TimedEventBlock } from './EventBlock';
 import { AllDayToggle } from './AllDayToggle';
+import { withLongPressHaptic } from '../../lib/haptics';
 
 const HOUR_HEIGHT = 48;
 const GRID_HEIGHT = 24 * HOUR_HEIGHT;
@@ -642,7 +643,7 @@ const DayColumn = React.memo(function DayColumn({
     <Pressable
       style={[styles.dayCol, { width }]}
       onPress={onTapAt ? handlePress : undefined}
-      onLongPress={onLongPressAt ? handleLongPress : undefined}
+      onLongPress={withLongPressHaptic(onLongPressAt ? handleLongPress : undefined)}
     >
       {layouts.map((layout) => {
         const { event, left, width, startMinutes, endMinutes, continuesBefore, continuesAfter } = layout;

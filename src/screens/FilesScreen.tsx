@@ -99,6 +99,7 @@ import { NO_FILES_PLACES, useFilesPlacesStore } from '../stores/files-places-sto
 import { usePendingFilesLink, type FilesLink } from '../navigation/pending-files-link';
 import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
 import { OrgAnnouncementBanner } from '../components/OrgAnnouncementBanner';
+import { withLongPressHaptic } from '../lib/haptics';
 
 // A file row carries the display name alongside the rest of the node.
 interface FileRow extends FileNode {
@@ -1239,7 +1240,7 @@ export default function FilesScreen() {
     return (
       <Pressable
         onPress={() => handleRowPress(item)}
-        onLongPress={() => handleRowLongPress(item)}
+        onLongPress={withLongPressHaptic(() => handleRowLongPress(item))}
         delayLongPress={300}
         style={({ pressed }) => [
           styles.fileRow,
@@ -1306,7 +1307,7 @@ export default function FilesScreen() {
     return (
       <Pressable
         onPress={() => handleRowPress(item)}
-        onLongPress={() => handleRowLongPress(item)}
+        onLongPress={withLongPressHaptic(() => handleRowLongPress(item))}
         delayLongPress={300}
         style={({ pressed }) => [
           styles.gridItem,
@@ -1416,7 +1417,7 @@ export default function FilesScreen() {
           <Pressable
             key={folderPath}
             onPress={() => openFolderStack(stack)}
-            onLongPress={() => starredActions(folderPath, name, stack)}
+            onLongPress={withLongPressHaptic(() => starredActions(folderPath, name, stack))}
             delayLongPress={300}
             style={({ pressed }) => [styles.fileRow, pressed && { backgroundColor: c.surfaceHover }]}
             accessibilityRole="button"
@@ -1444,7 +1445,7 @@ export default function FilesScreen() {
           <Pressable
             key={entry.id}
             onPress={() => openRecent(entry.id)}
-            onLongPress={() => recentActions(entry.id, entry.name)}
+            onLongPress={withLongPressHaptic(() => recentActions(entry.id, entry.name))}
             delayLongPress={300}
             style={({ pressed }) => [styles.fileRow, pressed && { backgroundColor: c.surfaceHover }]}
             accessibilityRole="button"

@@ -9,6 +9,7 @@ import {
 import { createPagerTabNavigator } from './src/navigation/PagerTabs';
 import { preloadAllTabs } from './src/navigation/pager-tabs-math';
 import { lowMemoryDevice } from './src/lib/platform-capabilities';
+import { setHapticsEnabled } from './src/lib/haptics';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Mail, Calendar, BookUser, HardDrive, Settings } from './src/components/icons';
 
@@ -394,6 +395,9 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
 }
 
 export default function App() {
+  // Settings > Accessibility > Haptic feedback.
+  const hapticFeedback = useSettingsStore((state) => state.hapticFeedback);
+  React.useEffect(() => { setHapticsEnabled(hapticFeedback); }, [hapticFeedback]);
   const hasRestoredSession = useAuthStore((state) => state.hasRestoredSession);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const client = useAuthStore((state) => state.client);

@@ -31,6 +31,7 @@ import { useCalendarLocale } from '../../lib/calendar-locale';
 import { dayCellAccessibilityLabel } from '../../lib/calendar-a11y';
 import { displayNow } from '../../lib/calendar-timezone';
 import { dayNumberLabel, isFirstOfMonth, monthGridRows, monthStartLabel } from '../../lib/calendar-system';
+import { withLongPressHaptic } from '../../lib/haptics';
 
 type WeekStart = 0 | 1 | 6;
 
@@ -208,7 +209,7 @@ function MonthWeekRowInner({
             key={i}
             style={[styles.dayCell, showTimeInMonthView && styles.dayCellTall]}
             onPress={() => onSelectDate(d)}
-            onLongPress={onLongPressDate ? () => onLongPressDate(d) : undefined}
+            onLongPress={withLongPressHaptic(onLongPressDate ? () => onLongPressDate(d) : undefined)}
             accessibilityRole="button"
             accessibilityLabel={dayCellAccessibilityLabel(d, dayEvents.length, t, locale)}
             accessibilityState={{ selected }}
@@ -365,7 +366,7 @@ function FullWeekRow({
             key={i}
             style={({ pressed }) => [styles.fullCell, i === 0 && styles.fullCellFirst, pressed && styles.fullCellPressed]}
             onPress={() => onSelectDate(d)}
-            onLongPress={onLongPressDate ? () => onLongPressDate(d) : undefined}
+            onLongPress={withLongPressHaptic(onLongPressDate ? () => onLongPressDate(d) : undefined)}
             accessibilityRole="button"
             accessibilityLabel={dayCellAccessibilityLabel(d, dayEvents.length, t, locale)}
           >

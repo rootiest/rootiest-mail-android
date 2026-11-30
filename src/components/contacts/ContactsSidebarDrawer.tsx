@@ -21,6 +21,7 @@ import { useLocaleStore } from '../../stores/locale-store';
 import { SideDrawer } from '../SideDrawer';
 import { useCollectionNames } from '../../lib/use-collection-names';
 import { DrawerPanel } from '../DrawerPanel';
+import { withLongPressHaptic } from '../../lib/haptics';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -299,10 +300,10 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
                   count={kw.count}
                   active={isSameCategory(selectedCategory, { type: 'keyword', keyword: kw.keyword })}
                   onPress={() => select({ type: 'keyword', keyword: kw.keyword })}
-                  onLongPress={() => {
+                  onLongPress={withLongPressHaptic(() => {
                     setRenameValue(kw.keyword);
                     setRenaming(kw.keyword);
-                  }}
+                  })}
                 />
               )
             ))}

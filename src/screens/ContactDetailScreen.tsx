@@ -41,6 +41,7 @@ import { useCollectionNames } from '../lib/use-collection-names';
 import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
 import { useSheetInsets } from '../lib/use-layout';
 import { SafeAreaModal } from '../components/SafeAreaModal';
+import { withLongPressHaptic } from '../lib/haptics';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'ContactDetail'>;
 type Route = RouteProp<RootStackParamList, 'ContactDetail'>;
@@ -471,7 +472,7 @@ export default function ContactDetailScreen() {
                   <DetailRow key={e.id} label={ctxLabel}>
                     <Pressable
                       onPress={() => openMail(e.address)}
-                      onLongPress={() => shareValue(e.address)}
+                      onLongPress={withLongPressHaptic(() => shareValue(e.address))}
                     >
                       <Text style={styles.linkText}>{e.address}</Text>
                     </Pressable>
@@ -495,7 +496,7 @@ export default function ContactDetailScreen() {
                     <View style={styles.phoneRow}>
                       <Pressable
                         onPress={() => openTel(p.number)}
-                        onLongPress={() => shareValue(p.number)}
+                        onLongPress={withLongPressHaptic(() => shareValue(p.number))}
                         style={{ flex: 1 }}
                       >
                         <Text style={styles.linkText}>{p.number}</Text>
@@ -526,7 +527,7 @@ export default function ContactDetailScreen() {
                   <DetailRow key={a.id} label={ctxLabel}>
                     <Pressable
                       onPress={() => formatted && openMap(formatted)}
-                      onLongPress={() => formatted && shareValue(formatted)}
+                      onLongPress={withLongPressHaptic(() => formatted && shareValue(formatted))}
                     >
                       {lines.map((line, idx) => (
                         <Text key={idx} style={styles.value}>{line}</Text>
@@ -624,7 +625,7 @@ export default function ContactDetailScreen() {
                   <DetailRow key={`os-${i}`} label={labelParts.join(' · ') || undefined}>
                     <Pressable
                       onPress={() => isHttp && openUrl(s.uri as string)}
-                      onLongPress={() => shareValue((s.user || s.uri || '') as string)}
+                      onLongPress={withLongPressHaptic(() => shareValue((s.user || s.uri || '') as string))}
                     >
                       <Text style={isHttp ? styles.linkText : styles.value}>{s.user || s.uri}</Text>
                     </Pressable>

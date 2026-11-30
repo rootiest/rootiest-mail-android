@@ -1151,6 +1151,10 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible and Lexend are designed to be easy to tell apart; OpenDyslexic helps some people with dyslexia. On this device the font is used for plain-text messages."
       },
+      "haptic_feedback": {
+        "description": "A short vibration when you long-press, select, swipe or flip a switch. Follows Touch feedback in your device settings too.",
+        "label": "Haptic feedback"
+      },
       "plain_language": {
         "description_mobile": "Simpler wording for settings and error messages. Available in English, German and Vietnamese.",
         "label": "Plain language"
@@ -1179,6 +1183,9 @@
       },
       "reduce_motion": {
         "description_mobile": "Turns off sliding panels and transitions. The app also does this when reduced motion is on in your device's settings."
+      },
+      "sections": {
+        "touch": "Touch"
       },
       "text_size": {
         "description_mobile": "Scales the app's text on top of your device's text size. 100% is your device's size."

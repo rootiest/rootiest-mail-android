@@ -84,6 +84,7 @@ export function AccessibilitySettings() {
   const plainLanguage = useSettingsStore((s) => s.plainLanguage);
   const animationsEnabled = useSettingsStore((s) => s.animationsEnabled);
   const preloadTabs = useSettingsStore((s) => s.preloadTabs);
+  const hapticFeedback = useSettingsStore((s) => s.hapticFeedback);
   const toastDuration = useSettingsStore((s) => s.toastDuration);
   const sendConfirmation = useSettingsStore((s) => s.sendConfirmation);
   // What the organisation pins or hides (webmail accessibility-settings.tsx):
@@ -241,6 +242,20 @@ export function AccessibilitySettings() {
             checked={preloadAllTabs(preloadTabs, lowMemoryDevice)}
             onChange={(on) => update('preloadTabs', on ? 'on' : 'off')}
             accessibilityLabel={t('settings.accessibility.preload_tabs.label', 'Load all tabs at start-up')}
+          />
+        </SettingItem>
+      </SettingsSection>
+
+      <SettingsSection title={t('settings.accessibility.sections.touch', 'Touch')}>
+        <SettingItem
+          label={t('settings.accessibility.haptic_feedback.label', 'Haptic feedback')}
+          description={t('settings.accessibility.haptic_feedback.description', 'A short vibration when you long-press, select, swipe or flip a switch. Follows Touch feedback in your device settings too.')}
+          noBorder
+        >
+          <ToggleSwitch
+            checked={hapticFeedback}
+            onChange={(v) => update('hapticFeedback', v)}
+            accessibilityLabel={t('settings.accessibility.haptic_feedback.label', 'Haptic feedback')}
           />
         </SettingItem>
       </SettingsSection>

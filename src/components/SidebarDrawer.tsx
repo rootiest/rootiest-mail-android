@@ -66,6 +66,7 @@ import { compactSharedTree, type CompactMailboxNode } from '../lib/compact-share
 import { useNetworkStore } from '../stores/network-store';
 import { unreadRowLabel } from '../lib/unread-row-label';
 import { DOCKED_WIDTH } from '../lib/use-layout';
+import { withLongPressHaptic } from '../lib/haptics';
 
 const CHEVRON_SLOT = 20;
 const INDENT_STEP = 12;
@@ -1034,7 +1035,7 @@ export default function SidebarDrawer({ visible, onClose, docked = false }: Side
                       showMailFolders();
                       void switchAccount(acc.id);
                     }}
-                    onLongPress={isActive ? undefined : () => confirmRemoveAccount(acc)}
+                    onLongPress={withLongPressHaptic(isActive ? undefined : () => confirmRemoveAccount(acc))}
                     delayLongPress={350}
                     accessibilityHint={isActive ? undefined : t('sidebar.remove_account_hint', 'Long-press to remove this account')}
                     style={({ pressed }) => [
@@ -1286,7 +1287,7 @@ export default function SidebarDrawer({ visible, onClose, docked = false }: Side
             onPress={() => toggleSection('foldersExpanded', setFoldersExpanded)}
             // The own account's notification mutes (#78), like the webmail's
             // menu on this header.
-            onLongPress={canMute ? openOwnAccountSheet : undefined}
+            onLongPress={withLongPressHaptic(canMute ? openOwnAccountSheet : undefined)}
             delayLongPress={350}
           >
             {foldersExpanded ? (
@@ -1352,11 +1353,11 @@ export default function SidebarDrawer({ visible, onClose, docked = false }: Side
                         ? () => toggleExpand(node.id)
                         : () => handleSelect(node.id)
                     }
-                    onLongPress={
+                    onLongPress={withLongPressHaptic(
                       node.isAccountNode
                         ? () => openSharedAccountSheet(node)
                         : () => openFolderSheet(node)
-                    }
+                    )}
                     onToggleExpand={() => toggleExpand(node.id)}
                     onPressUnread={node.isAccountNode ? undefined : () => handleSelectUnread(node.id)}
                   />
