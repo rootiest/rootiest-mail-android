@@ -67,3 +67,21 @@ export function visiblePages(pos: number, count: number): number[] {
   const hi = Math.min(count - 1, Math.ceil(pos));
   return lo === hi ? [lo] : [lo, hi];
 }
+
+/**
+ * Where a page sits during a jump of more than one tab (Mail to Settings):
+ * the two slide as if they were neighbours, and the tabs between them stay
+ * out of view. `t` runs from 0 to 1.
+ */
+export function jumpOffset(page: number, from: number, to: number, t: number, width: number): number | null {
+  'worklet';
+  const dir = to > from ? 1 : -1;
+  if (page === from) return -dir * t * width;
+  if (page === to) return dir * (1 - t) * width;
+  return null;
+}
+
+/** Whether the tabs load all at once after start-up: the setting, or by default unless the phone is short of memory. */
+export function preloadAllTabs(setting: 'auto' | 'on' | 'off', lowMemory: boolean): boolean {
+  return setting === 'on' || (setting === 'auto' && !lowMemory);
+}

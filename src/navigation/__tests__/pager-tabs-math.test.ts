@@ -1,7 +1,9 @@
 // The tab pager's geometry (navigation/PagerTabs): where each page sits,
 // how a finger on the bar moves the pager, and where a release settles.
 import { describe, expect, it } from 'vitest';
-import { indicatorCenter, interpolateClamped, pageOffset, scrubPosition, settlePage, visiblePages } from '../pager-tabs-math';
+import fs from 'node:fs';
+import path from 'node:path';
+import { indicatorCenter, interpolateClamped, jumpOffset, pageOffset, preloadAllTabs, scrubPosition, settlePage, visiblePages } from '../pager-tabs-math';
 
 const CENTERS = [40, 120, 200, 280, 360];
 
@@ -63,5 +65,36 @@ describe('interpolation', () => {
     expect(interpolateClamped(-5, [0, 10], [1, 2])).toBe(1);
     expect(interpolateClamped(15, [0, 10], [1, 2])).toBe(2);
     expect(interpolateClamped(5, [0, 10], [1, 2])).toBe(1.5);
+  });
+});
+
+describe('a jump of more than one tab', () => {
+  it('slides the two tabs as neighbours, past nothing in between', () => {
+    // Mail (0) to Settings (4), a quarter of the way.
+    expect(jumpOffset(0, 0, 4, 0.25, 400)).toBe(-100);
+    expect(jumpOffset(4, 0, 4, 0.25, 400)).toBe(300);
+    expect(jumpOffset(2, 0, 4, 0.25, 400)).toBeNull();
+  });
+
+  it('slides the other way going back', () => {
+    expect(jumpOffset(4, 4, 0, 0.5, 400)).toBe(200);
+    expect(jumpOffset(0, 4, 0, 0.5, 400)).toBe(-200);
+  });
+});
+
+describe('loading all tabs at start-up', () => {
+  it('follows the setting, and by default the device', () => {
+    expect(preloadAllTabs('auto', false)).toBe(true);
+    expect(preloadAllTabs('auto', true)).toBe(false);
+    expect(preloadAllTabs('on', true)).toBe(true);
+    expect(preloadAllTabs('off', false)).toBe(false);
+  });
+
+  it('is wired to the navigator and the device', () => {
+    const root = path.resolve(__dirname, '../../..');
+    expect(fs.readFileSync(path.join(root, 'App.tsx'), 'utf8')).toContain('preloadAll={preloadAllTabs(preloadTabs, lowMemoryDevice)}');
+    const mod = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/anonymous/bulwarkmobile/BulwarkBuildModule.kt'), 'utf8');
+    expect(mod).toContain('"lowMemory" to lowMemory(),');
+    expect(mod).toContain('if (am.isLowRamDevice) return true');
   });
 });

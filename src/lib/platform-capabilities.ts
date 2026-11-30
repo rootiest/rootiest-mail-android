@@ -23,6 +23,14 @@ export const supportsFcm =
   Platform.OS === 'android' && NativeModules.BulwarkBuild?.fcmAvailable !== false;
 
 /**
+ * A phone Android calls low-RAM, or with under 3 GB: the main tabs load when
+ * first opened by default (Settings > Accessibility > Load all tabs at
+ * start-up). Older native code without the constant counts as not low.
+ */
+export const lowMemoryDevice =
+  Platform.OS === 'android' && NativeModules.BulwarkBuild?.lowMemory === true;
+
+/**
  * In-app sideload updates: download the release APK from GitHub and hand it to
  * the system package installer (see `lib/install-update`).
  *

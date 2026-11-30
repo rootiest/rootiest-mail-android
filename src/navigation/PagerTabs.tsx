@@ -36,7 +36,7 @@ import { Freeze } from 'react-freeze';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAnimDuration } from '../theme/dynamic';
 import { haptic } from '../lib/haptics';
-import { indicatorCenter, pageOffset, scrubPosition, settlePage, visiblePages } from './pager-tabs-math';
+import { indicatorCenter, jumpOffset, pageOffset, scrubPosition, settlePage, visiblePages } from './pager-tabs-math';
 
 /**
  * The main tabs (Mail, Calendar, Contacts, Files, Settings): a Material 3
@@ -62,10 +62,11 @@ const EASE = Easing.bezier(0.2, 0, 0, 1);
 const INDICATOR_W = 64;
 const INDICATOR_H = 32;
 
-function PagerTabView({ state, navigation, descriptors }: {
+function PagerTabView({ state, navigation, descriptors, preloadAll }: {
   state: TabNavigationState<ParamListBase>;
   navigation: Navigation;
   descriptors: Descriptors;
+  preloadAll: boolean;
 }) {
   const { routes } = state;
   const focusedKey = routes[state.index].key;
@@ -80,11 +81,13 @@ function PagerTabView({ state, navigation, descriptors }: {
   const focusedPage = Math.max(0, pageKeys.indexOf(focusedKey));
 
   const pos = useSharedValue(focusedPage);
-  // A tab reached by a jump of more than one fades in instead of sliding past the others.
-  const enter = useSharedValue(1);
+  // A jump of more than one tab slides the two tabs as if they were
+  // neighbours (jumpOffset); jumpTo is -1 otherwise.
+  const jumpFrom = useSharedValue(-1);
+  const jumpTo = useSharedValue(-1);
+  const jumpT = useSharedValue(0);
   const width = useSharedValue(Dimensions.get('window').width);
   const slideMs = useAnimDuration(300);
-  const fadeMs = useAnimDuration(220);
 
   // Tabs are loaded when first shown, then kept. Those out of view are frozen
   // (not re-rendered, not drawn) except while the pager shows them.
@@ -92,7 +95,10 @@ function PagerTabView({ state, navigation, descriptors }: {
   const [showing, setShowing] = React.useState<string[]>([]);
   const [touching, setTouching] = React.useState<string[]>([]);
   const [warming, setWarming] = React.useState<string[]>([]);
+  const [jumping, setJumping] = React.useState<string[]>([]);
   if (!loaded.includes(focusedKey)) setLoaded([...loaded, focusedKey]);
+  const loadedRef = React.useRef(loaded);
+  loadedRef.current = loaded;
 
   const pageKeysRef = React.useRef(pageKeys);
   pageKeysRef.current = pageKeys;
@@ -133,23 +139,26 @@ function PagerTabView({ state, navigation, descriptors }: {
     setTouching(next);
   }, [keep, neighbours]);
 
-  // Once the app has settled, load the tabs next to this one, so the first
-  // drag towards them has something to show.
+  // Once the app has settled, load the other tabs (all of them, or with
+  // Load all tabs at start-up off, the ones next to this one), so the first
+  // visit or drag has something to show. One at a time: each draws once,
+  // then freezes.
   React.useEffect(() => {
-    const timer = setTimeout(() => {
-      const next = neighbours().filter((k) => !loaded.includes(k));
-      if (next.length === 0) return;
-      keep(next);
-      setWarming(next);
-      setTimeout(() => setWarming([]), 800);
+    let timer = setTimeout(function next() {
+      const want = preloadAll ? pageKeysRef.current : neighbours();
+      const key = want.find((k) => !loadedRef.current.includes(k));
+      if (!key) { setWarming([]); return; }
+      keep([key]);
+      setWarming([key]);
+      timer = setTimeout(next, 400);
     }, 1500);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusedKey]);
+  }, [focusedKey, preloadAll, keep, neighbours]);
 
   // A drag that settled on a tab has already moved there.
   const draggedToRef = React.useRef<number | null>(null);
   const lastPageRef = React.useRef(focusedPage);
+  const endJump = React.useCallback(() => setJumping([]), []);
   React.useEffect(() => {
     const from = lastPageRef.current;
     lastPageRef.current = focusedPage;
@@ -160,14 +169,26 @@ function PagerTabView({ state, navigation, descriptors }: {
     draggedToRef.current = null;
     if (from === focusedPage && Math.abs(pos.value - focusedPage) < 0.001) return;
     cancelAnimation(pos);
+    cancelAnimation(jumpT);
+    jumpTo.value = -1;
     if (Math.abs(pos.value - focusedPage) <= 1.001) {
       pos.value = withTiming(focusedPage, { duration: slideMs, easing: EASE });
-    } else {
-      pos.value = focusedPage;
-      enter.value = 0;
-      enter.value = withTiming(1, { duration: fadeMs, easing: EASE });
+      return;
     }
-  }, [focusedPage, pos, enter, slideMs, fadeMs]);
+    // Straight from one tab to the other, past nothing in between.
+    const fromPage = Math.round(pos.value);
+    const keys = pageKeysRef.current;
+    setJumping([keys[fromPage], keys[focusedPage]].filter((k): k is string => !!k));
+    pos.value = focusedPage;
+    jumpFrom.value = fromPage;
+    jumpT.value = 0;
+    jumpTo.value = focusedPage;
+    jumpT.value = withTiming(1, { duration: slideMs, easing: EASE }, (finished) => {
+      if (!finished) return;
+      jumpTo.value = -1;
+      runOnJS(endJump)();
+    });
+  }, [focusedPage, pos, jumpFrom, jumpTo, jumpT, slideMs, endJump]);
 
   // Tabs coming or going move the pages: no animation for that.
   React.useEffect(() => {
@@ -184,7 +205,7 @@ function PagerTabView({ state, navigation, descriptors }: {
   }, [navigation, routes, state.index, state.key]);
 
   const [barHeight, setBarHeight] = React.useState(0);
-  const live = new Set([...showing, ...touching, ...warming]);
+  const live = new Set([...showing, ...touching, ...warming, ...jumping]);
 
   const scenes = (
     <View
@@ -203,7 +224,7 @@ function PagerTabView({ state, navigation, descriptors }: {
             focused={focused}
             frozen={frozen}
             pos={pos}
-            enter={enter}
+            jump={{ from: jumpFrom, to: jumpTo, t: jumpT }}
             width={width}
           >
             <BottomTabBarHeightContext.Provider value={vertical ? 0 : barHeight}>
@@ -225,6 +246,8 @@ function PagerTabView({ state, navigation, descriptors }: {
       navigation={navigation}
       vertical={vertical}
       pos={pos}
+      jump={{ from: jumpFrom, to: jumpTo, t: jumpT }}
+      onJumpEnd={endJump}
       slideMs={slideMs}
       onTouch={onTouch}
       onSettle={goTo}
@@ -241,21 +264,28 @@ function PagerTabView({ state, navigation, descriptors }: {
   );
 }
 
-const PagerScene = React.memo(function PagerScene({ page, focused, frozen, pos, enter, width, children }: {
+interface Jump {
+  from: SharedValue<number>;
+  to: SharedValue<number>;
+  t: SharedValue<number>;
+}
+
+const PagerScene = React.memo(function PagerScene({ page, focused, frozen, pos, jump, width, children }: {
   page: number;
   focused: boolean;
   frozen: boolean;
   pos: SharedValue<number>;
-  enter: SharedValue<number>;
+  jump: Jump;
   width: SharedValue<number>;
   children: React.ReactNode;
 }) {
   const motion = useAnimatedStyle(() => {
-    if (page < 0) return { opacity: focused ? 1 : 0, transform: [{ translateX: 0 }, { scale: 1 }] };
-    const offset = pageOffset(page, pos.value, width.value);
-    if (offset === null) return { opacity: 0, transform: [{ translateX: 0 }, { scale: 1 }] };
-    const e = focused ? enter.value : 1;
-    return { opacity: e, transform: [{ translateX: offset }, { scale: 0.96 + 0.04 * e }] };
+    if (page < 0) return { opacity: focused ? 1 : 0, transform: [{ translateX: 0 }] };
+    const offset = jump.to.value >= 0
+      ? jumpOffset(page, jump.from.value, jump.to.value, jump.t.value, width.value)
+      : pageOffset(page, pos.value, width.value);
+    if (offset === null) return { opacity: 0, transform: [{ translateX: 0 }] };
+    return { opacity: 1, transform: [{ translateX: offset }] };
   }, [page, focused]);
   return (
     <Animated.View
@@ -270,7 +300,7 @@ const PagerScene = React.memo(function PagerScene({ page, focused, frozen, pos, 
 });
 
 function PagerTabBar({
-  routes, pageKeys, focusedKey, stateKey, descriptors, navigation, vertical, pos, slideMs, onTouch, onSettle, onHeight,
+  routes, pageKeys, focusedKey, stateKey, descriptors, navigation, vertical, pos, jump, onJumpEnd, slideMs, onTouch, onSettle, onHeight,
 }: {
   routes: TabNavigationState<ParamListBase>['routes'];
   pageKeys: string[];
@@ -280,6 +310,8 @@ function PagerTabBar({
   navigation: Navigation;
   vertical: boolean;
   pos: SharedValue<number>;
+  jump: Jump;
+  onJumpEnd: () => void;
   slideMs: number;
   onTouch: (down: boolean) => void;
   onSettle: (page: number) => void;
@@ -306,7 +338,10 @@ function PagerTabBar({
   const indicator = useAnimatedStyle(() => {
     const list = centers.value;
     if (list.length === 0) return { opacity: 0 };
-    const c = indicatorCenter(pos.value, list);
+    // In a jump the highlight goes straight across, as the screens do.
+    const c = jump.to.value >= 0
+      ? indicatorCenter(jump.from.value + (jump.to.value - jump.from.value) * jump.t.value, list)
+      : indicatorCenter(pos.value, list);
     return vertical
       ? { opacity: 1, transform: [{ translateY: c - INDICATOR_H / 2 }] }
       : { opacity: 1, transform: [{ translateX: c - indicatorW / 2 }] };
@@ -324,6 +359,12 @@ function PagerTabBar({
     .onBegin(() => { runOnJS(onTouch)(true); })
     .onStart(() => {
       cancelAnimation(pos);
+      // A drag mid-jump takes over from the tab the jump was heading to.
+      if (jump.to.value >= 0) {
+        cancelAnimation(jump.t);
+        jump.to.value = -1;
+        runOnJS(onJumpEnd)();
+      }
       startPage.value = pos.value;
       lastWhole.value = Math.round(pos.value);
     })
@@ -342,7 +383,7 @@ function PagerTabBar({
       runOnJS(onSettle)(target);
     })
     .onFinalize(() => { runOnJS(onTouch)(false); }),
-  [vertical, count, onTouch, pos, startPage, lastWhole, centers, tick, slideMs, onSettle]);
+  [vertical, count, onTouch, pos, jump, onJumpEnd, startPage, lastWhole, centers, tick, slideMs, onSettle]);
 
   const press = (route: TabNavigationState<ParamListBase>['routes'][number]) => {
     const focused = route.key === focusedKey;
@@ -461,11 +502,14 @@ type Props = DefaultNavigatorOptions<
   PagerTabOptions,
   BottomTabNavigationEventMap,
   BottomTabNavigationProp<ParamListBase>
-> & TabRouterOptions;
+> & TabRouterOptions & {
+  /** Load every tab once the app has settled, not only the ones next to the current tab. */
+  preloadAll?: boolean;
+};
 
 function PagerTabNavigator({
   id, initialRouteName, backBehavior, UNSTABLE_routeNamesChangeBehavior, children, layout,
-  screenListeners, screenOptions, screenLayout, UNSTABLE_router,
+  screenListeners, screenOptions, screenLayout, UNSTABLE_router, preloadAll = false,
 }: Props) {
   const { state, descriptors, navigation, NavigationContent } = useNavigationBuilder<
     TabNavigationState<ParamListBase>,
@@ -479,7 +523,12 @@ function PagerTabNavigator({
   });
   return (
     <NavigationContent>
-      <PagerTabView state={state} navigation={navigation as unknown as Navigation} descriptors={descriptors as unknown as Descriptors} />
+      <PagerTabView
+        state={state}
+        navigation={navigation as unknown as Navigation}
+        descriptors={descriptors as unknown as Descriptors}
+        preloadAll={preloadAll}
+      />
     </NavigationContent>
   );
 }
