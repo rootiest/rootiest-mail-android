@@ -7,6 +7,8 @@ import {
   DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef, useIsFocused,
 } from '@react-navigation/native';
 import { createPagerTabNavigator } from './src/navigation/PagerTabs';
+import { preloadAllTabs } from './src/navigation/pager-tabs-math';
+import { lowMemoryDevice } from './src/lib/platform-capabilities';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Mail, Calendar, BookUser, HardDrive, Settings } from './src/components/icons';
 
@@ -257,6 +259,8 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
   // Appearance > Show Toolbar Labels covers the tab names too (#128). With
   // it off a tab is its icon, centred in the room the name leaves.
   const showTabLabels = useSettingsStore((state) => state.showToolbarLabels);
+  // Settings > Accessibility > Load all tabs at start-up (by default, unless the device is short of memory).
+  const preloadTabs = useSettingsStore((state) => state.preloadTabs);
   // Android has TalkBack read a tab's own text, which an icon-only tab
   // lacks; iOS is given "Mail, tab, 1 of 5" by the navigator either way.
   const iconOnlyTabName = (name: string) =>
@@ -273,6 +277,7 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
       <AppIconBadge />
       <SessionTimeoutGuard />
     <Tab.Navigator
+      preloadAll={preloadAllTabs(preloadTabs, lowMemoryDevice)}
       screenListeners={perfMarksEnabled() ? ({ route }) => ({
         tabPress: () => perfStart('tab-switch'),
         focus: () => perfEndAfterPaint('tab-switch', { to: route.name }),

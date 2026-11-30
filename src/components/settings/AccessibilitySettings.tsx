@@ -17,6 +17,8 @@ import {
   type AccessibilityPresetId,
 } from '../../lib/accessibility-presets';
 import { TOAST_DURATION_CHOICES } from '../../lib/toast-duration';
+import { lowMemoryDevice } from '../../lib/platform-capabilities';
+import { preloadAllTabs } from '../../navigation/pager-tabs-math';
 
 // Font names are names: the same in every language (webmail
 // accessibility-settings.tsx).
@@ -81,6 +83,7 @@ export function AccessibilitySettings() {
   const colorBlindPalette = useSettingsStore((s) => s.colorBlindPalette);
   const plainLanguage = useSettingsStore((s) => s.plainLanguage);
   const animationsEnabled = useSettingsStore((s) => s.animationsEnabled);
+  const preloadTabs = useSettingsStore((s) => s.preloadTabs);
   const toastDuration = useSettingsStore((s) => s.toastDuration);
   const sendConfirmation = useSettingsStore((s) => s.sendConfirmation);
   // What the organisation pins or hides (webmail accessibility-settings.tsx):
@@ -220,12 +223,24 @@ export function AccessibilitySettings() {
         <SettingItem
           label={t('settings.accessibility.reduce_motion.label', 'Reduce motion')}
           description={t('settings.accessibility.reduce_motion.description_mobile', "Turns off sliding panels and transitions. The app also does this when reduced motion is on in your device's settings.")}
-          noBorder
         >
           <ToggleSwitch
             checked={!animationsEnabled}
             onChange={(reduce) => update('animationsEnabled', !reduce)}
             accessibilityLabel={t('settings.accessibility.reduce_motion.label', 'Reduce motion')}
+          />
+        </SettingItem>
+        <SettingItem
+          label={t('settings.accessibility.preload_tabs.label', 'Load all tabs at start-up')}
+          description={lowMemoryDevice
+            ? t('settings.accessibility.preload_tabs.description_low_memory', 'Keeps every tab ready, so moving to one never waits for it to load. Uses more memory, so it is off by default on this device.')
+            : t('settings.accessibility.preload_tabs.description', 'Keeps every tab ready, so moving to one never waits for it to load. Uses a little more memory.')}
+          noBorder
+        >
+          <ToggleSwitch
+            checked={preloadAllTabs(preloadTabs, lowMemoryDevice)}
+            onChange={(on) => update('preloadTabs', on ? 'on' : 'off')}
+            accessibilityLabel={t('settings.accessibility.preload_tabs.label', 'Load all tabs at start-up')}
           />
         </SettingItem>
       </SettingsSection>

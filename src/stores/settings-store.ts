@@ -188,6 +188,10 @@ export interface PersistedSettings {
   density: Density;
   showToolbarLabels: boolean;
   animationsEnabled: boolean;
+  // Load all the main tabs once the app has settled ('auto': unless the
+  // device is short of memory), not only those next to the current one
+  // (navigation/PagerTabs). Device-local.
+  preloadTabs: 'auto' | 'on' | 'off';
   emailAlwaysLightMode: boolean;
   activeThemeId: string | null;
 
@@ -447,6 +451,7 @@ export const DEFAULT_PERSISTED: PersistedSettings = {
   density: 'regular',
   showToolbarLabels: true,
   animationsEnabled: true,
+  preloadTabs: 'auto',
   emailAlwaysLightMode: false,
   // Rootiest Mail starts with its own palette, as the webmail does.
   activeThemeId: isRootiest ? ROOTIEST_THEME.id : null,
@@ -759,6 +764,7 @@ const VALIDATORS: Partial<Record<keyof PersistedSettings, (v: unknown) => boolea
   signaturePosition: oneOf(['above_quote', 'below_quote']),
   keyUnlock: oneOf(['passphrase', 'biometric', 'device']),
   appLockAfterSeconds: oneOf(APP_LOCK_AFTER_SECONDS),
+  preloadTabs: oneOf(['auto', 'on', 'off']),
   replyIdentityMatch: oneOf(['exact', 'domain']),
   autoSaveDraftInterval: intBetween(1000, 3600000),
   // RFC 5321 atext specials minus alphanumerics and "@" (lib/sub-addressing).
@@ -877,6 +883,7 @@ export const DEVICE_LOCAL_KEYS: ReadonlySet<keyof PersistedSettings> = new Set<k
   'blockScreenshots',
   'appLock',
   'appLockAfterSeconds',
+  'preloadTabs',
   'keyUnlock',
   'settingsSyncEnabled',
   'settingsSyncAccountId',

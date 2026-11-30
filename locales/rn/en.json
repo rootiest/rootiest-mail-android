@@ -1155,6 +1155,11 @@
         "description_mobile": "Simpler wording for settings and error messages. Available in English, German and Vietnamese.",
         "label": "Plain language"
       },
+      "preload_tabs": {
+        "description": "Keeps every tab ready, so moving to one never waits for it to load. Uses a little more memory.",
+        "description_low_memory": "Keeps every tab ready, so moving to one never waits for it to load. Uses more memory, so it is off by default on this device.",
+        "label": "Load all tabs at start-up"
+      },
       "presets": {
         "applied_mobile": "{name} changed {count, plural, one {# setting} other {# settings}}",
         "apply": "Apply",
