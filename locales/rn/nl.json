@@ -8,6 +8,12 @@
     "larger_than_kb": "Groter dan {size} KB",
     "smaller_than_kb": "Kleiner dan {size} KB"
   },
+  "app_lock": {
+    "description": "Ontgrendel met je vingerafdruk, gezicht of schermvergrendeling.",
+    "prompt": "{app} ontgrendelen",
+    "title": "{app} is vergrendeld",
+    "unlock": "Ontgrendelen"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, one {# minuut erna} other {# minuten erna}}"
@@ -182,6 +188,7 @@
     "create": "Aanmaken",
     "dismiss": "Sluiten",
     "done": "Klaar",
+    "ok": "OK",
     "open": "Openen",
     "open_link_message": "Hiermee wordt {host} buiten de app geopend.",
     "open_link_title": "Link openen?",
@@ -424,6 +431,8 @@
     "request_read_receipt": "Leesbevestiging vragen",
     "secure_failed_title": "Kan niet ondertekenen of versleutelen",
     "secure_missing_keys": "Geen sleutel voor {recipients}. Importeer er een onder Instellingen → Versleuteling.",
+    "secure_looking_up": "Sleutel zoeken voor {recipients}…",
+    "recipient_has_key": "Versleutelingssleutel gevonden",
     "secure_no_key": "Er staat geen sleutel voor {email} op dit apparaat. Importeer er een onder Instellingen → Versleuteling.",
     "secure_offline": "Ondertekende of versleutelde berichten kunnen niet in Postvak UIT wachten. Verzend het wanneer je online bent.",
     "secure_unlock_reason": "Je sleutel ondertekent dit bericht.",
@@ -462,6 +471,7 @@
     "move_same_account": "Berichten kunnen alleen binnen hetzelfde account worden verplaatst",
     "moved_to_trash": "E-mail verplaatst naar Prullenbak",
     "moved_to_trash_count": "{count, plural, one {# e-mail} other {# e-mails}} verplaatst naar Prullenbak",
+    "new_email": "Nieuwe e-mail",
     "no_archive_folder": "Kon geen map Archief vinden op de server.",
     "no_emails_in": "Geen e-mails in {folder}",
     "no_junk_folder": "Kon geen map Spam/Ongewenst vinden op de server.",
@@ -782,6 +792,9 @@
       "err_token_exchange_title": "{host} heeft geen sessie gestart",
       "reauth_detail": "De server accepteert de opgeslagen inloggegevens voor {account} niet meer. Log opnieuw in om dit account te blijven gebruiken.",
       "reauth_title": "Opnieuw inloggen",
+      "rootiest_id_add_title": "Nog een RootiestID-account",
+      "rootiest_id_desc": "Je Rootiest-account, in de browser. Niets in te stellen",
+      "rootiest_id_title": "Inloggen met RootiestID",
       "server_cert_active": "Inloggen met het clientcertificaat \"{alias}\". Tik om een ander te kiezen.",
       "server_cert_clear": "Inloggen zonder het certificaat",
       "server_cert_failed": "Kan geen certificaat kiezen",
@@ -835,6 +848,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "Accountkleur",
+        "color_automatic": "Automatisch",
         "description_mobile": "Wijzig de volgorde van accounts in de accountwisselaar, kies het standaardaccount of meld er een af.",
         "limit": "Maximum van {count} accounts bereikt."
       },
@@ -871,6 +886,10 @@
       "language": {
         "restart_for_direction": "Start de app opnieuw om de nieuwe tekstrichting toe te passen.",
         "system_default": "Systeemstandaard"
+      },
+      "themes_link": {
+        "description": "Kleurthema's, waaronder Material You op Android 12 en nieuwer, staan op de pagina Thema's.",
+        "label": "Thema's"
       },
       "toolbar_labels": {
         "description_mobile": "Tekstlabels naast werkbalk- en navigatiepictogrammen weergeven."
@@ -1375,6 +1394,18 @@
         "section_title": "Tweefactorauthenticatie",
         "disable_hint_code": "Voer je wachtwoord en een code uit je authenticator-app in om tweefactorauthenticatie uit te schakelen."
       },
+      "app_lock": {
+        "after": "Opnieuw vergrendelen",
+        "after_description": "Hoe lang de app op de achtergrond mag zijn voordat hij opnieuw vraagt.",
+        "after_hour": "Na 1 uur",
+        "after_immediately": "Meteen",
+        "after_minutes": "{count, plural, one {Na # minuut} other {Na # minuten}}",
+        "confirm_prompt": "Bevestig om de app-vergrendeling aan te zetten",
+        "description": "Vraag om je vingerafdruk, gezicht of schermvergrendeling als de app opent.",
+        "label": "App vergrendelen",
+        "no_screen_lock": "Stel eerst een schermvergrendeling, vingerafdruk of gezicht in op dit apparaat.",
+        "title": "App-vergrendeling"
+      },
       "restricted": "Je server laat alleen apps die de beheerder heeft goedgekeurd het wachtwoord, tweefactorauthenticatie, app-wachtwoorden en API-sleutels wijzigen. Bulwark is zonder die goedkeuring ingelogd, dus e-mail, contacten, agenda's en bestanden werken, maar deze instellingen niet. Wijzig ze in de webinterface van je server of in de Bulwark-webmail.",
       "restricted_sign_in_again": "Bulwark logde in voordat je server apps deze instellingen liet beheren. Log opnieuw in om hier het wachtwoord, tweefactorauthenticatie, app-wachtwoorden en API-sleutels te beheren.",
       "screen_privacy": {
@@ -1451,6 +1482,8 @@
       "import_json_label": "Sjablonen als JSON"
     },
     "themes": {
+      "bulwark_description": "De oorspronkelijke lichte en donkere paletten van Bulwark Mail.",
+      "bulwark_name": "Bulwark",
       "default_description": "De standaard lichte en donkere paletten.",
       "mobile_description": "Kies een kleurthema. Thema's volgen de instelling licht/donker onder Uiterlijk; aangepaste themapakketten worden beheerd in de webmail."
     },
@@ -1490,6 +1523,7 @@
       "privacy": "Privacy en beveiliging"
     },
     "about": {
+      "based_on_bulwark": "Gebaseerd op Bulwark Mobile",
       "check_now": "Nu controleren",
       "checked_at": "Gecontroleerd {when}",
       "licences": "Opensourcelicenties",
@@ -1499,6 +1533,7 @@
       "privacy_desc": "Wat op dit apparaat blijft en wat naar je server gaat",
       "report_problem": "Een probleem melden",
       "report_problem_desc": "Opent een issue op GitHub met de versie al ingevuld",
+      "report_problem_desc_rootiest": "Opent een supportverzoek met de versie al ingevuld",
       "server": "Server",
       "server_value": "{host} · ingelogd als {user}",
       "source_code": "Broncode",
@@ -1514,9 +1549,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible en Lexend zijn ontworpen om letters makkelijk uit elkaar te houden; OpenDyslexic helpt sommige mensen met dyslexie. Op dit apparaat wordt het lettertype gebruikt voor berichten in platte tekst."
       },
+      "haptic_feedback": {
+        "description": "Een korte trilling als je lang drukt, selecteert, veegt of een schakelaar omzet. Volgt ook “Aanraakfeedback” in je apparaatinstellingen.",
+        "label": "Haptische feedback"
+      },
+      "open_from_row": {
+        "description": "Een bericht groeit uit de rij waarop je tikt, en krimpt erin terug als je teruggaat.",
+        "label": "Berichten openen vanuit hun rij"
+      },
       "plain_language": {
         "description_mobile": "Eenvoudigere woorden in instellingen en foutmeldingen. Beschikbaar in het Engels, Duits en Vietnamees.",
         "label": "Makkelijke taal"
+      },
+      "preload_tabs": {
+        "description": "Houdt elk tabblad gereed, zodat je bij het wisselen nooit hoeft te wachten tot het geladen is. Gebruikt iets meer geheugen.",
+        "description_low_memory": "Houdt elk tabblad gereed, zodat je bij het wisselen nooit hoeft te wachten tot het geladen is. Gebruikt meer geheugen en staat daarom standaard uit op dit apparaat.",
+        "label": "Alle tabbladen laden bij opstarten"
       },
       "presets": {
         "applied_mobile": "{name} heeft {count, plural, one {# instelling} other {# instellingen}} gewijzigd",
@@ -1537,6 +1585,9 @@
       },
       "reduce_motion": {
         "description_mobile": "Schakelt schuivende panelen en overgangen uit. De app doet dit ook wanneer minder beweging aanstaat in de instellingen van je apparaat."
+      },
+      "sections": {
+        "touch": "Aanraken"
       },
       "text_size": {
         "description_mobile": "Schaalt de tekst van de app bovenop de tekstgrootte van je apparaat. 100% is de grootte van je apparaat."
@@ -1615,6 +1666,10 @@
     "directory_restricted": "Je server staat het doorbladeren van de gebruikersdirectory niet toe, daarom worden alleen je groepen en personen die iets met jou hebben gedeeld weergegeven. Een beheerder kan directoryquery's inschakelen in de instellingen voor delen van Stalwart.",
     "unknown_user": "Onbekende gebruiker"
   },
+  "shortcuts": {
+    "new_contact": "Nieuw contact",
+    "search": "E-mail zoeken"
+  },
   "sidebar": {
     "account_error": "Actie vereist",
     "remove_account_hint": "Lang drukken om dit account te verwijderen",
@@ -1688,6 +1743,10 @@
   },
   "encryption": {
     "armored_key": "ASCII-armored sleutel",
+    "auto_encrypt": "Automatisch versleutelen",
+    "auto_encrypt_description": "Zet versleuteling vanzelf aan als elke ontvanger een sleutel heeft. Sleutels worden bij het toevoegen opgezocht in de eigen sleuteldirectory (WKD) van elke ontvanger, zolang je zelf een sleutel hebt.",
+    "auto_sign": "Automatisch ondertekenen",
+    "auto_sign_description": "Onderteken elk bericht dat je verzendt vanaf een adres waarvoor je een sleutel hebt, zodat ontvangers zien dat het van jou komt.",
     "banner": {
       "checking": "Versleuteling en handtekening controleren…",
       "decrypted": "Ontsleuteld ({kind})",
@@ -1706,6 +1765,8 @@
       "save_key": "Sleutel voor {email} opslaan",
       "save_key_failed": "Kan de sleutel niet opslaan"
     },
+    "biometric_prompt": "Ontgrendel je versleutelingssleutel",
+    "biometric_save_prompt": "Bewaar je wachtwoordzin achter je vingerafdruk of gezicht",
     "check_description": "Test op dit apparaat elk algoritme dat PGP en S/MIME gebruiken.",
     "check_run": "Controle starten",
     "check_title": "Ondersteuning voor versleuteling controleren",
@@ -1715,6 +1776,7 @@
     "expired": "Verlopen op {date}",
     "expires": "Verloopt op {date}",
     "find_key": "Een sleutel zoeken op keys.openpgp.org",
+    "find_key_any": "Een sleutel zoeken",
     "import": "Importeren",
     "import_cert": "Certificaat importeren",
     "import_p12": "S/MIME-certificaat importeren (.p12)",
@@ -1723,6 +1785,7 @@
     "imported": "{key} geïmporteerd",
     "lock": "Vergrendelen",
     "lock_all": "Alle sleutels vergrendelen",
+    "lock_all_keys_description": "Vergrendel alle ontgrendelde sleutels tot ze weer worden ontgrendeld.",
     "locked": "Vergrendeld",
     "locked_all": "Sleutels vergrendeld",
     "lookup_confirm": "Vergelijk deze vingerafdruk met die van de eigenaar (persoonlijk of telefonisch doorgegeven) voordat je de sleutel importeert.",
@@ -1730,14 +1793,19 @@
     "lookup_placeholder": "E-mailadres of vingerafdruk",
     "lookup_search": "Zoeken",
     "lookup_verified": "De sleutel heeft de vingerafdruk waarnaar je zocht.",
+    "lookup_where": "Een adres wordt opgezocht in de sleuteldirectory (WKD) van zijn eigen domein en daarna op keys.openpgp.org. Een vingerafdruk of sleutel-ID wordt opgezocht op keys.openpgp.org.",
+    "lookup_wkd": "Voor dit adres gepubliceerd door zijn eigen domein ({domain}).",
     "no_other_keys": "Nog geen.",
     "no_own_keys": "Nog geen sleutels.",
     "not_a_key": "Dit is geen sleutel of certificaat dat de app kan lezen.",
     "others_description": "Openbare sleutels en certificaten om voor te versleutelen en handtekeningen mee te controleren. Sleutels uit ondertekende e-mail en uit je contacten worden ook gebruikt.",
     "others_title": "Sleutels van anderen",
+    "own_keys_description": "Onderteken en ontsleutel e-mail met OpenPGP of S/MIME. Privésleutels blijven in de beveiligde opslag van dit apparaat.",
     "own_title": "Je sleutels",
+    "p12_password_check_message": "Voer het wachtwoord in waarmee het .p12-bestand is geëxporteerd.",
     "p12_password_title": "Certificaatwachtwoord",
     "passphrase": "Wachtwoordzin",
+    "passphrase_check_message": "Voer de wachtwoordzin van deze sleutel in. Die wordt nu gecontroleerd.",
     "passphrase_title": "Wachtwoordzin van sleutel",
     "password": "Wachtwoord",
     "paste_pgp": "PGP-sleutel plakken",
@@ -1747,12 +1815,23 @@
     "tab": "Versleuteling",
     "title": "Versleuteling",
     "unlock": "Ontgrendelen",
+    "unlock_keeps_biometric": "Daarna ontgrendel je de sleutel met je vingerafdruk of gezicht.",
+    "unlock_keeps_device": "Je invoer wordt op dit apparaat bewaard, en de sleutel ontgrendelt daarna vanzelf.",
+    "unlock_mode": "Je sleutels ontgrendelen",
+    "unlock_mode_biometric": "Vingerafdruk of gezicht",
+    "unlock_mode_biometric_description": "Nadat je de wachtwoordzin van een sleutel één keer hebt ingevoerd, wordt die bewaard in de beveiligde hardware van dit apparaat, achter je vingerafdruk of gezicht. Daarmee ontgrendel je de sleutel dan één keer per appsessie. Als je een nieuwe vingerafdruk toevoegt, wordt hij gewist.",
+    "unlock_mode_device": "Met het apparaat",
+    "unlock_mode_device_description": "Nadat je de wachtwoordzin van een sleutel één keer hebt ingevoerd, wordt die net als de sleutel zelf bewaard in de beveiligde opslag van dit apparaat, en ontgrendelen je sleutels vanzelf zodra het apparaat ontgrendeld is.",
+    "unlock_mode_passphrase": "Wachtwoordzin typen",
+    "unlock_mode_passphrase_description": "Typ de wachtwoordzin van een sleutel één keer per appsessie. Die wordt nooit opgeslagen.",
+    "unlock_mode_passphrase_no_biometric": "Typ de wachtwoordzin van een sleutel één keer per appsessie. Die wordt nooit opgeslagen. Stel een vingerafdruk of gezicht in op dit apparaat om daarmee te ontgrendelen.",
     "unlock_pgp_message": "Voer de wachtwoordzin van je PGP-sleutel {key} in.",
     "unlock_read_reason": "Het bericht is versleuteld voor deze sleutel.",
     "unlock_smime_message": "Voer het wachtwoord van je S/MIME-certificaat {key} in.",
     "unlock_title": "Sleutel ontgrendelen",
     "unlocked": "Ontgrendeld",
     "unlocking": "Ontgrendelen…",
+    "writing_title": "Bij het schrijven",
     "wrong_passphrase": "Die wachtwoordzin klopt niet."
   },
   "notifications": {

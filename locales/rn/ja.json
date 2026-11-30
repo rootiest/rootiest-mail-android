@@ -8,6 +8,12 @@
     "larger_than_kb": "{size} KB より大きい",
     "smaller_than_kb": "{size} KB より小さい"
   },
+  "app_lock": {
+    "description": "指紋、顔、または画面ロックでロックを解除します。",
+    "prompt": "{app} のロックを解除",
+    "title": "{app} はロックされています",
+    "unlock": "ロック解除"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, other {#分後}}"
@@ -182,6 +188,7 @@
     "create": "作成",
     "dismiss": "閉じる",
     "done": "完了",
+    "ok": "OK",
     "open": "開く",
     "open_link_message": "{host}をアプリの外で開きます。",
     "open_link_title": "リンクを開きますか？",
@@ -424,6 +431,8 @@
     "request_read_receipt": "開封確認を要求",
     "secure_failed_title": "署名または暗号化できません",
     "secure_missing_keys": "{recipients} の鍵がありません。「設定 → 暗号化」でインポートしてください。",
+    "secure_looking_up": "{recipients} の鍵を探しています…",
+    "recipient_has_key": "暗号化の鍵が見つかりました",
     "secure_no_key": "このデバイスには {email} の鍵がありません。「設定 → 暗号化」でインポートしてください。",
     "secure_offline": "署名または暗号化したメッセージは送信トレイで待機できません。オンラインのときに送信してください。",
     "secure_unlock_reason": "このメッセージにはあなたの鍵で署名します。",
@@ -462,6 +471,7 @@
     "move_same_account": "メッセージは同じアカウント内でのみ移動できます",
     "moved_to_trash": "メールをゴミ箱に移動しました",
     "moved_to_trash_count": "{count, plural, other {#件のメール}}をゴミ箱に移動しました",
+    "new_email": "新規メール",
     "no_archive_folder": "サーバー上にアーカイブフォルダーが見つかりませんでした。",
     "no_emails_in": "{folder}にメールはありません",
     "no_junk_folder": "サーバー上に迷惑メールフォルダーが見つかりませんでした。",
@@ -782,6 +792,9 @@
       "err_token_exchange_title": "{host} がセッションを開始しませんでした",
       "reauth_detail": "サーバーは {account} の保存されたサインイン情報を受け付けなくなりました。このアカウントを引き続き使うには、もう一度サインインしてください。",
       "reauth_title": "再度サインイン",
+      "rootiest_id_add_title": "別の RootiestID アカウント",
+      "rootiest_id_desc": "ブラウザーで Rootiest アカウントにサインイン。設定は不要です",
+      "rootiest_id_title": "RootiestID でサインイン",
       "server_cert_active": "クライアント証明書「{alias}」でサインインします。タップして別の証明書を選択します。",
       "server_cert_clear": "証明書なしでサインイン",
       "server_cert_failed": "証明書を選択できませんでした",
@@ -835,6 +848,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "アカウントの色",
+        "color_automatic": "自動",
         "description_mobile": "アカウント切り替えでの表示順の変更、デフォルトの選択、アカウントからのサインアウトができます。",
         "limit": "アカウント数の上限（{count}件）に達しました。"
       },
@@ -871,6 +886,10 @@
       "language": {
         "restart_for_direction": "新しい文字の方向を適用するには、アプリを再起動してください。",
         "system_default": "システムのデフォルト"
+      },
+      "themes_link": {
+        "description": "カラーテーマ（Android 12 以降の Material You を含む）は「テーマ」ページにあります。",
+        "label": "テーマ"
       },
       "toolbar_labels": {
         "description_mobile": "ツールバーとナビゲーションのアイコンの横にテキストラベルを表示します。"
@@ -1374,6 +1393,18 @@
         "section_title": "二要素認証",
         "disable_hint_code": "二要素認証をオフにするには、パスワードと認証アプリのコードを入力してください。"
       },
+      "app_lock": {
+        "after": "再ロック",
+        "after_description": "アプリがバックグラウンドに移ってから、再びロック解除を求めるまでの時間です。",
+        "after_hour": "1時間後",
+        "after_immediately": "すぐに",
+        "after_minutes": "{count, plural, other {#分後}}",
+        "confirm_prompt": "本人確認を行ってアプリのロックをオンにする",
+        "description": "アプリを開くときに、指紋、顔、または画面ロックを求めます。",
+        "label": "アプリをロック",
+        "no_screen_lock": "先にこのデバイスで画面ロック、指紋、または顔を設定してください。",
+        "title": "アプリのロック"
+      },
       "restricted": "お使いのサーバーでは、パスワード、二要素認証、アプリパスワード、API キーを変更できるのは管理者が承認したアプリだけです。Bulwark はその承認なしでサインインしたため、メール、連絡先、カレンダー、ファイルは使えますが、これらの設定は使えません。サーバーのウェブ管理画面か Bulwark ウェブメールで変更してください。",
       "restricted_sign_in_again": "Bulwark は、サーバーがアプリにこれらの設定の管理を許可する前にサインインしました。パスワード、二要素認証、アプリパスワード、API キーをここで管理するには、もう一度サインインしてください。",
       "screen_privacy": {
@@ -1450,6 +1481,8 @@
       "import_json_label": "JSON 形式のテンプレート"
     },
     "themes": {
+      "bulwark_description": "オリジナルの Bulwark Mail のライト／ダークパレットです。",
+      "bulwark_name": "Bulwark",
       "default_description": "デフォルトのライト／ダークパレットです。",
       "mobile_description": "カラーテーマを選択します。テーマは「外観」のライト／ダーク設定に従います。カスタムテーマパッケージはウェブメールで管理します。"
     },
@@ -1489,6 +1522,7 @@
       "privacy": "プライバシーとセキュリティ"
     },
     "about": {
+      "based_on_bulwark": "Bulwark Mobile をベースにしています",
       "check_now": "今すぐ確認",
       "checked_at": "{when} に確認",
       "licences": "オープンソースライセンス",
@@ -1498,6 +1532,7 @@
       "privacy_desc": "このデバイスに残るデータとサーバーに送られるデータ",
       "report_problem": "問題を報告",
       "report_problem_desc": "バージョンを記入済みの Issue を GitHub で開きます",
+      "report_problem_desc_rootiest": "バージョン情報を記入済みのサポートリクエストを開きます",
       "server": "サーバー",
       "server_value": "{host} · {user} としてサインイン中",
       "source_code": "ソースコード",
@@ -1513,9 +1548,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible と Lexend は文字を見分けやすいように設計されています。OpenDyslexic はディスレクシアの方の助けになることがあります。このデバイスでは、フォントはプレーンテキストのメッセージに使用されます。"
       },
+      "haptic_feedback": {
+        "description": "長押し、選択、スワイプ、スイッチの切り替え時に短く振動します。デバイスの設定の「タッチ フィードバック」にも従います。",
+        "label": "触覚フィードバック"
+      },
+      "open_from_row": {
+        "description": "タップした行からメッセージが広がって開き、戻るとその行に縮んで戻ります。",
+        "label": "行からメッセージを開く"
+      },
       "plain_language": {
         "description_mobile": "設定やエラーメッセージをよりわかりやすい言葉で表示します。英語、ドイツ語、ベトナム語で利用できます。",
         "label": "やさしい言葉"
+      },
+      "preload_tabs": {
+        "description": "すべてのタブを準備しておくので、切り替えたときに読み込みを待ちません。メモリの使用量が少し増えます。",
+        "description_low_memory": "すべてのタブを準備しておくので、切り替えたときに読み込みを待ちません。メモリの使用量が増えるため、このデバイスではデフォルトでオフになっています。",
+        "label": "起動時にすべてのタブを読み込む"
       },
       "presets": {
         "applied_mobile": "{name} で{count, plural, other {#個の設定}}を変更しました",
@@ -1536,6 +1584,9 @@
       },
       "reduce_motion": {
         "description_mobile": "スライドするパネルや切り替え効果をオフにします。デバイスの設定で動きを減らす機能がオンの場合も、アプリは自動的にオフにします。"
+      },
+      "sections": {
+        "touch": "タッチ"
       },
       "text_size": {
         "description_mobile": "デバイスの文字サイズを基準に、アプリの文字を拡大・縮小します。100% はデバイスと同じサイズです。"
@@ -1614,6 +1665,10 @@
     "directory_restricted": "お使いのサーバーではユーザーディレクトリの参照が許可されていないため、所属グループと、あなたと共有しているユーザーのみが表示されます。管理者は Stalwart の共有設定でディレクトリクエリを有効にできます。",
     "unknown_user": "不明なユーザー"
   },
+  "shortcuts": {
+    "new_contact": "新しい連絡先",
+    "search": "メールを検索"
+  },
   "sidebar": {
     "account_error": "要確認",
     "remove_account_hint": "長押しするとこのアカウントを削除できます",
@@ -1687,6 +1742,10 @@
   },
   "encryption": {
     "armored_key": "ASCII 形式の鍵",
+    "auto_encrypt": "自動で暗号化",
+    "auto_encrypt_description": "すべての宛先に鍵がある場合、自動で暗号化をオンにします。自分の鍵があれば、宛先を追加するたびに、その宛先自身の鍵ディレクトリ（WKD）で鍵を探します。",
+    "auto_sign": "自動で署名",
+    "auto_sign_description": "鍵を持っているアドレスから送るすべてのメッセージに署名し、あなたから届いたことを受信者が確認できるようにします。",
     "banner": {
       "checking": "暗号化と署名を確認しています…",
       "decrypted": "復号済み（{kind}）",
@@ -1705,6 +1764,8 @@
       "save_key": "{email} の鍵を保存",
       "save_key_failed": "鍵を保存できませんでした"
     },
+    "biometric_prompt": "暗号化の鍵のロックを解除",
+    "biometric_save_prompt": "パスフレーズを指紋または顔で保護",
     "check_description": "PGP と S/MIME が使用するすべてのアルゴリズムをこのデバイスで実行します。",
     "check_run": "チェックを実行",
     "check_title": "暗号化への対応を確認",
@@ -1714,6 +1775,7 @@
     "expired": "{date} に期限切れ",
     "expires": "有効期限 {date}",
     "find_key": "keys.openpgp.org で鍵を検索",
+    "find_key_any": "鍵を検索",
     "import": "インポート",
     "import_cert": "証明書をインポート",
     "import_p12": "S/MIME 証明書（.p12）をインポート",
@@ -1722,6 +1784,7 @@
     "imported": "{key} をインポートしました",
     "lock": "ロック",
     "lock_all": "すべての鍵をロック",
+    "lock_all_keys_description": "ロック解除中のすべての鍵を、もう一度ロック解除するまでロックします。",
     "locked": "ロック中",
     "locked_all": "鍵をロックしました",
     "lookup_confirm": "インポートする前に、このフィンガープリントを所有者から（対面や電話で）伝えられたものと照合してください。",
@@ -1729,14 +1792,19 @@
     "lookup_placeholder": "メールアドレスまたはフィンガープリント",
     "lookup_search": "検索",
     "lookup_verified": "この鍵のフィンガープリントは検索したものと一致します。",
+    "lookup_where": "アドレスは、まずそのドメイン自身の鍵ディレクトリ（WKD）で、次に keys.openpgp.org で検索します。フィンガープリントまたは鍵 ID は keys.openpgp.org で検索します。",
+    "lookup_wkd": "このアドレスのドメイン（{domain}）自身が公開しています。",
     "no_other_keys": "まだありません。",
     "no_own_keys": "鍵はまだありません。",
     "not_a_key": "このアプリで読み取れる鍵または証明書ではありません。",
     "others_description": "暗号化と署名の検証に使う公開鍵と証明書です。署名付きメールや連絡先に含まれる鍵も使用されます。",
     "others_title": "他のユーザーの鍵",
+    "own_keys_description": "OpenPGP または S/MIME でメールに署名し、復号します。秘密鍵はこのデバイスの安全な保存領域に保管されます。",
     "own_title": "自分の鍵",
+    "p12_password_check_message": ".p12 ファイルをエクスポートしたときのパスワードを入力してください。",
     "p12_password_title": "証明書のパスワード",
     "passphrase": "パスフレーズ",
+    "passphrase_check_message": "この鍵のパスフレーズを入力してください。この場で確認します。",
     "passphrase_title": "鍵のパスフレーズ",
     "password": "パスワード",
     "paste_pgp": "PGP 鍵を貼り付け",
@@ -1746,12 +1814,23 @@
     "tab": "暗号化",
     "title": "暗号化",
     "unlock": "ロック解除",
+    "unlock_keeps_biometric": "以降は指紋または顔でロックを解除できます。",
+    "unlock_keeps_device": "パスフレーズはこのデバイスに保管され、以降は鍵のロックが自動で解除されます。",
+    "unlock_mode": "鍵のロック解除",
+    "unlock_mode_biometric": "指紋または顔",
+    "unlock_mode_biometric_description": "鍵のパスフレーズを一度入力すると、指紋または顔で保護された、このデバイスの安全なハードウェアに保管されます。以降はアプリのセッションごとに 1 回、指紋または顔で鍵のロックを解除します。新しい指紋を登録すると消去されます。",
+    "unlock_mode_device": "デバイスと連動",
+    "unlock_mode_device_description": "鍵のパスフレーズを一度入力すると、鍵と同じくこのデバイスの安全な保存領域に保管され、デバイスのロックを解除するたびに鍵のロックも自動で解除されます。",
+    "unlock_mode_passphrase": "パスフレーズを入力",
+    "unlock_mode_passphrase_description": "アプリのセッションごとに 1 回、鍵のパスフレーズを入力します。パスフレーズは保存されません。",
+    "unlock_mode_passphrase_no_biometric": "アプリのセッションごとに 1 回、鍵のパスフレーズを入力します。パスフレーズは保存されません。代わりに指紋や顔でロックを解除するには、このデバイスに指紋または顔を登録してください。",
     "unlock_pgp_message": "PGP 鍵 {key} のパスフレーズを入力してください。",
     "unlock_read_reason": "このメッセージはこの鍵宛てに暗号化されています。",
     "unlock_smime_message": "S/MIME 証明書 {key} のパスワードを入力してください。",
     "unlock_title": "鍵をロック解除",
     "unlocked": "ロック解除済み",
     "unlocking": "ロックを解除しています…",
+    "writing_title": "メール作成時",
     "wrong_passphrase": "パスフレーズが正しくありません。"
   },
   "notifications": {

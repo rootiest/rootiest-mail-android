@@ -8,6 +8,12 @@
     "larger_than_kb": "大於 {size} KB",
     "smaller_than_kb": "小於 {size} KB"
   },
+  "app_lock": {
+    "description": "使用指紋、人臉或螢幕鎖定解鎖。",
+    "prompt": "解鎖 {app}",
+    "title": "{app} 已鎖定",
+    "unlock": "解鎖"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, other {開始後 # 分鐘}}"
@@ -182,6 +188,7 @@
     "create": "建立",
     "dismiss": "關閉",
     "done": "完成",
+    "ok": "確定",
     "open": "開啟",
     "open_link_message": "將在應用程式外開啟 {host}。",
     "open_link_title": "要開啟連結嗎？",
@@ -423,6 +430,8 @@
     "request_read_receipt": "要求讀取回條",
     "secure_failed_title": "無法簽章或加密",
     "secure_missing_keys": "沒有 {recipients} 的金鑰。請在「設定 → 加密」中匯入。",
+    "secure_looking_up": "正在尋找 {recipients} 的金鑰…",
+    "recipient_has_key": "已找到加密金鑰",
     "secure_no_key": "此裝置上沒有 {email} 的金鑰。請在「設定 → 加密」中匯入。",
     "secure_offline": "已簽章或加密的郵件無法在寄件匣中等待。請在連上網路後寄出。",
     "secure_unlock_reason": "您的金鑰會為這封郵件簽章。",
@@ -461,6 +470,7 @@
     "move_same_account": "郵件只能在同一個帳號內移動",
     "moved_to_trash": "郵件已移至垃圾桶",
     "moved_to_trash_count": "{count, plural, other {# 封郵件}}已移至垃圾桶",
+    "new_email": "撰寫郵件",
     "no_archive_folder": "在伺服器上找不到封存信件匣。",
     "no_emails_in": "{folder} 中沒有郵件",
     "no_junk_folder": "在伺服器上找不到垃圾郵件信件匣。",
@@ -781,6 +791,9 @@
       "err_token_exchange_title": "{host} 未能建立工作階段",
       "reauth_detail": "伺服器不再接受 {account} 已儲存的登入資訊。請重新登入以繼續使用此帳號。",
       "reauth_title": "重新登入",
+      "rootiest_id_add_title": "其他 RootiestID 帳號",
+      "rootiest_id_desc": "在瀏覽器中使用您的 Rootiest 帳號，不需設定",
+      "rootiest_id_title": "使用 RootiestID 登入",
       "server_cert_active": "正在使用用戶端憑證「{alias}」登入。點一下可選擇其他憑證。",
       "server_cert_clear": "不使用憑證登入",
       "server_cert_failed": "無法選擇憑證",
@@ -834,6 +847,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "帳號顏色",
+        "color_automatic": "自動",
         "description_mobile": "調整帳號在帳號切換器中的顯示順序、選擇預設帳號，或登出某個帳號。",
         "limit": "已達帳號數量上限（{count} 個）。"
       },
@@ -870,6 +885,10 @@
       "language": {
         "restart_for_direction": "請重新啟動應用程式以套用新的文字方向。",
         "system_default": "系統預設"
+      },
+      "themes_link": {
+        "description": "色彩主題（包括 Android 12 以上版本的 Material You）位於「主題」頁面。",
+        "label": "主題"
       },
       "toolbar_labels": {
         "description_mobile": "在工具列和導覽圖示旁顯示文字標籤。"
@@ -1373,6 +1392,18 @@
         "section_title": "雙因素驗證",
         "disable_hint_code": "輸入您的密碼和驗證器應用程式中的驗證碼，以關閉雙因素驗證。"
       },
+      "app_lock": {
+        "after": "重新鎖定",
+        "after_description": "應用程式在背景停留多久後再次要求解鎖。",
+        "after_hour": "1 小時後",
+        "after_immediately": "立即",
+        "after_minutes": "{count, plural, other {# 分鐘後}}",
+        "confirm_prompt": "確認以開啟應用程式鎖定",
+        "description": "開啟應用程式時要求驗證指紋、人臉或螢幕鎖定。",
+        "label": "鎖定應用程式",
+        "no_screen_lock": "請先在此裝置上設定螢幕鎖定、指紋或人臉。",
+        "title": "應用程式鎖定"
+      },
       "restricted": "您的伺服器只允許管理員核准的應用程式變更密碼、雙因素驗證、應用程式密碼和 API 金鑰。Bulwark 登入時未獲得此核准，因此郵件、聯絡人、行事曆和檔案都能正常使用，但這些設定無法變更。請在伺服器的網頁介面或 Bulwark 網頁郵件中變更。",
       "restricted_sign_in_again": "Bulwark 在您的伺服器允許應用程式管理這些設定之前就已登入。請重新登入，以便在此管理密碼、雙因素驗證、應用程式密碼和 API 金鑰。",
       "screen_privacy": {
@@ -1449,6 +1480,8 @@
       "import_json_label": "JSON 格式的範本"
     },
     "themes": {
+      "bulwark_description": "Bulwark Mail 原始的淺色與深色配色。",
+      "bulwark_name": "Bulwark",
       "default_description": "預設的淺色與深色配色。",
       "mobile_description": "選擇色彩主題。主題會依照「外觀」中的淺色／深色設定；自訂主題套件請在網頁郵件中管理。"
     },
@@ -1488,6 +1521,7 @@
       "privacy": "隱私權與安全"
     },
     "about": {
+      "based_on_bulwark": "以 Bulwark Mobile 為基礎",
       "check_now": "立即檢查",
       "checked_at": "檢查於 {when}",
       "licences": "開放原始碼授權",
@@ -1497,6 +1531,7 @@
       "privacy_desc": "哪些內容留在此裝置上，哪些會傳送到您的伺服器",
       "report_problem": "回報問題",
       "report_problem_desc": "在 GitHub 上建立 issue，並自動填入版本號碼",
+      "report_problem_desc_rootiest": "開啟已填入版本資訊的支援要求",
       "server": "伺服器",
       "server_value": "{host} · 登入身分：{user}",
       "source_code": "原始碼",
@@ -1512,9 +1547,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible 和 Lexend 的字形設計得容易區分；OpenDyslexic 對部分閱讀障礙者有幫助。在此裝置上，此字型用於純文字郵件。"
       },
+      "haptic_feedback": {
+        "description": "長按、選取、滑動或切換開關時短暫震動。同時依照裝置設定中的「觸控回饋」。",
+        "label": "觸覺回饋"
+      },
+      "open_from_row": {
+        "description": "郵件會從您點選的那一列展開，返回時再收回該列。",
+        "label": "從所在列開啟郵件"
+      },
       "plain_language": {
         "description_mobile": "設定和錯誤訊息使用更簡單的措辭。僅提供英文、德文和越南文版本。",
         "label": "白話語言"
+      },
+      "preload_tabs": {
+        "description": "讓所有分頁保持就緒，切換時不必等待載入。會多使用一些記憶體。",
+        "description_low_memory": "讓所有分頁保持就緒，切換時不必等待載入。由於會使用較多記憶體，此裝置預設為關閉。",
+        "label": "啟動時載入所有分頁"
       },
       "presets": {
         "applied_mobile": "{name}變更了 {count, plural, other {# 項設定}}",
@@ -1535,6 +1583,9 @@
       },
       "reduce_motion": {
         "description_mobile": "關閉滑動面板和轉場效果。裝置設定中開啟減少動態效果時，應用程式也會這麼做。"
+      },
+      "sections": {
+        "touch": "觸控"
       },
       "text_size": {
         "description_mobile": "在裝置文字大小的基礎上縮放應用程式的文字。100% 即裝置的文字大小。"
@@ -1613,6 +1664,10 @@
     "directory_restricted": "您的伺服器不允許瀏覽使用者目錄，因此只會列出您所屬的群組，以及曾與您分享內容的使用者。管理員可以在 Stalwart 的分享設定中啟用目錄查詢。",
     "unknown_user": "未知的使用者"
   },
+  "shortcuts": {
+    "new_contact": "新增聯絡人",
+    "search": "搜尋郵件"
+  },
   "sidebar": {
     "account_error": "需要處理",
     "remove_account_hint": "長按即可移除此帳號",
@@ -1686,6 +1741,10 @@
   },
   "encryption": {
     "armored_key": "ASCII 裝甲格式金鑰",
+    "auto_encrypt": "自動加密",
+    "auto_encrypt_description": "當每位收件者都有金鑰時，自動開啟加密。只要您有自己的金鑰，新增收件者時就會在每位收件者自己的金鑰目錄（WKD）中尋找金鑰。",
+    "auto_sign": "自動簽署",
+    "auto_sign_description": "從您擁有金鑰的地址寄出的每封郵件都會簽署，讓收件者能確認郵件來自您。",
     "banner": {
       "checking": "正在檢查加密與簽章…",
       "decrypted": "已解密（{kind}）",
@@ -1704,6 +1763,8 @@
       "save_key": "儲存 {email} 的金鑰",
       "save_key_failed": "無法儲存金鑰"
     },
+    "biometric_prompt": "解鎖您的加密金鑰",
+    "biometric_save_prompt": "以指紋或人臉保護您的密碼片語",
     "check_description": "在此裝置上執行 PGP 與 S/MIME 使用的所有演算法。",
     "check_run": "執行檢查",
     "check_title": "檢查加密支援",
@@ -1713,6 +1774,7 @@
     "expired": "已於 {date} 到期",
     "expires": "於 {date} 到期",
     "find_key": "在 keys.openpgp.org 上尋找金鑰",
+    "find_key_any": "尋找金鑰",
     "import": "匯入",
     "import_cert": "匯入憑證",
     "import_p12": "匯入 S/MIME 憑證（.p12）",
@@ -1721,6 +1783,7 @@
     "imported": "已匯入 {key}",
     "lock": "鎖定",
     "lock_all": "鎖定所有金鑰",
+    "lock_all_keys_description": "鎖定所有已解鎖的金鑰，直到再次解鎖為止。",
     "locked": "已鎖定",
     "locked_all": "金鑰已鎖定",
     "lookup_confirm": "匯入前，請將此指紋與金鑰擁有者（當面或透過電話）提供給您的指紋進行比對。",
@@ -1728,14 +1791,19 @@
     "lookup_placeholder": "電子郵件地址或指紋",
     "lookup_search": "搜尋",
     "lookup_verified": "此金鑰的指紋與您搜尋的相符。",
+    "lookup_where": "地址會先在其所屬網域的金鑰目錄（WKD）中尋找，再到 keys.openpgp.org 尋找。指紋或金鑰 ID 則在 keys.openpgp.org 上尋找。",
+    "lookup_wkd": "由此地址所屬的網域（{domain}）發布。",
     "no_other_keys": "尚無。",
     "no_own_keys": "尚無金鑰。",
     "not_a_key": "這不是應用程式能讀取的金鑰或憑證。",
     "others_description": "用來加密郵件及驗證簽章的公開金鑰與憑證。已簽章郵件中的金鑰和聯絡人中的金鑰也會使用。",
     "others_title": "其他人的金鑰",
+    "own_keys_description": "使用 OpenPGP 或 S/MIME 簽署及解密郵件。私密金鑰存放在此裝置的安全儲存空間中。",
     "own_title": "您的金鑰",
+    "p12_password_check_message": "請輸入匯出 .p12 檔案時設定的密碼。",
     "p12_password_title": "憑證密碼",
     "passphrase": "密碼片語",
+    "passphrase_check_message": "請輸入此金鑰的密碼片語。系統會立即檢查。",
     "passphrase_title": "金鑰密碼片語",
     "password": "密碼",
     "paste_pgp": "貼上 PGP 金鑰",
@@ -1745,12 +1813,23 @@
     "tab": "加密",
     "title": "加密",
     "unlock": "解鎖",
+    "unlock_keeps_biometric": "之後將以您的指紋或人臉解鎖。",
+    "unlock_keeps_device": "密碼片語會存放在此裝置上，之後金鑰將自動解鎖。",
+    "unlock_mode": "解鎖金鑰",
+    "unlock_mode_biometric": "指紋或人臉",
+    "unlock_mode_biometric_description": "輸入一次金鑰的密碼片語後，它會存放在此裝置的安全硬體中，並由您的指紋或人臉保護；之後每個應用程式工作階段只需以指紋或人臉解鎖一次金鑰。註冊新指紋會清除已存放的密碼片語。",
+    "unlock_mode_device": "隨裝置解鎖",
+    "unlock_mode_device_description": "輸入一次金鑰的密碼片語後，它會像金鑰本身一樣存放在此裝置的安全儲存空間中，每當裝置解鎖時，金鑰都會自動解鎖。",
+    "unlock_mode_passphrase": "輸入密碼片語",
+    "unlock_mode_passphrase_description": "每個應用程式工作階段輸入一次金鑰的密碼片語。密碼片語一律不會儲存。",
+    "unlock_mode_passphrase_no_biometric": "每個應用程式工作階段輸入一次金鑰的密碼片語。密碼片語一律不會儲存。如要改用指紋或人臉解鎖，請先在此裝置上註冊指紋或人臉。",
     "unlock_pgp_message": "請輸入您的 PGP 金鑰 {key} 的密碼片語。",
     "unlock_read_reason": "這封郵件是以此金鑰加密的。",
     "unlock_smime_message": "請輸入您的 S/MIME 憑證 {key} 的密碼。",
     "unlock_title": "解鎖金鑰",
     "unlocked": "已解鎖",
     "unlocking": "正在解鎖…",
+    "writing_title": "撰寫郵件時",
     "wrong_passphrase": "密碼片語不正確。"
   },
   "notifications": {

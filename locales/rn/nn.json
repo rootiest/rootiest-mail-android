@@ -7,6 +7,12 @@
     "no_attachment": "Utan vedlegg",
     "smaller_than_kb": "Mindre enn {size} KB"
   },
+  "app_lock": {
+    "description": "Lås opp med fingeravtrykk, ansikt eller skjermlås.",
+    "prompt": "Lås opp {app}",
+    "title": "{app} er låst",
+    "unlock": "Lås opp"
+  },
   "calendar": {
     "a11y": {
       "event_count": "{count, plural, one {# hending} other {# hendingar}}"
@@ -179,6 +185,7 @@
     "create": "Opprett",
     "dismiss": "Lukk",
     "done": "Ferdig",
+    "ok": "OK",
     "open": "Opne",
     "open_link_message": "Dette opnar {host} utanfor appen.",
     "open_link_title": "Opne lenkja?",
@@ -389,6 +396,8 @@
     "scheduled_title": "Planlagd",
     "secure_failed_title": "Kan ikkje signere eller kryptere",
     "secure_missing_keys": "Ingen nøkkel for {recipients}. Importer ein under Innstillingar → Kryptering.",
+    "secure_looking_up": "Ser etter ein nøkkel for {recipients} …",
+    "recipient_has_key": "Fann krypteringsnøkkel",
     "secure_no_key": "Det finst ingen nøkkel for {email} på denne eininga. Importer ein under Innstillingar → Kryptering.",
     "secure_offline": "Signerte eller krypterte meldingar kan ikkje vente i utboksen. Send meldinga når du er tilkopla.",
     "secure_unlock_reason": "Nøkkelen din signerer denne meldinga.",
@@ -433,6 +442,7 @@
     "move_same_account": "Meldingar kan berre flyttast innanfor same kontoen",
     "moved_to_trash": "E-posten er flytta til papirkorga",
     "moved_to_trash_count": "{count, plural, one {# e-post} other {# e-postar}} flytta til papirkorga",
+    "new_email": "Ny e-post",
     "no_archive_folder": "Fann inga Arkiv-mappe på serveren.",
     "no_emails_in": "Ingen e-postar i {folder}",
     "no_junk_folder": "Fann inga mappe for søppelpost på serveren.",
@@ -543,6 +553,10 @@
   },
   "encryption": {
     "armored_key": "ASCII-armert nøkkel",
+    "auto_encrypt": "Krypter automatisk",
+    "auto_encrypt_description": "Slår på kryptering av seg sjølv når alle mottakarane har ein nøkkel. Nøklar blir slått opp i den eigne nøkkelkatalogen (WKD) til kvar mottakar når du legg dei til, så lenge du sjølv har ein nøkkel.",
+    "auto_sign": "Signer automatisk",
+    "auto_sign_description": "Signer kvar melding du sender frå ei adresse du har ein nøkkel for, slik at mottakarane kan sjå at ho kjem frå deg.",
     "banner": {
       "checking": "Sjekkar kryptering og signatur …",
       "decrypted": "Dekryptert ({kind})",
@@ -561,6 +575,8 @@
       "unknown_key": "Signert ({kind}) med ein nøkkel du ikkje har importert.",
       "unsupported": "Kryptert med {algorithm}, som appen ikkje kan dekryptere."
     },
+    "biometric_prompt": "Lås opp krypteringsnøkkelen din",
+    "biometric_save_prompt": "Vern passfrasen med fingeravtrykk eller ansikt",
     "check_description": "Køyrer alle algoritmane PGP og S/MIME brukar, på denne eininga.",
     "check_run": "Køyr sjekk",
     "check_title": "Sjekk krypteringsstøtte",
@@ -570,6 +586,7 @@
     "expired": "Gjekk ut {date}",
     "expires": "Går ut {date}",
     "find_key": "Finn ein nøkkel på keys.openpgp.org",
+    "find_key_any": "Finn ein nøkkel",
     "import": "Importer",
     "import_cert": "Importer sertifikat",
     "import_p12": "Importer S/MIME-sertifikat (.p12)",
@@ -578,6 +595,7 @@
     "imported": "Importerte {key}",
     "lock": "Lås",
     "lock_all": "Lås alle nøklar",
+    "lock_all_keys_description": "Lås alle opplåste nøklar til dei blir låste opp igjen.",
     "locked": "Låst",
     "locked_all": "Nøklane er låste",
     "lookup_confirm": "Samanlikn dette fingeravtrykket med det eigaren gav deg (personleg eller på telefon) før du importerer det.",
@@ -585,14 +603,19 @@
     "lookup_placeholder": "E-postadresse eller fingeravtrykk",
     "lookup_search": "Søk",
     "lookup_verified": "Nøkkelen har fingeravtrykket du søkte etter.",
+    "lookup_where": "Ei adresse blir slått opp i nøkkelkatalogen (WKD) til sitt eige domene, deretter på keys.openpgp.org. Eit fingeravtrykk eller ein nøkkel-ID blir slått opp på keys.openpgp.org.",
+    "lookup_wkd": "Publisert for denne adressa av sitt eige domene ({domain}).",
     "no_other_keys": "Ingen enno.",
     "no_own_keys": "Ingen nøklar enno.",
     "not_a_key": "Dette er ikkje ein nøkkel eller eit sertifikat appen kan lese.",
     "others_description": "Offentlege nøklar og sertifikat å kryptere til og sjekke signaturar med. Nøklar frå signert e-post og nøklar i kontaktane dine blir òg brukte.",
     "others_title": "Nøklane til andre",
+    "own_keys_description": "Signer og dekrypter e-post med OpenPGP eller S/MIME. Private nøklar blir verande i den sikre lagringa på denne eininga.",
     "own_title": "Nøklane dine",
+    "p12_password_check_message": "Skriv inn passordet .p12-fila vart eksportert med.",
     "p12_password_title": "Sertifikatpassord",
     "passphrase": "Passfrase",
+    "passphrase_check_message": "Skriv inn passfrasen til denne nøkkelen. Passfrasen blir sjekka med ein gong.",
     "passphrase_title": "Passfrase for nøkkelen",
     "password": "Passord",
     "paste_pgp": "Lim inn PGP-nøkkel",
@@ -602,12 +625,23 @@
     "tab": "Kryptering",
     "title": "Kryptering",
     "unlock": "Lås opp",
+    "unlock_keeps_biometric": "Etter det låser fingeravtrykket eller ansiktet ditt opp nøkkelen.",
+    "unlock_keeps_device": "Det du skriv inn, blir lagra på denne eininga, og nøkkelen blir låst opp av seg sjølv etter det.",
+    "unlock_mode": "Lås opp nøklane dine",
+    "unlock_mode_biometric": "Fingeravtrykk eller ansikt",
+    "unlock_mode_biometric_description": "Når du har skrive inn passfrasen til ein nøkkel éin gong, blir han lagra i den sikre maskinvaren på denne eininga bak fingeravtrykket eller ansiktet ditt, som så låser opp nøkkelen éin gong per appøkt. Viss du registrerer eit nytt fingeravtrykk, blir han sletta.",
+    "unlock_mode_device": "Med eininga",
+    "unlock_mode_device_description": "Når du har skrive inn passfrasen til ein nøkkel éin gong, blir han lagra i den sikre lagringa på denne eininga, slik som sjølve nøkkelen, og nøklane dine blir låste opp av seg sjølv kvar gong eininga blir låst opp.",
+    "unlock_mode_passphrase": "Skriv inn passfrasen",
+    "unlock_mode_passphrase_description": "Skriv inn passfrasen til ein nøkkel éin gong per appøkt. Han blir aldri lagra.",
+    "unlock_mode_passphrase_no_biometric": "Skriv inn passfrasen til ein nøkkel éin gong per appøkt. Han blir aldri lagra. Registrer eit fingeravtrykk eller ansikt på denne eininga for å låse opp med det i staden.",
     "unlock_pgp_message": "Skriv inn passfrasen til PGP-nøkkelen din {key}.",
     "unlock_read_reason": "Meldinga er kryptert til denne nøkkelen.",
     "unlock_smime_message": "Skriv inn passordet til S/MIME-sertifikatet ditt {key}.",
     "unlock_title": "Lås opp nøkkelen",
     "unlocked": "Låst opp",
     "unlocking": "Låser opp …",
+    "writing_title": "Når du skriv",
     "wrong_passphrase": "Passfrasen er ikkje rett."
   },
   "files": {
@@ -791,6 +825,9 @@
       "qr_title": "Innloggingskode",
       "reauth_detail": "Serveren godtek ikkje lenger den lagra innlogginga for {account}. Logg inn igjen for å halde fram med å bruke denne kontoen.",
       "reauth_title": "Logg inn igjen",
+      "rootiest_id_add_title": "Ein annan RootiestID-konto",
+      "rootiest_id_desc": "Rootiest-kontoen din, i nettlesaren. Ikkje noko oppsett",
+      "rootiest_id_title": "Logg inn med RootiestID",
       "scan_desc": "Den raskaste vegen inn viss du er logga inn på nettet",
       "scan_title": "Skann ein innloggingskode",
       "server_cert_active": "Loggar inn med klientsertifikatet «{alias}». Trykk for å velje eit anna.",
@@ -894,6 +931,7 @@
   },
   "settings": {
     "about": {
+      "based_on_bulwark": "Basert på Bulwark Mobile",
       "check_now": "Sjekk no",
       "checked_at": "Sjekka {when}",
       "licences": "Lisensar for open kjeldekode",
@@ -903,6 +941,7 @@
       "privacy_desc": "Kva som blir verande på denne eininga, og kva som går til serveren din",
       "report_problem": "Meld frå om eit problem",
       "report_problem_desc": "Opnar ei sak på GitHub med versjonen fylt inn",
+      "report_problem_desc_rootiest": "Opnar ein supportførespurnad med versjonen fylt inn",
       "server": "Server",
       "server_value": "{host} · logga inn som {user}",
       "source_code": "Kjeldekode",
@@ -918,9 +957,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible og Lexend er laga for å vere lette å skilje frå kvarandre. OpenDyslexic hjelper nokre med dysleksi. På denne eininga blir skrifta brukt for meldingar i rein tekst."
       },
+      "haptic_feedback": {
+        "description": "Ein kort vibrasjon når du held inne, vel, sveipar eller slår ein brytar av eller på. Følgjer òg «Tilbakemelding ved berøring» i innstillingane på eininga.",
+        "label": "Haptisk tilbakemelding"
+      },
+      "open_from_row": {
+        "description": "Ei melding veks fram frå rada du trykkjer på, og krympar tilbake inn i ho når du går tilbake.",
+        "label": "Opne meldingar frå rada si"
+      },
       "plain_language": {
         "description_mobile": "Enklare ordlyd i innstillingar og feilmeldingar. Tilgjengeleg på engelsk, tysk og vietnamesisk.",
         "label": "Klarspråk"
+      },
+      "preload_tabs": {
+        "description": "Held alle fanene klare, slik at du aldri må vente på at ei fane lastar inn. Brukar litt meir minne.",
+        "description_low_memory": "Held alle fanene klare, slik at du aldri må vente på at ei fane lastar inn. Brukar meir minne, så det er av som standard på denne eininga.",
+        "label": "Last inn alle faner ved oppstart"
       },
       "presets": {
         "applied_mobile": "{name} endra {count, plural, one {# innstilling} other {# innstillingar}}",
@@ -942,6 +994,9 @@
       "reduce_motion": {
         "description_mobile": "Slår av glidande panel og overgangar. Appen gjer dette òg når redusert rørsle er slått på i innstillingane på eininga di."
       },
+      "sections": {
+        "touch": "Berøring"
+      },
       "text_size": {
         "description_mobile": "Skalerer teksten i appen i tillegg til tekststorleiken på eininga di. 100 % er storleiken på eininga."
       },
@@ -951,6 +1006,8 @@
     },
     "account": {
       "accounts": {
+        "color": "Kontofarge",
+        "color_automatic": "Automatisk",
         "description_mobile": "Endre rekkjefølgja kontoane har i kontobytaren, vel standardkonto eller logg ut av ein.",
         "limit": "Du har nådd grensa på {count} kontoar."
       },
@@ -991,6 +1048,10 @@
       "language": {
         "restart_for_direction": "Start appen på nytt for å bruke den nye tekstretninga.",
         "system_default": "Systemstandard"
+      },
+      "themes_link": {
+        "description": "Fargetema, inkludert Material You på Android 12 og nyare, finn du på sida Tema.",
+        "label": "Tema"
       },
       "toolbar_labels": {
         "description_mobile": "Vis tekstetikettar ved sidan av ikona i verktøylinja og i navigasjonen."
@@ -1529,6 +1590,18 @@
         "open_app": "Legg til i autentiseringsappen",
         "password_required": "Skriv inn det noverande passordet ditt.",
         "section_title": "Tofaktorautentisering"
+      },
+      "app_lock": {
+        "after": "Lås igjen",
+        "after_description": "Kor lenge appen kan vere i bakgrunnen før han spør igjen.",
+        "after_hour": "Etter 1 time",
+        "after_immediately": "Med ein gong",
+        "after_minutes": "{count, plural, one {Etter # minutt} other {Etter # minutt}}",
+        "confirm_prompt": "Stadfest for å slå på applås",
+        "description": "Spør etter fingeravtrykk, ansikt eller skjermlås når appen blir opna.",
+        "label": "Lås appen",
+        "no_screen_lock": "Set opp skjermlås, fingeravtrykk eller ansikt på denne eininga først.",
+        "title": "Applås"
       }
     },
     "sidebar_apps": {
@@ -1633,6 +1706,8 @@
       "share_unavailable": "Klarte ikkje dele"
     },
     "themes": {
+      "bulwark_description": "Dei opphavlege lyse og mørke palettane frå Bulwark Mail.",
+      "bulwark_name": "Bulwark",
       "default_description": "Standardpalettane for lys og mørk modus.",
       "mobile_description": "Vel eit fargetema. Tema følgjer lys/mørk-innstillinga i Utsjånad. Eigne temapakkar blir administrerte i webmailen."
     },
@@ -1659,6 +1734,10 @@
         "date_format": "Datoar må vere «ÅÅÅÅ-MM-DD» eller «ÅÅÅÅ-MM-DD TT:MM»"
       }
     }
+  },
+  "shortcuts": {
+    "new_contact": "Ny kontakt",
+    "search": "Søk i e-post"
   },
   "sidebar": {
     "account_error": "Treng merksemd",

@@ -8,6 +8,12 @@
     "larger_than_kb": "Większe niż {size} KB",
     "smaller_than_kb": "Mniejsze niż {size} KB"
   },
+  "app_lock": {
+    "description": "Odblokuj odciskiem palca, twarzą lub blokadą ekranu.",
+    "prompt": "Odblokuj {app}",
+    "title": "Aplikacja {app} jest zablokowana",
+    "unlock": "Odblokuj"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, one {# minutę po} few {# minuty po} many {# minut po} other {# minuty po}}"
@@ -182,6 +188,7 @@
     "create": "Utwórz",
     "dismiss": "Zamknij",
     "done": "Gotowe",
+    "ok": "OK",
     "open": "Otwórz",
     "open_link_message": "Adres {host} zostanie otwarty poza aplikacją.",
     "open_link_title": "Otworzyć link?",
@@ -424,6 +431,8 @@
     "request_read_receipt": "Poproś o potwierdzenie przeczytania",
     "secure_failed_title": "Nie można podpisać ani zaszyfrować",
     "secure_missing_keys": "Brak klucza dla: {recipients}. Zaimportuj go w Ustawienia → Szyfrowanie.",
+    "secure_looking_up": "Szukanie klucza dla: {recipients}…",
+    "recipient_has_key": "Znaleziono klucz szyfrowania",
     "secure_no_key": "Na tym urządzeniu nie ma klucza dla {email}. Zaimportuj go w Ustawienia → Szyfrowanie.",
     "secure_offline": "Podpisane lub zaszyfrowane wiadomości nie mogą czekać w Skrzynce nadawczej. Wyślij ją, gdy będziesz online.",
     "secure_unlock_reason": "Twój klucz podpisuje tę wiadomość.",
@@ -462,6 +471,7 @@
     "move_same_account": "Wiadomości można przenosić tylko w obrębie tego samego konta",
     "moved_to_trash": "Przeniesiono wiadomość do kosza",
     "moved_to_trash_count": "{count, plural, one {Przeniesiono # wiadomość do kosza} few {Przeniesiono # wiadomości do kosza} many {Przeniesiono # wiadomości do kosza} other {Przeniesiono # wiadomości do kosza}}",
+    "new_email": "Nowa wiadomość",
     "no_archive_folder": "Nie znaleziono folderu Archiwum na serwerze.",
     "no_emails_in": "Brak wiadomości w folderze {folder}",
     "no_junk_folder": "Nie znaleziono folderu Spam na serwerze.",
@@ -782,6 +792,9 @@
       "err_token_exchange_title": "{host} nie rozpoczął sesji",
       "reauth_detail": "Serwer nie akceptuje już zapisanego logowania dla {account}. Zaloguj się ponownie, aby dalej korzystać z tego konta.",
       "reauth_title": "Zaloguj się ponownie",
+      "rootiest_id_add_title": "Inne konto RootiestID",
+      "rootiest_id_desc": "Twoje konto Rootiest w przeglądarce. Bez konfiguracji",
+      "rootiest_id_title": "Zaloguj się przez RootiestID",
       "server_cert_active": "Logowanie z certyfikatem klienta „{alias}”. Stuknij, aby wybrać inny.",
       "server_cert_clear": "Zaloguj się bez certyfikatu",
       "server_cert_failed": "Nie udało się wybrać certyfikatu",
@@ -835,6 +848,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "Kolor konta",
+        "color_automatic": "Automatycznie",
         "description_mobile": "Zmień kolejność kont w przełączniku kont, wybierz domyślne lub wyloguj któreś z nich.",
         "limit": "Osiągnięto maksymalną liczbę kont ({count})."
       },
@@ -871,6 +886,10 @@
       "language": {
         "restart_for_direction": "Uruchom aplikację ponownie, aby zastosować nowy kierunek tekstu.",
         "system_default": "Ustawienie systemowe"
+      },
+      "themes_link": {
+        "description": "Motywy kolorystyczne, w tym Material You na Androidzie 12 i nowszym, znajdziesz na stronie Motywy.",
+        "label": "Motywy"
       },
       "toolbar_labels": {
         "description_mobile": "Wyświetlaj etykiety tekstowe obok ikon paska narzędzi i nawigacji."
@@ -1374,6 +1393,18 @@
         "section_title": "Uwierzytelnianie dwuskładnikowe",
         "disable_hint_code": "Wpisz hasło i kod z aplikacji uwierzytelniającej, aby wyłączyć uwierzytelnianie dwuskładnikowe."
       },
+      "app_lock": {
+        "after": "Ponowna blokada",
+        "after_description": "Jak długo aplikacja może działać w tle, zanim znów poprosi o odblokowanie.",
+        "after_hour": "Po 1 godzinie",
+        "after_immediately": "Natychmiast",
+        "after_minutes": "{count, plural, one {Po # minucie} few {Po # minutach} many {Po # minutach} other {Po # minuty}}",
+        "confirm_prompt": "Potwierdź, aby włączyć blokadę aplikacji",
+        "description": "Proś o odcisk palca, twarz lub blokadę ekranu przy otwieraniu aplikacji.",
+        "label": "Blokuj aplikację",
+        "no_screen_lock": "Najpierw skonfiguruj na tym urządzeniu blokadę ekranu, odcisk palca lub rozpoznawanie twarzy.",
+        "title": "Blokada aplikacji"
+      },
       "restricted": "Twój serwer pozwala zmieniać hasło, logowanie dwuskładnikowe, hasła aplikacji i klucze API tylko aplikacjom zatwierdzonym przez administratora. Bulwark zalogował się bez tego zatwierdzenia, więc poczta, kontakty, kalendarze i pliki działają, ale te ustawienia nie. Zmień je w interfejsie webowym serwera lub w webmailu Bulwark.",
       "restricted_sign_in_again": "Bulwark zalogował się, zanim Twój serwer pozwolił aplikacjom zarządzać tymi ustawieniami. Zaloguj się ponownie, aby zarządzać tutaj hasłem, logowaniem dwuskładnikowym, hasłami aplikacji i kluczami API.",
       "screen_privacy": {
@@ -1450,6 +1481,8 @@
       "import_json_label": "Szablony w formacie JSON"
     },
     "themes": {
+      "bulwark_description": "Oryginalne jasne i ciemne palety Bulwark Mail.",
+      "bulwark_name": "Bulwark",
       "default_description": "Domyślne jasne i ciemne palety kolorów.",
       "mobile_description": "Wybierz motyw kolorystyczny. Motywy stosują ustawienie jasny/ciemny z sekcji Wygląd; własnymi pakietami motywów zarządza się w webmailu."
     },
@@ -1489,6 +1522,7 @@
       "privacy": "Prywatność i bezpieczeństwo"
     },
     "about": {
+      "based_on_bulwark": "Na bazie Bulwark Mobile",
       "check_now": "Sprawdź teraz",
       "checked_at": "Sprawdzono {when}",
       "licences": "Licencje open source",
@@ -1498,6 +1532,7 @@
       "privacy_desc": "Co zostaje na tym urządzeniu, a co trafia na Twój serwer",
       "report_problem": "Zgłoś problem",
       "report_problem_desc": "Otwiera zgłoszenie na GitHubie z wypełnioną wersją",
+      "report_problem_desc_rootiest": "Otwiera zgłoszenie do pomocy technicznej z wypełnioną wersją",
       "server": "Serwer",
       "server_value": "{host} · zalogowano jako {user}",
       "source_code": "Kod źródłowy",
@@ -1513,9 +1548,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible i Lexend zaprojektowano tak, by litery łatwo było odróżnić; OpenDyslexic pomaga niektórym osobom z dysleksją. Na tym urządzeniu czcionka jest używana w wiadomościach w formacie zwykłego tekstu."
       },
+      "haptic_feedback": {
+        "description": "Krótka wibracja przy przytrzymaniu, zaznaczaniu, przesuwaniu lub przełączaniu przełącznika. Uwzględnia też ustawienie „Reakcja na dotyk” w urządzeniu.",
+        "label": "Reakcje haptyczne"
+      },
+      "open_from_row": {
+        "description": "Wiadomość rozwija się z dotkniętego wiersza i zwija się do niego z powrotem, gdy wracasz.",
+        "label": "Otwieraj wiadomości z ich wiersza"
+      },
       "plain_language": {
         "description_mobile": "Prostsze sformułowania w ustawieniach i komunikatach o błędach. Dostępne po angielsku, niemiecku i wietnamsku.",
         "label": "Prosty język"
+      },
+      "preload_tabs": {
+        "description": "Wszystkie karty są gotowe, więc przejście do dowolnej z nich nie czeka na wczytanie. Zużywa nieco więcej pamięci.",
+        "description_low_memory": "Wszystkie karty są gotowe, więc przejście do dowolnej z nich nie czeka na wczytanie. Zużywa więcej pamięci, więc na tym urządzeniu jest domyślnie wyłączone.",
+        "label": "Wczytuj wszystkie karty przy uruchomieniu"
       },
       "presets": {
         "applied_mobile": "{name} zmienia {count, plural, one {# ustawienie} few {# ustawienia} many {# ustawień} other {# ustawienia}}",
@@ -1536,6 +1584,9 @@
       },
       "reduce_motion": {
         "description_mobile": "Wyłącza wysuwane panele i przejścia. Aplikacja robi to też, gdy w ustawieniach urządzenia włączone jest ograniczenie ruchu."
+      },
+      "sections": {
+        "touch": "Dotyk"
       },
       "text_size": {
         "description_mobile": "Skaluje tekst aplikacji względem rozmiaru tekstu w urządzeniu. 100% to rozmiar ustawiony w urządzeniu."
@@ -1614,6 +1665,10 @@
     "directory_restricted": "Twój serwer nie pozwala przeglądać katalogu użytkowników, dlatego widoczne są tylko Twoje grupy i osoby, które coś Ci udostępniły. Administrator może włączyć zapytania do katalogu w ustawieniach udostępniania Stalwart.",
     "unknown_user": "Nieznany użytkownik"
   },
+  "shortcuts": {
+    "new_contact": "Nowy kontakt",
+    "search": "Szukaj w poczcie"
+  },
   "sidebar": {
     "account_error": "Wymaga uwagi",
     "remove_account_hint": "Przytrzymaj, aby usunąć to konto",
@@ -1687,6 +1742,10 @@
   },
   "encryption": {
     "armored_key": "Klucz w formacie ASCII",
+    "auto_encrypt": "Szyfruj automatycznie",
+    "auto_encrypt_description": "Włączaj szyfrowanie samoczynnie, gdy każdy odbiorca ma klucz. Jeśli masz własny klucz, klucze odbiorców są wyszukiwane podczas ich dodawania w katalogu kluczy ich domeny (WKD).",
+    "auto_sign": "Podpisuj automatycznie",
+    "auto_sign_description": "Podpisuj każdą wiadomość wysyłaną z adresu, dla którego masz klucz, aby odbiorcy wiedzieli, że pochodzi od Ciebie.",
     "banner": {
       "checking": "Sprawdzanie szyfrowania i podpisu…",
       "decrypted": "Odszyfrowano ({kind})",
@@ -1705,6 +1764,8 @@
       "save_key": "Zapisz klucz dla {email}",
       "save_key_failed": "Nie udało się zapisać klucza"
     },
+    "biometric_prompt": "Odblokuj swój klucz szyfrowania",
+    "biometric_save_prompt": "Chroń hasło odciskiem palca lub twarzą",
     "check_description": "Uruchamia na tym urządzeniu wszystkie algorytmy używane przez PGP i S/MIME.",
     "check_run": "Uruchom test",
     "check_title": "Sprawdź obsługę szyfrowania",
@@ -1714,6 +1775,7 @@
     "expired": "Wygasł {date}",
     "expires": "Wygasa {date}",
     "find_key": "Znajdź klucz na keys.openpgp.org",
+    "find_key_any": "Znajdź klucz",
     "import": "Importuj",
     "import_cert": "Importuj certyfikat",
     "import_p12": "Importuj certyfikat S/MIME (.p12)",
@@ -1722,6 +1784,7 @@
     "imported": "Zaimportowano {key}",
     "lock": "Zablokuj",
     "lock_all": "Zablokuj wszystkie klucze",
+    "lock_all_keys_description": "Zablokuj wszystkie odblokowane klucze do czasu ponownego odblokowania.",
     "locked": "Zablokowany",
     "locked_all": "Klucze zablokowane",
     "lookup_confirm": "Zanim go zaimportujesz, porównaj ten odcisk z tym, który podał Ci właściciel (osobiście, telefonicznie).",
@@ -1729,14 +1792,19 @@
     "lookup_placeholder": "Adres e-mail lub odcisk",
     "lookup_search": "Szukaj",
     "lookup_verified": "Klucz ma wyszukiwany odcisk.",
+    "lookup_where": "Adres jest wyszukiwany w katalogu kluczy jego domeny (WKD), a potem na keys.openpgp.org. Odcisk lub identyfikator klucza jest wyszukiwany na keys.openpgp.org.",
+    "lookup_wkd": "Opublikowany dla tego adresu przez jego własną domenę ({domain}).",
     "no_other_keys": "Jeszcze brak.",
     "no_own_keys": "Jeszcze brak kluczy.",
     "not_a_key": "To nie jest klucz ani certyfikat, który aplikacja potrafi odczytać.",
     "others_description": "Klucze publiczne i certyfikaty do szyfrowania dla innych osób i sprawdzania podpisów. Używane są też klucze z podpisanej poczty i z Twoich kontaktów.",
     "others_title": "Klucze innych osób",
+    "own_keys_description": "Podpisuj i odszyfrowuj pocztę za pomocą OpenPGP lub S/MIME. Klucze prywatne pozostają w bezpiecznym magazynie tego urządzenia.",
     "own_title": "Twoje klucze",
+    "p12_password_check_message": "Wpisz hasło, z którym wyeksportowano plik .p12.",
     "p12_password_title": "Hasło certyfikatu",
     "passphrase": "Hasło",
+    "passphrase_check_message": "Wpisz hasło tego klucza. Zostanie od razu sprawdzone.",
     "passphrase_title": "Hasło klucza",
     "password": "Hasło",
     "paste_pgp": "Wklej klucz PGP",
@@ -1746,12 +1814,23 @@
     "tab": "Szyfrowanie",
     "title": "Szyfrowanie",
     "unlock": "Odblokuj",
+    "unlock_keeps_biometric": "Od tej pory klucz odblokujesz odciskiem palca lub twarzą.",
+    "unlock_keeps_device": "Hasło jest przechowywane na tym urządzeniu, a klucz od tej pory odblokowuje się sam.",
+    "unlock_mode": "Odblokowywanie kluczy",
+    "unlock_mode_biometric": "Odcisk palca lub twarz",
+    "unlock_mode_biometric_description": "Gdy raz wpiszesz hasło klucza, zostanie ono zapisane w bezpiecznym sprzęcie tego urządzenia i chronione odciskiem palca lub twarzą, które potem odblokowują klucz raz na sesję aplikacji. Dodanie nowego odcisku palca je usuwa.",
+    "unlock_mode_device": "Razem z urządzeniem",
+    "unlock_mode_device_description": "Gdy raz wpiszesz hasło klucza, zostanie ono zapisane w bezpiecznym magazynie tego urządzenia, tak jak sam klucz, a Twoje klucze będą się odblokowywać same przy każdym odblokowaniu urządzenia.",
+    "unlock_mode_passphrase": "Wpisuj hasło",
+    "unlock_mode_passphrase_description": "Wpisuj hasło klucza raz na sesję aplikacji. Nigdy nie jest zapisywane.",
+    "unlock_mode_passphrase_no_biometric": "Wpisuj hasło klucza raz na sesję aplikacji. Nigdy nie jest zapisywane. Dodaj na tym urządzeniu odcisk palca lub twarz, aby odblokowywać nimi.",
     "unlock_pgp_message": "Wpisz hasło swojego klucza PGP {key}.",
     "unlock_read_reason": "Wiadomość jest zaszyfrowana tym kluczem.",
     "unlock_smime_message": "Wpisz hasło swojego certyfikatu S/MIME {key}.",
     "unlock_title": "Odblokuj klucz",
     "unlocked": "Odblokowany",
     "unlocking": "Odblokowywanie…",
+    "writing_title": "Podczas pisania",
     "wrong_passphrase": "To hasło jest nieprawidłowe."
   },
   "notifications": {

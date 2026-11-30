@@ -8,6 +8,12 @@
     "larger_than_kb": "Lielāks par {size} KB",
     "smaller_than_kb": "Mazāks par {size} KB"
   },
+  "app_lock": {
+    "description": "Atbloķējiet ar pirksta nospiedumu, seju vai ekrāna bloķēšanu.",
+    "prompt": "Atbloķēt {app}",
+    "title": "Lietotne {app} ir bloķēta",
+    "unlock": "Atbloķēt"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, zero {# minūtes pēc sākuma} one {# minūti pēc sākuma} other {# minūtes pēc sākuma}}"
@@ -182,6 +188,7 @@
     "create": "Izveidot",
     "dismiss": "Aizvērt",
     "done": "Gatavs",
+    "ok": "Labi",
     "open": "Atvērt",
     "open_link_message": "Adrese {host} tiks atvērta ārpus lietotnes.",
     "open_link_title": "Atvērt saiti?",
@@ -423,6 +430,8 @@
     "request_read_receipt": "Pieprasīt izlasīšanas apstiprinājumu",
     "secure_failed_title": "Nevar parakstīt vai šifrēt",
     "secure_missing_keys": "Nav atslēgas: {recipients}. Importējiet to sadaļā Iestatījumi → Šifrēšana.",
+    "secure_looking_up": "Meklē atslēgu: {recipients}…",
+    "recipient_has_key": "Atrasta šifrēšanas atslēga",
     "secure_no_key": "Šajā ierīcē nav atslēgas adresei {email}. Importējiet to sadaļā Iestatījumi → Šifrēšana.",
     "secure_offline": "Parakstītas vai šifrētas vēstules nevar gaidīt mapē Izsūtne. Nosūtiet vēstuli, kad būsiet tiešsaistē.",
     "secure_unlock_reason": "Jūsu atslēga paraksta šo vēstuli.",
@@ -461,6 +470,7 @@
     "move_same_account": "Vēstules var pārvietot tikai tā paša konta ietvaros",
     "moved_to_trash": "Vēstule pārvietota uz atkritni",
     "moved_to_trash_count": "{count, plural, zero {# vēstules pārvietotas uz atkritni} one {# vēstule pārvietota uz atkritni} other {# vēstules pārvietotas uz atkritni}}",
+    "new_email": "Jauna vēstule",
     "no_archive_folder": "Serverī neizdevās atrast mapi Arhīvs.",
     "no_emails_in": "Mapē {folder} nav vēstuļu",
     "no_junk_folder": "Serverī neizdevās atrast mēstuļu mapi.",
@@ -781,6 +791,9 @@
       "err_token_exchange_title": "{host} nesāka sesiju",
       "reauth_detail": "Serveris vairs nepieņem saglabāto pierakstīšanos kontam {account}. Pierakstieties vēlreiz, lai turpinātu lietot šo kontu.",
       "reauth_title": "Pierakstīties vēlreiz",
+      "rootiest_id_add_title": "Vēl viens RootiestID konts",
+      "rootiest_id_desc": "Jūsu Rootiest konts, pārlūkā. Nekas nav jāiestata",
+      "rootiest_id_title": "Pierakstīties ar RootiestID",
       "server_cert_active": "Pierakstīšanās ar klienta sertifikātu “{alias}”. Pieskarieties, lai izvēlētos citu.",
       "server_cert_clear": "Pierakstīties bez sertifikāta",
       "server_cert_failed": "Neizdevās izvēlēties sertifikātu",
@@ -834,6 +847,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "Konta krāsa",
+        "color_automatic": "Automātiski",
         "description_mobile": "Mainiet kontu secību kontu pārslēdzējā, izvēlieties noklusējuma kontu vai izrakstieties no kāda konta.",
         "limit": "Sasniegts maksimālais kontu skaits ({count})."
       },
@@ -870,6 +885,10 @@
       "language": {
         "restart_for_direction": "Restartējiet lietotni, lai lietotu jauno teksta virzienu.",
         "system_default": "Sistēmas noklusējums"
+      },
+      "themes_link": {
+        "description": "Krāsu tēmas, tostarp Material You operētājsistēmā Android 12 un jaunākā, ir lapā Tēmas.",
+        "label": "Tēmas"
       },
       "toolbar_labels": {
         "description_mobile": "Rādīt teksta aprakstus blakus rīkjoslas un navigācijas ikonām."
@@ -1373,6 +1392,18 @@
         "section_title": "Divfaktoru autentifikācija",
         "disable_hint_code": "Lai izslēgtu divfaktoru autentifikāciju, ievadiet paroli un kodu no autentifikācijas lietotnes."
       },
+      "app_lock": {
+        "after": "Bloķēt atkal",
+        "after_description": "Cik ilgi lietotne var būt fonā, pirms tā atkal prasa atbloķēšanu.",
+        "after_hour": "Pēc 1 stundas",
+        "after_immediately": "Uzreiz",
+        "after_minutes": "{count, plural, zero {Pēc # minūtēm} one {Pēc # minūtes} other {Pēc # minūtēm}}",
+        "confirm_prompt": "Apstipriniet, lai ieslēgtu lietotnes bloķēšanu",
+        "description": "Prasīt pirksta nospiedumu, seju vai ekrāna bloķēšanu, kad lietotne tiek atvērta.",
+        "label": "Bloķēt lietotni",
+        "no_screen_lock": "Vispirms šajā ierīcē iestatiet ekrāna bloķēšanu, pirksta nospiedumu vai seju.",
+        "title": "Lietotnes bloķēšana"
+      },
       "restricted": "Jūsu serveris ļauj mainīt paroli, divfaktoru pierakstīšanos, lietotņu paroles un API atslēgas tikai administratora apstiprinātām lietotnēm. Bulwark pierakstījās bez šāda apstiprinājuma, tāpēc pasts, kontakti, kalendāri un faili darbojas, bet šie iestatījumi ne. Mainiet tos sava servera tīmekļa saskarnē vai Bulwark tīmekļa pastā.",
       "restricted_sign_in_again": "Bulwark pierakstījās, pirms jūsu serveris ļāva lietotnēm pārvaldīt šos iestatījumus. Pierakstieties vēlreiz, lai šeit pārvaldītu paroli, divfaktoru pierakstīšanos, lietotņu paroles un API atslēgas.",
       "screen_privacy": {
@@ -1449,6 +1480,8 @@
       "import_json_label": "Veidnes JSON formātā"
     },
     "themes": {
+      "bulwark_description": "Oriģinālās Bulwark Mail gaišās un tumšās paletes.",
+      "bulwark_name": "Bulwark",
       "default_description": "Noklusējuma gaišās un tumšās paletes.",
       "mobile_description": "Izvēlieties krāsu tēmu. Tēmas seko gaišā/tumšā režīma iestatījumam sadaļā Izskats; pielāgotas tēmu pakotnes tiek pārvaldītas tīmekļa pastā."
     },
@@ -1488,6 +1521,7 @@
       "privacy": "Privātums un drošība"
     },
     "about": {
+      "based_on_bulwark": "Veidota uz Bulwark Mobile bāzes",
       "check_now": "Pārbaudīt tagad",
       "checked_at": "Pārbaudīts {when}",
       "licences": "Atvērtā pirmkoda licences",
@@ -1497,6 +1531,7 @@
       "privacy_desc": "Kas paliek šajā ierīcē un kas tiek sūtīts uz jūsu serveri",
       "report_problem": "Ziņot par problēmu",
       "report_problem_desc": "Atver problēmas pieteikumu GitHub ar jau aizpildītu versiju",
+      "report_problem_desc_rootiest": "Atver atbalsta pieprasījumu ar jau aizpildītu versiju",
       "server": "Serveris",
       "server_value": "{host} · pierakstījies kā {user}",
       "source_code": "Pirmkods",
@@ -1512,9 +1547,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible un Lexend ir veidoti tā, lai burtus būtu viegli atšķirt; OpenDyslexic palīdz dažiem cilvēkiem ar disleksiju. Šajā ierīcē fonts tiek izmantots vienkārša teksta vēstulēm."
       },
+      "haptic_feedback": {
+        "description": "Īsa vibrācija, kad ilgi nospiežat, atlasāt, velkat vai pārslēdzat slēdzi. Ņem vērā arī ierīces iestatījumu „Pieskārienu atgriezeniskā saite”.",
+        "label": "Haptiskā atgriezeniskā saite"
+      },
+      "open_from_row": {
+        "description": "Vēstule izvēršas no rindas, kurai pieskaraties, un saraujas atpakaļ tajā, kad atgriežaties.",
+        "label": "Atvērt vēstules no to rindas"
+      },
       "plain_language": {
         "description_mobile": "Vienkāršāki formulējumi iestatījumos un kļūdu ziņojumos. Pieejams angļu, vācu un vjetnamiešu valodā.",
         "label": "Vienkārša valoda"
+      },
+      "preload_tabs": {
+        "description": "Visas cilnes tiek turētas gatavībā, tāpēc, pārejot uz kādu no tām, nekad nav jāgaida ielāde. Izmanto nedaudz vairāk atmiņas.",
+        "description_low_memory": "Visas cilnes tiek turētas gatavībā, tāpēc, pārejot uz kādu no tām, nekad nav jāgaida ielāde. Izmanto vairāk atmiņas, tāpēc šajā ierīcē pēc noklusējuma ir izslēgts.",
+        "label": "Ielādēt visas cilnes palaišanas brīdī"
       },
       "presets": {
         "applied_mobile": "{name} mainīja {count, plural, zero {# iestatījumus} one {# iestatījumu} other {# iestatījumus}}",
@@ -1535,6 +1583,9 @@
       },
       "reduce_motion": {
         "description_mobile": "Izslēdz slīdošos paneļus un pārejas. Lietotne to dara arī tad, ja ierīces iestatījumos ir ieslēgta samazināta kustība."
+      },
+      "sections": {
+        "touch": "Pieskāriens"
       },
       "text_size": {
         "description_mobile": "Mērogo lietotnes tekstu papildus ierīces teksta lielumam. 100% ir ierīces teksta lielums."
@@ -1613,6 +1664,10 @@
     "directory_restricted": "Jūsu serveris neļauj pārlūkot tā lietotāju direktoriju, tāpēc tiek parādītas tikai jūsu grupas un personas, kas ar jums kaut ko kopīgojušas. Administrators var ieslēgt direktorija vaicājumus Stalwart kopīgošanas iestatījumos.",
     "unknown_user": "Nezināms lietotājs"
   },
+  "shortcuts": {
+    "new_contact": "Jauns kontakts",
+    "search": "Meklēt pastā"
+  },
   "sidebar": {
     "account_error": "Nepieciešama uzmanība",
     "remove_account_hint": "Turiet nospiestu, lai noņemtu šo kontu",
@@ -1686,6 +1741,10 @@
   },
   "encryption": {
     "armored_key": "ASCII formāta atslēga",
+    "auto_encrypt": "Šifrēt automātiski",
+    "auto_encrypt_description": "Ieslēdz šifrēšanu automātiski, ja katram saņēmējam ir atslēga. Pievienojot saņēmējus, atslēgas tiek meklētas katra saņēmēja paša atslēgu katalogā (WKD), ja jums ir sava atslēga.",
+    "auto_sign": "Parakstīt automātiski",
+    "auto_sign_description": "Paraksta katru vēstuli, ko sūtāt no adreses, kurai jums ir atslēga, lai saņēmēji zinātu, ka tā ir no jums.",
     "banner": {
       "checking": "Pārbauda šifrēšanu un parakstu…",
       "decrypted": "Atšifrēts ({kind})",
@@ -1704,6 +1763,8 @@
       "save_key": "Saglabāt atslēgu adresei {email}",
       "save_key_failed": "Atslēgu neizdevās saglabāt"
     },
+    "biometric_prompt": "Atbloķējiet savu šifrēšanas atslēgu",
+    "biometric_save_prompt": "Aizsargājiet paroli ar pirksta nospiedumu vai seju",
     "check_description": "Šajā ierīcē palaiž visus algoritmus, ko izmanto PGP un S/MIME.",
     "check_run": "Palaist pārbaudi",
     "check_title": "Pārbaudīt šifrēšanas atbalstu",
@@ -1713,6 +1774,7 @@
     "expired": "Derīgums beidzās {date}",
     "expires": "Beidzas {date}",
     "find_key": "Meklēt atslēgu vietnē keys.openpgp.org",
+    "find_key_any": "Meklēt atslēgu",
     "import": "Importēt",
     "import_cert": "Importēt sertifikātu",
     "import_p12": "Importēt S/MIME sertifikātu (.p12)",
@@ -1721,6 +1783,7 @@
     "imported": "Importēta: {key}",
     "lock": "Bloķēt",
     "lock_all": "Bloķēt visas atslēgas",
+    "lock_all_keys_description": "Bloķē visas atbloķētās atslēgas, līdz tās atkal tiek atbloķētas.",
     "locked": "Bloķēta",
     "locked_all": "Atslēgas bloķētas",
     "lookup_confirm": "Pirms importējat, salīdziniet šo nospiedumu ar to, ko jums iedeva īpašnieks (klātienē, pa tālruni).",
@@ -1728,14 +1791,19 @@
     "lookup_placeholder": "E-pasta adrese vai nospiedums",
     "lookup_search": "Meklēt",
     "lookup_verified": "Atslēgai ir meklētais nospiedums.",
+    "lookup_where": "Adrese tiek meklēta tās domēna atslēgu katalogā (WKD), pēc tam vietnē keys.openpgp.org. Nospiedums vai atslēgas ID tiek meklēts vietnē keys.openpgp.org.",
+    "lookup_wkd": "Šai adresei publicējis tās domēns ({domain}).",
     "no_other_keys": "Vēl nav.",
     "no_own_keys": "Atslēgu vēl nav.",
     "not_a_key": "Tā nav atslēga vai sertifikāts, ko lietotne var nolasīt.",
     "others_description": "Publiskās atslēgas un sertifikāti, ar kuriem šifrēt un pārbaudīt parakstus. Tiek izmantotas arī atslēgas no parakstītām vēstulēm un jūsu kontaktos esošās atslēgas.",
     "others_title": "Citu cilvēku atslēgas",
+    "own_keys_description": "Parakstiet un atšifrējiet pastu ar OpenPGP vai S/MIME. Privātās atslēgas paliek šīs ierīces drošajā krātuvē.",
     "own_title": "Jūsu atslēgas",
+    "p12_password_check_message": "Ievadiet paroli, ar kuru tika eksportēts .p12 fails.",
     "p12_password_title": "Sertifikāta parole",
     "passphrase": "Parole",
+    "passphrase_check_message": "Ievadiet šīs atslēgas paroli. Tā tiek pārbaudīta uzreiz.",
     "passphrase_title": "Atslēgas parole",
     "password": "Parole",
     "paste_pgp": "Ielīmēt PGP atslēgu",
@@ -1745,12 +1813,23 @@
     "tab": "Šifrēšana",
     "title": "Šifrēšana",
     "unlock": "Atbloķēt",
+    "unlock_keeps_biometric": "Turpmāk to atbloķē jūsu pirksta nospiedums vai seja.",
+    "unlock_keeps_device": "Tā tiek glabāta šajā ierīcē, un turpmāk atslēga atbloķējas pati.",
+    "unlock_mode": "Atslēgu atbloķēšana",
+    "unlock_mode_biometric": "Pirksta nospiedums vai seja",
+    "unlock_mode_biometric_description": "Kad vienreiz ievadāt atslēgas paroli, tā tiek glabāta šīs ierīces drošajā aparatūrā, aizsargāta ar jūsu pirksta nospiedumu vai seju, kas pēc tam atbloķē atslēgu vienreiz katrā lietotnes sesijā. Reģistrējot jaunu pirksta nospiedumu, tā tiek dzēsta.",
+    "unlock_mode_device": "Ar ierīci",
+    "unlock_mode_device_description": "Kad vienreiz ievadāt atslēgas paroli, tā tiek glabāta šīs ierīces drošajā krātuvē tāpat kā pati atslēga, un jūsu atslēgas atbloķējas pašas ikreiz, kad tiek atbloķēta ierīce.",
+    "unlock_mode_passphrase": "Ievadīt paroli",
+    "unlock_mode_passphrase_description": "Ievadiet atslēgas paroli vienreiz katrā lietotnes sesijā. Tā nekad netiek saglabāta.",
+    "unlock_mode_passphrase_no_biometric": "Ievadiet atslēgas paroli vienreiz katrā lietotnes sesijā. Tā nekad netiek saglabāta. Lai atbloķētu ar pirksta nospiedumu vai seju, reģistrējiet to šajā ierīcē.",
     "unlock_pgp_message": "Ievadiet savas PGP atslēgas {key} paroli.",
     "unlock_read_reason": "Vēstule ir šifrēta ar šo atslēgu.",
     "unlock_smime_message": "Ievadiet sava S/MIME sertifikāta {key} paroli.",
     "unlock_title": "Atbloķēt atslēgu",
     "unlocked": "Atbloķēta",
     "unlocking": "Atbloķē…",
+    "writing_title": "Rakstot",
     "wrong_passphrase": "Parole nav pareiza."
   },
   "notifications": {

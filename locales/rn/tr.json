@@ -8,6 +8,12 @@
     "larger_than_kb": "{size} KB'tan büyük",
     "smaller_than_kb": "{size} KB'tan küçük"
   },
+  "app_lock": {
+    "description": "Parmak izi, yüz veya ekran kilidiyle kilidi açın.",
+    "prompt": "{app} kilidini aç",
+    "title": "{app} kilitli",
+    "unlock": "Kilidi Aç"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, one {# dakika sonra} other {# dakika sonra}}"
@@ -182,6 +188,7 @@
     "create": "Oluştur",
     "dismiss": "Kapat",
     "done": "Tamam",
+    "ok": "Tamam",
     "open": "Aç",
     "open_link_message": "Bu işlem {host} adresini uygulamanın dışında açacak.",
     "open_link_title": "Bağlantı açılsın mı?",
@@ -425,6 +432,8 @@
     "request_read_receipt": "Okundu bilgisi iste",
     "secure_failed_title": "İmzalanamıyor veya şifrelenemiyor",
     "secure_missing_keys": "{recipients} için anahtar yok. Ayarlar → Şifreleme bölümünden bir anahtar içe aktarın.",
+    "secure_looking_up": "{recipients} için anahtar aranıyor…",
+    "recipient_has_key": "Şifreleme anahtarı bulundu",
     "secure_no_key": "Bu cihazda {email} için anahtar yok. Ayarlar → Şifreleme bölümünden bir anahtar içe aktarın.",
     "secure_offline": "İmzalı veya şifreli iletiler Giden Kutusu'nda bekleyemez. Çevrimiçi olduğunuzda gönderin.",
     "secure_unlock_reason": "Anahtarınız bu iletiyi imzalar.",
@@ -463,6 +472,7 @@
     "move_same_account": "İletiler yalnızca aynı hesap içinde taşınabilir",
     "moved_to_trash": "E-posta Çöp Kutusu'na taşındı",
     "moved_to_trash_count": "{count, plural, one {# e-posta Çöp Kutusu'na taşındı} other {# e-posta Çöp Kutusu'na taşındı}}",
+    "new_email": "Yeni E-posta",
     "no_archive_folder": "Sunucuda Arşiv klasörü bulunamadı.",
     "no_emails_in": "{folder} klasöründe e-posta yok",
     "no_junk_folder": "Sunucuda Spam / İstem Dışı klasörü bulunamadı.",
@@ -783,6 +793,9 @@
       "err_token_exchange_title": "{host} oturum başlatmadı",
       "reauth_detail": "Sunucu, {account} için kaydedilmiş girişi artık kabul etmiyor. Bu hesabı kullanmaya devam etmek için tekrar giriş yapın.",
       "reauth_title": "Tekrar giriş yap",
+      "rootiest_id_add_title": "Başka bir RootiestID hesabı",
+      "rootiest_id_desc": "Tarayıcıda Rootiest hesabınız. Kurulum gerekmez",
+      "rootiest_id_title": "RootiestID ile giriş yap",
       "server_cert_active": "\"{alias}\" istemci sertifikasıyla giriş yapılıyor. Başka birini seçmek için dokunun.",
       "server_cert_clear": "Sertifika olmadan giriş yap",
       "server_cert_failed": "Sertifika seçilemedi",
@@ -836,6 +849,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "Hesap rengi",
+        "color_automatic": "Otomatik",
         "description_mobile": "Hesap değiştiricide hesapların sırasını değiştirin, varsayılanı seçin veya bir hesaptan çıkış yapın.",
         "limit": "En fazla hesap sayısına ulaşıldı ({count})."
       },
@@ -872,6 +887,10 @@
       "language": {
         "restart_for_direction": "Yeni metin yönünü uygulamak için uygulamayı yeniden başlatın.",
         "system_default": "Sistem varsayılanı"
+      },
+      "themes_link": {
+        "description": "Android 12 ve sonraki sürümlerdeki Material You dahil renk temaları Temalar sayfasındadır.",
+        "label": "Temalar"
       },
       "toolbar_labels": {
         "description_mobile": "Araç çubuğu ve gezinme simgelerinin yanında metin etiketleri göster."
@@ -1375,6 +1394,18 @@
         "section_title": "İki Faktörlü Kimlik Doğrulama",
         "disable_hint_code": "İki faktörlü kimlik doğrulamayı kapatmak için parolanızı ve kimlik doğrulayıcı uygulamanızdan bir kod girin."
       },
+      "app_lock": {
+        "after": "Yeniden kilitle",
+        "after_description": "Uygulamanın yeniden sormadan önce arka planda ne kadar süre kalabileceği.",
+        "after_hour": "1 saat sonra",
+        "after_immediately": "Hemen",
+        "after_minutes": "{count, plural, one {# dakika sonra} other {# dakika sonra}}",
+        "confirm_prompt": "Uygulama kilidini etkinleştirmek için onaylayın",
+        "description": "Uygulama açıldığında parmak izi, yüz veya ekran kilidi ister.",
+        "label": "Uygulamayı kilitle",
+        "no_screen_lock": "Önce bu cihazda bir ekran kilidi, parmak izi veya yüz ayarlayın.",
+        "title": "Uygulama kilidi"
+      },
       "restricted": "Sunucunuz parolayı, iki aşamalı girişi, uygulama parolalarını ve API anahtarlarını yalnızca yöneticisinin onayladığı uygulamaların değiştirmesine izin veriyor. Bulwark bu onay olmadan giriş yaptı; bu yüzden posta, kişiler, takvimler ve dosyalar çalışır, ancak bu ayarlar çalışmaz. Bunları sunucunuzun web arayüzünden veya Bulwark webmail'den değiştirin.",
       "restricted_sign_in_again": "Bulwark, sunucunuz uygulamaların bu ayarları yönetmesine izin vermeden önce giriş yaptı. Parolayı, iki aşamalı girişi, uygulama parolalarını ve API anahtarlarını burada yönetmek için tekrar giriş yapın.",
       "screen_privacy": {
@@ -1451,6 +1482,8 @@
       "import_json_label": "JSON olarak şablonlar"
     },
     "themes": {
+      "bulwark_description": "Orijinal Bulwark Mail açık ve koyu paletleri.",
+      "bulwark_name": "Bulwark",
       "default_description": "Varsayılan açık ve koyu paletler.",
       "mobile_description": "Bir renk teması seçin. Temalar Görünüm'deki açık/koyu ayarını izler; özel tema paketleri webmail'de yönetilir."
     },
@@ -1490,6 +1523,7 @@
       "privacy": "Gizlilik ve Güvenlik"
     },
     "about": {
+      "based_on_bulwark": "Bulwark Mobile tabanlıdır",
       "check_now": "Şimdi kontrol et",
       "checked_at": "Kontrol edildi: {when}",
       "licences": "Açık kaynak lisansları",
@@ -1499,6 +1533,7 @@
       "privacy_desc": "Bu cihazda ne kalır, sunucunuza ne gider",
       "report_problem": "Sorun bildir",
       "report_problem_desc": "GitHub'da sürüm bilgisi doldurulmuş bir kayıt açar",
+      "report_problem_desc_rootiest": "Sürüm bilgisi doldurulmuş bir destek talebi açar",
       "server": "Sunucu",
       "server_value": "{host} · {user} olarak giriş yapıldı",
       "source_code": "Kaynak kodu",
@@ -1514,9 +1549,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible ve Lexend, harfleri kolayca ayırt edilecek şekilde tasarlanmıştır; OpenDyslexic disleksisi olan bazı kişilere yardımcı olur. Bu cihazda yazı tipi düz metin iletiler için kullanılır."
       },
+      "haptic_feedback": {
+        "description": "Uzun bastığınızda, seçim yaptığınızda, kaydırdığınızda veya bir ayarı açıp kapattığınızda kısa bir titreşim. Cihaz ayarlarınızdaki Dokunma geri bildirimi ayarını da izler.",
+        "label": "Dokunsal geri bildirim"
+      },
+      "open_from_row": {
+        "description": "İleti dokunduğunuz satırdan büyüyerek açılır ve geri döndüğünüzde yeniden o satıra küçülür.",
+        "label": "İletileri satırlarından aç"
+      },
       "plain_language": {
         "description_mobile": "Ayarlar ve hata mesajları için daha basit ifadeler. İngilizce, Almanca ve Vietnamca olarak kullanılabilir.",
         "label": "Sade dil"
+      },
+      "preload_tabs": {
+        "description": "Her sekmeyi hazır tutar; böylece bir sekmeye geçerken yüklenmesini hiç beklemezsiniz. Biraz daha fazla bellek kullanır.",
+        "description_low_memory": "Her sekmeyi hazır tutar; böylece bir sekmeye geçerken yüklenmesini hiç beklemezsiniz. Daha fazla bellek kullandığı için bu cihazda varsayılan olarak kapalıdır.",
+        "label": "Başlangıçta tüm sekmeleri yükle"
       },
       "presets": {
         "applied_mobile": "{name}, {count, plural, one {# ayarı} other {# ayarı}} değiştirdi",
@@ -1537,6 +1585,9 @@
       },
       "reduce_motion": {
         "description_mobile": "Kayan panelleri ve geçişleri kapatır. Cihazınızın ayarlarında hareketi azaltma açıksa uygulama bunu kendiliğinden yapar."
+      },
+      "sections": {
+        "touch": "Dokunma"
       },
       "text_size": {
         "description_mobile": "Uygulamanın metnini cihazınızın metin boyutunun üzerine ölçekler. %100, cihazınızın boyutudur."
@@ -1615,6 +1666,10 @@
     "directory_restricted": "Sunucunuz kullanıcı dizinine göz atılmasına izin vermiyor, bu nedenle yalnızca gruplarınız ve sizinle bir şey paylaşmış kişiler listeleniyor. Bir yönetici, Stalwart'ın paylaşım ayarlarından dizin sorgularını açabilir.",
     "unknown_user": "Bilinmeyen kullanıcı"
   },
+  "shortcuts": {
+    "new_contact": "Yeni Kişi",
+    "search": "Posta Ara"
+  },
   "sidebar": {
     "account_error": "İlgilenmeniz gerekiyor",
     "remove_account_hint": "Bu hesabı kaldırmak için uzun basın",
@@ -1688,6 +1743,10 @@
   },
   "encryption": {
     "armored_key": "ASCII biçiminde anahtar",
+    "auto_encrypt": "Otomatik şifrele",
+    "auto_encrypt_description": "Her alıcının anahtarı olduğunda şifrelemeyi kendiliğinden açar. Kendi anahtarınız varken, alıcıları ekledikçe anahtarlar her alıcının kendi anahtar dizininde (WKD) aranır.",
+    "auto_sign": "Otomatik imzala",
+    "auto_sign_description": "Anahtarınız olan bir adresten gönderdiğiniz her iletiyi imzalar; böylece alıcılar iletinin sizden geldiğini anlayabilir.",
     "banner": {
       "checking": "Şifreleme ve imza kontrol ediliyor…",
       "decrypted": "Şifresi çözüldü ({kind})",
@@ -1706,6 +1765,8 @@
       "save_key": "{email} için anahtarı kaydet",
       "save_key_failed": "Anahtar kaydedilemedi"
     },
+    "biometric_prompt": "Şifreleme anahtarınızın kilidini açın",
+    "biometric_save_prompt": "Parolanızı parmak izi veya yüzünüzle koruyun",
     "check_description": "PGP ve S/MIME'ın kullandığı tüm algoritmaları bu cihazda çalıştırır.",
     "check_run": "Kontrolü çalıştır",
     "check_title": "Şifreleme desteğini kontrol et",
@@ -1715,6 +1776,7 @@
     "expired": "Süresi doldu: {date}",
     "expires": "Bitiş: {date}",
     "find_key": "keys.openpgp.org üzerinde anahtar bul",
+    "find_key_any": "Anahtar bul",
     "import": "İçe Aktar",
     "import_cert": "Sertifika içe aktar",
     "import_p12": "S/MIME sertifikası içe aktar (.p12)",
@@ -1723,6 +1785,7 @@
     "imported": "İçe aktarıldı: {key}",
     "lock": "Kilitle",
     "lock_all": "Tüm anahtarları kilitle",
+    "lock_all_keys_description": "Kilidi açık tüm anahtarları, kilitleri yeniden açılana kadar kilitler.",
     "locked": "Kilitli",
     "locked_all": "Anahtarlar kilitlendi",
     "lookup_confirm": "İçe aktarmadan önce bu parmak izini, sahibinin size (yüz yüze, telefonla) verdiği parmak iziyle karşılaştırın.",
@@ -1730,14 +1793,19 @@
     "lookup_placeholder": "E-posta adresi veya parmak izi",
     "lookup_search": "Ara",
     "lookup_verified": "Anahtar, aradığınız parmak izine sahip.",
+    "lookup_where": "Bir adres önce kendi alan adının anahtar dizininde (WKD), ardından keys.openpgp.org üzerinde aranır. Parmak izi veya anahtar kimliği keys.openpgp.org üzerinde aranır.",
+    "lookup_wkd": "Bu adres için kendi alan adı ({domain}) tarafından yayımlandı.",
     "no_other_keys": "Henüz yok.",
     "no_own_keys": "Henüz anahtar yok.",
     "not_a_key": "Bu, uygulamanın okuyabileceği bir anahtar veya sertifika değil.",
     "others_description": "Şifreleme yapmak ve imzaları doğrulamak için ortak anahtarlar ve sertifikalar. İmzalı postalardaki anahtarlar ve kişilerinizdeki anahtarlar da kullanılır.",
     "others_title": "Diğer kişilerin anahtarları",
+    "own_keys_description": "Postaları OpenPGP veya S/MIME ile imzalayın ve şifrelerini çözün. Özel anahtarlar bu cihazın güvenli depolama alanında kalır.",
     "own_title": "Anahtarlarınız",
+    "p12_password_check_message": ".p12 dosyası dışa aktarılırken kullanılan parolayı girin.",
     "p12_password_title": "Sertifika parolası",
     "passphrase": "Parola",
+    "passphrase_check_message": "Bu anahtarın parolasını girin. Parola hemen kontrol edilir.",
     "passphrase_title": "Anahtar parolası",
     "password": "Şifre",
     "paste_pgp": "PGP anahtarı yapıştır",
@@ -1747,12 +1815,23 @@
     "tab": "Şifreleme",
     "title": "Şifreleme",
     "unlock": "Kilidi Aç",
+    "unlock_keeps_biometric": "Bundan sonra kilidi parmak iziniz veya yüzünüz açar.",
+    "unlock_keeps_device": "Bu cihazda saklanır ve bundan sonra anahtarın kilidi kendiliğinden açılır.",
+    "unlock_mode": "Anahtarlarınızın kilidini açma",
+    "unlock_mode_biometric": "Parmak izi veya yüz",
+    "unlock_mode_biometric_description": "Bir anahtarın parolasını bir kez yazdıktan sonra parola, bu cihazın güvenli donanımında parmak iziniz veya yüzünüzle korunarak saklanır ve anahtarın kilidi her uygulama oturumunda bir kez bu yolla açılır. Yeni bir parmak izi kaydetmek parolayı siler.",
+    "unlock_mode_device": "Cihazla",
+    "unlock_mode_device_description": "Bir anahtarın parolasını bir kez yazdıktan sonra parola, anahtarın kendisi gibi bu cihazın güvenli depolama alanında saklanır ve cihazın kilidi her açıldığında anahtarlarınızın kilidi de kendiliğinden açılır.",
+    "unlock_mode_passphrase": "Parolayı yaz",
+    "unlock_mode_passphrase_description": "Bir anahtarın parolasını her uygulama oturumunda bir kez yazın. Parola hiçbir zaman saklanmaz.",
+    "unlock_mode_passphrase_no_biometric": "Bir anahtarın parolasını her uygulama oturumunda bir kez yazın. Parola hiçbir zaman saklanmaz. Bunun yerine parmak izi veya yüzle açmak için bu cihaza bir parmak izi ya da yüz kaydedin.",
     "unlock_pgp_message": "PGP anahtarınızın ({key}) parolasını girin.",
     "unlock_read_reason": "İleti bu anahtar için şifrelenmiş.",
     "unlock_smime_message": "S/MIME sertifikanızın ({key}) parolasını girin.",
     "unlock_title": "Anahtarın kilidini aç",
     "unlocked": "Kilidi açık",
     "unlocking": "Kilit açılıyor…",
+    "writing_title": "Yazarken",
     "wrong_passphrase": "Bu parola doğru değil."
   },
   "notifications": {

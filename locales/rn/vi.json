@@ -7,6 +7,12 @@
     "no_attachment": "Không có tệp đính kèm",
     "smaller_than_kb": "Nhỏ hơn {size} KB"
   },
+  "app_lock": {
+    "description": "Mở khóa bằng vân tay, khuôn mặt hoặc phương thức khóa màn hình.",
+    "prompt": "Mở khóa {app}",
+    "title": "{app} đang bị khóa",
+    "unlock": "Mở khóa"
+  },
   "calendar": {
     "a11y": {
       "event_count": "{count, plural, other {# sự kiện}}"
@@ -179,6 +185,7 @@
     "create": "Tạo",
     "dismiss": "Bỏ qua",
     "done": "Xong",
+    "ok": "OK",
     "open": "Mở",
     "open_link_message": "Thao tác này sẽ mở {host} bên ngoài ứng dụng.",
     "open_link_title": "Mở liên kết?",
@@ -389,6 +396,8 @@
     "scheduled_title": "Đã lên lịch",
     "secure_failed_title": "Không thể ký hoặc mã hóa",
     "secure_missing_keys": "Không có khóa cho {recipients}. Hãy nhập khóa trong Cài đặt → Mã hóa.",
+    "secure_looking_up": "Đang tìm khóa cho {recipients}…",
+    "recipient_has_key": "Đã tìm thấy khóa mã hóa",
     "secure_no_key": "Không có khóa cho {email} trên thiết bị này. Hãy nhập khóa trong Cài đặt → Mã hóa.",
     "secure_offline": "Thư đã ký hoặc mã hóa không thể chờ trong Hộp thư đi. Hãy gửi khi bạn trực tuyến.",
     "secure_unlock_reason": "Khóa của bạn ký thư này.",
@@ -433,6 +442,7 @@
     "move_same_account": "Chỉ có thể di chuyển thư trong cùng một tài khoản",
     "moved_to_trash": "Đã chuyển email vào Thùng rác",
     "moved_to_trash_count": "Đã chuyển {count, plural, other {# email}} vào Thùng rác",
+    "new_email": "Thư mới",
     "no_archive_folder": "Không tìm thấy thư mục Lưu trữ trên máy chủ.",
     "no_emails_in": "Không có email trong {folder}",
     "no_junk_folder": "Không tìm thấy thư mục Thư rác trên máy chủ.",
@@ -543,6 +553,10 @@
   },
   "encryption": {
     "armored_key": "Khóa dạng văn bản (armored)",
+    "auto_encrypt": "Tự động mã hóa",
+    "auto_encrypt_description": "Tự bật mã hóa khi mọi người nhận đều có khóa. Khóa được tìm trong thư mục khóa của chính từng người nhận (WKD) khi bạn thêm họ, miễn là bạn có khóa của riêng mình.",
+    "auto_sign": "Tự động ký",
+    "auto_sign_description": "Ký mọi thư bạn gửi từ địa chỉ mà bạn có khóa, để người nhận biết thư đến từ bạn.",
     "banner": {
       "checking": "Đang kiểm tra mã hóa và chữ ký…",
       "decrypted": "Đã giải mã ({kind})",
@@ -561,6 +575,8 @@
       "unknown_key": "Đã ký ({kind}) bằng một khóa bạn chưa nhập.",
       "unsupported": "Được mã hóa bằng {algorithm}, ứng dụng không thể giải mã."
     },
+    "biometric_prompt": "Mở khóa cho khóa mã hóa của bạn",
+    "biometric_save_prompt": "Bảo vệ cụm mật khẩu bằng vân tay hoặc khuôn mặt",
     "check_description": "Chạy mọi thuật toán mà PGP và S/MIME dùng trên thiết bị này.",
     "check_run": "Chạy kiểm tra",
     "check_title": "Kiểm tra hỗ trợ mã hóa",
@@ -570,6 +586,7 @@
     "expired": "Hết hạn {date}",
     "expires": "Hết hạn vào {date}",
     "find_key": "Tìm khóa trên keys.openpgp.org",
+    "find_key_any": "Tìm khóa",
     "import": "Nhập",
     "import_cert": "Nhập chứng chỉ",
     "import_p12": "Nhập chứng chỉ S/MIME (.p12)",
@@ -578,6 +595,7 @@
     "imported": "Đã nhập {key}",
     "lock": "Khóa",
     "lock_all": "Khóa tất cả khóa",
+    "lock_all_keys_description": "Khóa mọi khóa đang mở cho đến khi được mở lại.",
     "locked": "Đã khóa",
     "locked_all": "Đã khóa các khóa",
     "lookup_confirm": "Hãy so sánh dấu vân tay này với dấu vân tay chủ sở hữu đưa cho bạn (gặp trực tiếp, qua điện thoại) trước khi nhập.",
@@ -585,14 +603,19 @@
     "lookup_placeholder": "Địa chỉ email hoặc dấu vân tay",
     "lookup_search": "Tìm kiếm",
     "lookup_verified": "Khóa có dấu vân tay bạn đã tìm.",
+    "lookup_where": "Địa chỉ email được tìm trong thư mục khóa của chính tên miền đó (WKD), sau đó trên keys.openpgp.org. Dấu vân tay hoặc ID khóa được tìm trên keys.openpgp.org.",
+    "lookup_wkd": "Được chính tên miền của địa chỉ này ({domain}) công bố.",
     "no_other_keys": "Chưa có.",
     "no_own_keys": "Chưa có khóa nào.",
     "not_a_key": "Đây không phải là khóa hoặc chứng chỉ mà ứng dụng đọc được.",
     "others_description": "Khóa công khai và chứng chỉ để mã hóa gửi cho người khác và để kiểm tra chữ ký. Khóa từ thư đã ký và khóa trong danh bạ của bạn cũng được dùng.",
     "others_title": "Khóa của người khác",
+    "own_keys_description": "Ký và giải mã thư bằng OpenPGP hoặc S/MIME. Khóa riêng được giữ trong kho lưu trữ an toàn của thiết bị này.",
     "own_title": "Khóa của bạn",
+    "p12_password_check_message": "Nhập mật khẩu đã dùng khi xuất tệp .p12.",
     "p12_password_title": "Mật khẩu chứng chỉ",
     "passphrase": "Cụm mật khẩu",
+    "passphrase_check_message": "Nhập cụm mật khẩu của khóa này. Cụm mật khẩu sẽ được kiểm tra ngay.",
     "passphrase_title": "Cụm mật khẩu của khóa",
     "password": "Mật khẩu",
     "paste_pgp": "Dán khóa PGP",
@@ -602,12 +625,23 @@
     "tab": "Mã hóa",
     "title": "Mã hóa",
     "unlock": "Mở khóa",
+    "unlock_keeps_biometric": "Từ đó trở đi, vân tay hoặc khuôn mặt của bạn sẽ mở khóa.",
+    "unlock_keeps_device": "Cụm mật khẩu được giữ trên thiết bị này, và từ đó trở đi khóa sẽ tự mở.",
+    "unlock_mode": "Mở khóa các khóa của bạn",
+    "unlock_mode_biometric": "Vân tay hoặc khuôn mặt",
+    "unlock_mode_biometric_description": "Sau khi bạn nhập cụm mật khẩu của khóa một lần, cụm mật khẩu được giữ trong phần cứng bảo mật của thiết bị này, sau vân tay hoặc khuôn mặt của bạn, và dùng để mở khóa một lần mỗi phiên ứng dụng. Đăng ký vân tay mới sẽ xóa cụm mật khẩu này.",
+    "unlock_mode_device": "Cùng với thiết bị",
+    "unlock_mode_device_description": "Sau khi bạn nhập cụm mật khẩu của khóa một lần, cụm mật khẩu được giữ trong kho lưu trữ an toàn của thiết bị này giống như chính khóa, và các khóa của bạn tự mở mỗi khi thiết bị được mở khóa.",
+    "unlock_mode_passphrase": "Nhập cụm mật khẩu",
+    "unlock_mode_passphrase_description": "Nhập cụm mật khẩu của khóa một lần mỗi phiên ứng dụng. Cụm mật khẩu không bao giờ được lưu.",
+    "unlock_mode_passphrase_no_biometric": "Nhập cụm mật khẩu của khóa một lần mỗi phiên ứng dụng. Cụm mật khẩu không bao giờ được lưu. Hãy đăng ký vân tay hoặc khuôn mặt trên thiết bị này để mở khóa bằng cách đó.",
     "unlock_pgp_message": "Nhập cụm mật khẩu của khóa PGP {key}.",
     "unlock_read_reason": "Thư được mã hóa bằng khóa này.",
     "unlock_smime_message": "Nhập mật khẩu của chứng chỉ S/MIME {key}.",
     "unlock_title": "Mở khóa",
     "unlocked": "Đã mở khóa",
     "unlocking": "Đang mở khóa…",
+    "writing_title": "Khi soạn thư",
     "wrong_passphrase": "Cụm mật khẩu không đúng."
   },
   "files": {
@@ -791,6 +825,9 @@
       "qr_title": "Mã đăng nhập",
       "reauth_detail": "Máy chủ không còn chấp nhận thông tin đăng nhập đã lưu của {account}. Hãy đăng nhập lại để tiếp tục dùng tài khoản này.",
       "reauth_title": "Đăng nhập lại",
+      "rootiest_id_add_title": "Tài khoản RootiestID khác",
+      "rootiest_id_desc": "Tài khoản Rootiest của bạn, trong trình duyệt. Không cần thiết lập",
+      "rootiest_id_title": "Đăng nhập bằng RootiestID",
       "scan_desc": "Cách nhanh nhất nếu bạn đã đăng nhập trên web",
       "scan_title": "Quét mã đăng nhập",
       "server_cert_active": "Đang đăng nhập bằng chứng chỉ máy khách \"{alias}\". Chạm để chọn chứng chỉ khác.",
@@ -894,6 +931,7 @@
   },
   "settings": {
     "about": {
+      "based_on_bulwark": "Dựa trên Bulwark Mobile",
       "check_now": "Kiểm tra ngay",
       "checked_at": "Đã kiểm tra {when}",
       "licences": "Giấy phép nguồn mở",
@@ -903,6 +941,7 @@
       "privacy_desc": "Những gì ở lại trên thiết bị này và những gì được gửi tới máy chủ của bạn",
       "report_problem": "Báo cáo sự cố",
       "report_problem_desc": "Mở một issue trên GitHub với phiên bản đã được điền sẵn",
+      "report_problem_desc_rootiest": "Mở một yêu cầu hỗ trợ với phiên bản đã được điền sẵn",
       "server": "Máy chủ",
       "server_value": "{host} · đã đăng nhập là {user}",
       "source_code": "Mã nguồn",
@@ -918,9 +957,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible và Lexend được thiết kế để dễ phân biệt chữ; OpenDyslexic giúp một số người mắc chứng khó đọc. Trên thiết bị này, phông chữ được dùng cho thư văn bản thuần."
       },
+      "haptic_feedback": {
+        "description": "Rung nhẹ khi bạn nhấn giữ, chọn, vuốt hoặc bật/tắt công tắc. Cũng tuân theo cài đặt “Phản hồi khi chạm” trong cài đặt thiết bị.",
+        "label": "Phản hồi xúc giác"
+      },
+      "open_from_row": {
+        "description": "Thư mở ra từ hàng bạn chạm vào và thu lại vào hàng đó khi bạn quay lại.",
+        "label": "Mở thư từ hàng của thư"
+      },
       "plain_language": {
         "description_mobile": "Cách diễn đạt đơn giản hơn cho cài đặt và thông báo lỗi. Có bằng tiếng Anh, tiếng Đức và tiếng Việt.",
         "label": "Ngôn ngữ đơn giản"
+      },
+      "preload_tabs": {
+        "description": "Giữ mọi thẻ luôn sẵn sàng, nên chuyển sang thẻ nào cũng không phải chờ tải. Dùng thêm một chút bộ nhớ.",
+        "description_low_memory": "Giữ mọi thẻ luôn sẵn sàng, nên chuyển sang thẻ nào cũng không phải chờ tải. Dùng thêm bộ nhớ, nên mặc định tắt trên thiết bị này.",
+        "label": "Tải mọi thẻ khi khởi động"
       },
       "presets": {
         "applied_mobile": "{name} đã thay đổi {count, plural, other {# cài đặt}}",
@@ -942,6 +994,9 @@
       "reduce_motion": {
         "description_mobile": "Tắt các bảng trượt và hiệu ứng chuyển cảnh. Ứng dụng cũng làm vậy khi bạn bật giảm chuyển động trong cài đặt của thiết bị."
       },
+      "sections": {
+        "touch": "Cảm ứng"
+      },
       "text_size": {
         "description_mobile": "Phóng to chữ trong ứng dụng dựa trên cỡ chữ của thiết bị. 100% là cỡ chữ của thiết bị."
       },
@@ -951,6 +1006,8 @@
     },
     "account": {
       "accounts": {
+        "color": "Màu tài khoản",
+        "color_automatic": "Tự động",
         "description_mobile": "Sắp xếp lại thứ tự tài khoản trong trình chuyển tài khoản, chọn tài khoản mặc định, hoặc đăng xuất một tài khoản.",
         "limit": "Đã đạt tối đa {count} tài khoản."
       },
@@ -991,6 +1048,10 @@
       "language": {
         "restart_for_direction": "Hãy khởi động lại ứng dụng để áp dụng hướng chữ mới.",
         "system_default": "Mặc định của hệ thống"
+      },
+      "themes_link": {
+        "description": "Chủ đề màu, kể cả Material You trên Android 12 trở lên, nằm ở trang Chủ đề.",
+        "label": "Chủ đề"
       },
       "toolbar_labels": {
         "description_mobile": "Hiển thị nhãn chữ bên cạnh các biểu tượng thanh công cụ và điều hướng."
@@ -1529,6 +1590,18 @@
         "open_app": "Thêm vào ứng dụng xác thực",
         "password_required": "Nhập mật khẩu hiện tại của bạn.",
         "section_title": "Xác thực hai yếu tố"
+      },
+      "app_lock": {
+        "after": "Khóa lại",
+        "after_description": "Ứng dụng được ở chế độ nền bao lâu trước khi hỏi lại.",
+        "after_hour": "Sau 1 giờ",
+        "after_immediately": "Ngay lập tức",
+        "after_minutes": "{count, plural, other {Sau # phút}}",
+        "confirm_prompt": "Xác nhận để bật Khóa ứng dụng",
+        "description": "Yêu cầu vân tay, khuôn mặt hoặc khóa màn hình khi mở ứng dụng.",
+        "label": "Khóa ứng dụng",
+        "no_screen_lock": "Trước tiên, hãy thiết lập khóa màn hình, vân tay hoặc khuôn mặt trên thiết bị này.",
+        "title": "Khóa ứng dụng"
       }
     },
     "sidebar_apps": {
@@ -1633,6 +1706,8 @@
       "share_unavailable": "Không thể chia sẻ"
     },
     "themes": {
+      "bulwark_description": "Bảng màu sáng và tối gốc của Bulwark Mail.",
+      "bulwark_name": "Bulwark",
       "default_description": "Bảng màu sáng và tối mặc định.",
       "mobile_description": "Chọn một chủ đề màu. Chủ đề theo cài đặt sáng/tối trong Giao diện; gói chủ đề tùy chỉnh được quản lý trong thư điện tử trên web."
     },
@@ -1659,6 +1734,10 @@
         "date_format": "Ngày phải có dạng \"YYYY-MM-DD\" hoặc \"YYYY-MM-DD HH:MM\""
       }
     }
+  },
+  "shortcuts": {
+    "new_contact": "Liên hệ mới",
+    "search": "Tìm thư"
   },
   "sidebar": {
     "account_error": "Cần chú ý",
