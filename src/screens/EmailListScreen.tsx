@@ -713,18 +713,26 @@ export default function EmailListScreen({
     [departures, departureTick, lastRestored],
   );
   const rowHoverListProps = useRowHoverList(visibleEmails);
+  // Performance harness (off unless launched with -perfMarks YES).
+  const scrollMonitor = React.useMemo(() => createFrameMonitor('list-scroll'), []);
   // The compose button shows "New Email" at the top of the list and folds to
   // its icon while the list is scrolled (components/ExtendingFab).
   const [listAtTop, setListAtTop] = React.useState(true);
   React.useEffect(() => { setListAtTop(true); }, [viewKey]);
   const hoverOnScroll = (rowHoverListProps as { onScroll?: () => void }).onScroll;
-  const onListScroll = React.useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const trackTop = React.useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const atTop = e.nativeEvent.contentOffset.y <= LIST_TOP_SLACK;
     setListAtTop((prev) => (prev === atTop ? prev : atTop));
+  }, []);
+  const onListScroll = React.useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    trackTop(e);
     hoverOnScroll?.();
-  }, [hoverOnScroll]);
-  // Performance harness (off unless launched with -perfMarks YES).
-  const scrollMonitor = React.useMemo(() => createFrameMonitor('list-scroll'), []);
+  }, [trackTop, hoverOnScroll]);
+  // The throttled scroll events can miss where the list stopped.
+  const onListMomentumEnd = React.useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    trackTop(e);
+    scrollMonitor.stop();
+  }, [trackTop, scrollMonitor]);
   React.useEffect(() => { perfOnce('list-mounted'); }, []);
   React.useEffect(() => {
     if (visibleEmails.length > 0) {
@@ -2077,7 +2085,8 @@ export default function EmailListScreen({
           onEndReached={handleEndReached}
           onEndReachedThreshold={0.3}
           onScrollBeginDrag={scrollMonitor.start}
-          onMomentumScrollEnd={scrollMonitor.stop}
+          onMomentumScrollEnd={onListMomentumEnd}
+          onScrollEndDrag={trackTop}
           refreshing={pullRefresh.refreshing}
           onRefresh={pullRefresh.onRefresh}
           {...rowHoverListProps}

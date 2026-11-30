@@ -17,7 +17,6 @@ export function PredictiveBackView({ active, style, children }: {
   const back = usePredictiveBack(active, anchor);
   const motion = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - back.value * 0.1 }],
-    opacity: 1 - back.value * 0.15,
   }));
   return (
     <Animated.View ref={anchor} collapsable={false} style={[style, motion]}>

@@ -300,14 +300,17 @@ function PagerTabBar({
     centers.value = list.length === pageKeys.length ? list : [];
   }, [layouts, pageKeys, centers]);
 
+  // Narrower than Material's 64 dp where the tabs are (a large display size).
+  const sizes = Object.values(layouts).map((l) => l.size);
+  const indicatorW = vertical || sizes.length === 0 ? INDICATOR_W : Math.min(INDICATOR_W, Math.min(...sizes) - 8);
   const indicator = useAnimatedStyle(() => {
     const list = centers.value;
     if (list.length === 0) return { opacity: 0 };
     const c = indicatorCenter(pos.value, list);
     return vertical
       ? { opacity: 1, transform: [{ translateY: c - INDICATOR_H / 2 }] }
-      : { opacity: 1, transform: [{ translateX: c - INDICATOR_W / 2 }] };
-  }, [vertical]);
+      : { opacity: 1, transform: [{ translateX: c - indicatorW / 2 }] };
+  }, [vertical, indicatorW]);
 
   const startPage = useSharedValue(0);
   const lastWhole = useSharedValue(0);
@@ -370,7 +373,7 @@ function PagerTabBar({
           pointerEvents="none"
           style={[
             styles.indicator,
-            { backgroundColor: indicatorColor },
+            { backgroundColor: indicatorColor, width: indicatorW },
             vertical ? { left: (RAIL_W - INDICATOR_W) / 2, top: 0 } : { top: showLabel ? 12 : 16, left: 0 },
             indicator,
           ]}
