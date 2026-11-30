@@ -75,6 +75,7 @@ import { useSheetBottomInset } from '../lib/sheet-bottom-inset';
 import { filesListWidth, filesTitleOnOwnRow } from '../lib/files-split';
 import { radioOptionA11y } from '../components/radio-a11y';
 import { useBackWhileFocused } from '../lib/use-back-while-focused';
+import { useTabReselect } from '../lib/use-tab-reselect';
 import { filesBackStep } from '../lib/files-back';
 import { driveChange, type DriveScope } from '../lib/files-drive';
 import { fileNodeAccess, mayCreateIn, type FileNodeAccess } from '../lib/files-access';
@@ -665,6 +666,23 @@ export default function FilesScreen() {
     else if (backStep === 'folder-up') goBack();
   }, [backStep, clearSelection, goBack]);
   useBackWhileFocused(backStep !== 'leave', handleBack);
+
+  // A tap on the Files tab while it is open: back to the top folder (out of
+  // a sub-folder or the trash, a search, a selection, a preview), or there,
+  // to the top of the list.
+  const filesListRef = useRef<FlatList<FileRow>>(null);
+  useTabReselect(() => {
+    if (path.length > 0 || inTrash || searchQuery || selectionMode || previewTarget != null) {
+      setPreviewTarget(null);
+      clearSelection();
+      setSearchQuery('');
+      setSearchOpen(false);
+      setInTrash(false);
+      setPath([]);
+      return;
+    }
+    filesListRef.current?.scrollToOffset({ offset: 0, animated: true });
+  });
 
   const toggleView = useCallback(() => {
     const next: FilesViewMode = viewMode === 'list' ? 'grid' : 'list';
@@ -1561,6 +1579,7 @@ export default function FilesScreen() {
   } else if (viewMode === 'grid') {
     body = (
       <FlatList
+        ref={filesListRef}
         data={visibleFiles}
         // A new column count needs a fresh list.
         key={`grid-${grid.columns}`}
@@ -1580,6 +1599,7 @@ export default function FilesScreen() {
   } else {
     body = (
       <FlatList
+        ref={filesListRef}
         data={visibleFiles}
         key="list"
         keyExtractor={(item) => item.id}

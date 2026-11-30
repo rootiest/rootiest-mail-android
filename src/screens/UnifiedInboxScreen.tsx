@@ -56,6 +56,7 @@ import { rowAfterRemoval, useMessagePane } from '../lib/use-message-pane';
 import { spacing, typography, componentSizes, radius, type ThemePalette } from '../theme/tokens';
 import { useColors } from '../theme/colors';
 import { haptic, withLongPressHaptic } from '../lib/haptics';
+import { useTabReselect } from '../lib/use-tab-reselect';
 
 interface Props {
   navigation: NativeStackNavigationProp<RootStackParamList, 'MainTabs'>;
@@ -447,6 +448,11 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
     });
   };
   const clearSelection = React.useCallback(() => setSelected(new Set()), []);
+  // A tap on the Mail tab while it is open: out of a selection, back to the top of the list.
+  useTabReselect(() => {
+    clearSelection();
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  });
   // Back first leaves the selection, then the search, as in the folder list;
   // then it leads to the folder this view was opened over.
   const backStep = listBackStep({ selecting: selected.size > 0, searching: searchInput.length > 0 || query.length > 0 });

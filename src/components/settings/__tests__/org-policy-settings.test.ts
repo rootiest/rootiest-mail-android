@@ -20,7 +20,9 @@ describe('organisation policy on the settings pages', () => {
   it('hides the themes the policy turns off and keeps the grid still while the theme is locked', () => {
     const page = settings('ThemesSettings');
     expect(page).toContain('const policy = usePolicyStore((s) => s.effective);');
-    expect(page).toMatch(/visibleThemeCards\(\[[\s\S]*\], policy\), \[t, policy\]\)/);
+    // Both orders (Rootiest first in the rootiest build) go through the policy.
+    expect(page.match(/return visibleThemeCards\(\[[\s\S]*?\], policy\);/g)).toHaveLength(2);
+    expect(page).toContain('}, [t, policy]);');
     expect(page).toContain('{cards.map((card) => {');
     expect(page).toContain("const themeLocked = useSettingLocked('activeThemeId');");
     expect(page).toContain('disabled={themeLocked}');

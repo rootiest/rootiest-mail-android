@@ -1239,6 +1239,10 @@
         "restart_for_direction": "Restart the app to apply the new text direction.",
         "system_default": "System default"
       },
+      "themes_link": {
+        "description": "Colour themes, including Material You on Android 12 and newer, are on the Themes page.",
+        "label": "Themes"
+      },
       "toolbar_labels": {
         "description_mobile": "Display text labels next to toolbar and navigation icons."
       }
@@ -1901,6 +1905,8 @@
       "share_unavailable": "Unable to share"
     },
     "themes": {
+      "bulwark_description": "The original Bulwark Mail light and dark palettes.",
+      "bulwark_name": "Bulwark",
       "default_description": "The default light and dark palettes.",
       "mobile_description": "Pick a color theme. Themes follow the light/dark setting from Appearance; custom theme packages are managed in the webmail."
     },

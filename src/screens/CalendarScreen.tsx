@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { monthButtonAccessibilityLabel } from '../lib/calendar-a11y';
 import { useBackWhileFocused } from '../lib/use-back-while-focused';
+import { useTabReselect } from '../lib/use-tab-reselect';
 import { TASK_CHIP_ID_PREFIX, multiDayCount } from '../lib/calendar-time-grid';
 import { taskChips, visibleTasks } from '../lib/calendar-tasks';
 import {
@@ -632,6 +633,12 @@ export default function CalendarScreen() {
   const showBackToMonth = returnToMonth && viewMode === 'day';
   const backToMonth = React.useCallback(() => changeViewMode('month'), [changeViewMode]);
   useBackWhileFocused(showBackToMonth, backToMonth);
+  // A tap on the Calendar tab while it is open: back to today (out of a day
+  // opened from the month, to the month it came from).
+  useTabReselect(() => {
+    if (showBackToMonth) backToMonth();
+    goToday();
+  });
 
   const openCreate = React.useCallback((date?: Date) => {
     setModalEvent(null);

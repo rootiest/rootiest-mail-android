@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, FlatList, Pressable, TextInput, Image, Activity
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExtendingFab } from '../components/ExtendingFab';
 import { haptic } from '../lib/haptics';
+import { useTabReselect } from '../lib/use-tab-reselect';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as DocumentPicker from 'expo-document-picker';
 import {
@@ -1086,6 +1087,13 @@ export default function EmailListScreen({
   const clearSelection = React.useCallback(() => {
     setSelectedIds(new Set());
   }, []);
+
+  // A tap on the Mail tab while it is open: out of a selection, back to the
+  // top of the list. The folder stays as it is.
+  useTabReselect(() => {
+    clearSelection();
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  });
 
   const toggleSelectAllVisible = React.useCallback(() => {
     setSelectedIds((prev) => {

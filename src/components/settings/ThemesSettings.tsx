@@ -5,6 +5,7 @@ import { SettingsSection } from './settings-section';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { resolvePalette, useColors, useResolvedTheme } from '../../theme/colors';
 import { BUILTIN_THEMES } from '../../theme/builtin-themes';
+import { isRootiest } from '../../lib/rootiest';
 import { useSettingsStore } from '../../stores/settings-store';
 import { useLocaleStore } from '../../stores/locale-store';
 import { usePolicyStore, useSettingLocked } from '../../stores/policy-store';
@@ -39,14 +40,31 @@ export function ThemesSettings() {
     if (!hydrated) void hydrate();
   }, [hydrated, hydrate]);
 
-  const cards = React.useMemo<ThemeCard[]>(() => visibleThemeCards([
-    {
-      id: null,
-      name: t('settings.themes.default_name', 'Bulwark'),
-      description: t('settings.themes.default_description', 'The default light and dark palettes.'),
-    },
-    ...BUILTIN_THEMES.map((theme) => ({ id: theme.id, name: theme.name, description: theme.description })),
-  ], policy), [t, policy]);
+  const cards = React.useMemo<ThemeCard[]>(() => {
+    const builtin = BUILTIN_THEMES.map((theme) => ({ id: theme.id, name: theme.name, description: theme.description }));
+    // Rootiest Mail: its own palette is the default and comes first; the
+    // upstream palettes follow under the Bulwark name.
+    if (isRootiest) {
+      const [rootiest, ...rest] = builtin;
+      return visibleThemeCards([
+        rootiest,
+        {
+          id: null,
+          name: t('settings.themes.bulwark_name', 'Bulwark'),
+          description: t('settings.themes.bulwark_description', 'The original Bulwark Mail light and dark palettes.'),
+        },
+        ...rest,
+      ], policy);
+    }
+    return visibleThemeCards([
+      {
+        id: null,
+        name: t('settings.themes.default_name', 'Bulwark'),
+        description: t('settings.themes.default_description', 'The default light and dark palettes.'),
+      },
+      ...builtin,
+    ], policy);
+  }, [t, policy]);
 
   return (
     <SettingsSection
