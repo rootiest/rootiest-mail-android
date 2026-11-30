@@ -8,6 +8,12 @@
     "larger_than_kb": "Maior que {size} KB",
     "smaller_than_kb": "Menor que {size} KB"
   },
+  "app_lock": {
+    "description": "Desbloqueie com sua impressão digital, rosto ou bloqueio de tela.",
+    "prompt": "Desbloquear {app}",
+    "title": "{app} está bloqueado",
+    "unlock": "Desbloquear"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, one {# minuto depois} other {# minutos depois}}"
@@ -182,6 +188,7 @@
     "create": "Criar",
     "dismiss": "Dispensar",
     "done": "Concluído",
+    "ok": "OK",
     "open": "Abrir",
     "open_link_message": "Isso abrirá {host} fora do app.",
     "open_link_title": "Abrir link?",
@@ -427,6 +434,8 @@
     "request_read_receipt": "Pedir confirmação de leitura",
     "secure_failed_title": "Não é possível assinar nem criptografar",
     "secure_missing_keys": "Nenhuma chave para {recipients}. Importe uma em Configurações → Criptografia.",
+    "secure_looking_up": "Procurando uma chave para {recipients}…",
+    "recipient_has_key": "Chave de criptografia encontrada",
     "secure_no_key": "Não há nenhuma chave para {email} neste dispositivo. Importe uma em Configurações → Criptografia.",
     "secure_offline": "Mensagens assinadas ou criptografadas não podem esperar na Caixa de saída. Envie quando estiver online.",
     "secure_unlock_reason": "Sua chave assina esta mensagem.",
@@ -465,6 +474,7 @@
     "move_same_account": "As mensagens só podem ser movidas dentro da mesma conta",
     "moved_to_trash": "E-mail movido para a Lixeira",
     "moved_to_trash_count": "{count, plural, one {# e-mail movido} other {# e-mails movidos}} para a Lixeira",
+    "new_email": "Novo e-mail",
     "no_archive_folder": "Não foi possível encontrar uma pasta Arquivo no servidor.",
     "no_emails_in": "Nenhum e-mail em {folder}",
     "no_junk_folder": "Não foi possível encontrar uma pasta de Spam/Lixo eletrônico no servidor.",
@@ -785,6 +795,9 @@
       "err_token_exchange_title": "{host} não iniciou uma sessão",
       "reauth_detail": "O servidor não aceita mais o login salvo de {account}. Entre novamente para continuar usando esta conta.",
       "reauth_title": "Fazer login novamente",
+      "rootiest_id_add_title": "Outra conta RootiestID",
+      "rootiest_id_desc": "Sua conta Rootiest, no navegador. Sem configuração",
+      "rootiest_id_title": "Entrar com RootiestID",
       "server_cert_active": "Entrando com o certificado de cliente “{alias}”. Toque para escolher outro.",
       "server_cert_clear": "Entrar sem o certificado",
       "server_cert_failed": "Não foi possível escolher um certificado",
@@ -838,6 +851,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "Cor da conta",
+        "color_automatic": "Automática",
         "description_mobile": "Reordene como as contas aparecem no seletor de contas, escolha a padrão ou saia de uma delas.",
         "limit": "Limite máximo de {count} contas atingido."
       },
@@ -874,6 +889,10 @@
       "language": {
         "restart_for_direction": "Reinicie o app para aplicar a nova direção do texto.",
         "system_default": "Padrão do sistema"
+      },
+      "themes_link": {
+        "description": "Os temas de cores, incluindo o Material You no Android 12 ou mais recente, estão na página Temas.",
+        "label": "Temas"
       },
       "toolbar_labels": {
         "description_mobile": "Exibir etiquetas de texto ao lado dos ícones da barra de ferramentas e de navegação."
@@ -1377,6 +1396,18 @@
         "section_title": "Autenticação de dois fatores",
         "disable_hint_code": "Digite sua senha e um código do aplicativo de autenticação para desativar a autenticação de dois fatores."
       },
+      "app_lock": {
+        "after": "Bloquear novamente",
+        "after_description": "Quanto tempo o app pode ficar em segundo plano antes de pedir de novo.",
+        "after_hour": "Após 1 hora",
+        "after_immediately": "Imediatamente",
+        "after_minutes": "{count, plural, one {Após # minuto} other {Após # minutos}}",
+        "confirm_prompt": "Confirme para ativar o bloqueio do app",
+        "description": "Pede sua impressão digital, rosto ou bloqueio de tela quando o app é aberto.",
+        "label": "Bloquear o app",
+        "no_screen_lock": "Primeiro configure um bloqueio de tela, impressão digital ou rosto neste dispositivo.",
+        "title": "Bloqueio do app"
+      },
       "restricted": "Seu servidor só permite que apps aprovados pelo administrador alterem a senha, a autenticação de dois fatores, as senhas de aplicativo e as chaves de API. O Bulwark entrou sem essa aprovação, então e-mails, contatos, calendários e arquivos funcionam, mas essas configurações não. Altere-as na interface web do seu servidor ou no webmail do Bulwark.",
       "restricted_sign_in_again": "O Bulwark entrou antes de o seu servidor permitir que apps gerenciassem essas configurações. Entre novamente para gerenciar aqui a senha, a autenticação de dois fatores, as senhas de aplicativo e as chaves de API.",
       "screen_privacy": {
@@ -1453,6 +1484,8 @@
       "import_json_label": "Modelos em JSON"
     },
     "themes": {
+      "bulwark_description": "As paletas clara e escura originais do Bulwark Mail.",
+      "bulwark_name": "Bulwark",
       "default_description": "As paletas clara e escura padrão.",
       "mobile_description": "Escolha um tema de cores. Os temas seguem a configuração clara/escura de Aparência; pacotes de temas personalizados são gerenciados no webmail."
     },
@@ -1492,6 +1525,7 @@
       "privacy": "Privacidade e segurança"
     },
     "about": {
+      "based_on_bulwark": "Baseado no Bulwark Mobile",
       "check_now": "Verificar agora",
       "checked_at": "Verificado {when}",
       "licences": "Licenças de código aberto",
@@ -1501,6 +1535,7 @@
       "privacy_desc": "O que fica neste dispositivo e o que vai para o seu servidor",
       "report_problem": "Relatar um problema",
       "report_problem_desc": "Abre uma issue no GitHub com a versão já preenchida",
+      "report_problem_desc_rootiest": "Abre uma solicitação de suporte com a versão já preenchida",
       "server": "Servidor",
       "server_value": "{host} · conectado como {user}",
       "source_code": "Código-fonte",
@@ -1516,9 +1551,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible e Lexend foram feitas para letras fáceis de distinguir; OpenDyslexic ajuda algumas pessoas com dislexia. Neste dispositivo, a fonte é usada em mensagens de texto simples."
       },
+      "haptic_feedback": {
+        "description": "Uma vibração curta quando você toca e segura, seleciona, desliza ou aciona um interruptor. Também segue a opção Feedback por toque nas configurações do dispositivo.",
+        "label": "Feedback háptico"
+      },
+      "open_from_row": {
+        "description": "A mensagem se abre a partir da linha que você toca e volta para ela quando você retorna.",
+        "label": "Abrir mensagens a partir da linha"
+      },
       "plain_language": {
         "description_mobile": "Textos mais simples nas configurações e mensagens de erro. Disponível em inglês, alemão e vietnamita.",
         "label": "Linguagem simples"
+      },
+      "preload_tabs": {
+        "description": "Mantém todas as abas prontas, para que você nunca precise esperar que carreguem. Usa um pouco mais de memória.",
+        "description_low_memory": "Mantém todas as abas prontas, para que você nunca precise esperar que carreguem. Usa mais memória, por isso fica desativado por padrão neste dispositivo.",
+        "label": "Carregar todas as abas ao iniciar"
       },
       "presets": {
         "applied_mobile": "{name} alterou {count, plural, one {# configuração} other {# configurações}}",
@@ -1539,6 +1587,9 @@
       },
       "reduce_motion": {
         "description_mobile": "Desativa painéis deslizantes e transições. O aplicativo também faz isso quando o movimento reduzido está ativado nas configurações do dispositivo."
+      },
+      "sections": {
+        "touch": "Toque"
       },
       "text_size": {
         "description_mobile": "Ajusta o texto do aplicativo além do tamanho de texto do dispositivo. 100% é o tamanho do dispositivo."
@@ -1617,6 +1668,10 @@
     "directory_restricted": "Seu servidor não permite navegar no diretório de usuários, então apenas seus grupos e as pessoas que compartilharam algo com você são listados. Um administrador pode ativar as consultas ao diretório nas configurações de compartilhamento do Stalwart.",
     "unknown_user": "Usuário desconhecido"
   },
+  "shortcuts": {
+    "new_contact": "Novo contato",
+    "search": "Pesquisar e-mails"
+  },
   "sidebar": {
     "account_error": "Requer atenção",
     "remove_account_hint": "Toque e segure para remover esta conta",
@@ -1690,6 +1745,10 @@
   },
   "encryption": {
     "armored_key": "Chave em formato ASCII",
+    "auto_encrypt": "Criptografar automaticamente",
+    "auto_encrypt_description": "Ativa a criptografia sozinha quando todos os destinatários têm uma chave. As chaves são procuradas no diretório de chaves de cada destinatário (WKD) conforme você os adiciona, desde que você tenha uma chave própria.",
+    "auto_sign": "Assinar automaticamente",
+    "auto_sign_description": "Assina cada mensagem enviada de um endereço para o qual você tem uma chave, para que os destinatários saibam que ela veio de você.",
     "banner": {
       "checking": "Verificando criptografia e assinatura…",
       "decrypted": "Descriptografada ({kind})",
@@ -1708,6 +1767,8 @@
       "save_key": "Guardar a chave para {email}",
       "save_key_failed": "Não foi possível guardar a chave"
     },
+    "biometric_prompt": "Desbloqueie sua chave de criptografia",
+    "biometric_save_prompt": "Proteja sua frase secreta com sua impressão digital ou rosto",
     "check_description": "Executa neste dispositivo todos os algoritmos que PGP e S/MIME usam.",
     "check_run": "Executar verificação",
     "check_title": "Verificar suporte a criptografia",
@@ -1717,6 +1778,7 @@
     "expired": "Expirou em {date}",
     "expires": "Expira em {date}",
     "find_key": "Procurar uma chave em keys.openpgp.org",
+    "find_key_any": "Procurar uma chave",
     "import": "Importar",
     "import_cert": "Importar certificado",
     "import_p12": "Importar certificado S/MIME (.p12)",
@@ -1725,6 +1787,7 @@
     "imported": "{key} importada",
     "lock": "Bloquear",
     "lock_all": "Bloquear todas as chaves",
+    "lock_all_keys_description": "Bloqueia todas as chaves desbloqueadas até que sejam desbloqueadas novamente.",
     "locked": "Bloqueada",
     "locked_all": "Chaves bloqueadas",
     "lookup_confirm": "Antes de importar, compare esta impressão digital com a que o dono passou para você (pessoalmente, por telefone).",
@@ -1732,14 +1795,19 @@
     "lookup_placeholder": "Endereço de e-mail ou impressão digital",
     "lookup_search": "Pesquisar",
     "lookup_verified": "A chave tem a impressão digital que você procurou.",
+    "lookup_where": "Um endereço é procurado no diretório de chaves do próprio domínio (WKD) e depois em keys.openpgp.org. Uma impressão digital ou ID de chave é procurada em keys.openpgp.org.",
+    "lookup_wkd": "Publicada para este endereço pelo próprio domínio ({domain}).",
     "no_other_keys": "Nenhuma ainda.",
     "no_own_keys": "Nenhuma chave ainda.",
     "not_a_key": "Isto não é uma chave ou certificado que o aplicativo consiga ler.",
     "others_description": "Chaves públicas e certificados para criptografar e verificar assinaturas. Chaves de e-mails assinados e dos seus contatos também são usadas.",
     "others_title": "Chaves de outras pessoas",
+    "own_keys_description": "Assine e descriptografe e-mails com OpenPGP ou S/MIME. As chaves privadas ficam no armazenamento seguro deste dispositivo.",
     "own_title": "Suas chaves",
+    "p12_password_check_message": "Digite a senha usada para exportar o arquivo .p12.",
     "p12_password_title": "Senha do certificado",
     "passphrase": "Frase secreta",
+    "passphrase_check_message": "Digite a frase secreta desta chave. Ela é verificada agora.",
     "passphrase_title": "Frase secreta da chave",
     "password": "Senha",
     "paste_pgp": "Colar chave PGP",
@@ -1749,12 +1817,23 @@
     "tab": "Criptografia",
     "title": "Criptografia",
     "unlock": "Desbloquear",
+    "unlock_keeps_biometric": "A partir daí, sua impressão digital ou rosto a desbloqueia.",
+    "unlock_keeps_device": "Ela fica guardada neste dispositivo, e a partir daí a chave é desbloqueada sozinha.",
+    "unlock_mode": "Desbloquear suas chaves",
+    "unlock_mode_biometric": "Impressão digital ou rosto",
+    "unlock_mode_biometric_description": "Depois que você digita a frase secreta de uma chave uma vez, ela fica guardada no hardware seguro deste dispositivo, protegida por sua impressão digital ou rosto, que então desbloqueia a chave uma vez por sessão do app. Cadastrar uma nova impressão digital a apaga.",
+    "unlock_mode_device": "Com o dispositivo",
+    "unlock_mode_device_description": "Depois que você digita a frase secreta de uma chave uma vez, ela fica guardada no armazenamento seguro deste dispositivo, como a própria chave, e suas chaves são desbloqueadas sozinhas sempre que o dispositivo é desbloqueado.",
+    "unlock_mode_passphrase": "Digitar a frase secreta",
+    "unlock_mode_passphrase_description": "Digite a frase secreta de uma chave uma vez por sessão do app. Ela nunca é armazenada.",
+    "unlock_mode_passphrase_no_biometric": "Digite a frase secreta de uma chave uma vez por sessão do app. Ela nunca é armazenada. Cadastre uma impressão digital ou rosto neste dispositivo para desbloquear com eles.",
     "unlock_pgp_message": "Digite a frase secreta da sua chave PGP {key}.",
     "unlock_read_reason": "A mensagem está criptografada para esta chave.",
     "unlock_smime_message": "Digite a senha do seu certificado S/MIME {key}.",
     "unlock_title": "Desbloquear chave",
     "unlocked": "Desbloqueada",
     "unlocking": "Desbloqueando…",
+    "writing_title": "Ao escrever",
     "wrong_passphrase": "A frase secreta não está correta."
   },
   "notifications": {

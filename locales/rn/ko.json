@@ -8,6 +8,12 @@
     "larger_than_kb": "{size}KB보다 큼",
     "smaller_than_kb": "{size}KB보다 작음"
   },
+  "app_lock": {
+    "description": "지문, 얼굴 또는 화면 잠금으로 잠금 해제하세요.",
+    "prompt": "{app} 잠금 해제",
+    "title": "{app}이(가) 잠겨 있어요",
+    "unlock": "잠금 해제"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, other {#분 후}}"
@@ -182,6 +188,7 @@
     "create": "만들기",
     "dismiss": "닫기",
     "done": "완료",
+    "ok": "확인",
     "open": "열기",
     "open_link_message": "앱 밖에서 {host}을(를) 열어요.",
     "open_link_title": "링크를 열까요?",
@@ -422,6 +429,8 @@
     "request_read_receipt": "읽음 확인 요청",
     "secure_failed_title": "서명하거나 암호화할 수 없어요",
     "secure_missing_keys": "{recipients}의 키가 없어요. 설정 → 암호화에서 가져와 주세요.",
+    "secure_looking_up": "{recipients}의 키를 찾는 중…",
+    "recipient_has_key": "암호화 키를 찾았어요",
     "secure_no_key": "이 기기에 {email}의 키가 없어요. 설정 → 암호화에서 가져와 주세요.",
     "secure_offline": "서명되거나 암호화된 메시지는 보낼편지함에서 대기할 수 없어요. 온라인 상태일 때 보내 주세요.",
     "secure_unlock_reason": "내 키로 이 메시지에 서명해요.",
@@ -460,6 +469,7 @@
     "move_same_account": "메시지는 같은 계정 안에서만 이동할 수 있어요",
     "moved_to_trash": "메일을 휴지통으로 이동했어요",
     "moved_to_trash_count": "{count, plural, other {메일 #개}}를 휴지통으로 이동했어요",
+    "new_email": "새 메일",
     "no_archive_folder": "서버에서 보관함을 찾을 수 없어요.",
     "no_emails_in": "{folder}에 메일이 없어요",
     "no_junk_folder": "서버에서 스팸함을 찾을 수 없어요.",
@@ -780,6 +790,9 @@
       "err_token_exchange_title": "{host}에서 세션을 시작하지 않았어요",
       "reauth_detail": "서버에서 {account}의 저장된 로그인 정보를 더 이상 허용하지 않아요. 이 계정을 계속 사용하려면 다시 로그인해 주세요.",
       "reauth_title": "다시 로그인",
+      "rootiest_id_add_title": "다른 RootiestID 계정",
+      "rootiest_id_desc": "브라우저에서 Rootiest 계정으로 로그인해요. 설정이 필요 없어요",
+      "rootiest_id_title": "RootiestID로 로그인",
       "server_cert_active": "클라이언트 인증서 \"{alias}\"(으)로 로그인해요. 다른 인증서를 선택하려면 탭하세요.",
       "server_cert_clear": "인증서 없이 로그인",
       "server_cert_failed": "인증서를 선택하지 못했어요",
@@ -833,6 +846,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "계정 색상",
+        "color_automatic": "자동",
         "description_mobile": "계정 전환 목록에 표시되는 계정 순서를 바꾸거나, 기본 계정을 선택하거나, 계정에서 로그아웃할 수 있어요.",
         "limit": "최대 계정 수({count}개)에 도달했어요."
       },
@@ -869,6 +884,10 @@
       "language": {
         "restart_for_direction": "새 텍스트 방향을 적용하려면 앱을 다시 시작해 주세요.",
         "system_default": "시스템 기본값"
+      },
+      "themes_link": {
+        "description": "색상 테마(Android 12 이상의 Material You 포함)는 테마 페이지에 있어요.",
+        "label": "테마"
       },
       "toolbar_labels": {
         "description_mobile": "도구 모음과 탐색 아이콘 옆에 텍스트 설명을 보여줘요."
@@ -1372,6 +1391,18 @@
         "section_title": "2단계 인증 (2FA)",
         "disable_hint_code": "2단계 인증을 끄려면 비밀번호와 인증 앱의 코드를 입력해 주세요."
       },
+      "app_lock": {
+        "after": "다시 잠그기",
+        "after_description": "앱이 백그라운드에 있다가 다시 잠금 해제를 요청하기까지의 시간이에요.",
+        "after_hour": "1시간 후",
+        "after_immediately": "즉시",
+        "after_minutes": "{count, plural, other {#분 후}}",
+        "confirm_prompt": "앱 잠금을 켜려면 확인하세요",
+        "description": "앱을 열 때 지문, 얼굴 또는 화면 잠금을 요청해요.",
+        "label": "앱 잠그기",
+        "no_screen_lock": "먼저 이 기기에서 화면 잠금, 지문 또는 얼굴을 설정하세요.",
+        "title": "앱 잠금"
+      },
       "restricted": "이 서버에서는 관리자가 승인한 앱만 비밀번호, 2단계 인증, 앱 비밀번호, API 키를 변경할 수 있어요. Bulwark는 승인 없이 로그인했기 때문에 메일, 연락처, 캘린더, 파일은 사용할 수 있지만 이 설정은 사용할 수 없어요. 서버의 웹 인터페이스나 Bulwark 웹메일에서 변경해 주세요.",
       "restricted_sign_in_again": "서버가 앱에서 이 설정을 관리하도록 허용하기 전에 Bulwark가 로그인했어요. 비밀번호, 2단계 인증, 앱 비밀번호, API 키를 여기서 관리하려면 다시 로그인하세요.",
       "screen_privacy": {
@@ -1448,6 +1479,8 @@
       "import_json_label": "JSON 형식 템플릿"
     },
     "themes": {
+      "bulwark_description": "원래 Bulwark Mail의 라이트 및 다크 팔레트예요.",
+      "bulwark_name": "Bulwark",
       "default_description": "기본 라이트 및 다크 팔레트예요.",
       "mobile_description": "색상 테마를 선택하세요. 테마는 화면 설정의 라이트/다크 설정을 따르며, 사용자 지정 테마 패키지는 웹메일에서 관리해요."
     },
@@ -1487,6 +1520,7 @@
       "privacy": "개인정보 및 보안"
     },
     "about": {
+      "based_on_bulwark": "Bulwark Mobile 기반",
       "check_now": "지금 확인",
       "checked_at": "{when}에 확인함",
       "licences": "오픈 소스 라이선스",
@@ -1496,6 +1530,7 @@
       "privacy_desc": "이 기기에 남는 정보와 서버로 전송되는 정보",
       "report_problem": "문제 신고",
       "report_problem_desc": "버전이 채워진 이슈를 GitHub에서 열어요",
+      "report_problem_desc_rootiest": "버전 정보가 채워진 지원 요청을 열어요",
       "server": "서버",
       "server_value": "{host} · {user}(으)로 로그인됨",
       "source_code": "소스 코드",
@@ -1511,9 +1546,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible과 Lexend는 글자를 쉽게 구분할 수 있도록 만들어진 글꼴이고, OpenDyslexic은 난독증이 있는 일부 사람에게 도움이 돼요. 이 기기에서는 일반 텍스트 메시지에 이 글꼴을 사용해요."
       },
+      "haptic_feedback": {
+        "description": "길게 누르거나, 선택하거나, 스와이프하거나, 스위치를 전환할 때 짧게 진동해요. 기기 설정의 터치 피드백 설정도 따라요.",
+        "label": "햅틱 피드백"
+      },
+      "open_from_row": {
+        "description": "탭한 줄에서 메시지가 펼쳐지고, 뒤로 가면 다시 그 줄로 줄어들어요.",
+        "label": "메시지를 해당 줄에서 열기"
+      },
       "plain_language": {
         "description_mobile": "설정과 오류 메시지를 더 쉬운 말로 보여 줘요. 영어, 독일어, 베트남어로 제공돼요.",
         "label": "쉬운 말"
+      },
+      "preload_tabs": {
+        "description": "모든 탭을 미리 준비해 두어 탭을 옮길 때 로딩을 기다리지 않아요. 메모리를 조금 더 사용해요.",
+        "description_low_memory": "모든 탭을 미리 준비해 두어 탭을 옮길 때 로딩을 기다리지 않아요. 메모리를 더 사용하므로 이 기기에서는 기본적으로 꺼져 있어요.",
+        "label": "시작할 때 모든 탭 불러오기"
       },
       "presets": {
         "applied_mobile": "{name}이(가) {count, plural, other {설정 #개}}를 변경했어요",
@@ -1534,6 +1582,9 @@
       },
       "reduce_motion": {
         "description_mobile": "슬라이드 패널과 전환 효과를 꺼요. 기기 설정에서 움직임 줄이기가 켜져 있을 때도 앱이 자동으로 꺼요."
+      },
+      "sections": {
+        "touch": "터치"
       },
       "text_size": {
         "description_mobile": "기기의 글자 크기를 기준으로 앱의 글자 크기를 조절해요. 100%는 기기의 글자 크기와 같아요."
@@ -1612,6 +1663,10 @@
     "directory_restricted": "서버에서 사용자 디렉터리 탐색을 허용하지 않아 내 그룹과 나와 공유한 사람만 표시됩니다. 관리자는 Stalwart의 공유 설정에서 디렉터리 쿼리를 켤 수 있습니다.",
     "unknown_user": "알 수 없는 사용자"
   },
+  "shortcuts": {
+    "new_contact": "새 연락처",
+    "search": "메일 검색"
+  },
   "sidebar": {
     "account_error": "확인 필요",
     "remove_account_hint": "길게 눌러 이 계정 삭제",
@@ -1685,6 +1740,10 @@
   },
   "encryption": {
     "armored_key": "ASCII 형식 키",
+    "auto_encrypt": "자동으로 암호화",
+    "auto_encrypt_description": "모든 받는 사람에게 키가 있으면 암호화를 자동으로 켜요. 내 키가 있으면 받는 사람을 추가할 때마다 각 받는 사람의 도메인 키 디렉터리(WKD)에서 키를 찾아요.",
+    "auto_sign": "자동으로 서명",
+    "auto_sign_description": "키가 있는 주소에서 보내는 모든 메시지에 서명해서, 받는 사람이 내가 보낸 메일인지 확인할 수 있게 해요.",
     "banner": {
       "checking": "암호화와 서명을 확인하는 중…",
       "decrypted": "암호 해독됨({kind})",
@@ -1703,6 +1762,8 @@
       "save_key": "{email}의 키 저장",
       "save_key_failed": "키를 저장하지 못했습니다"
     },
+    "biometric_prompt": "암호화 키 잠금 해제",
+    "biometric_save_prompt": "지문이나 얼굴로 비밀번호 보호하기",
     "check_description": "PGP와 S/MIME에서 사용하는 모든 알고리즘을 이 기기에서 실행해요.",
     "check_run": "검사 실행",
     "check_title": "암호화 지원 확인",
@@ -1712,6 +1773,7 @@
     "expired": "{date} 만료됨",
     "expires": "{date} 만료",
     "find_key": "keys.openpgp.org에서 키 찾기",
+    "find_key_any": "키 찾기",
     "import": "가져오기",
     "import_cert": "인증서 가져오기",
     "import_p12": "S/MIME 인증서(.p12) 가져오기",
@@ -1720,6 +1782,7 @@
     "imported": "{key}을(를) 가져왔어요",
     "lock": "잠금",
     "lock_all": "모든 키 잠그기",
+    "lock_all_keys_description": "잠금 해제된 모든 키를 다시 잠금 해제할 때까지 잠가요.",
     "locked": "잠김",
     "locked_all": "키를 잠갔어요",
     "lookup_confirm": "가져오기 전에 이 지문을 키 소유자가 (직접 만나거나 전화로) 알려 준 지문과 비교해 주세요.",
@@ -1727,14 +1790,19 @@
     "lookup_placeholder": "이메일 주소 또는 지문",
     "lookup_search": "검색",
     "lookup_verified": "이 키의 지문이 검색한 지문과 일치해요.",
+    "lookup_where": "주소는 먼저 해당 도메인의 키 디렉터리(WKD)에서 찾고, 그다음 keys.openpgp.org에서 찾아요. 지문이나 키 ID는 keys.openpgp.org에서 찾아요.",
+    "lookup_wkd": "이 주소의 도메인({domain})에서 직접 게시한 키예요.",
     "no_other_keys": "아직 없어요.",
     "no_own_keys": "아직 키가 없어요.",
     "not_a_key": "앱에서 읽을 수 있는 키나 인증서가 아니에요.",
     "others_description": "암호화하고 서명을 확인할 때 쓰는 공개 키와 인증서예요. 서명된 메일과 연락처에 있는 키도 사용해요.",
     "others_title": "다른 사람의 키",
+    "own_keys_description": "OpenPGP 또는 S/MIME으로 메일에 서명하고 암호를 풀어요. 개인 키는 이 기기의 보안 저장소에 보관돼요.",
     "own_title": "내 키",
+    "p12_password_check_message": ".p12 파일을 내보낼 때 사용한 비밀번호를 입력해 주세요.",
     "p12_password_title": "인증서 비밀번호",
     "passphrase": "비밀번호",
+    "passphrase_check_message": "이 키의 비밀번호를 입력해 주세요. 바로 확인해요.",
     "passphrase_title": "키 비밀번호",
     "password": "비밀번호",
     "paste_pgp": "PGP 키 붙여넣기",
@@ -1744,12 +1812,23 @@
     "tab": "암호화",
     "title": "암호화",
     "unlock": "잠금 해제",
+    "unlock_keeps_biometric": "이후로는 지문이나 얼굴로 잠금 해제돼요.",
+    "unlock_keeps_device": "비밀번호가 이 기기에 보관되고, 이후로는 키가 자동으로 잠금 해제돼요.",
+    "unlock_mode": "키 잠금 해제 방법",
+    "unlock_mode_biometric": "지문 또는 얼굴",
+    "unlock_mode_biometric_description": "키 비밀번호를 한 번 입력하면 지문이나 얼굴로 보호되는 이 기기의 보안 하드웨어에 보관되고, 이후로는 앱 세션마다 한 번씩 지문이나 얼굴로 키를 잠금 해제해요. 새 지문을 등록하면 보관된 비밀번호가 지워져요.",
+    "unlock_mode_device": "기기와 함께",
+    "unlock_mode_device_description": "키 비밀번호를 한 번 입력하면 키와 마찬가지로 이 기기의 보안 저장소에 보관되고, 기기 잠금을 해제할 때마다 키도 자동으로 잠금 해제돼요.",
+    "unlock_mode_passphrase": "비밀번호 입력",
+    "unlock_mode_passphrase_description": "앱 세션마다 한 번씩 키 비밀번호를 입력해요. 비밀번호는 저장되지 않아요.",
+    "unlock_mode_passphrase_no_biometric": "앱 세션마다 한 번씩 키 비밀번호를 입력해요. 비밀번호는 저장되지 않아요. 대신 지문이나 얼굴로 잠금 해제하려면 이 기기에 지문이나 얼굴을 등록하세요.",
     "unlock_pgp_message": "PGP 키 {key}의 비밀번호를 입력해 주세요.",
     "unlock_read_reason": "이 메시지는 이 키로 암호화되어 있어요.",
     "unlock_smime_message": "S/MIME 인증서 {key}의 비밀번호를 입력해 주세요.",
     "unlock_title": "키 잠금 해제",
     "unlocked": "잠금 해제됨",
     "unlocking": "잠금 해제하는 중…",
+    "writing_title": "메일을 쓸 때",
     "wrong_passphrase": "비밀번호가 올바르지 않아요."
   },
   "notifications": {

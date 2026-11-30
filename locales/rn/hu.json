@@ -8,6 +8,12 @@
     "larger_than_kb": "Nagyobb, mint {size} KB",
     "smaller_than_kb": "Kisebb, mint {size} KB"
   },
+  "app_lock": {
+    "description": "Oldd fel ujjlenyomattal, arccal vagy képernyőzárral.",
+    "prompt": "A(z) {app} feloldása",
+    "title": "A(z) {app} zárolva van",
+    "unlock": "Feloldás"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, one {# perccel utána} other {# perccel utána}}"
@@ -182,6 +188,7 @@
     "create": "Létrehozás",
     "dismiss": "Elutasítás",
     "done": "Kész",
+    "ok": "OK",
     "open": "Megnyitás",
     "open_link_message": "Ez a link az alkalmazáson kívül nyílik meg: {host}.",
     "open_link_title": "Megnyitod a linket?",
@@ -420,6 +427,8 @@
     "request_read_receipt": "Olvasási visszaigazolás kérése",
     "secure_failed_title": "Nem sikerült aláírni vagy titkosítani",
     "secure_missing_keys": "Nincs kulcs a következőhöz: {recipients}. Importálj egyet a Beállítások → Titkosítás alatt.",
+    "secure_looking_up": "Kulcs keresése a következőhöz: {recipients}…",
+    "recipient_has_key": "Titkosítási kulcs megtalálva",
     "secure_no_key": "Ezen az eszközön nincs kulcs a következőhöz: {email}. Importálj egyet a Beállítások → Titkosítás alatt.",
     "secure_offline": "Az aláírt vagy titkosított üzenetek nem várakozhatnak a Postázandó mappában. Küldd el, amikor online vagy.",
     "secure_unlock_reason": "A kulcsod írja alá ezt az üzenetet.",
@@ -458,6 +467,7 @@
     "move_same_account": "Üzeneteket csak ugyanazon a fiókon belül lehet áthelyezni",
     "moved_to_trash": "E-mail áthelyezve a Kukába",
     "moved_to_trash_count": "{count, plural, one {# e-mail áthelyezve a Kukába} other {# e-mail áthelyezve a Kukába}}",
+    "new_email": "Új levél",
     "no_archive_folder": "Nem található Archívum mappa a szerveren.",
     "no_emails_in": "Nincs e-mail ebben a mappában: {folder}",
     "no_junk_folder": "Nem található Spam mappa a szerveren.",
@@ -778,6 +788,9 @@
       "err_token_exchange_title": "{host} nem indított munkamenetet",
       "reauth_detail": "A szerver már nem fogadja el a mentett bejelentkezést ehhez a fiókhoz: {account}. A fiók további használatához jelentkezz be újra.",
       "reauth_title": "Újbóli bejelentkezés",
+      "rootiest_id_add_title": "Másik RootiestID-fiók",
+      "rootiest_id_desc": "A Rootiest-fiókod, a böngészőben. Nincs mit beállítani",
+      "rootiest_id_title": "Bejelentkezés RootiestID-vel",
       "server_cert_active": "Bejelentkezés a(z) „{alias}” klienstanúsítvánnyal. Koppints, ha másikat választanál.",
       "server_cert_clear": "Bejelentkezés tanúsítvány nélkül",
       "server_cert_failed": "Nem sikerült tanúsítványt választani",
@@ -831,6 +844,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "Fiók színe",
+        "color_automatic": "Automatikus",
         "description_mobile": "Rendezd át a fiókok sorrendjét a fiókváltóban, válaszd ki az alapértelmezettet, vagy jelentkezz ki valamelyikből.",
         "limit": "Elérted a fiókok maximális számát ({count})."
       },
@@ -867,6 +882,10 @@
       "language": {
         "restart_for_direction": "Az új szövegirány alkalmazásához indítsd újra az alkalmazást.",
         "system_default": "Rendszer alapértelmezése"
+      },
+      "themes_link": {
+        "description": "A színtémák, köztük a Material You Android 12-n és újabbon, a Témák oldalon találhatók.",
+        "label": "Témák"
       },
       "toolbar_labels": {
         "description_mobile": "Szöveges feliratok megjelenítése az eszköztár és a navigáció ikonjai mellett."
@@ -1370,6 +1389,18 @@
         "section_title": "Kétfaktoros hitelesítés",
         "disable_hint_code": "A kétfaktoros hitelesítés kikapcsolásához add meg a jelszavad és egy kódot a hitelesítő alkalmazásodból."
       },
+      "app_lock": {
+        "after": "Újbóli zárolás",
+        "after_description": "Mennyi ideig lehet az alkalmazás a háttérben, mielőtt újra kéri a feloldást.",
+        "after_hour": "1 óra után",
+        "after_immediately": "Azonnal",
+        "after_minutes": "{count, plural, one {# perc után} other {# perc után}}",
+        "confirm_prompt": "Erősítsd meg az alkalmazászár bekapcsolásához",
+        "description": "Ujjlenyomatot, arcot vagy képernyőzárat kér az alkalmazás megnyitásakor.",
+        "label": "Az alkalmazás zárolása",
+        "no_screen_lock": "Előbb állíts be képernyőzárat, ujjlenyomatot vagy arcot ezen az eszközön.",
+        "title": "Alkalmazászár"
+      },
       "restricted": "A szervered csak a rendszergazda által jóváhagyott alkalmazásoknak engedi módosítani a jelszót, a kétfaktoros bejelentkezést, az alkalmazásjelszavakat és az API-kulcsokat. A Bulwark e jóváhagyás nélkül jelentkezett be, ezért a levelek, névjegyek, naptárak és fájlok működnek, ezek a beállítások azonban nem. Módosítsd őket a szervered webes felületén vagy a Bulwark webmailben.",
       "restricted_sign_in_again": "A Bulwark azelőtt jelentkezett be, hogy a szervered engedte volna az alkalmazásoknak ezeknek a beállításoknak a kezelését. Jelentkezz be újra, hogy itt kezelhesd a jelszót, a kétfaktoros bejelentkezést, az alkalmazásjelszavakat és az API-kulcsokat.",
       "screen_privacy": {
@@ -1446,6 +1477,8 @@
       "import_json_label": "Sablonok JSON formátumban"
     },
     "themes": {
+      "bulwark_description": "A Bulwark Mail eredeti világos és sötét palettái.",
+      "bulwark_name": "Bulwark",
       "default_description": "Az alapértelmezett világos és sötét paletták.",
       "mobile_description": "Válassz színtémát. A témák a Megjelenés világos/sötét beállítását követik; az egyéni témacsomagokat a webmailben kezelheted."
     },
@@ -1485,6 +1518,7 @@
       "privacy": "Adatvédelem és biztonság"
     },
     "about": {
+      "based_on_bulwark": "A Bulwark Mobile alapján",
       "check_now": "Ellenőrzés most",
       "checked_at": "Ellenőrizve: {when}",
       "licences": "Nyílt forráskódú licencek",
@@ -1494,6 +1528,7 @@
       "privacy_desc": "Mi marad ezen az eszközön, és mi kerül a szerveredre",
       "report_problem": "Probléma jelentése",
       "report_problem_desc": "Hibajegyet nyit a GitHubon, a verzió már kitöltve",
+      "report_problem_desc_rootiest": "Támogatási kérést nyit, a verzió már kitöltve",
       "server": "Szerver",
       "server_value": "{host} · bejelentkezve mint {user}",
       "source_code": "Forráskód",
@@ -1509,9 +1544,22 @@
       "font": {
         "description_ios": "Az Atkinson Hyperlegible és a Lexend betűi könnyen megkülönböztethetők; az OpenDyslexic egyes diszlexiás embereknek segít. Ezen az eszközön a betűtípus az egyszerű szöveges üzenetekre vonatkozik."
       },
+      "haptic_feedback": {
+        "description": "Rövid rezgés hosszú nyomáskor, kijelöléskor, húzáskor vagy kapcsoló átváltásakor. Az eszközbeállítások Érintési visszajelzés opcióját is követi.",
+        "label": "Haptikus visszajelzés"
+      },
+      "open_from_row": {
+        "description": "Az üzenet abból a sorból nyílik ki, amelyre koppintasz, és visszahúzódik bele, amikor visszalépsz.",
+        "label": "Üzenetek megnyitása a sorukból"
+      },
       "plain_language": {
         "description_mobile": "Egyszerűbb megfogalmazás a beállításokban és a hibaüzenetekben. Angolul, németül és vietnámiul érhető el.",
         "label": "Egyszerű nyelv"
+      },
+      "preload_tabs": {
+        "description": "Minden lapot készenlétben tart, így egyikre váltva sem kell a betöltésre várni. Kicsit több memóriát használ.",
+        "description_low_memory": "Minden lapot készenlétben tart, így egyikre váltva sem kell a betöltésre várni. Több memóriát használ, ezért ezen az eszközön alapértelmezés szerint ki van kapcsolva.",
+        "label": "Minden lap betöltése indításkor"
       },
       "presets": {
         "applied_mobile": "{name} {count, plural, one {# beállítást} other {# beállítást}} módosított",
@@ -1532,6 +1580,9 @@
       },
       "reduce_motion": {
         "description_mobile": "Kikapcsolja a csúszó paneleket és az átmeneteket. Az alkalmazás akkor is ezt teszi, ha az eszköz beállításaiban be van kapcsolva a csökkentett mozgás."
+      },
+      "sections": {
+        "touch": "Érintés"
       },
       "text_size": {
         "description_mobile": "Az eszköz szövegméretén felül méretezi az alkalmazás szövegét. A 100% az eszköz szövegmérete."
@@ -1610,6 +1661,10 @@
     "directory_restricted": "A szervered nem engedi a felhasználói címtár böngészését, ezért csak a csoportjaid és azok jelennek meg, akik megosztottak veled valamit. Egy rendszergazda a Stalwart megosztási beállításaiban engedélyezheti a címtár-lekérdezéseket.",
     "unknown_user": "Ismeretlen felhasználó"
   },
+  "shortcuts": {
+    "new_contact": "Új névjegy",
+    "search": "Keresés a levelekben"
+  },
   "sidebar": {
     "account_error": "Figyelmet igényel",
     "remove_account_hint": "Nyomd hosszan a fiók eltávolításához",
@@ -1683,6 +1738,10 @@
   },
   "encryption": {
     "armored_key": "ASCII formátumú kulcs",
+    "auto_encrypt": "Automatikus titkosítás",
+    "auto_encrypt_description": "Magától bekapcsolja a titkosítást, ha minden címzettnek van kulcsa. A kulcsokat a címzettek hozzáadásakor keressük meg a saját kulcskönyvtárukban (WKD), ha neked is van saját kulcsod.",
+    "auto_sign": "Automatikus aláírás",
+    "auto_sign_description": "Aláír minden üzenetet, amelyet olyan címről küldesz, amelyhez van kulcsod, így a címzettek tudhatják, hogy tőled jött.",
     "banner": {
       "checking": "Titkosítás és aláírás ellenőrzése…",
       "decrypted": "Visszafejtve ({kind})",
@@ -1701,6 +1760,8 @@
       "save_key": "Kulcs mentése ehhez: {email}",
       "save_key_failed": "A kulcsot nem sikerült menteni"
     },
+    "biometric_prompt": "Oldd fel a titkosítási kulcsodat",
+    "biometric_save_prompt": "Védd a jelszavadat ujjlenyomattal vagy arccal",
     "check_description": "Lefuttatja ezen az eszközön az összes algoritmust, amelyet a PGP és az S/MIME használ.",
     "check_run": "Ellenőrzés indítása",
     "check_title": "Titkosítási támogatás ellenőrzése",
@@ -1710,6 +1771,7 @@
     "expired": "Lejárt: {date}",
     "expires": "Lejár: {date}",
     "find_key": "Kulcs keresése a keys.openpgp.org oldalon",
+    "find_key_any": "Kulcs keresése",
     "import": "Importálás",
     "import_cert": "Tanúsítvány importálása",
     "import_p12": "S/MIME-tanúsítvány importálása (.p12)",
@@ -1718,6 +1780,7 @@
     "imported": "Importálva: {key}",
     "lock": "Zárolás",
     "lock_all": "Minden kulcs zárolása",
+    "lock_all_keys_description": "Minden feloldott kulcsot zárol, amíg újra fel nem oldod.",
     "locked": "Zárolva",
     "locked_all": "Kulcsok zárolva",
     "lookup_confirm": "Importálás előtt hasonlítsd össze ezt az ujjlenyomatot azzal, amelyet a tulajdonos adott meg neked (személyesen, telefonon).",
@@ -1725,14 +1788,19 @@
     "lookup_placeholder": "E-mail-cím vagy ujjlenyomat",
     "lookup_search": "Keresés",
     "lookup_verified": "A kulcs ujjlenyomata megegyezik azzal, amelyre kerestél.",
+    "lookup_where": "Egy címet először a saját domainjének kulcskönyvtárában (WKD), majd a keys.openpgp.org oldalon keresünk. Ujjlenyomatot vagy kulcsazonosítót a keys.openpgp.org oldalon keresünk.",
+    "lookup_wkd": "Ehhez a címhez a saját domainje tette közzé ({domain}).",
     "no_other_keys": "Még nincs.",
     "no_own_keys": "Még nincsenek kulcsok.",
     "not_a_key": "Ez nem olyan kulcs vagy tanúsítvány, amelyet az alkalmazás be tud olvasni.",
     "others_description": "Nyilvános kulcsok és tanúsítványok, amelyekkel titkosíthatsz és aláírásokat ellenőrizhetsz. Az aláírt levelekből és a névjegyeidből származó kulcsokat is használjuk.",
     "others_title": "Mások kulcsai",
+    "own_keys_description": "Levelek aláírása és visszafejtése OpenPGP-vel vagy S/MIME-mal. A privát kulcsok az eszköz biztonságos tárolójában maradnak.",
     "own_title": "A kulcsaid",
+    "p12_password_check_message": "Add meg a jelszót, amellyel a .p12 fájlt exportálták.",
     "p12_password_title": "Tanúsítvány jelszava",
     "passphrase": "Jelszó",
+    "passphrase_check_message": "Add meg ennek a kulcsnak a jelszavát. Azonnal ellenőrizzük.",
     "passphrase_title": "Kulcs jelszava",
     "password": "Jelszó",
     "paste_pgp": "PGP-kulcs beillesztése",
@@ -1742,12 +1810,23 @@
     "tab": "Titkosítás",
     "title": "Titkosítás",
     "unlock": "Feloldás",
+    "unlock_keeps_biometric": "Ezután az ujjlenyomatod vagy az arcod oldja fel.",
+    "unlock_keeps_device": "Ezen az eszközön marad, és ezután a kulcs magától feloldódik.",
+    "unlock_mode": "Kulcsok feloldása",
+    "unlock_mode_biometric": "Ujjlenyomat vagy arc",
+    "unlock_mode_biometric_description": "Miután egyszer beírtad egy kulcs jelszavát, az eszköz biztonsági hardverében marad, ujjlenyomattal vagy arccal védve, és ezután alkalmazás-munkamenetenként egyszer feloldja a kulcsot. Új ujjlenyomat regisztrálása törli.",
+    "unlock_mode_device": "Az eszközzel",
+    "unlock_mode_device_description": "Miután egyszer beírtad egy kulcs jelszavát, az eszköz biztonságos tárolójában marad, akárcsak maga a kulcs, és a kulcsaid maguktól feloldódnak, valahányszor feloldod az eszközt.",
+    "unlock_mode_passphrase": "Jelszó beírása",
+    "unlock_mode_passphrase_description": "Egy kulcs jelszavát alkalmazás-munkamenetenként egyszer kell beírnod. Sosem tároljuk.",
+    "unlock_mode_passphrase_no_biometric": "Egy kulcs jelszavát alkalmazás-munkamenetenként egyszer kell beírnod. Sosem tároljuk. Ha inkább ujjlenyomattal vagy arccal oldanád fel, regisztráld ezen az eszközön.",
     "unlock_pgp_message": "Add meg a(z) {key} PGP-kulcsod jelszavát.",
     "unlock_read_reason": "Az üzenet ehhez a kulcshoz van titkosítva.",
     "unlock_smime_message": "Add meg a(z) {key} S/MIME-tanúsítványod jelszavát.",
     "unlock_title": "Kulcs feloldása",
     "unlocked": "Feloldva",
     "unlocking": "Feloldás…",
+    "writing_title": "Íráskor",
     "wrong_passphrase": "Ez a jelszó nem megfelelő."
   },
   "notifications": {

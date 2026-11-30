@@ -8,6 +8,12 @@
     "larger_than_kb": "Plus de {size} Ko",
     "smaller_than_kb": "Moins de {size} Ko"
   },
+  "app_lock": {
+    "description": "Déverrouillez avec votre empreinte digitale, votre visage ou le verrouillage de l'écran.",
+    "prompt": "Déverrouiller {app}",
+    "title": "{app} est verrouillé",
+    "unlock": "Déverrouiller"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, one {# minute après} other {# minutes après}}"
@@ -182,6 +188,7 @@
     "create": "Créer",
     "dismiss": "Fermer",
     "done": "Terminé",
+    "ok": "OK",
     "open": "Ouvrir",
     "open_link_message": "{host} va s'ouvrir en dehors de l'application.",
     "open_link_title": "Ouvrir le lien ?",
@@ -428,6 +435,8 @@
     "request_read_receipt": "Demander un accusé de lecture",
     "secure_failed_title": "Impossible de signer ou de chiffrer",
     "secure_missing_keys": "Aucune clé pour {recipients}. Importez-en une dans Paramètres → Chiffrement.",
+    "secure_looking_up": "Recherche d'une clé pour {recipients}…",
+    "recipient_has_key": "Clé de chiffrement trouvée",
     "secure_no_key": "Aucune clé pour {email} sur cet appareil. Importez-en une dans Paramètres → Chiffrement.",
     "secure_offline": "Les messages signés ou chiffrés ne peuvent pas attendre dans la Boîte d'envoi. Envoyez celui-ci quand vous serez en ligne.",
     "secure_unlock_reason": "Votre clé signe ce message.",
@@ -466,6 +475,7 @@
     "move_same_account": "Les messages ne peuvent être déplacés qu'au sein du même compte",
     "moved_to_trash": "E-mail déplacé dans la Corbeille",
     "moved_to_trash_count": "{count, plural, one {# e-mail déplacé} other {# e-mails déplacés}} dans la Corbeille",
+    "new_email": "Nouvel e-mail",
     "no_archive_folder": "Aucun dossier Archives trouvé sur le serveur.",
     "no_emails_in": "Aucun e-mail dans {folder}",
     "no_junk_folder": "Aucun dossier Spam/Indésirables trouvé sur le serveur.",
@@ -786,6 +796,9 @@
       "err_token_exchange_title": "{host} n'a pas ouvert de session",
       "reauth_detail": "Le serveur n'accepte plus la connexion enregistrée pour {account}. Reconnectez-vous pour continuer à utiliser ce compte.",
       "reauth_title": "Se reconnecter",
+      "rootiest_id_add_title": "Un autre compte RootiestID",
+      "rootiest_id_desc": "Votre compte Rootiest, dans le navigateur. Aucune configuration nécessaire",
+      "rootiest_id_title": "Se connecter avec RootiestID",
       "server_cert_active": "Connexion avec le certificat client « {alias} ». Touchez pour en choisir un autre.",
       "server_cert_clear": "Se connecter sans le certificat",
       "server_cert_failed": "Impossible de choisir un certificat",
@@ -839,6 +852,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "Couleur du compte",
+        "color_automatic": "Automatique",
         "description_mobile": "Réorganisez l'ordre des comptes dans le sélecteur de comptes, choisissez le compte par défaut ou déconnectez-en un.",
         "limit": "Nombre maximal de {count} comptes atteint."
       },
@@ -875,6 +890,10 @@
       "language": {
         "restart_for_direction": "Redémarrez l'application pour appliquer le nouveau sens du texte.",
         "system_default": "Par défaut du système"
+      },
+      "themes_link": {
+        "description": "Les thèmes de couleurs, dont Material You sur Android 12 et versions ultérieures, se trouvent sur la page Thèmes.",
+        "label": "Thèmes"
       },
       "toolbar_labels": {
         "description_mobile": "Afficher les libellés à côté des icônes de la barre d'outils et de navigation."
@@ -1378,6 +1397,18 @@
         "section_title": "Authentification à deux facteurs",
         "disable_hint_code": "Saisissez votre mot de passe et un code de votre application d'authentification pour désactiver l'authentification à deux facteurs."
       },
+      "app_lock": {
+        "after": "Verrouiller à nouveau",
+        "after_description": "Durée pendant laquelle l'application peut rester en arrière-plan avant de redemander.",
+        "after_hour": "Après 1 heure",
+        "after_immediately": "Immédiatement",
+        "after_minutes": "{count, plural, one {Après # minute} other {Après # minutes}}",
+        "confirm_prompt": "Confirmez pour activer le verrouillage de l'application",
+        "description": "Demande votre empreinte digitale, votre visage ou le verrouillage de l'écran à l'ouverture de l'application.",
+        "label": "Verrouiller l'application",
+        "no_screen_lock": "Configurez d'abord un verrouillage de l'écran, une empreinte digitale ou un visage sur cet appareil.",
+        "title": "Verrouillage de l'application"
+      },
       "restricted": "Votre serveur ne permet qu'aux applications approuvées par son administrateur de modifier le mot de passe, la connexion à deux facteurs, les mots de passe d'application et les clés API. Bulwark s'est connecté sans cette approbation : les e-mails, contacts, calendriers et fichiers fonctionnent, mais pas ces paramètres. Modifiez-les dans l'interface web de votre serveur ou dans le webmail Bulwark.",
       "restricted_sign_in_again": "Bulwark s'est connecté avant que votre serveur ne permette aux applications de gérer ces paramètres. Reconnectez-vous pour gérer ici le mot de passe, la connexion à deux facteurs, les mots de passe d'application et les clés API.",
       "screen_privacy": {
@@ -1454,6 +1485,8 @@
       "import_json_label": "Modèles au format JSON"
     },
     "themes": {
+      "bulwark_description": "Les palettes claire et sombre d'origine de Bulwark Mail.",
+      "bulwark_name": "Bulwark",
       "default_description": "Les palettes claire et sombre par défaut.",
       "mobile_description": "Choisissez un thème de couleurs. Les thèmes suivent le réglage clair/sombre de l'Apparence. Les packs de thèmes personnalisés se gèrent dans le webmail."
     },
@@ -1493,6 +1526,7 @@
       "privacy": "Confidentialité et sécurité"
     },
     "about": {
+      "based_on_bulwark": "Basé sur Bulwark Mobile",
       "check_now": "Vérifier maintenant",
       "checked_at": "Vérifié {when}",
       "licences": "Licences open source",
@@ -1502,6 +1536,7 @@
       "privacy_desc": "Ce qui reste sur cet appareil et ce qui part vers votre serveur",
       "report_problem": "Signaler un problème",
       "report_problem_desc": "Ouvre un ticket sur GitHub avec la version déjà renseignée",
+      "report_problem_desc_rootiest": "Ouvre une demande d'assistance avec la version déjà renseignée",
       "server": "Serveur",
       "server_value": "{host} · connecté en tant que {user}",
       "source_code": "Code source",
@@ -1517,9 +1552,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible et Lexend sont conçues pour être faciles à distinguer ; OpenDyslexic aide certaines personnes dyslexiques. Sur cet appareil, la police est utilisée pour les messages en texte brut."
       },
+      "haptic_feedback": {
+        "description": "Une courte vibration quand vous appuyez longuement, sélectionnez, balayez ou basculez un interrupteur. Suit aussi le réglage Retour tactile de votre appareil.",
+        "label": "Retour haptique"
+      },
+      "open_from_row": {
+        "description": "Un message s'ouvre à partir de la ligne touchée et s'y replie quand vous revenez en arrière.",
+        "label": "Ouvrir les messages depuis leur ligne"
+      },
       "plain_language": {
         "description_mobile": "Formulation plus simple pour les paramètres et les messages d'erreur. Disponible en anglais, en allemand et en vietnamien.",
         "label": "Langage simple"
+      },
+      "preload_tabs": {
+        "description": "Garde tous les onglets prêts, pour ne jamais attendre leur chargement. Utilise un peu plus de mémoire.",
+        "description_low_memory": "Garde tous les onglets prêts, pour ne jamais attendre leur chargement. Utilise plus de mémoire, c'est pourquoi l'option est désactivée par défaut sur cet appareil.",
+        "label": "Charger tous les onglets au démarrage"
       },
       "presets": {
         "applied_mobile": "{name} a modifié {count, plural, one {# paramètre} other {# paramètres}}",
@@ -1540,6 +1588,9 @@
       },
       "reduce_motion": {
         "description_mobile": "Désactive les panneaux coulissants et les transitions. L'application le fait aussi quand la réduction des mouvements est activée dans les réglages de votre appareil."
+      },
+      "sections": {
+        "touch": "Toucher"
       },
       "text_size": {
         "description_mobile": "Agrandit ou réduit le texte de l'application en plus de la taille de texte de votre appareil. 100 % correspond à la taille de votre appareil."
@@ -1618,6 +1669,10 @@
     "directory_restricted": "Votre serveur ne permet pas de parcourir son annuaire d'utilisateurs, seuls vos groupes et les personnes ayant partagé quelque chose avec vous sont donc listés. Un administrateur peut activer les requêtes d'annuaire dans les paramètres de partage de Stalwart.",
     "unknown_user": "Utilisateur inconnu"
   },
+  "shortcuts": {
+    "new_contact": "Nouveau contact",
+    "search": "Rechercher un e-mail"
+  },
   "sidebar": {
     "account_error": "Action requise",
     "remove_account_hint": "Appuyez longuement pour supprimer ce compte",
@@ -1691,6 +1746,10 @@
   },
   "encryption": {
     "armored_key": "Clé au format ASCII",
+    "auto_encrypt": "Chiffrer automatiquement",
+    "auto_encrypt_description": "Active le chiffrement de lui-même quand tous les destinataires ont une clé. Dès que vous ajoutez un destinataire, sa clé est recherchée dans l'annuaire de clés de son propre domaine (WKD), si vous avez vous-même une clé.",
+    "auto_sign": "Signer automatiquement",
+    "auto_sign_description": "Signe chaque message envoyé depuis une adresse pour laquelle vous avez une clé, afin que les destinataires sachent qu'il vient de vous.",
     "banner": {
       "checking": "Vérification du chiffrement et de la signature…",
       "decrypted": "Déchiffré ({kind})",
@@ -1709,6 +1768,8 @@
       "save_key": "Enregistrer la clé pour {email}",
       "save_key_failed": "Impossible d'enregistrer la clé"
     },
+    "biometric_prompt": "Déverrouillez votre clé de chiffrement",
+    "biometric_save_prompt": "Protégez votre phrase secrète par votre empreinte digitale ou votre visage",
     "check_description": "Exécute sur cet appareil tous les algorithmes utilisés par PGP et S/MIME.",
     "check_run": "Lancer la vérification",
     "check_title": "Vérifier la prise en charge du chiffrement",
@@ -1718,6 +1779,7 @@
     "expired": "A expiré le {date}",
     "expires": "Expire le {date}",
     "find_key": "Rechercher une clé sur keys.openpgp.org",
+    "find_key_any": "Rechercher une clé",
     "import": "Importer",
     "import_cert": "Importer un certificat",
     "import_p12": "Importer un certificat S/MIME (.p12)",
@@ -1726,6 +1788,7 @@
     "imported": "Importé : {key}",
     "lock": "Verrouiller",
     "lock_all": "Verrouiller toutes les clés",
+    "lock_all_keys_description": "Verrouille toutes les clés déverrouillées jusqu'à ce qu'elles soient de nouveau déverrouillées.",
     "locked": "Verrouillée",
     "locked_all": "Clés verrouillées",
     "lookup_confirm": "Comparez cette empreinte avec celle que le propriétaire vous a donnée (en personne, par téléphone) avant de l'importer.",
@@ -1733,14 +1796,19 @@
     "lookup_placeholder": "Adresse e-mail ou empreinte",
     "lookup_search": "Rechercher",
     "lookup_verified": "La clé a l'empreinte que vous avez recherchée.",
+    "lookup_where": "Une adresse est recherchée dans l'annuaire de clés de son propre domaine (WKD), puis sur keys.openpgp.org. Une empreinte ou un identifiant de clé est recherché sur keys.openpgp.org.",
+    "lookup_wkd": "Publiée pour cette adresse par son propre domaine ({domain}).",
     "no_other_keys": "Aucun pour le moment.",
     "no_own_keys": "Aucune clé pour le moment.",
     "not_a_key": "Ce n'est pas une clé ou un certificat lisible par l'application.",
     "others_description": "Clés publiques et certificats pour chiffrer et vérifier les signatures. Les clés des e-mails signés et celles de vos contacts sont aussi utilisées.",
     "others_title": "Clés des autres personnes",
+    "own_keys_description": "Signez et déchiffrez vos e-mails avec OpenPGP ou S/MIME. Les clés privées restent dans le stockage sécurisé de cet appareil.",
     "own_title": "Vos clés",
+    "p12_password_check_message": "Saisissez le mot de passe utilisé pour exporter le fichier .p12.",
     "p12_password_title": "Mot de passe du certificat",
     "passphrase": "Phrase secrète",
+    "passphrase_check_message": "Saisissez la phrase secrète de cette clé. Elle est vérifiée immédiatement.",
     "passphrase_title": "Phrase secrète de la clé",
     "password": "Mot de passe",
     "paste_pgp": "Coller une clé PGP",
@@ -1750,12 +1818,23 @@
     "tab": "Chiffrement",
     "title": "Chiffrement",
     "unlock": "Déverrouiller",
+    "unlock_keeps_biometric": "Par la suite, votre empreinte digitale ou votre visage la déverrouille.",
+    "unlock_keeps_device": "Elle est conservée sur cet appareil, et la clé se déverrouille ensuite toute seule.",
+    "unlock_mode": "Déverrouiller vos clés",
+    "unlock_mode_biometric": "Empreinte digitale ou visage",
+    "unlock_mode_biometric_description": "Une fois saisie, la phrase secrète d'une clé est conservée dans le matériel sécurisé de cet appareil, protégée par votre empreinte digitale ou votre visage, qui déverrouille ensuite la clé une fois par session de l'application. L'enregistrement d'une nouvelle empreinte digitale l'efface.",
+    "unlock_mode_device": "Avec l'appareil",
+    "unlock_mode_device_description": "Une fois saisie, la phrase secrète d'une clé est conservée dans le stockage sécurisé de cet appareil, comme la clé elle-même, et vos clés se déverrouillent toutes seules dès que l'appareil est déverrouillé.",
+    "unlock_mode_passphrase": "Saisir la phrase secrète",
+    "unlock_mode_passphrase_description": "Saisissez la phrase secrète d'une clé une fois par session de l'application. Elle n'est jamais enregistrée.",
+    "unlock_mode_passphrase_no_biometric": "Saisissez la phrase secrète d'une clé une fois par session de l'application. Elle n'est jamais enregistrée. Enregistrez une empreinte digitale ou un visage sur cet appareil pour déverrouiller plutôt de cette façon.",
     "unlock_pgp_message": "Saisissez la phrase secrète de votre clé PGP {key}.",
     "unlock_read_reason": "Le message est chiffré pour cette clé.",
     "unlock_smime_message": "Saisissez le mot de passe de votre certificat S/MIME {key}.",
     "unlock_title": "Déverrouiller la clé",
     "unlocked": "Déverrouillée",
     "unlocking": "Déverrouillage…",
+    "writing_title": "Quand vous écrivez",
     "wrong_passphrase": "Cette phrase secrète est incorrecte."
   },
   "notifications": {

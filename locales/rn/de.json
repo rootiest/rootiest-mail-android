@@ -8,6 +8,12 @@
     "larger_than_kb": "Größer als {size} KB",
     "smaller_than_kb": "Kleiner als {size} KB"
   },
+  "app_lock": {
+    "description": "Entsperren Sie mit Fingerabdruck, Gesicht oder Displaysperre.",
+    "prompt": "{app} entsperren",
+    "title": "{app} ist gesperrt",
+    "unlock": "Entsperren"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, one {# Minute danach} other {# Minuten danach}}"
@@ -182,6 +188,7 @@
     "create": "Erstellen",
     "dismiss": "Schließen",
     "done": "Fertig",
+    "ok": "OK",
     "open": "Öffnen",
     "open_link_message": "Dadurch wird {host} außerhalb der App geöffnet.",
     "open_link_title": "Link öffnen?",
@@ -432,6 +439,8 @@
     "request_read_receipt": "Lesebestätigung anfordern",
     "secure_failed_title": "Signieren oder Verschlüsseln nicht möglich",
     "secure_missing_keys": "Kein Schlüssel für {recipients}. Importieren Sie einen unter Einstellungen → Verschlüsselung.",
+    "secure_looking_up": "Schlüssel für {recipients} wird gesucht…",
+    "recipient_has_key": "Schlüssel zum Verschlüsseln gefunden",
     "secure_no_key": "Auf diesem Gerät gibt es keinen Schlüssel für {email}. Importieren Sie einen unter Einstellungen → Verschlüsselung.",
     "secure_offline": "Signierte oder verschlüsselte Nachrichten können nicht im Postausgang warten. Senden Sie sie, wenn Sie online sind.",
     "secure_unlock_reason": "Ihr Schlüssel signiert diese Nachricht.",
@@ -467,6 +476,7 @@
     "move_same_account": "Nachrichten können nur innerhalb desselben Kontos verschoben werden",
     "moved_to_trash": "E-Mail in den Papierkorb verschoben",
     "moved_to_trash_count": "{count, plural, one {# E-Mail} other {# E-Mails}} in den Papierkorb verschoben",
+    "new_email": "Neue E-Mail",
     "no_archive_folder": "Auf dem Server wurde kein Archiv-Ordner gefunden.",
     "no_emails_in": "Keine E-Mails in {folder}",
     "no_junk_folder": "Auf dem Server wurde kein Spam-Ordner gefunden.",
@@ -789,6 +799,9 @@
       "err_token_exchange_title": "{host} hat keine Sitzung gestartet",
       "reauth_detail": "Der Server akzeptiert die gespeicherte Anmeldung für {account} nicht mehr. Melden Sie sich erneut an, um dieses Konto weiter zu nutzen.",
       "reauth_title": "Erneut anmelden",
+      "rootiest_id_add_title": "Ein weiteres RootiestID-Konto",
+      "rootiest_id_desc": "Ihr Rootiest-Konto, im Browser. Keine Einrichtung nötig",
+      "rootiest_id_title": "Mit RootiestID anmelden",
       "server_cert_active": "Anmeldung mit dem Client-Zertifikat „{alias}“. Tippen, um ein anderes zu wählen.",
       "server_cert_clear": "Ohne Zertifikat anmelden",
       "server_cert_failed": "Zertifikat konnte nicht ausgewählt werden",
@@ -845,6 +858,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "Kontofarbe",
+        "color_automatic": "Automatisch",
         "description_mobile": "Legen Sie die Reihenfolge der Konten im Kontowechsler fest, wählen Sie das Standardkonto oder melden Sie ein Konto ab.",
         "limit": "Maximal {count} Konten erreicht."
       },
@@ -881,6 +896,10 @@
       "language": {
         "restart_for_direction": "Starten Sie die App neu, um die neue Schreibrichtung anzuwenden.",
         "system_default": "Systemstandard"
+      },
+      "themes_link": {
+        "description": "Farbdesigns, einschließlich Material You ab Android 12, finden Sie auf der Seite Designs.",
+        "label": "Designs"
       },
       "toolbar_labels": {
         "description_mobile": "Textbeschriftungen neben den Symbolleisten- und Navigationssymbolen anzeigen."
@@ -1384,6 +1403,18 @@
         "password_required": "Geben Sie Ihr aktuelles Passwort ein.",
         "section_title": "Zwei-Faktor-Authentifizierung"
       },
+      "app_lock": {
+        "after": "Erneut sperren",
+        "after_description": "Wie lange die App im Hintergrund sein darf, bevor sie erneut fragt.",
+        "after_hour": "Nach 1 Stunde",
+        "after_immediately": "Sofort",
+        "after_minutes": "{count, plural, one {Nach # Minute} other {Nach # Minuten}}",
+        "confirm_prompt": "Bestätigen, um die App-Sperre einzuschalten",
+        "description": "Beim Öffnen der App nach Fingerabdruck, Gesicht oder Displaysperre fragen.",
+        "label": "App sperren",
+        "no_screen_lock": "Richten Sie zuerst eine Displaysperre, einen Fingerabdruck oder eine Gesichtserkennung auf diesem Gerät ein.",
+        "title": "App-Sperre"
+      },
       "restricted": "Ihr Server erlaubt nur Apps, die sein Administrator freigegeben hat, das Passwort, die Zwei-Faktor-Anmeldung, App-Passwörter und API-Schlüssel zu ändern. Bulwark hat sich ohne diese Freigabe angemeldet: E-Mail, Kontakte, Kalender und Dateien funktionieren, diese Einstellungen aber nicht. Ändern Sie sie in der Weboberfläche Ihres Servers oder im Bulwark Webmail.",
       "restricted_sign_in_again": "Bulwark hat sich angemeldet, bevor Ihr Server Apps erlaubt hat, diese Einstellungen zu verwalten. Melden Sie sich erneut an, um hier das Passwort, die Zwei-Faktor-Anmeldung, App-Passwörter und API-Schlüssel zu verwalten.",
       "screen_privacy": {
@@ -1460,6 +1491,8 @@
       "import_json_label": "Vorlagen als JSON"
     },
     "themes": {
+      "bulwark_description": "Die ursprünglichen hellen und dunklen Paletten von Bulwark Mail.",
+      "bulwark_name": "Bulwark",
       "default_description": "Die Standardpaletten für Hell und Dunkel.",
       "mobile_description": "Wählen Sie ein Farbdesign. Designs folgen der Hell/Dunkel-Einstellung unter Darstellung; eigene Designpakete werden im Webmail verwaltet."
     },
@@ -1481,6 +1514,7 @@
       }
     },
     "about": {
+      "based_on_bulwark": "Basiert auf Bulwark Mobile",
       "check_now": "Jetzt prüfen",
       "checked_at": "Geprüft {when}",
       "licences": "Open-Source-Lizenzen",
@@ -1490,6 +1524,7 @@
       "privacy_desc": "Was auf diesem Gerät bleibt und was an Ihren Server geht",
       "report_problem": "Problem melden",
       "report_problem_desc": "Öffnet ein Issue auf GitHub mit eingetragener Version",
+      "report_problem_desc_rootiest": "Öffnet eine Supportanfrage mit eingetragener Version",
       "server": "Server",
       "server_value": "{host} · angemeldet als {user}",
       "source_code": "Quellcode",
@@ -1600,6 +1635,14 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible und Lexend sind so gestaltet, dass sich die Buchstaben gut unterscheiden; OpenDyslexic hilft manchen Menschen mit Legasthenie. Auf diesem Gerät gilt die Schrift für Nachrichten als reiner Text."
       },
+      "haptic_feedback": {
+        "description": "Eine kurze Vibration beim langen Drücken, Auswählen, Wischen oder Umlegen eines Schalters. Richtet sich außerdem nach „Haptisches Feedback“ in den Geräteeinstellungen.",
+        "label": "Haptisches Feedback"
+      },
+      "open_from_row": {
+        "description": "Eine Nachricht öffnet sich aus der angetippten Zeile und schrumpft beim Zurückgehen wieder in sie hinein.",
+        "label": "Nachrichten aus ihrer Zeile öffnen"
+      },
       "cvd_palette": {
         "description_mobile": "Verwendet Farben für Tags und Kalender, die bei Rot-Grün- oder Blau-Gelb-Schwäche unterscheidbar bleiben."
       },
@@ -1607,8 +1650,16 @@
         "description_mobile": "Einfachere Formulierungen in Einstellungen und Fehlermeldungen. Auf Deutsch, Englisch und Vietnamesisch verfügbar.",
         "label": "Einfache Sprache"
       },
+      "preload_tabs": {
+        "description": "Hält alle Tabs bereit, sodass Sie beim Wechseln nie auf das Laden warten müssen. Benötigt etwas mehr Speicher.",
+        "description_low_memory": "Hält alle Tabs bereit, sodass Sie beim Wechseln nie auf das Laden warten müssen. Benötigt mehr Speicher und ist daher auf diesem Gerät standardmäßig aus.",
+        "label": "Alle Tabs beim Start laden"
+      },
       "reduce_motion": {
         "description_mobile": "Schaltet gleitende Bereiche und Übergänge aus. Die App tut das auch, wenn in den Einstellungen Ihres Geräts „Bewegung reduzieren“ aktiviert ist."
+      },
+      "sections": {
+        "touch": "Berührung"
       },
       "text_size": {
         "description_mobile": "Skaliert den Text der App zusätzlich zur Schriftgröße Ihres Geräts. 100 % entspricht der Größe Ihres Geräts."
@@ -1623,6 +1674,10 @@
     "directory_not_browsable": "Ihr Server erlaubt Ihnen nicht, sein Benutzerverzeichnis zu durchsuchen.",
     "directory_restricted": "Ihr Server erlaubt kein Durchsuchen seines Benutzerverzeichnisses, daher werden nur Ihre Gruppen und Personen aufgeführt, die etwas mit Ihnen geteilt haben. Ein Administrator kann Verzeichnisabfragen in den Freigabeeinstellungen von Stalwart aktivieren.",
     "unknown_user": "Unbekannter Benutzer"
+  },
+  "shortcuts": {
+    "new_contact": "Neuer Kontakt",
+    "search": "E-Mails suchen"
   },
   "sidebar": {
     "account_error": "Aktion erforderlich",
@@ -1885,6 +1940,10 @@
   },
   "encryption": {
     "armored_key": "Schlüssel im ASCII-Format",
+    "auto_encrypt": "Automatisch verschlüsseln",
+    "auto_encrypt_description": "Schaltet die Verschlüsselung von selbst ein, wenn jeder Empfänger einen Schlüssel hat. Schlüssel werden beim Hinzufügen im eigenen Schlüsselverzeichnis (WKD) des jeweiligen Empfängers gesucht, sofern Sie selbst einen Schlüssel haben.",
+    "auto_sign": "Automatisch signieren",
+    "auto_sign_description": "Signiert jede Nachricht, die Sie von einer Adresse mit eigenem Schlüssel senden, damit Empfänger erkennen, dass sie von Ihnen stammt.",
     "banner": {
       "checking": "Verschlüsselung und Signatur werden geprüft…",
       "decrypted": "Entschlüsselt ({kind})",
@@ -1903,6 +1962,8 @@
       "save_key": "Schlüssel für {email} speichern",
       "save_key_failed": "Der Schlüssel konnte nicht gespeichert werden"
     },
+    "biometric_prompt": "Verschlüsselungsschlüssel entsperren",
+    "biometric_save_prompt": "Passphrase mit Fingerabdruck oder Gesicht schützen",
     "check_description": "Führt jeden Algorithmus, den PGP und S/MIME verwenden, auf diesem Gerät aus.",
     "check_run": "Prüfung starten",
     "check_title": "Verschlüsselungsunterstützung prüfen",
@@ -1912,6 +1973,7 @@
     "expired": "Abgelaufen am {date}",
     "expires": "Läuft am {date} ab",
     "find_key": "Schlüssel auf keys.openpgp.org suchen",
+    "find_key_any": "Schlüssel suchen",
     "import": "Importieren",
     "import_cert": "Zertifikat importieren",
     "import_p12": "S/MIME-Zertifikat importieren (.p12)",
@@ -1920,6 +1982,7 @@
     "imported": "{key} importiert",
     "lock": "Sperren",
     "lock_all": "Alle Schlüssel sperren",
+    "lock_all_keys_description": "Sperrt alle entsperrten Schlüssel, bis sie wieder entsperrt werden.",
     "locked": "Gesperrt",
     "locked_all": "Schlüssel gesperrt",
     "lookup_confirm": "Vergleichen Sie diesen Fingerabdruck mit dem, den Ihnen der Inhaber gegeben hat (persönlich, per Telefon), bevor Sie ihn importieren.",
@@ -1927,14 +1990,19 @@
     "lookup_placeholder": "E-Mail-Adresse oder Fingerabdruck",
     "lookup_search": "Suchen",
     "lookup_verified": "Der Schlüssel hat den Fingerabdruck, nach dem Sie gesucht haben.",
+    "lookup_where": "Eine Adresse wird im Schlüsselverzeichnis (WKD) ihrer eigenen Domain gesucht, danach auf keys.openpgp.org. Ein Fingerabdruck oder eine Schlüssel-ID wird auf keys.openpgp.org gesucht.",
+    "lookup_wkd": "Für diese Adresse von ihrer eigenen Domain ({domain}) veröffentlicht.",
     "no_other_keys": "Noch keine.",
     "no_own_keys": "Noch keine Schlüssel.",
     "not_a_key": "Dies ist kein Schlüssel und kein Zertifikat, das die App lesen kann.",
     "others_description": "Öffentliche Schlüssel und Zertifikate, um damit zu verschlüsseln und Signaturen zu prüfen. Schlüssel aus signierten E-Mails und aus Ihren Kontakten werden ebenfalls verwendet.",
     "others_title": "Schlüssel anderer Personen",
+    "own_keys_description": "E-Mails mit OpenPGP oder S/MIME signieren und entschlüsseln. Private Schlüssel bleiben im sicheren Speicher dieses Geräts.",
     "own_title": "Ihre Schlüssel",
+    "p12_password_check_message": "Geben Sie das Passwort ein, mit dem die .p12-Datei exportiert wurde.",
     "p12_password_title": "Zertifikatspasswort",
     "passphrase": "Passphrase",
+    "passphrase_check_message": "Geben Sie die Passphrase dieses Schlüssels ein. Sie wird sofort geprüft.",
     "passphrase_title": "Schlüssel-Passphrase",
     "password": "Passwort",
     "paste_pgp": "PGP-Schlüssel einfügen",
@@ -1944,12 +2012,23 @@
     "tab": "Verschlüsselung",
     "title": "Verschlüsselung",
     "unlock": "Entsperren",
+    "unlock_keeps_biometric": "Danach entsperren Sie ihn mit Fingerabdruck oder Gesicht.",
+    "unlock_keeps_device": "Sie wird auf diesem Gerät gespeichert, und der Schlüssel entsperrt sich danach von selbst.",
+    "unlock_mode": "Ihre Schlüssel entsperren",
+    "unlock_mode_biometric": "Fingerabdruck oder Gesicht",
+    "unlock_mode_biometric_description": "Nachdem Sie die Passphrase eines Schlüssels einmal eingegeben haben, wird sie in der sicheren Hardware dieses Geräts gespeichert, geschützt durch Ihren Fingerabdruck oder Ihr Gesicht. Damit entsperren Sie den Schlüssel dann einmal pro App-Sitzung. Wenn Sie einen neuen Fingerabdruck einrichten, wird sie gelöscht.",
+    "unlock_mode_device": "Mit dem Gerät",
+    "unlock_mode_device_description": "Nachdem Sie die Passphrase eines Schlüssels einmal eingegeben haben, wird sie wie der Schlüssel selbst im sicheren Speicher dieses Geräts aufbewahrt, und Ihre Schlüssel entsperren sich von selbst, sobald das Gerät entsperrt ist.",
+    "unlock_mode_passphrase": "Passphrase eingeben",
+    "unlock_mode_passphrase_description": "Geben Sie die Passphrase eines Schlüssels einmal pro App-Sitzung ein. Sie wird nie gespeichert.",
+    "unlock_mode_passphrase_no_biometric": "Geben Sie die Passphrase eines Schlüssels einmal pro App-Sitzung ein. Sie wird nie gespeichert. Richten Sie auf diesem Gerät einen Fingerabdruck oder eine Gesichtserkennung ein, um stattdessen damit zu entsperren.",
     "unlock_pgp_message": "Geben Sie die Passphrase Ihres PGP-Schlüssels {key} ein.",
     "unlock_read_reason": "Die Nachricht ist für diesen Schlüssel verschlüsselt.",
     "unlock_smime_message": "Geben Sie das Passwort Ihres S/MIME-Zertifikats {key} ein.",
     "unlock_title": "Schlüssel entsperren",
     "unlocked": "Entsperrt",
     "unlocking": "Wird entsperrt…",
+    "writing_title": "Beim Schreiben",
     "wrong_passphrase": "Diese Passphrase ist nicht richtig."
   },
   "offlineWipe": {

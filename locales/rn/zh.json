@@ -8,6 +8,12 @@
     "larger_than_kb": "大于 {size} KB",
     "smaller_than_kb": "小于 {size} KB"
   },
+  "app_lock": {
+    "description": "使用指纹、人脸或屏幕锁定解锁。",
+    "prompt": "解锁 {app}",
+    "title": "{app} 已锁定",
+    "unlock": "解锁"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, other {开始后 # 分钟}}"
@@ -182,6 +188,7 @@
     "create": "创建",
     "dismiss": "关闭",
     "done": "完成",
+    "ok": "确定",
     "open": "打开",
     "open_link_message": "将在应用外打开 {host}。",
     "open_link_title": "打开链接？",
@@ -423,6 +430,8 @@
     "request_read_receipt": "请求已读回执",
     "secure_failed_title": "无法签名或加密",
     "secure_missing_keys": "没有 {recipients} 的密钥。请在“设置 → 加密”中导入。",
+    "secure_looking_up": "正在查找 {recipients} 的密钥…",
+    "recipient_has_key": "已找到加密密钥",
     "secure_no_key": "此设备上没有 {email} 的密钥。请在“设置 → 加密”中导入。",
     "secure_offline": "已签名或加密的邮件不能在发件箱中等待。请在联网后发送。",
     "secure_unlock_reason": "您的密钥将为这封邮件签名。",
@@ -461,6 +470,7 @@
     "move_same_account": "邮件只能在同一账户内移动",
     "moved_to_trash": "邮件已移至“已删除”",
     "moved_to_trash_count": "{count, plural, other {# 封邮件}}已移至“已删除”",
+    "new_email": "写邮件",
     "no_archive_folder": "在服务器上找不到“归档”文件夹。",
     "no_emails_in": "{folder} 中没有邮件",
     "no_junk_folder": "在服务器上找不到“垃圾邮件”文件夹。",
@@ -781,6 +791,9 @@
       "err_token_exchange_title": "{host} 未能建立会话",
       "reauth_detail": "服务器不再接受 {account} 已保存的登录信息。请重新登录以继续使用此账户。",
       "reauth_title": "重新登录",
+      "rootiest_id_add_title": "其他 RootiestID 账户",
+      "rootiest_id_desc": "在浏览器中使用您的 Rootiest 账户，无需设置",
+      "rootiest_id_title": "使用 RootiestID 登录",
       "server_cert_active": "正在使用客户端证书“{alias}”登录。点按可选择其他证书。",
       "server_cert_clear": "不使用证书登录",
       "server_cert_failed": "无法选择证书",
@@ -834,6 +847,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "账户颜色",
+        "color_automatic": "自动",
         "description_mobile": "调整账户在账户切换器中的显示顺序、选择默认账户或退出某个账户。",
         "limit": "已达到账户数量上限（{count} 个）。"
       },
@@ -870,6 +885,10 @@
       "language": {
         "restart_for_direction": "请重启应用以应用新的文字方向。",
         "system_default": "系统默认"
+      },
+      "themes_link": {
+        "description": "颜色主题（包括 Android 12 及更高版本上的 Material You）位于“主题”页面。",
+        "label": "主题"
       },
       "toolbar_labels": {
         "description_mobile": "在工具栏和导航图标旁显示文字标签。"
@@ -1373,6 +1392,18 @@
         "section_title": "双因素身份验证",
         "disable_hint_code": "输入您的密码和身份验证器应用中的验证码，以关闭双因素身份验证。"
       },
+      "app_lock": {
+        "after": "重新锁定",
+        "after_description": "应用在后台停留多久后再次要求解锁。",
+        "after_hour": "1 小时后",
+        "after_immediately": "立即",
+        "after_minutes": "{count, plural, other {# 分钟后}}",
+        "confirm_prompt": "确认以开启应用锁",
+        "description": "打开应用时要求验证指纹、人脸或屏幕锁定。",
+        "label": "锁定应用",
+        "no_screen_lock": "请先在此设备上设置屏幕锁定、指纹或人脸。",
+        "title": "应用锁"
+      },
       "restricted": "您的服务器只允许管理员批准的应用更改密码、双因素身份验证、应用密码和 API 密钥。Bulwark 登录时未获此批准，因此邮件、联系人、日历和文件可以正常使用，但这些设置不行。请在服务器的网页界面或 Bulwark 网页邮箱中更改。",
       "restricted_sign_in_again": "Bulwark 在您的服务器允许应用管理这些设置之前就已登录。请重新登录，以便在此管理密码、双因素身份验证、应用密码和 API 密钥。",
       "screen_privacy": {
@@ -1449,6 +1480,8 @@
       "import_json_label": "JSON 格式的模板"
     },
     "themes": {
+      "bulwark_description": "Bulwark Mail 原版的浅色和深色配色。",
+      "bulwark_name": "Bulwark",
       "default_description": "默认的浅色和深色配色。",
       "mobile_description": "选择颜色主题。主题会跟随“外观”中的浅色/深色设置；自定义主题包需在网页邮箱中管理。"
     },
@@ -1488,6 +1521,7 @@
       "privacy": "隐私和安全"
     },
     "about": {
+      "based_on_bulwark": "基于 Bulwark Mobile",
       "check_now": "立即检查",
       "checked_at": "检查于 {when}",
       "licences": "开源许可证",
@@ -1497,6 +1531,7 @@
       "privacy_desc": "哪些内容留在此设备上，哪些发送到您的服务器",
       "report_problem": "报告问题",
       "report_problem_desc": "在 GitHub 上新建 issue，并自动填写版本号",
+      "report_problem_desc_rootiest": "打开已填好版本信息的支持请求",
       "server": "服务器",
       "server_value": "{host} · 已登录为 {user}",
       "source_code": "源代码",
@@ -1512,9 +1547,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible 和 Lexend 的字形设计得容易区分；OpenDyslexic 对部分阅读障碍人士有帮助。在此设备上，该字体用于纯文本邮件。"
       },
+      "haptic_feedback": {
+        "description": "长按、选择、滑动或切换开关时短暂振动。同时遵循设备设置中的“触摸反馈”。",
+        "label": "触感反馈"
+      },
+      "open_from_row": {
+        "description": "邮件从您点按的那一行展开，返回时再收回到该行。",
+        "label": "从所在行打开邮件"
+      },
       "plain_language": {
         "description_mobile": "设置和错误消息使用更简单的措辞。仅提供英语、德语和越南语版本。",
         "label": "通俗语言"
+      },
+      "preload_tabs": {
+        "description": "让所有标签页保持就绪，切换时无需等待加载。会多占用一些内存。",
+        "description_low_memory": "让所有标签页保持就绪，切换时无需等待加载。由于会占用更多内存，此设备上默认关闭。",
+        "label": "启动时加载所有标签页"
       },
       "presets": {
         "applied_mobile": "{name}更改了 {count, plural, other {# 项设置}}",
@@ -1535,6 +1583,9 @@
       },
       "reduce_motion": {
         "description_mobile": "关闭滑动面板和过渡效果。设备设置中开启减少动效时，应用也会这样做。"
+      },
+      "sections": {
+        "touch": "触摸"
       },
       "text_size": {
         "description_mobile": "在设备文字大小的基础上缩放应用文字。100% 即设备的文字大小。"
@@ -1613,6 +1664,10 @@
     "directory_restricted": "您的服务器不允许浏览用户目录，因此仅列出您所在的群组以及与您共享过内容的用户。管理员可以在 Stalwart 的共享设置中启用目录查询。",
     "unknown_user": "未知用户"
   },
+  "shortcuts": {
+    "new_contact": "新建联系人",
+    "search": "搜索邮件"
+  },
   "sidebar": {
     "account_error": "需要处理",
     "remove_account_hint": "长按可移除此账户",
@@ -1686,6 +1741,10 @@
   },
   "encryption": {
     "armored_key": "ASCII 格式密钥",
+    "auto_encrypt": "自动加密",
+    "auto_encrypt_description": "当每位收件人都有密钥时，自动开启加密。只要您有自己的密钥，添加收件人时就会在每位收件人自己的密钥目录（WKD）中查找密钥。",
+    "auto_sign": "自动签名",
+    "auto_sign_description": "从您拥有密钥的地址发送的每封邮件都会签名，让收件人能确认邮件来自您。",
     "banner": {
       "checking": "正在检查加密和签名…",
       "decrypted": "已解密（{kind}）",
@@ -1704,6 +1763,8 @@
       "save_key": "保存 {email} 的密钥",
       "save_key_failed": "无法保存密钥"
     },
+    "biometric_prompt": "解锁您的加密密钥",
+    "biometric_save_prompt": "用指纹或人脸保护您的密码",
     "check_description": "在此设备上运行 PGP 和 S/MIME 用到的所有算法。",
     "check_run": "运行检查",
     "check_title": "检查加密支持",
@@ -1713,6 +1774,7 @@
     "expired": "已于 {date} 过期",
     "expires": "{date} 过期",
     "find_key": "在 keys.openpgp.org 上查找密钥",
+    "find_key_any": "查找密钥",
     "import": "导入",
     "import_cert": "导入证书",
     "import_p12": "导入 S/MIME 证书（.p12）",
@@ -1721,6 +1783,7 @@
     "imported": "已导入 {key}",
     "lock": "锁定",
     "lock_all": "锁定所有密钥",
+    "lock_all_keys_description": "锁定所有已解锁的密钥，直到再次解锁。",
     "locked": "已锁定",
     "locked_all": "密钥已锁定",
     "lookup_confirm": "导入前，请将此指纹与密钥所有者（当面或通过电话）告诉您的指纹进行比对。",
@@ -1728,14 +1791,19 @@
     "lookup_placeholder": "邮箱地址或指纹",
     "lookup_search": "搜索",
     "lookup_verified": "该密钥的指纹与您搜索的一致。",
+    "lookup_where": "地址会先在其所属域名的密钥目录（WKD）中查找，再到 keys.openpgp.org 查找。指纹或密钥 ID 在 keys.openpgp.org 上查找。",
+    "lookup_wkd": "由此地址所属的域名（{domain}）发布。",
     "no_other_keys": "暂无。",
     "no_own_keys": "暂无密钥。",
     "not_a_key": "这不是应用可以读取的密钥或证书。",
     "others_description": "用于加密邮件和验证签名的公钥和证书。签名邮件中的密钥和联系人中的密钥也会被使用。",
     "others_title": "他人的密钥",
+    "own_keys_description": "使用 OpenPGP 或 S/MIME 签名和解密邮件。私钥保存在此设备的安全存储中。",
     "own_title": "您的密钥",
+    "p12_password_check_message": "请输入导出 .p12 文件时设置的密码。",
     "p12_password_title": "证书密码",
     "passphrase": "输入密码",
+    "passphrase_check_message": "请输入此密钥的密码。会立即进行验证。",
     "passphrase_title": "密钥密码",
     "password": "密码",
     "paste_pgp": "粘贴 PGP 密钥",
@@ -1745,12 +1813,23 @@
     "tab": "加密",
     "title": "加密",
     "unlock": "解锁",
+    "unlock_keeps_biometric": "此后将使用您的指纹或人脸解锁。",
+    "unlock_keeps_device": "密码会保存在此设备上，此后密钥将自动解锁。",
+    "unlock_mode": "解锁密钥",
+    "unlock_mode_biometric": "指纹或人脸",
+    "unlock_mode_biometric_description": "输入一次密钥的密码后，它会保存在此设备的安全硬件中，由您的指纹或人脸保护；此后每个应用会话只需用指纹或人脸解锁一次密钥。录入新指纹会清除已保存的密码。",
+    "unlock_mode_device": "随设备解锁",
+    "unlock_mode_device_description": "输入一次密钥的密码后，它会像密钥本身一样保存在此设备的安全存储中，每当设备解锁时，密钥都会自动解锁。",
+    "unlock_mode_passphrase": "输入密码",
+    "unlock_mode_passphrase_description": "每个应用会话输入一次密钥的密码。密码绝不会被保存。",
+    "unlock_mode_passphrase_no_biometric": "每个应用会话输入一次密钥的密码。密码绝不会被保存。如需改用指纹或人脸解锁，请先在此设备上录入指纹或人脸。",
     "unlock_pgp_message": "请输入您的 PGP 密钥 {key} 的密码。",
     "unlock_read_reason": "这封邮件是用此密钥加密的。",
     "unlock_smime_message": "请输入您的 S/MIME 证书 {key} 的密码。",
     "unlock_title": "解锁密钥",
     "unlocked": "已解锁",
     "unlocking": "正在解锁…",
+    "writing_title": "撰写邮件时",
     "wrong_passphrase": "密码不正确。"
   },
   "notifications": {

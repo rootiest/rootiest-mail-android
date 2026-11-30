@@ -8,6 +8,12 @@
     "larger_than_kb": "Større enn {size} KB",
     "smaller_than_kb": "Mindre enn {size} KB"
   },
+  "app_lock": {
+    "description": "Lås opp med fingeravtrykk, ansikt eller skjermlås.",
+    "prompt": "Lås opp {app}",
+    "title": "{app} er låst",
+    "unlock": "Lås opp"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, one {# minutt etter} other {# minutter etter}}"
@@ -182,6 +188,7 @@
     "create": "Opprett",
     "dismiss": "Lukk",
     "done": "Ferdig",
+    "ok": "OK",
     "open": "Åpne",
     "open_link_message": "Dette åpner {host} utenfor appen.",
     "open_link_title": "Vil du åpne lenken?",
@@ -421,6 +428,8 @@
     "request_read_receipt": "Be om lesebekreftelse",
     "secure_failed_title": "Kan ikke signere eller kryptere",
     "secure_missing_keys": "Ingen nøkkel for {recipients}. Importer en under Innstillinger → Kryptering.",
+    "secure_looking_up": "Ser etter en nøkkel for {recipients}…",
+    "recipient_has_key": "Fant krypteringsnøkkel",
     "secure_no_key": "Det finnes ingen nøkkel for {email} på denne enheten. Importer en under Innstillinger → Kryptering.",
     "secure_offline": "Signerte eller krypterte meldinger kan ikke vente i Utboks. Send meldingen når du er på nett.",
     "secure_unlock_reason": "Nøkkelen din signerer denne meldingen.",
@@ -459,6 +468,7 @@
     "move_same_account": "Meldinger kan bare flyttes innenfor samme konto",
     "moved_to_trash": "E-posten er flyttet til papirkurven",
     "moved_to_trash_count": "{count, plural, one {# e-post} other {# e-poster}} flyttet til papirkurven",
+    "new_email": "Ny e-post",
     "no_archive_folder": "Fant ingen arkivmappe på serveren.",
     "no_emails_in": "Ingen e-poster i {folder}",
     "no_junk_folder": "Fant ingen søppelpostmappe på serveren.",
@@ -779,6 +789,9 @@
       "err_token_exchange_title": "{host} startet ingen økt",
       "reauth_detail": "Serveren godtar ikke lenger den lagrede påloggingen for {account}. Logg på igjen for å fortsette å bruke denne kontoen.",
       "reauth_title": "Logg på igjen",
+      "rootiest_id_add_title": "En annen RootiestID-konto",
+      "rootiest_id_desc": "Rootiest-kontoen din, i nettleseren. Ikke noe oppsett",
+      "rootiest_id_title": "Logg på med RootiestID",
       "server_cert_active": "Logger på med klientsertifikatet «{alias}». Trykk for å velge et annet.",
       "server_cert_clear": "Logg på uten sertifikatet",
       "server_cert_failed": "Kunne ikke velge et sertifikat",
@@ -832,6 +845,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "Kontofarge",
+        "color_automatic": "Automatisk",
         "description_mobile": "Endre rekkefølgen på kontoene i kontovelgeren, velg standardkonto eller logg ut av en konto.",
         "limit": "Du har nådd grensen på {count} kontoer."
       },
@@ -868,6 +883,10 @@
       "language": {
         "restart_for_direction": "Start appen på nytt for å bruke den nye tekstretningen.",
         "system_default": "Systemstandard"
+      },
+      "themes_link": {
+        "description": "Fargetemaer, inkludert Material You på Android 12 og nyere, finner du på Temaer-siden.",
+        "label": "Temaer"
       },
       "toolbar_labels": {
         "description_mobile": "Vis tekst ved siden av ikonene på verktøylinjen og i navigasjonen."
@@ -1371,6 +1390,18 @@
         "section_title": "Tofaktorautentisering",
         "disable_hint_code": "Skriv inn passordet og en kode fra autentiseringsappen for å slå av tofaktorautentisering."
       },
+      "app_lock": {
+        "after": "Lås igjen",
+        "after_description": "Hvor lenge appen kan være i bakgrunnen før den spør igjen.",
+        "after_hour": "Etter 1 time",
+        "after_immediately": "Umiddelbart",
+        "after_minutes": "{count, plural, one {Etter # minutt} other {Etter # minutter}}",
+        "confirm_prompt": "Bekreft for å slå på applås",
+        "description": "Be om fingeravtrykk, ansikt eller skjermlås når appen åpnes.",
+        "label": "Lås appen",
+        "no_screen_lock": "Konfigurer skjermlås, fingeravtrykk eller ansikt på denne enheten først.",
+        "title": "Applås"
+      },
       "restricted": "Serveren din lar bare apper som administratoren har godkjent, endre passord, tofaktorautentisering, app-passord og API-nøkler. Bulwark logget på uten den godkjenningen, så e-post, kontakter, kalendere og filer fungerer, men disse innstillingene gjør det ikke. Endre dem i serverens nettgrensesnitt eller i Bulwark-nettposten.",
       "restricted_sign_in_again": "Bulwark logget på før serveren din lot apper administrere disse innstillingene. Logg på igjen for å administrere passord, tofaktorautentisering, app-passord og API-nøkler her.",
       "screen_privacy": {
@@ -1447,6 +1478,8 @@
       "import_json_label": "Maler som JSON"
     },
     "themes": {
+      "bulwark_description": "De opprinnelige lyse og mørke palettene fra Bulwark Mail.",
+      "bulwark_name": "Bulwark",
       "default_description": "Standardpalettene for lyst og mørkt.",
       "mobile_description": "Velg et fargetema. Temaene følger innstillingen for lyst/mørkt under Utseende; egendefinerte temapakker administreres i nettposten."
     },
@@ -1486,6 +1519,7 @@
       "privacy": "Personvern og sikkerhet"
     },
     "about": {
+      "based_on_bulwark": "Basert på Bulwark Mobile",
       "check_now": "Sjekk nå",
       "checked_at": "Sjekket {when}",
       "licences": "Åpen kildekode-lisenser",
@@ -1495,6 +1529,7 @@
       "privacy_desc": "Hva som blir på denne enheten, og hva som går til serveren din",
       "report_problem": "Rapporter et problem",
       "report_problem_desc": "Åpner en sak på GitHub med versjonen fylt ut",
+      "report_problem_desc_rootiest": "Åpner en supportforespørsel med versjonen fylt ut",
       "server": "Server",
       "server_value": "{host} · pålogget som {user}",
       "source_code": "Kildekode",
@@ -1510,9 +1545,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible og Lexend er laget slik at bokstavene er lette å skille fra hverandre; OpenDyslexic hjelper noen med dysleksi. På denne enheten brukes skriften for meldinger i ren tekst."
       },
+      "haptic_feedback": {
+        "description": "En kort vibrasjon når du trykker lenge, velger, sveiper eller slår en bryter av eller på. Følger også «Tilbakemelding ved berøring» i enhetsinnstillingene.",
+        "label": "Haptisk tilbakemelding"
+      },
+      "open_from_row": {
+        "description": "En melding vokser ut av raden du trykker på, og krymper tilbake inn i den når du går tilbake.",
+        "label": "Åpne meldinger fra raden sin"
+      },
       "plain_language": {
         "description_mobile": "Enklere ord i innstillinger og feilmeldinger. Tilgjengelig på engelsk, tysk og vietnamesisk.",
         "label": "Enkelt språk"
+      },
+      "preload_tabs": {
+        "description": "Holder alle faner klare, slik at du aldri må vente på at en fane lastes inn. Bruker litt mer minne.",
+        "description_low_memory": "Holder alle faner klare, slik at du aldri må vente på at en fane lastes inn. Bruker mer minne, så det er av som standard på denne enheten.",
+        "label": "Last inn alle faner ved oppstart"
       },
       "presets": {
         "applied_mobile": "{name} endret {count, plural, one {# innstilling} other {# innstillinger}}",
@@ -1533,6 +1581,9 @@
       },
       "reduce_motion": {
         "description_mobile": "Slår av glidende paneler og overganger. Appen gjør også dette når redusert bevegelse er slått på i enhetens innstillinger."
+      },
+      "sections": {
+        "touch": "Berøring"
       },
       "text_size": {
         "description_mobile": "Skalerer teksten i appen i tillegg til enhetens tekststørrelse. 100 % er enhetens størrelse."
@@ -1611,6 +1662,10 @@
     "directory_restricted": "Serveren din tillater ikke å bla gjennom brukerkatalogen, så bare gruppene dine og personer som har delt noe med deg, vises. En administrator kan slå på katalogspørringer i delingsinnstillingene i Stalwart.",
     "unknown_user": "Ukjent bruker"
   },
+  "shortcuts": {
+    "new_contact": "Ny kontakt",
+    "search": "Søk i e-post"
+  },
   "sidebar": {
     "account_error": "Krever handling",
     "remove_account_hint": "Trykk lenge for å fjerne denne kontoen",
@@ -1684,6 +1739,10 @@
   },
   "encryption": {
     "armored_key": "ASCII-armert nøkkel",
+    "auto_encrypt": "Krypter automatisk",
+    "auto_encrypt_description": "Slår på kryptering av seg selv når alle mottakerne har en nøkkel. Nøkler slås opp i hver mottakers egen nøkkelkatalog (WKD) når du legger dem til, så lenge du selv har en nøkkel.",
+    "auto_sign": "Signer automatisk",
+    "auto_sign_description": "Signer hver melding du sender fra en adresse du har en nøkkel for, slik at mottakerne kan se at den kommer fra deg.",
     "banner": {
       "checking": "Sjekker kryptering og signatur…",
       "decrypted": "Dekryptert ({kind})",
@@ -1702,6 +1761,8 @@
       "save_key": "Lagre nøkkel for {email}",
       "save_key_failed": "Kunne ikke lagre nøkkelen"
     },
+    "biometric_prompt": "Lås opp krypteringsnøkkelen",
+    "biometric_save_prompt": "Beskytt passordfrasen med fingeravtrykk eller ansikt",
     "check_description": "Kjører alle algoritmene PGP og S/MIME bruker, på denne enheten.",
     "check_run": "Kjør sjekk",
     "check_title": "Sjekk støtte for kryptering",
@@ -1711,6 +1772,7 @@
     "expired": "Utløpt {date}",
     "expires": "Utløper {date}",
     "find_key": "Finn en nøkkel på keys.openpgp.org",
+    "find_key_any": "Finn en nøkkel",
     "import": "Importer",
     "import_cert": "Importer sertifikat",
     "import_p12": "Importer S/MIME-sertifikat (.p12)",
@@ -1719,6 +1781,7 @@
     "imported": "{key} er importert",
     "lock": "Lås",
     "lock_all": "Lås alle nøkler",
+    "lock_all_keys_description": "Lås alle opplåste nøkler til de låses opp igjen.",
     "locked": "Låst",
     "locked_all": "Nøklene er låst",
     "lookup_confirm": "Sammenlign dette fingeravtrykket med det eieren ga deg (personlig eller på telefon) før du importerer nøkkelen.",
@@ -1726,14 +1789,19 @@
     "lookup_placeholder": "E-postadresse eller fingeravtrykk",
     "lookup_search": "Søk",
     "lookup_verified": "Nøkkelen har fingeravtrykket du søkte etter.",
+    "lookup_where": "En adresse slås opp i nøkkelkatalogen (WKD) til sitt eget domene, og deretter på keys.openpgp.org. Et fingeravtrykk eller en nøkkel-ID slås opp på keys.openpgp.org.",
+    "lookup_wkd": "Publisert for denne adressen av sitt eget domene ({domain}).",
     "no_other_keys": "Ingen ennå.",
     "no_own_keys": "Ingen nøkler ennå.",
     "not_a_key": "Dette er ikke en nøkkel eller et sertifikat appen kan lese.",
     "others_description": "Offentlige nøkler og sertifikater du krypterer til og sjekker signaturer med. Nøkler fra signert e-post og nøkler i kontaktene dine brukes også.",
     "others_title": "Andres nøkler",
+    "own_keys_description": "Signer og dekrypter e-post med OpenPGP eller S/MIME. Private nøkler blir værende i den sikre lagringen på denne enheten.",
     "own_title": "Nøklene dine",
+    "p12_password_check_message": "Skriv inn passordet .p12-filen ble eksportert med.",
     "p12_password_title": "Sertifikatpassord",
     "passphrase": "Passordfrase",
+    "passphrase_check_message": "Skriv inn passordfrasen til denne nøkkelen. Den sjekkes med en gang.",
     "passphrase_title": "Passordfrase for nøkkelen",
     "password": "Passord",
     "paste_pgp": "Lim inn PGP-nøkkel",
@@ -1743,12 +1811,23 @@
     "tab": "Kryptering",
     "title": "Kryptering",
     "unlock": "Lås opp",
+    "unlock_keeps_biometric": "Deretter låser fingeravtrykket eller ansiktet ditt den opp.",
+    "unlock_keeps_device": "Den lagres på denne enheten, og nøkkelen låses deretter opp av seg selv.",
+    "unlock_mode": "Lås opp nøklene dine",
+    "unlock_mode_biometric": "Fingeravtrykk eller ansikt",
+    "unlock_mode_biometric_description": "Når du har skrevet inn passordfrasen til en nøkkel én gang, lagres den i den sikre maskinvaren på denne enheten bak fingeravtrykket eller ansiktet ditt, som så låser opp nøkkelen én gang per appøkt. Hvis du registrerer et nytt fingeravtrykk, slettes den.",
+    "unlock_mode_device": "Med enheten",
+    "unlock_mode_device_description": "Når du har skrevet inn passordfrasen til en nøkkel én gang, lagres den i den sikre lagringen på denne enheten, akkurat som selve nøkkelen, og nøklene dine låses opp av seg selv når enheten låses opp.",
+    "unlock_mode_passphrase": "Skriv inn passordfrasen",
+    "unlock_mode_passphrase_description": "Skriv inn passordfrasen til en nøkkel én gang per appøkt. Den lagres aldri.",
+    "unlock_mode_passphrase_no_biometric": "Skriv inn passordfrasen til en nøkkel én gang per appøkt. Den lagres aldri. Registrer et fingeravtrykk eller ansikt på denne enheten for å låse opp med det i stedet.",
     "unlock_pgp_message": "Skriv inn passordfrasen til PGP-nøkkelen {key}.",
     "unlock_read_reason": "Meldingen er kryptert til denne nøkkelen.",
     "unlock_smime_message": "Skriv inn passordet til S/MIME-sertifikatet {key}.",
     "unlock_title": "Lås opp nøkkelen",
     "unlocked": "Låst opp",
     "unlocking": "Låser opp…",
+    "writing_title": "Når du skriver",
     "wrong_passphrase": "Passordfrasen er feil."
   },
   "notifications": {

@@ -615,6 +615,7 @@
       "updates": "Uuendused"
     },
     "about": {
+      "based_on_bulwark": "Põhineb rakendusel Bulwark Mobile",
       "check_now": "Kontrolli kohe",
       "checked_at": "Kontrollitud {when}",
       "licences": "Avatud lähtekoodiga litsentsid",
@@ -624,6 +625,7 @@
       "privacy_desc": "Mis jääb sellesse seadmesse ja mis läheb sinu serverisse",
       "report_problem": "Teata probleemist",
       "report_problem_desc": "Avab GitHubis probleemiteate, kuhu versioon on juba sisestatud",
+      "report_problem_desc_rootiest": "Avab tugipäringu, kuhu versioon on juba sisestatud",
       "server": "Server",
       "server_value": "{host} · sisse logitud kasutajana {user}",
       "source_code": "Lähtekood",
@@ -639,9 +641,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible ja Lexend on loodud nii, et tähti oleks lihtne eristada; OpenDyslexic aitab mõnda düsleksiaga inimest. Selles seadmes kasutatakse kirjatüüpi lihttekstkirjade jaoks."
       },
+      "haptic_feedback": {
+        "description": "Lühike värin, kui vajutad pikalt, valid, pühid või lülitad lülitit. Järgib ka seadme seadete valikut Puudutuse tagasiside.",
+        "label": "Haptiline tagasiside"
+      },
+      "open_from_row": {
+        "description": "Kiri avaneb puudutatud reast ja tõmbub tagasi minnes sinna tagasi.",
+        "label": "Ava kirjad nende reast"
+      },
       "plain_language": {
         "description_mobile": "Lihtsam sõnastus seadetes ja veateadetes. Saadaval inglise, saksa ja vietnami keeles.",
         "label": "Lihtsas keeles"
+      },
+      "preload_tabs": {
+        "description": "Hoiab kõik vahekaardid valmis, nii et ühele liikudes ei pea kunagi laadimist ootama. Kasutab veidi rohkem mälu.",
+        "description_low_memory": "Hoiab kõik vahekaardid valmis, nii et ühele liikudes ei pea kunagi laadimist ootama. Kasutab rohkem mälu, seega on see selles seadmes vaikimisi väljas.",
+        "label": "Laadi käivitamisel kõik vahekaardid"
       },
       "presets": {
         "applied_mobile": "{name} muutis {count, plural, one {# seadet} other {# seadet}}",
@@ -663,6 +678,9 @@
       "reduce_motion": {
         "description_mobile": "Lülitab välja libisevad paneelid ja üleminekud. Rakendus teeb seda ka siis, kui seadme seadetes on vähendatud liikumine sisse lülitatud."
       },
+      "sections": {
+        "touch": "Puudutus"
+      },
       "text_size": {
         "description_mobile": "Skaleerib rakenduse teksti lisaks seadme teksti suurusele. 100% on seadme enda suurus."
       },
@@ -672,6 +690,8 @@
     },
     "account": {
       "accounts": {
+        "color": "Konto värv",
+        "color_automatic": "Automaatne",
         "description_mobile": "Muuda kontode järjekorda kontovahetajas, vali vaikekonto või logi mõnest välja.",
         "limit": "Kontode maksimaalne arv ({count}) on täis."
       },
@@ -712,6 +732,10 @@
       "language": {
         "restart_for_direction": "Uue tekstisuuna rakendamiseks taaskäivita rakendus.",
         "system_default": "Süsteemi vaikeseade"
+      },
+      "themes_link": {
+        "description": "Värviteemad, sh Material You Android 12-s ja uuemates, on lehel Teemad.",
+        "label": "Teemad"
       },
       "toolbar_labels": {
         "description_mobile": "Kuva tekstisildid tööriistariba ja navigeerimise ikoonide kõrval."
@@ -1088,6 +1112,18 @@
         "open_app": "Lisa autentimisrakendusse",
         "password_required": "Sisesta oma praegune parool.",
         "section_title": "Kaheastmeline autentimine"
+      },
+      "app_lock": {
+        "after": "Lukusta uuesti",
+        "after_description": "Kui kaua võib rakendus taustal olla, enne kui see uuesti küsib.",
+        "after_hour": "1 tunni pärast",
+        "after_immediately": "Kohe",
+        "after_minutes": "{count, plural, one {# minuti pärast} other {# minuti pärast}}",
+        "confirm_prompt": "Kinnita, et rakenduse lukk sisse lülitada",
+        "description": "Küsi rakenduse avamisel sõrmejälge, nägu või ekraanilukku.",
+        "label": "Lukusta rakendus",
+        "no_screen_lock": "Seadista selles seadmes esmalt ekraanilukk, sõrmejälg või nägu.",
+        "title": "Rakenduse lukk"
       }
     },
     "sidebar_apps": {
@@ -1153,6 +1189,8 @@
       "share_unavailable": "Jagamine pole võimalik"
     },
     "themes": {
+      "bulwark_description": "Bulwark Maili algsed heledad ja tumedad paletid.",
+      "bulwark_name": "Bulwark",
       "default_description": "Vaikimisi heledad ja tumedad paletid.",
       "mobile_description": "Vali värviteema. Teemad järgivad lehe Välimus heleda/tumeda režiimi seadet; kohandatud teemapakette hallatakse veebimeilis."
     },
@@ -1180,12 +1218,22 @@
       }
     }
   },
+  "shortcuts": {
+    "new_contact": "Uus kontakt",
+    "search": "Otsi kirju"
+  },
   "advanced_search": {
     "advanced_filters_count": "{name}, aktiivseid: {count}",
     "after": "Pärast",
     "before": "Enne",
     "larger_than_kb": "Suurem kui {size} KB",
     "smaller_than_kb": "Väiksem kui {size} KB"
+  },
+  "app_lock": {
+    "description": "Ava sõrmejälje, näo või ekraanilukuga.",
+    "prompt": "Ava {app}",
+    "title": "{app} on lukus",
+    "unlock": "Ava"
   },
   "common": {
     "add": "Lisa",
@@ -1194,6 +1242,7 @@
     "create": "Loo",
     "dismiss": "Sulge",
     "done": "Valmis",
+    "ok": "OK",
     "open": "Ava",
     "open_link_message": "Aadress {host} avatakse väljaspool rakendust.",
     "open_link_title": "Kas avada link?",
@@ -1283,6 +1332,8 @@
     "scheduled_title": "Ajastatud",
     "secure_failed_title": "Ei saa allkirjastada ega krüpteerida",
     "secure_missing_keys": "Saajatel {recipients} puudub võti. Impordi see menüüs Seaded → Krüpteerimine.",
+    "secure_looking_up": "Otsitakse võtit: {recipients}…",
+    "recipient_has_key": "Krüpteerimisvõti leitud",
     "secure_no_key": "Aadressi {email} võtit selles seadmes pole. Impordi see menüüs Seaded → Krüpteerimine.",
     "secure_offline": "Allkirjastatud või krüpteeritud kirjad ei saa kaustas Väljuvad oodata. Saada kiri, kui oled võrgus.",
     "secure_unlock_reason": "Sinu võti allkirjastab selle kirja.",
@@ -1331,6 +1382,7 @@
     "move_same_account": "Kirju saab teisaldada ainult sama konto piires",
     "moved_to_trash": "Kiri teisaldati prügikasti",
     "moved_to_trash_count": "{count, plural, one {# kiri} other {# kirja}} teisaldati prügikasti",
+    "new_email": "Uus kiri",
     "no_archive_folder": "Serverist ei leitud kausta Arhiiv.",
     "no_emails_in": "Kaustas {folder} pole kirju",
     "no_junk_folder": "Serverist ei leitud rämpsposti kausta.",
@@ -1357,6 +1409,10 @@
   },
   "encryption": {
     "armored_key": "ASCII-armored võti",
+    "auto_encrypt": "Krüpteeri automaatselt",
+    "auto_encrypt_description": "Lülitab krüpteerimise ise sisse, kui igal saajal on võti. Saajate lisamisel otsitakse võtmeid iga saaja enda võtmekataloogist (WKD), kui sul endal on võti olemas.",
+    "auto_sign": "Allkirjasta automaatselt",
+    "auto_sign_description": "Allkirjastab iga kirja, mille saadad aadressilt, mille võti sul on, et saajad teaksid, et kiri tuli sinult.",
     "banner": {
       "checking": "Krüpteeringu ja allkirja kontrollimine…",
       "decrypted": "Dekrüpteeritud ({kind})",
@@ -1375,6 +1431,8 @@
       "save_key": "Salvesta võti aadressile {email}",
       "save_key_failed": "Võtit ei õnnestunud salvestada"
     },
+    "biometric_prompt": "Ava oma krüpteerimisvõti",
+    "biometric_save_prompt": "Hoia oma paroolfraasi sõrmejälje või näo taga",
     "check_description": "Käivitab selles seadmes kõik algoritmid, mida PGP ja S/MIME kasutavad.",
     "check_run": "Käivita kontroll",
     "check_title": "Kontrolli krüpteerimise tuge",
@@ -1384,6 +1442,7 @@
     "expired": "Aegus {date}",
     "expires": "Aegub {date}",
     "find_key": "Otsi võtit saidilt keys.openpgp.org",
+    "find_key_any": "Otsi võtit",
     "import": "Impordi",
     "import_cert": "Impordi sertifikaat",
     "import_p12": "Impordi S/MIME sertifikaat (.p12)",
@@ -1392,6 +1451,7 @@
     "imported": "Imporditud: {key}",
     "lock": "Lukusta",
     "lock_all": "Lukusta kõik võtmed",
+    "lock_all_keys_description": "Lukustab kõik avatud võtmed, kuni need uuesti avatakse.",
     "locked": "Lukustatud",
     "locked_all": "Võtmed lukustatud",
     "lookup_confirm": "Enne importimist võrdle seda sõrmejälge sellega, mille omanik sulle andis (isiklikult või telefoni teel).",
@@ -1399,14 +1459,19 @@
     "lookup_placeholder": "E-posti aadress või sõrmejälg",
     "lookup_search": "Otsi",
     "lookup_verified": "Võtmel on sõrmejälg, mida otsisid.",
+    "lookup_where": "Aadressi otsitakse esmalt selle domeeni enda võtmekataloogist (WKD), seejärel saidilt keys.openpgp.org. Sõrmejälge või võtme ID-d otsitakse saidilt keys.openpgp.org.",
+    "lookup_wkd": "Selle aadressi jaoks avaldanud tema enda domeen ({domain}).",
     "no_other_keys": "Veel pole.",
     "no_own_keys": "Võtmeid veel pole.",
     "not_a_key": "See ei ole võti ega sertifikaat, mida rakendus suudab lugeda.",
     "others_description": "Avalikud võtmed ja sertifikaadid, millega kirju krüpteerida ja allkirju kontrollida. Kasutatakse ka allkirjastatud kirjadest ja sinu kontaktidest pärit võtmeid.",
     "others_title": "Teiste inimeste võtmed",
+    "own_keys_description": "Allkirjasta ja dekrüpteeri kirju OpenPGP või S/MIME abil. Privaatvõtmed jäävad selle seadme turvalisse hoidlasse.",
     "own_title": "Sinu võtmed",
+    "p12_password_check_message": "Sisesta parool, millega .p12-fail eksporditi.",
     "p12_password_title": "Sertifikaadi parool",
     "passphrase": "Parool",
+    "passphrase_check_message": "Sisesta selle võtme paroolfraas. Seda kontrollitakse kohe.",
     "passphrase_title": "Võtme paroolfraas",
     "password": "Parool",
     "paste_pgp": "Kleebi PGP-võti",
@@ -1416,12 +1481,23 @@
     "tab": "Krüpteerimine",
     "title": "Krüpteerimine",
     "unlock": "Ava",
+    "unlock_keeps_biometric": "Edaspidi avab selle sinu sõrmejälg või nägu.",
+    "unlock_keeps_device": "Seda hoitakse selles seadmes ja võti avaneb edaspidi ise.",
+    "unlock_mode": "Võtmete avamine",
+    "unlock_mode_biometric": "Sõrmejälg või nägu",
+    "unlock_mode_biometric_description": "Kui oled võtme paroolfraasi korra sisestanud, hoitakse seda seadme turvalises riistvaras sinu sõrmejälje või näo taga, mis avab seejärel võtme üks kord rakenduse seansi kohta. Uue sõrmejälje lisamine kustutab selle.",
+    "unlock_mode_device": "Seadmega",
+    "unlock_mode_device_description": "Kui oled võtme paroolfraasi korra sisestanud, hoitakse seda seadme turvalises hoidlas nagu võtit ennastki ja sinu võtmed avanevad ise alati, kui seade avatakse.",
+    "unlock_mode_passphrase": "Sisesta paroolfraas",
+    "unlock_mode_passphrase_description": "Sisesta võtme paroolfraas üks kord rakenduse seansi kohta. Seda ei salvestata kunagi.",
+    "unlock_mode_passphrase_no_biometric": "Sisesta võtme paroolfraas üks kord rakenduse seansi kohta. Seda ei salvestata kunagi. Lisa sellesse seadmesse sõrmejälg või nägu, et avada hoopis sellega.",
     "unlock_pgp_message": "Sisesta oma PGP-võtme {key} paroolfraas.",
     "unlock_read_reason": "Kiri on krüpteeritud selle võtmega.",
     "unlock_smime_message": "Sisesta oma S/MIME sertifikaadi {key} parool.",
     "unlock_title": "Ava võti",
     "unlocked": "Avatud",
     "unlocking": "Avamine…",
+    "writing_title": "Kirjutamisel",
     "wrong_passphrase": "See paroolfraas pole õige."
   },
   "identities": {
@@ -1549,6 +1625,9 @@
       "qr_title": "Sisselogimiskood",
       "reauth_detail": "Server ei aktsepteeri enam konto {account} salvestatud sisselogimist. Selle konto kasutamise jätkamiseks logi uuesti sisse.",
       "reauth_title": "Logi uuesti sisse",
+      "rootiest_id_add_title": "Teine RootiestID konto",
+      "rootiest_id_desc": "Sinu Rootiesti konto, brauseris. Seadistamist pole vaja",
+      "rootiest_id_title": "Logi sisse RootiestID-ga",
       "scan_desc": "Kiireim viis, kui oled veebis sisse logitud",
       "scan_title": "Skaneeri QR-kood",
       "server_cert_active": "Sisselogimine kliendisertifikaadiga „{alias}“. Puuduta, et valida muu.",

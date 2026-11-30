@@ -8,6 +8,12 @@
     "larger_than_kb": "Väčšie ako {size} KB",
     "smaller_than_kb": "Menšie ako {size} KB"
   },
+  "app_lock": {
+    "description": "Odomknite odtlačkom prsta, tvárou alebo zámkou obrazovky.",
+    "prompt": "Odomknúť {app}",
+    "title": "Aplikácia {app} je zamknutá",
+    "unlock": "Odomknúť"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, one {# minútu po} few {# minúty po} many {# minúty po} other {# minút po}}"
@@ -182,6 +188,7 @@
     "create": "Vytvoriť",
     "dismiss": "Zavrieť",
     "done": "Hotovo",
+    "ok": "OK",
     "open": "Otvoriť",
     "open_link_message": "Adresa {host} sa otvorí mimo aplikácie.",
     "open_link_title": "Otvoriť odkaz?",
@@ -423,6 +430,8 @@
     "request_read_receipt": "Vyžiadať potvrdenie o prečítaní",
     "secure_failed_title": "Nedá sa podpísať ani zašifrovať",
     "secure_missing_keys": "Chýba kľúč pre {recipients}. Importujte ho v časti Nastavenia → Šifrovanie.",
+    "secure_looking_up": "Hľadá sa kľúč pre {recipients}…",
+    "recipient_has_key": "Šifrovací kľúč sa našiel",
     "secure_no_key": "V tomto zariadení nie je kľúč pre {email}. Importujte ho v časti Nastavenia → Šifrovanie.",
     "secure_offline": "Podpísané alebo zašifrované správy nemôžu čakať v priečinku Pošta na odoslanie. Odošlite ju, keď budete online.",
     "secure_unlock_reason": "Váš kľúč podpíše túto správu.",
@@ -461,6 +470,7 @@
     "move_same_account": "Správy je možné presúvať iba v rámci toho istého účtu",
     "moved_to_trash": "E-mail presunutý do koša",
     "moved_to_trash_count": "{count, plural, one {# e-mail presunutý do koša} few {# e-maily presunuté do koša} many {# e-mailu presunuté do koša} other {# e-mailov presunutých do koša}}",
+    "new_email": "Nová správa",
     "no_archive_folder": "Na serveri sa nepodarilo nájsť priečinok Archív.",
     "no_emails_in": "V priečinku {folder} nie sú žiadne e-maily",
     "no_junk_folder": "Na serveri sa nepodarilo nájsť priečinok Spam / Nevyžiadaná pošta.",
@@ -781,6 +791,9 @@
       "err_token_exchange_title": "{host} nezačal reláciu",
       "reauth_detail": "Server už neprijíma uložené prihlásenie pre {account}. Ak chcete tento účet naďalej používať, prihláste sa znova.",
       "reauth_title": "Znova sa prihlásiť",
+      "rootiest_id_add_title": "Ďalší účet RootiestID",
+      "rootiest_id_desc": "Váš účet Rootiest v prehliadači. Bez nastavovania",
+      "rootiest_id_title": "Prihlásiť sa cez RootiestID",
       "server_cert_active": "Prihlasovanie pomocou klientskeho certifikátu „{alias}“. Ťuknutím vyberiete iný.",
       "server_cert_clear": "Prihlásiť sa bez certifikátu",
       "server_cert_failed": "Certifikát sa nepodarilo vybrať",
@@ -834,6 +847,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "Farba účtu",
+        "color_automatic": "Automaticky",
         "description_mobile": "Zmeňte poradie účtov v prepínači účtov, vyberte predvolený účet alebo sa z niektorého odhláste.",
         "limit": "Dosiahli ste maximálny počet účtov ({count})."
       },
@@ -870,6 +885,10 @@
       "language": {
         "restart_for_direction": "Na použitie nového smeru textu reštartujte aplikáciu.",
         "system_default": "Podľa systému"
+      },
+      "themes_link": {
+        "description": "Farebné motívy vrátane Material You v Androide 12 a novšom nájdete na stránke Motívy.",
+        "label": "Motívy"
       },
       "toolbar_labels": {
         "description_mobile": "Zobrazovať textové popisky vedľa ikon na paneli nástrojov a v navigácii."
@@ -1373,6 +1392,18 @@
         "section_title": "Dvojfaktorové overenie",
         "disable_hint_code": "Ak chcete vypnúť dvojfaktorové overenie, zadajte heslo a kód z overovacej aplikácie."
       },
+      "app_lock": {
+        "after": "Znova zamknúť",
+        "after_description": "Ako dlho môže byť aplikácia na pozadí, kým sa znova opýta.",
+        "after_hour": "Po 1 hodine",
+        "after_immediately": "Okamžite",
+        "after_minutes": "{count, plural, one {Po # minúte} few {Po # minútach} many {Po # minúty} other {Po # minútach}}",
+        "confirm_prompt": "Potvrďte zapnutie zámky aplikácie",
+        "description": "Pri otvorení aplikácie vyžadovať odtlačok prsta, tvár alebo zámku obrazovky.",
+        "label": "Zamykať aplikáciu",
+        "no_screen_lock": "Najprv v tomto zariadení nastavte zámku obrazovky, odtlačok prsta alebo odomknutie tvárou.",
+        "title": "Zámka aplikácie"
+      },
       "restricted": "Váš server umožňuje meniť heslo, dvojfaktorové prihlásenie, heslá aplikácií a kľúče API iba aplikáciám schváleným správcom. Bulwark sa prihlásil bez tohto schválenia, takže pošta, kontakty, kalendáre a súbory fungujú, ale tieto nastavenia nie. Zmeňte ich vo webovom rozhraní servera alebo vo webmaile Bulwark.",
       "restricted_sign_in_again": "Bulwark sa prihlásil skôr, ako váš server dovolil aplikáciám spravovať tieto nastavenia. Prihláste sa znova, aby ste tu mohli spravovať heslo, dvojfaktorové prihlásenie, heslá aplikácií a kľúče API.",
       "screen_privacy": {
@@ -1449,6 +1480,8 @@
       "import_json_label": "Šablóny ako JSON"
     },
     "themes": {
+      "bulwark_description": "Pôvodné svetlé a tmavé palety Bulwark Mail.",
+      "bulwark_name": "Bulwark",
       "default_description": "Predvolené svetlé a tmavé palety.",
       "mobile_description": "Vyberte farebnú tému. Témy sa riadia nastavením svetlý/tmavý vo Vzhľade; vlastné balíky tém sa spravujú vo webmaile."
     },
@@ -1488,6 +1521,7 @@
       "privacy": "Súkromie a zabezpečenie"
     },
     "about": {
+      "based_on_bulwark": "Založené na Bulwark Mobile",
       "check_now": "Skontrolovať teraz",
       "checked_at": "Skontrolované {when}",
       "licences": "Licencie open source",
@@ -1497,6 +1531,7 @@
       "privacy_desc": "Čo zostáva v tomto zariadení a čo ide na váš server",
       "report_problem": "Nahlásiť problém",
       "report_problem_desc": "Otvorí hlásenie na GitHube s vyplnenou verziou",
+      "report_problem_desc_rootiest": "Otvorí žiadosť o podporu s vyplnenou verziou",
       "server": "Server",
       "server_value": "{host} · používateľ {user}",
       "source_code": "Zdrojový kód",
@@ -1512,9 +1547,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible a Lexend sú navrhnuté tak, aby sa znaky dali ľahko rozlíšiť; OpenDyslexic pomáha niektorým ľuďom s dyslexiou. V tomto zariadení sa písmo používa pre správy v obyčajnom texte."
       },
+      "haptic_feedback": {
+        "description": "Krátka vibrácia pri dlhom stlačení, výbere, potiahnutí alebo prepnutí prepínača. Riadi sa aj nastavením „Odozva pri dotyku“ v zariadení.",
+        "label": "Haptická odozva"
+      },
+      "open_from_row": {
+        "description": "Správa sa rozvinie z riadka, na ktorý klepnete, a pri návrate sa doň znova zbalí.",
+        "label": "Otvárať správy z ich riadka"
+      },
       "plain_language": {
         "description_mobile": "Jednoduchšie formulácie v nastaveniach a chybových hláseniach. Dostupné v angličtine, nemčine a vietnamčine.",
         "label": "Jednoduchý jazyk"
+      },
+      "preload_tabs": {
+        "description": "Všetky karty sú pripravené, takže prechod na ktorúkoľvek z nich nečaká na načítanie. Využíva o niečo viac pamäte.",
+        "description_low_memory": "Všetky karty sú pripravené, takže prechod na ktorúkoľvek z nich nečaká na načítanie. Využíva viac pamäte, preto je v tomto zariadení predvolene vypnuté.",
+        "label": "Načítať všetky karty pri spustení"
       },
       "presets": {
         "applied_mobile": "{name} zmenila {count, plural, one {# nastavenie} few {# nastavenia} many {# nastavenia} other {# nastavení}}",
@@ -1535,6 +1583,9 @@
       },
       "reduce_motion": {
         "description_mobile": "Vypne posuvné panely a prechody. Aplikácia to urobí aj vtedy, keď je v nastaveniach zariadenia zapnutý znížený pohyb."
+      },
+      "sections": {
+        "touch": "Dotyk"
       },
       "text_size": {
         "description_mobile": "Mení veľkosť textu aplikácie nad rámec veľkosti textu v zariadení. 100 % zodpovedá veľkosti v zariadení."
@@ -1613,6 +1664,10 @@
     "directory_restricted": "Váš server nepovoľuje prehliadať adresár používateľov, preto sa zobrazujú iba vaše skupiny a ľudia, ktorí s vami niečo zdieľali. Správca môže zapnúť dopyty na adresár v nastaveniach zdieľania servera Stalwart.",
     "unknown_user": "Neznámy používateľ"
   },
+  "shortcuts": {
+    "new_contact": "Nový kontakt",
+    "search": "Hľadať v pošte"
+  },
   "sidebar": {
     "account_error": "Vyžaduje pozornosť",
     "remove_account_hint": "Dlhým stlačením odstránite tento účet",
@@ -1686,6 +1741,10 @@
   },
   "encryption": {
     "armored_key": "Kľúč vo formáte ASCII",
+    "auto_encrypt": "Šifrovať automaticky",
+    "auto_encrypt_description": "Šifrovanie sa zapne samo, keď má každý príjemca kľúč. Ak máte vlastný kľúč, kľúče príjemcov sa pri ich pridaní hľadajú v adresári kľúčov ich domény (WKD).",
+    "auto_sign": "Podpisovať automaticky",
+    "auto_sign_description": "Podpisovať každú správu odoslanú z adresy, pre ktorú máte kľúč, aby príjemcovia vedeli, že je od vás.",
     "banner": {
       "checking": "Kontroluje sa šifrovanie a podpis…",
       "decrypted": "Dešifrované ({kind})",
@@ -1704,6 +1763,8 @@
       "save_key": "Uložiť kľúč pre {email}",
       "save_key_failed": "Kľúč sa nepodarilo uložiť"
     },
+    "biometric_prompt": "Odomknite svoj šifrovací kľúč",
+    "biometric_save_prompt": "Chrániť heslo odtlačkom prsta alebo tvárou",
     "check_description": "Spustí v tomto zariadení všetky algoritmy, ktoré používajú PGP a S/MIME.",
     "check_run": "Spustiť kontrolu",
     "check_title": "Skontrolovať podporu šifrovania",
@@ -1713,6 +1774,7 @@
     "expired": "Vypršal {date}",
     "expires": "Vyprší {date}",
     "find_key": "Nájsť kľúč na keys.openpgp.org",
+    "find_key_any": "Nájsť kľúč",
     "import": "Importovať",
     "import_cert": "Importovať certifikát",
     "import_p12": "Importovať certifikát S/MIME (.p12)",
@@ -1721,6 +1783,7 @@
     "imported": "Importované: {key}",
     "lock": "Zamknúť",
     "lock_all": "Zamknúť všetky kľúče",
+    "lock_all_keys_description": "Zamknúť všetky odomknuté kľúče, kým ich znova neodomknete.",
     "locked": "Zamknutý",
     "locked_all": "Kľúče sú zamknuté",
     "lookup_confirm": "Pred importom porovnajte tento odtlačok s tým, ktorý vám dal vlastník (osobne, telefonicky).",
@@ -1728,14 +1791,19 @@
     "lookup_placeholder": "E-mailová adresa alebo odtlačok",
     "lookup_search": "Hľadať",
     "lookup_verified": "Kľúč má odtlačok, ktorý ste hľadali.",
+    "lookup_where": "Adresa sa hľadá v adresári kľúčov jej domény (WKD), potom na keys.openpgp.org. Odtlačok alebo ID kľúča sa hľadá na keys.openpgp.org.",
+    "lookup_wkd": "Zverejnené pre túto adresu jej vlastnou doménou ({domain}).",
     "no_other_keys": "Zatiaľ žiadne.",
     "no_own_keys": "Zatiaľ žiadne kľúče.",
     "not_a_key": "Toto nie je kľúč ani certifikát, ktorý aplikácia dokáže prečítať.",
     "others_description": "Verejné kľúče a certifikáty na šifrovanie pre iných a na overovanie podpisov. Používajú sa aj kľúče z podpísaných správ a kľúče vo vašich kontaktoch.",
     "others_title": "Kľúče ostatných ľudí",
+    "own_keys_description": "Podpisujte a dešifrujte poštu pomocou OpenPGP alebo S/MIME. Súkromné kľúče zostávajú v zabezpečenom úložisku tohto zariadenia.",
     "own_title": "Vaše kľúče",
+    "p12_password_check_message": "Zadajte heslo, s ktorým bol súbor .p12 exportovaný.",
     "p12_password_title": "Heslo certifikátu",
     "passphrase": "Heslo",
+    "passphrase_check_message": "Zadajte heslo tohto kľúča. Hneď sa overí.",
     "passphrase_title": "Heslo kľúča",
     "password": "Heslo",
     "paste_pgp": "Vložiť kľúč PGP",
@@ -1745,12 +1813,23 @@
     "tab": "Šifrovanie",
     "title": "Šifrovanie",
     "unlock": "Odomknúť",
+    "unlock_keeps_biometric": "Odvtedy kľúč odomyká váš odtlačok prsta alebo tvár.",
+    "unlock_keeps_device": "Heslo sa uloží v tomto zariadení a kľúč sa odvtedy odomyká sám.",
+    "unlock_mode": "Odomykanie kľúčov",
+    "unlock_mode_biometric": "Odtlačok prsta alebo tvár",
+    "unlock_mode_biometric_description": "Keď heslo kľúča raz zadáte, uloží sa v zabezpečenom hardvéri tohto zariadenia za odtlačkom prsta alebo tvárou, ktoré potom kľúč odomknú raz za reláciu aplikácie. Pridaním nového odtlačku prsta sa heslo vymaže.",
+    "unlock_mode_device": "So zariadením",
+    "unlock_mode_device_description": "Keď heslo kľúča raz zadáte, uloží sa v zabezpečenom úložisku tohto zariadenia rovnako ako samotný kľúč a vaše kľúče sa odomknú samy vždy, keď odomknete zariadenie.",
+    "unlock_mode_passphrase": "Zadávať heslo",
+    "unlock_mode_passphrase_description": "Heslo kľúča zadáte raz za reláciu aplikácie. Nikdy sa neukladá.",
+    "unlock_mode_passphrase_no_biometric": "Heslo kľúča zadáte raz za reláciu aplikácie. Nikdy sa neukladá. Ak chcete namiesto toho odomykať odtlačkom prsta alebo tvárou, nastavte ich v tomto zariadení.",
     "unlock_pgp_message": "Zadajte heslo svojho kľúča PGP {key}.",
     "unlock_read_reason": "Správa je zašifrovaná týmto kľúčom.",
     "unlock_smime_message": "Zadajte heslo svojho certifikátu S/MIME {key}.",
     "unlock_title": "Odomknúť kľúč",
     "unlocked": "Odomknutý",
     "unlocking": "Odomyká sa…",
+    "writing_title": "Pri písaní",
     "wrong_passphrase": "Toto heslo nie je správne."
   },
   "notifications": {

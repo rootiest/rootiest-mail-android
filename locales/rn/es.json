@@ -8,6 +8,12 @@
     "larger_than_kb": "Más de {size} KB",
     "smaller_than_kb": "Menos de {size} KB"
   },
+  "app_lock": {
+    "description": "Desbloquea con tu huella digital, tu cara o el bloqueo de pantalla.",
+    "prompt": "Desbloquear {app}",
+    "title": "{app} está bloqueada",
+    "unlock": "Desbloquear"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, one {# minuto después} other {# minutos después}}"
@@ -182,6 +188,7 @@
     "create": "Crear",
     "dismiss": "Descartar",
     "done": "Hecho",
+    "ok": "Aceptar",
     "open": "Abrir",
     "open_link_message": "Se abrirá {host} fuera de la app.",
     "open_link_title": "¿Abrir el enlace?",
@@ -430,6 +437,8 @@
     "request_read_receipt": "Solicitar confirmación de lectura",
     "secure_failed_title": "No se puede firmar ni cifrar",
     "secure_missing_keys": "No hay clave para {recipients}. Importa una en Configuración → Cifrado.",
+    "secure_looking_up": "Buscando una clave para {recipients}…",
+    "recipient_has_key": "Clave de cifrado encontrada",
     "secure_no_key": "No hay ninguna clave para {email} en este dispositivo. Importa una en Configuración → Cifrado.",
     "secure_offline": "Los mensajes firmados o cifrados no pueden esperar en la Bandeja de salida. Envíalo cuando tengas conexión.",
     "secure_unlock_reason": "Tu clave firma este mensaje.",
@@ -468,6 +477,7 @@
     "move_same_account": "Los mensajes solo se pueden mover dentro de la misma cuenta",
     "moved_to_trash": "Correo movido a la Papelera",
     "moved_to_trash_count": "{count, plural, one {# correo movido} other {# correos movidos}} a la Papelera",
+    "new_email": "Nuevo correo",
     "no_archive_folder": "No se encontró una carpeta Archivo en el servidor.",
     "no_emails_in": "No hay correos en {folder}",
     "no_junk_folder": "No se encontró una carpeta de spam o correo no deseado en el servidor.",
@@ -788,6 +798,9 @@
       "err_token_exchange_title": "{host} no inició una sesión",
       "reauth_detail": "El servidor ya no acepta el inicio de sesión guardado de {account}. Vuelve a iniciar sesión para seguir usando esta cuenta.",
       "reauth_title": "Volver a iniciar sesión",
+      "rootiest_id_add_title": "Otra cuenta de RootiestID",
+      "rootiest_id_desc": "Tu cuenta de Rootiest, en el navegador. Sin configuración",
+      "rootiest_id_title": "Iniciar sesión con RootiestID",
       "server_cert_active": "Iniciando sesión con el certificado de cliente «{alias}». Toca para elegir otro.",
       "server_cert_clear": "Iniciar sesión sin el certificado",
       "server_cert_failed": "No se pudo elegir un certificado",
@@ -841,6 +854,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "Color de la cuenta",
+        "color_automatic": "Automático",
         "description_mobile": "Cambia el orden de las cuentas en el selector de cuentas, elige la predeterminada o cierra la sesión de una.",
         "limit": "Se alcanzó el máximo de {count} cuentas."
       },
@@ -877,6 +892,10 @@
       "language": {
         "restart_for_direction": "Reinicia la app para aplicar la nueva dirección del texto.",
         "system_default": "Predeterminado del sistema"
+      },
+      "themes_link": {
+        "description": "Los temas de color, incluido Material You en Android 12 y versiones posteriores, están en la página Temas.",
+        "label": "Temas"
       },
       "toolbar_labels": {
         "description_mobile": "Mostrar etiquetas de texto junto a los iconos de la barra de herramientas y de navegación."
@@ -1380,6 +1399,18 @@
         "section_title": "Autenticación de dos factores",
         "disable_hint_code": "Introduce tu contraseña y un código de tu aplicación de autenticación para desactivar la autenticación de dos factores."
       },
+      "app_lock": {
+        "after": "Volver a bloquear",
+        "after_description": "Cuánto tiempo puede estar la app en segundo plano antes de volver a pedirlo.",
+        "after_hour": "Después de 1 hora",
+        "after_immediately": "Inmediatamente",
+        "after_minutes": "{count, plural, one {Después de # minuto} other {Después de # minutos}}",
+        "confirm_prompt": "Confirma para activar el bloqueo de la app",
+        "description": "Pide tu huella digital, tu cara o el bloqueo de pantalla al abrir la app.",
+        "label": "Bloquear la app",
+        "no_screen_lock": "Primero configura un bloqueo de pantalla, una huella digital o tu cara en este dispositivo.",
+        "title": "Bloqueo de la app"
+      },
       "restricted": "Tu servidor solo permite que las apps aprobadas por su administrador cambien la contraseña, el inicio de sesión de dos factores, las contraseñas de aplicación y las claves API. Bulwark inició sesión sin esa aprobación, así que el correo, los contactos, los calendarios y los archivos funcionan, pero estos ajustes no. Cámbialos en la interfaz web de tu servidor o en el webmail de Bulwark.",
       "restricted_sign_in_again": "Bulwark inició sesión antes de que tu servidor permitiera a las apps gestionar estos ajustes. Vuelve a iniciar sesión para gestionar aquí la contraseña, el inicio de sesión de dos factores, las contraseñas de aplicación y las claves API.",
       "screen_privacy": {
@@ -1456,6 +1487,8 @@
       "import_json_label": "Plantillas en JSON"
     },
     "themes": {
+      "bulwark_description": "Las paletas clara y oscura originales de Bulwark Mail.",
+      "bulwark_name": "Bulwark",
       "default_description": "Las paletas clara y oscura predeterminadas.",
       "mobile_description": "Elige un tema de color. Los temas siguen el ajuste claro/oscuro de Apariencia; los paquetes de temas personalizados se gestionan en el webmail."
     },
@@ -1495,6 +1528,7 @@
       "general": "General"
     },
     "about": {
+      "based_on_bulwark": "Basado en Bulwark Mobile",
       "check_now": "Comprobar ahora",
       "checked_at": "Comprobado {when}",
       "licences": "Licencias de código abierto",
@@ -1504,6 +1538,7 @@
       "privacy_desc": "Qué se queda en este dispositivo y qué va a tu servidor",
       "report_problem": "Informar de un problema",
       "report_problem_desc": "Abre una incidencia en GitHub con la versión ya rellenada",
+      "report_problem_desc_rootiest": "Abre una solicitud de soporte con la versión ya rellenada",
       "server": "Servidor",
       "server_value": "{host} · sesión iniciada como {user}",
       "source_code": "Código fuente",
@@ -1519,9 +1554,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible y Lexend están diseñadas para distinguirse fácilmente; OpenDyslexic ayuda a algunas personas con dislexia. En este dispositivo, la fuente se usa para los mensajes de texto sin formato."
       },
+      "haptic_feedback": {
+        "description": "Una vibración breve al mantener pulsado, seleccionar, deslizar o accionar un interruptor. También sigue el ajuste Respuesta táctil del dispositivo.",
+        "label": "Respuesta háptica"
+      },
+      "open_from_row": {
+        "description": "El mensaje se abre desde la fila que tocas y vuelve a ella al regresar.",
+        "label": "Abrir mensajes desde su fila"
+      },
       "plain_language": {
         "description_mobile": "Textos más sencillos en los ajustes y los mensajes de error. Disponible en inglés, alemán y vietnamita.",
         "label": "Lenguaje sencillo"
+      },
+      "preload_tabs": {
+        "description": "Mantiene todas las pestañas listas, para que nunca tengas que esperar a que carguen. Usa algo más de memoria.",
+        "description_low_memory": "Mantiene todas las pestañas listas, para que nunca tengas que esperar a que carguen. Usa más memoria, por lo que está desactivado de forma predeterminada en este dispositivo.",
+        "label": "Cargar todas las pestañas al iniciar"
       },
       "presets": {
         "applied_mobile": "{name} ha cambiado {count, plural, one {# ajuste} other {# ajustes}}",
@@ -1542,6 +1590,9 @@
       },
       "reduce_motion": {
         "description_mobile": "Desactiva los paneles deslizantes y las transiciones. La app también lo hace cuando la reducción de movimiento está activada en los ajustes del dispositivo."
+      },
+      "sections": {
+        "touch": "Tacto"
       },
       "text_size": {
         "description_mobile": "Escala el texto de la app sobre el tamaño de texto del dispositivo. 100 % es el tamaño del dispositivo."
@@ -1620,6 +1671,10 @@
     "directory_restricted": "Tu servidor no permite explorar su directorio de usuarios, así que solo se muestran tus grupos y las personas que han compartido algo contigo. Un administrador puede activar las consultas al directorio en los ajustes de uso compartido de Stalwart.",
     "unknown_user": "Usuario desconocido"
   },
+  "shortcuts": {
+    "new_contact": "Nuevo contacto",
+    "search": "Buscar correo"
+  },
   "sidebar": {
     "account_error": "Requiere atención",
     "remove_account_hint": "Mantén pulsado para quitar esta cuenta",
@@ -1693,6 +1748,10 @@
   },
   "encryption": {
     "armored_key": "Clave en formato ASCII",
+    "auto_encrypt": "Cifrar automáticamente",
+    "auto_encrypt_description": "Activa el cifrado por sí solo cuando todos los destinatarios tienen clave. Las claves se buscan en el directorio de claves propio de cada destinatario (WKD) a medida que los añades, siempre que tengas una clave propia.",
+    "auto_sign": "Firmar automáticamente",
+    "auto_sign_description": "Firma cada mensaje que envías desde una dirección para la que tienes clave, para que los destinatarios sepan que es tuyo.",
     "banner": {
       "checking": "Comprobando el cifrado y la firma…",
       "decrypted": "Descifrado ({kind})",
@@ -1711,6 +1770,8 @@
       "save_key": "Guardar la clave para {email}",
       "save_key_failed": "No se pudo guardar la clave"
     },
+    "biometric_prompt": "Desbloquea tu clave de cifrado",
+    "biometric_save_prompt": "Protege tu contraseña con tu huella digital o tu cara",
     "check_description": "Ejecuta en este dispositivo todos los algoritmos que usan PGP y S/MIME.",
     "check_run": "Ejecutar comprobación",
     "check_title": "Comprobar compatibilidad de cifrado",
@@ -1720,6 +1781,7 @@
     "expired": "Caducó el {date}",
     "expires": "Caduca el {date}",
     "find_key": "Buscar una clave en keys.openpgp.org",
+    "find_key_any": "Buscar una clave",
     "import": "Importar",
     "import_cert": "Importar certificado",
     "import_p12": "Importar certificado S/MIME (.p12)",
@@ -1728,6 +1790,7 @@
     "imported": "Se importó {key}",
     "lock": "Bloquear",
     "lock_all": "Bloquear todas las claves",
+    "lock_all_keys_description": "Bloquea todas las claves desbloqueadas hasta que se vuelvan a desbloquear.",
     "locked": "Bloqueada",
     "locked_all": "Claves bloqueadas",
     "lookup_confirm": "Compara esta huella digital con la que te dio su propietario (en persona, por teléfono) antes de importarla.",
@@ -1735,14 +1798,19 @@
     "lookup_placeholder": "Dirección de correo o huella digital",
     "lookup_search": "Buscar",
     "lookup_verified": "La clave tiene la huella digital que buscaste.",
+    "lookup_where": "Una dirección se busca en el directorio de claves de su propio dominio (WKD) y después en keys.openpgp.org. Una huella digital o un ID de clave se busca en keys.openpgp.org.",
+    "lookup_wkd": "Publicada para esta dirección por su propio dominio ({domain}).",
     "no_other_keys": "Aún no hay ninguna.",
     "no_own_keys": "Aún no hay claves.",
     "not_a_key": "No es una clave ni un certificado que la app pueda leer.",
     "others_description": "Claves públicas y certificados para cifrar y comprobar firmas. También se usan las claves del correo firmado y las de tus contactos.",
     "others_title": "Claves de otras personas",
+    "own_keys_description": "Firma y descifra correo con OpenPGP o S/MIME. Las claves privadas se quedan en el almacenamiento seguro de este dispositivo.",
     "own_title": "Tus claves",
+    "p12_password_check_message": "Introduce la contraseña con la que se exportó el archivo .p12.",
     "p12_password_title": "Contraseña del certificado",
     "passphrase": "Contraseña",
+    "passphrase_check_message": "Introduce la contraseña de esta clave. Se comprueba ahora.",
     "passphrase_title": "Contraseña de la clave",
     "password": "Contraseña",
     "paste_pgp": "Pegar clave PGP",
@@ -1752,12 +1820,23 @@
     "tab": "Cifrado",
     "title": "Cifrado",
     "unlock": "Desbloquear",
+    "unlock_keeps_biometric": "A partir de entonces, tu huella digital o tu cara la desbloquea.",
+    "unlock_keeps_device": "Se guarda en este dispositivo y, a partir de entonces, la clave se desbloquea sola.",
+    "unlock_mode": "Desbloquear tus claves",
+    "unlock_mode_biometric": "Huella digital o cara",
+    "unlock_mode_biometric_description": "Después de escribir una vez la contraseña de una clave, se guarda en el hardware seguro de este dispositivo protegida por tu huella digital o tu cara, que desbloquea la clave una vez por sesión de la app. Si registras una huella digital nueva, se borra.",
+    "unlock_mode_device": "Con el dispositivo",
+    "unlock_mode_device_description": "Después de escribir una vez la contraseña de una clave, se guarda en el almacenamiento seguro de este dispositivo como la propia clave, y tus claves se desbloquean solas siempre que el dispositivo está desbloqueado.",
+    "unlock_mode_passphrase": "Escribir la contraseña",
+    "unlock_mode_passphrase_description": "Escribe la contraseña de una clave una vez por sesión de la app. Nunca se guarda.",
+    "unlock_mode_passphrase_no_biometric": "Escribe la contraseña de una clave una vez por sesión de la app. Nunca se guarda. Registra una huella digital o tu cara en este dispositivo para desbloquear así.",
     "unlock_pgp_message": "Introduce la contraseña de tu clave PGP {key}.",
     "unlock_read_reason": "El mensaje está cifrado para esta clave.",
     "unlock_smime_message": "Introduce la contraseña de tu certificado S/MIME {key}.",
     "unlock_title": "Desbloquear clave",
     "unlocked": "Desbloqueada",
     "unlocking": "Desbloqueando…",
+    "writing_title": "Al escribir",
     "wrong_passphrase": "Esa contraseña no es correcta."
   },
   "notifications": {

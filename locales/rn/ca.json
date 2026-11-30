@@ -8,6 +8,12 @@
     "larger_than_kb": "Més gran de {size} KB",
     "smaller_than_kb": "Més petit de {size} KB"
   },
+  "app_lock": {
+    "description": "Desbloquegeu amb l'empremta digital, la cara o el bloqueig de pantalla.",
+    "prompt": "Desbloqueja {app}",
+    "title": "{app} està bloquejada",
+    "unlock": "Desbloqueja"
+  },
   "calendar": {
     "alerts": {
       "minutes_after": "{count, plural, one {# minut després} other {# minuts després}}"
@@ -182,6 +188,7 @@
     "create": "Crea",
     "dismiss": "Descarta",
     "done": "Fet",
+    "ok": "D'acord",
     "open": "Obre",
     "open_link_message": "S'obrirà {host} fora de l'aplicació.",
     "open_link_title": "Voleu obrir l'enllaç?",
@@ -424,6 +431,8 @@
     "request_read_receipt": "Demana confirmació de lectura",
     "secure_failed_title": "No es pot signar ni xifrar",
     "secure_missing_keys": "No hi ha cap clau per a {recipients}. Importeu-ne una a Configuració → Xifratge.",
+    "secure_looking_up": "S'està cercant una clau per a {recipients}…",
+    "recipient_has_key": "S'ha trobat una clau de xifratge",
     "secure_no_key": "No hi ha cap clau per a {email} en aquest dispositiu. Importeu-ne una a Configuració → Xifratge.",
     "secure_offline": "Els missatges signats o xifrats no poden esperar a la Safata de sortida. Envieu-lo quan tingueu connexió.",
     "secure_unlock_reason": "La vostra clau signa aquest missatge.",
@@ -462,6 +471,7 @@
     "move_same_account": "Els missatges només es poden moure dins del mateix compte",
     "moved_to_trash": "S'ha mogut el correu a la paperera",
     "moved_to_trash_count": "{count, plural, one {S'ha mogut # correu} other {S'han mogut # correus}} a la paperera",
+    "new_email": "Correu nou",
     "no_archive_folder": "No s'ha trobat cap carpeta Arxiu al servidor.",
     "no_emails_in": "No hi ha correus a {folder}",
     "no_junk_folder": "No s'ha trobat cap carpeta de correu brossa al servidor.",
@@ -782,6 +792,9 @@
       "err_token_exchange_title": "{host} no ha iniciat cap sessió",
       "reauth_detail": "El servidor ja no accepta les dades d'inici de sessió desades per a {account}. Torneu a iniciar la sessió per continuar fent servir aquest compte.",
       "reauth_title": "Torna a iniciar la sessió",
+      "rootiest_id_add_title": "Un altre compte de RootiestID",
+      "rootiest_id_desc": "El vostre compte de Rootiest, al navegador. No cal configurar res",
+      "rootiest_id_title": "Inicia la sessió amb RootiestID",
       "server_cert_active": "S'inicia la sessió amb el certificat de client «{alias}». Toqueu per triar-ne un altre.",
       "server_cert_clear": "Inicia la sessió sense el certificat",
       "server_cert_failed": "No s'ha pogut triar cap certificat",
@@ -835,6 +848,8 @@
   "settings": {
     "account": {
       "accounts": {
+        "color": "Color del compte",
+        "color_automatic": "Automàtic",
         "description_mobile": "Reordeneu com apareixen els comptes al selector de comptes, trieu el predeterminat o tanqueu-ne la sessió.",
         "limit": "S'ha arribat al màxim de {count} comptes."
       },
@@ -871,6 +886,10 @@
       "language": {
         "restart_for_direction": "Reinicieu l'aplicació per aplicar la nova direcció del text.",
         "system_default": "Predeterminat del sistema"
+      },
+      "themes_link": {
+        "description": "Els temes de color, inclòs Material You a Android 12 i versions posteriors, són a la pàgina Temes.",
+        "label": "Temes"
       },
       "toolbar_labels": {
         "description_mobile": "Mostra etiquetes de text al costat de les icones de la barra d'eines i de navegació."
@@ -1374,6 +1393,18 @@
         "section_title": "Autenticació de dos factors",
         "disable_hint_code": "Introduïu la contrasenya i un codi de l'aplicació d'autenticació per desactivar l'autenticació de dos factors."
       },
+      "app_lock": {
+        "after": "Torna a bloquejar",
+        "after_description": "Quant de temps pot estar l'aplicació en segon pla abans de tornar-ho a demanar.",
+        "after_hour": "Després d'1 hora",
+        "after_immediately": "Immediatament",
+        "after_minutes": "{count, plural, one {Després de # minut} other {Després de # minuts}}",
+        "confirm_prompt": "Confirmeu per activar el bloqueig de l'aplicació",
+        "description": "Demana l'empremta digital, la cara o el bloqueig de pantalla en obrir l'aplicació.",
+        "label": "Bloqueja l'aplicació",
+        "no_screen_lock": "Primer configureu un bloqueig de pantalla, una empremta digital o la cara en aquest dispositiu.",
+        "title": "Bloqueig de l'aplicació"
+      },
       "restricted": "El vostre servidor només permet que les aplicacions aprovades per l'administrador canviïn la contrasenya, l'autenticació de dos factors, les contrasenyes d'aplicació i les claus d'API. El Bulwark ha iniciat la sessió sense aquesta aprovació, de manera que el correu, els contactes, els calendaris i els fitxers funcionen, però aquestes opcions no. Canvieu-les a la interfície web del servidor o al webmail del Bulwark.",
       "restricted_sign_in_again": "El Bulwark va iniciar la sessió abans que el vostre servidor permetés a les aplicacions gestionar aquesta configuració. Torneu a iniciar la sessió per gestionar aquí la contrasenya, l'autenticació de dos factors, les contrasenyes d'aplicació i les claus d'API.",
       "screen_privacy": {
@@ -1450,6 +1481,8 @@
       "import_json_label": "Plantilles en JSON"
     },
     "themes": {
+      "bulwark_description": "Les paletes clara i fosca originals de Bulwark Mail.",
+      "bulwark_name": "Bulwark",
       "default_description": "Les paletes clara i fosca per defecte.",
       "mobile_description": "Trieu un tema de color. Els temes segueixen el paràmetre clar/fosc d'Aparença; els paquets de temes personalitzats es gestionen al webmail."
     },
@@ -1489,6 +1522,7 @@
       "general": "General"
     },
     "about": {
+      "based_on_bulwark": "Basat en Bulwark Mobile",
       "check_now": "Comprova ara",
       "checked_at": "Comprovat {when}",
       "licences": "Llicències de codi obert",
@@ -1498,6 +1532,7 @@
       "privacy_desc": "Què es queda en aquest dispositiu i què va al vostre servidor",
       "report_problem": "Informa d'un problema",
       "report_problem_desc": "Obre una incidència a GitHub amb la versió ja emplenada",
+      "report_problem_desc_rootiest": "Obre una sol·licitud d'assistència amb la versió ja emplenada",
       "server": "Servidor",
       "server_value": "{host} · sessió iniciada com a {user}",
       "source_code": "Codi font",
@@ -1513,9 +1548,22 @@
       "font": {
         "description_ios": "Atkinson Hyperlegible i Lexend estan dissenyades perquè les lletres es distingeixin bé; OpenDyslexic ajuda algunes persones amb dislèxia. En aquest dispositiu, el tipus de lletra s'aplica als missatges de text pla."
       },
+      "haptic_feedback": {
+        "description": "Una vibració breu quan manteniu premut, seleccioneu, feu lliscar o activeu un interruptor. També segueix el paràmetre Resposta tàctil del dispositiu.",
+        "label": "Resposta hàptica"
+      },
+      "open_from_row": {
+        "description": "Un missatge s'obre des de la fila que toqueu i s'hi torna a replegar quan torneu enrere.",
+        "label": "Obre els missatges des de la seva fila"
+      },
       "plain_language": {
         "description_mobile": "Paraules més senzilles a la configuració i als missatges d'error. Disponible en anglès, alemany i vietnamita.",
         "label": "Llenguatge senzill"
+      },
+      "preload_tabs": {
+        "description": "Manté totes les pestanyes a punt, perquè no hàgiu d'esperar mai que es carreguin. Fa servir una mica més de memòria.",
+        "description_low_memory": "Manté totes les pestanyes a punt, perquè no hàgiu d'esperar mai que es carreguin. Fa servir més memòria, per això està desactivat per defecte en aquest dispositiu.",
+        "label": "Carrega totes les pestanyes en iniciar"
       },
       "presets": {
         "applied_mobile": "{name} ha canviat {count, plural, one {# opció} other {# opcions}}",
@@ -1536,6 +1584,9 @@
       },
       "reduce_motion": {
         "description_mobile": "Desactiva els panells lliscants i les transicions. L'aplicació també ho fa quan teniu activat el moviment reduït a la configuració del dispositiu."
+      },
+      "sections": {
+        "touch": "Tacte"
       },
       "text_size": {
         "description_mobile": "Escala el text de l'aplicació per sobre de la mida de text del dispositiu. El 100% és la mida del dispositiu."
@@ -1614,6 +1665,10 @@
     "directory_restricted": "El vostre servidor no permet explorar el directori d'usuaris, així que només es mostren els vostres grups i les persones que han compartit alguna cosa amb vós. Un administrador pot activar les consultes al directori a la configuració de compartició de Stalwart.",
     "unknown_user": "Usuari desconegut"
   },
+  "shortcuts": {
+    "new_contact": "Contacte nou",
+    "search": "Cerca al correu"
+  },
   "sidebar": {
     "account_error": "Cal atenció",
     "remove_account_hint": "Manteniu premut per eliminar aquest compte",
@@ -1687,6 +1742,10 @@
   },
   "encryption": {
     "armored_key": "Clau en ASCII armor",
+    "auto_encrypt": "Xifra automàticament",
+    "auto_encrypt_description": "Activa el xifratge automàticament quan tots els destinataris tenen clau. Les claus es cerquen al directori de claus propi de cada destinatari (WKD) a mesura que els afegiu, sempre que tingueu una clau pròpia.",
+    "auto_sign": "Signa automàticament",
+    "auto_sign_description": "Signa cada missatge que envieu des d'una adreça de la qual tingueu clau, perquè els destinataris sàpiguen que és vostre.",
     "banner": {
       "checking": "S'està comprovant el xifratge i la signatura…",
       "decrypted": "Desxifrat ({kind})",
@@ -1705,6 +1764,8 @@
       "save_key": "Desa la clau per a {email}",
       "save_key_failed": "No s'ha pogut desar la clau"
     },
+    "biometric_prompt": "Desbloquegeu la clau de xifratge",
+    "biometric_save_prompt": "Protegiu la contrasenya amb l'empremta digital o la cara",
     "check_description": "Prova en aquest dispositiu tots els algorismes que fan servir PGP i S/MIME.",
     "check_run": "Executa la comprovació",
     "check_title": "Comprova la compatibilitat amb el xifratge",
@@ -1714,6 +1775,7 @@
     "expired": "Va caducar el {date}",
     "expires": "Caduca el {date}",
     "find_key": "Cerca una clau a keys.openpgp.org",
+    "find_key_any": "Cerca una clau",
     "import": "Importa",
     "import_cert": "Importa un certificat",
     "import_p12": "Importa un certificat S/MIME (.p12)",
@@ -1722,6 +1784,7 @@
     "imported": "S'ha importat {key}",
     "lock": "Bloqueja",
     "lock_all": "Bloqueja totes les claus",
+    "lock_all_keys_description": "Bloqueja totes les claus desbloquejades fins que es tornin a desbloquejar.",
     "locked": "Bloquejada",
     "locked_all": "Claus bloquejades",
     "lookup_confirm": "Compareu aquesta empremta digital amb la que us ha donat el propietari (en persona o per telèfon) abans d'importar la clau.",
@@ -1729,14 +1792,19 @@
     "lookup_placeholder": "Adreça electrònica o empremta digital",
     "lookup_search": "Cerca",
     "lookup_verified": "La clau té l'empremta digital que heu cercat.",
+    "lookup_where": "Una adreça es cerca al directori de claus del seu propi domini (WKD) i després a keys.openpgp.org. Una empremta digital o un ID de clau es cerca a keys.openpgp.org.",
+    "lookup_wkd": "Publicada per a aquesta adreça pel seu propi domini ({domain}).",
     "no_other_keys": "Encara no n'hi ha cap.",
     "no_own_keys": "Encara no hi ha cap clau.",
     "not_a_key": "Això no és una clau ni un certificat que l'aplicació pugui llegir.",
     "others_description": "Claus públiques i certificats per xifrar per a altres persones i comprovar-ne les signatures. També es fan servir les claus del correu signat i les dels vostres contactes.",
     "others_title": "Claus d'altres persones",
+    "own_keys_description": "Signeu i desxifreu correu amb OpenPGP o S/MIME. Les claus privades es queden a l'emmagatzematge segur d'aquest dispositiu.",
     "own_title": "Les vostres claus",
+    "p12_password_check_message": "Introduïu la contrasenya amb què es va exportar el fitxer .p12.",
     "p12_password_title": "Contrasenya del certificat",
     "passphrase": "Contrasenya",
+    "passphrase_check_message": "Introduïu la contrasenya d'aquesta clau. Es comprova ara.",
     "passphrase_title": "Contrasenya de la clau",
     "password": "Contrasenya",
     "paste_pgp": "Enganxa una clau PGP",
@@ -1746,12 +1814,23 @@
     "tab": "Xifratge",
     "title": "Xifratge",
     "unlock": "Desbloqueja",
+    "unlock_keeps_biometric": "A partir d'aleshores, l'empremta digital o la cara la desbloqueja.",
+    "unlock_keeps_device": "Es desa en aquest dispositiu i, a partir d'aleshores, la clau es desbloqueja sola.",
+    "unlock_mode": "Desbloqueig de les claus",
+    "unlock_mode_biometric": "Empremta digital o cara",
+    "unlock_mode_biometric_description": "Després d'escriure una vegada la contrasenya d'una clau, es desa al maquinari segur d'aquest dispositiu protegida per l'empremta digital o la cara, que llavors desbloqueja la clau una vegada per sessió de l'aplicació. Si registreu una empremta digital nova, s'esborra.",
+    "unlock_mode_device": "Amb el dispositiu",
+    "unlock_mode_device_description": "Després d'escriure una vegada la contrasenya d'una clau, es desa a l'emmagatzematge segur d'aquest dispositiu com la mateixa clau, i les claus es desbloquegen soles sempre que el dispositiu està desbloquejat.",
+    "unlock_mode_passphrase": "Escriu la contrasenya",
+    "unlock_mode_passphrase_description": "Escriviu la contrasenya d'una clau una vegada per sessió de l'aplicació. No es desa mai.",
+    "unlock_mode_passphrase_no_biometric": "Escriviu la contrasenya d'una clau una vegada per sessió de l'aplicació. No es desa mai. Registreu una empremta digital o la cara en aquest dispositiu per desbloquejar-la així.",
     "unlock_pgp_message": "Introduïu la contrasenya de la vostra clau PGP {key}.",
     "unlock_read_reason": "El missatge està xifrat per a aquesta clau.",
     "unlock_smime_message": "Introduïu la contrasenya del vostre certificat S/MIME {key}.",
     "unlock_title": "Desbloqueja la clau",
     "unlocked": "Desbloquejada",
     "unlocking": "S'està desbloquejant…",
+    "writing_title": "Quan escriviu",
     "wrong_passphrase": "La contrasenya no és correcta."
   },
   "notifications": {
