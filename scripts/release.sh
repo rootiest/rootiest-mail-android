@@ -90,7 +90,7 @@ last=$(git describe --tags --abbrev=0 --match 'v*-r*' 2>/dev/null || true)
 # properly and each line starting with a capital
 play_names=('rootiest mail:Rootiest Mail' rootiestid:RootiestID rootiest:Rootiest bulwark:Bulwark 'google play:Google Play'
   'google push:Google push' firebase:Firebase android:Android gitea:Gitea obtainium:Obtainium unifiedpush:UnifiedPush
-  readme:README fcm:FCM)
+  readme:README fcm:FCM 'material you:Material You')
 play_names_sed=()
 for name in "${play_names[@]}"; do
   play_names_sed+=(-e "s/(^|[^[:alnum:]-])${name%%:*}(\$|[^[:alnum:]-])/\\1${name#*:}\\2/g")
