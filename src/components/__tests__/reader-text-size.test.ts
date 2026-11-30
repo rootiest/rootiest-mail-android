@@ -11,7 +11,7 @@ import path from 'node:path';
 const read = (rel: string) => fs.readFileSync(path.resolve(__dirname, '..', '..', rel), 'utf8');
 
 const FILES = {
-  'screens/EmailThreadScreen.tsx': 6,
+  'screens/EmailThreadScreen.tsx': 7,
   'components/email/MessageHeader.tsx': 1,
   'components/email/ThreadMessageCard.tsx': 2,
 };
