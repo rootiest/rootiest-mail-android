@@ -7,10 +7,11 @@ import { useSettingsStore } from '../../stores/settings-store';
 import Button from '../Button';
 import Dialog from '../Dialog';
 import { UnlockKeyDialog } from '../crypto/UnlockKeyDialog';
+import { PublishKeySheet } from './PublishKeySheet';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
-import { useCryptoKeysStore, isRecordCurrent, type CryptoKeyRecord } from '../../stores/crypto-keys-store';
+import { useCryptoKeysStore, isRecordCurrent, type CryptoKeyRecord, type PgpKeyRecord } from '../../stores/crypto-keys-store';
 import { toast } from '../../stores/toast-store';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
@@ -80,6 +81,7 @@ export function EncryptionSettings() {
   const [secret, setSecret] = React.useState('');
   const [secretError, setSecretError] = React.useState<string | null>(null);
   const [lookupOpen, setLookupOpen] = React.useState(false);
+  const [publishRecord, setPublishRecord] = React.useState<PgpKeyRecord | null>(null);
   const [selfTest, setSelfTest] = React.useState<SelfTestResult[] | null>(null);
   const [selfTestRunning, setSelfTestRunning] = React.useState(false);
 
@@ -209,6 +211,9 @@ export function EncryptionSettings() {
           {mine && !isUnlocked(record) && (
             <Button size="sm" variant="outline" onPress={() => onUnlockPress(record)}>{t('encryption.unlock', 'Unlock')}</Button>
           )}
+          {mine && record.kind === 'pgp' && isRecordCurrent(record) && (
+            <Button size="sm" variant="outline" onPress={() => setPublishRecord(record)}>{t('encryption.publish', 'Publish')}</Button>
+          )}
           <Button size="sm" variant="outline" onPress={() => share(record)}>
             {record.kind === 'pgp' ? t('encryption.share_key', 'Share public key') : t('encryption.share_cert', 'Share certificate')}
           </Button>
@@ -322,6 +327,8 @@ export function EncryptionSettings() {
       />
 
       <KeyLookupSheet visible={lookupOpen} onClose={() => setLookupOpen(false)} />
+
+      <PublishKeySheet record={publishRecord} onClose={() => setPublishRecord(null)} />
     </View>
   );
 }
