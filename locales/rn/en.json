@@ -432,6 +432,7 @@
     },
     "recipient_add_contact": "Add to contacts",
     "recipient_copy": "Copy address",
+    "recipient_has_key": "Encryption key found",
     "recipient_move_to": "Move to {field}",
     "recipient_remove": "Remove",
     "recipients_partly_refused": "The server refused {recipients}. The other recipients get the message.",
@@ -462,9 +463,8 @@
     "scheduled_body": "Your message will be sent at {time}.",
     "scheduled_title": "Scheduled",
     "secure_failed_title": "Cannot sign or encrypt",
-    "secure_missing_keys": "No key for {recipients}. Import one under Settings → Encryption.",
     "secure_looking_up": "Looking for a key for {recipients}…",
-    "recipient_has_key": "Encryption key found",
+    "secure_missing_keys": "No key for {recipients}. Import one under Settings → Encryption.",
     "secure_no_key": "There is no key for {email} on this device. Import one under Settings → Encryption.",
     "secure_offline": "Signed or encrypted messages can't wait in the Outbox. Send it when you are online.",
     "secure_unlock_reason": "Your key signs this message.",
@@ -798,6 +798,22 @@
     "password": "Password",
     "paste_pgp": "Paste PGP key",
     "paste_public": "Paste public key",
+    "publish": "Publish",
+    "publish_check": "Check again",
+    "publish_explain": "Publishing puts your public key in your address's key directory (WKD), so other people's mail apps find it and can encrypt mail to you. It is emailed from your address to your domain's key service. Only the part of the key for that address is published, and your private key never leaves this device.",
+    "publish_none": "None of this key's addresses can be published from here. A key can be published for an address you send from, on a domain whose key directory takes submissions.",
+    "publish_remove": "Remove",
+    "publish_remove_message": "Your key is taken out of the key directory for {email}. Apps that already have it keep their copy until they check again.",
+    "publish_remove_sent": "Asked to remove your key",
+    "publish_remove_title": "Remove your published key?",
+    "publish_replace": "Publish this key instead",
+    "publish_sent": "Key sent for publishing",
+    "publish_state_checking": "Checking…",
+    "publish_state_none": "Not published.",
+    "publish_state_other": "A different key is published for this address.",
+    "publish_state_sent": "Sent. You get a reply when it is done, usually within a few minutes.",
+    "publish_state_this": "This key is published.",
+    "publish_title": "Publish your key",
     "share_cert": "Share certificate",
     "share_key": "Share public key",
     "tab": "Encryption",
@@ -1118,10 +1134,10 @@
     "send_now_failed": "Could not send now"
   },
   "server_status": {
-    "unreachable": "Can't reach {host}. New mail may not arrive.",
-    "server_error": "{host} is having problems. New mail may not arrive.",
     "rate_limited": "{host} is limiting requests. New mail may be late.",
-    "sign_in_failing": "Your sign-in to {host} can't be renewed. New mail won't arrive until it is."
+    "server_error": "{host} is having problems. New mail may not arrive.",
+    "sign_in_failing": "Your sign-in to {host} can't be renewed. New mail won't arrive until it is.",
+    "unreachable": "Can't reach {host}. New mail may not arrive."
   },
   "settings": {
     "about": {
@@ -1702,6 +1718,18 @@
       "updates_android": "The app asks GitHub for the latest release to tell you about updates. Turn that off under Updates."
     },
     "security": {
+      "app_lock": {
+        "after": "Lock again",
+        "after_description": "How long the app may be in the background before it asks again.",
+        "after_hour": "After 1 hour",
+        "after_immediately": "Immediately",
+        "after_minutes": "{count, plural, one {After # minute} other {After # minutes}}",
+        "confirm_prompt": "Confirm to turn on App lock",
+        "description": "Ask for your fingerprint, face or screen lock when the app opens.",
+        "label": "Lock the app",
+        "no_screen_lock": "Set up a screen lock, fingerprint or face on this device first.",
+        "title": "App lock"
+      },
       "client_cert": {
         "active": "Active: {alias}",
         "choose_another": "Choose another",
@@ -1793,18 +1821,6 @@
         "open_app": "Add to authenticator app",
         "password_required": "Enter your current password.",
         "section_title": "Two-factor authentication"
-      },
-      "app_lock": {
-        "after": "Lock again",
-        "after_description": "How long the app may be in the background before it asks again.",
-        "after_hour": "After 1 hour",
-        "after_immediately": "Immediately",
-        "after_minutes": "{count, plural, one {After # minute} other {After # minutes}}",
-        "confirm_prompt": "Confirm to turn on App lock",
-        "description": "Ask for your fingerprint, face or screen lock when the app opens.",
-        "label": "Lock the app",
-        "no_screen_lock": "Set up a screen lock, fingerprint or face on this device first.",
-        "title": "App lock"
       }
     },
     "sidebar_apps": {
