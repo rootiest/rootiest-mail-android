@@ -16,7 +16,7 @@ vi.mock('../../../api/key-submission', () => ({
   }),
 }));
 
-import { publishMemberKey, setupAddresses } from '../encryption-setup';
+import { publishMemberKey, removePublishedKeys, setupAddresses } from '../encryption-setup';
 
 const id = (id: string, email: string, name = '', mayDelete = true) => ({ id, email, name, mayDelete });
 
@@ -61,5 +61,17 @@ describe('publishMemberKey', () => {
       { from: 'sam@rootiest.org', to: 'key-submission@rootiest.org', key: 'PUBLIC' },
       { from: 'sam@rootiest.me', to: 'key-submission@rootiest.me', key: 'PUBLIC' },
     ]);
+  });
+});
+
+describe('removePublishedKeys', () => {
+  it('asks each publishable address to remove its key, with no key attached', async () => {
+    publishing.sent = [];
+    publishing.failFor = '';
+    publishing.targets = [{ email: 'sam@rootiest.org', submissionAddress: 'key-submission@rootiest.org' }];
+    const ids = [{ id: 'a', email: 'sam@rootiest.org', name: 'Sam', mayDelete: false }, { id: 'b', email: '*@rootiest.me', name: '', mayDelete: true }];
+    const results = await removePublishedKeys(ids);
+    expect(results).toEqual([{ email: 'sam@rootiest.org', sent: true }]);
+    expect(publishing.sent).toEqual([{ from: 'sam@rootiest.org', to: 'key-submission@rootiest.org', key: undefined }]);
   });
 });

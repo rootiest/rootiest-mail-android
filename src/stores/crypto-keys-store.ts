@@ -35,6 +35,11 @@ export interface PgpKeyRecord {
    * encryption or a restored backup.
    */
   recovery?: boolean;
+  /**
+   * Revoked by "Revoke and replace" (rootiest-wks #10): kept to read old
+   * mail, never used to sign or encrypt.
+   */
+  revoked?: boolean;
 }
 
 export interface SmimeCertRecord {

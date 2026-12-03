@@ -352,11 +352,53 @@ export async function setUpMemberKey(opts: {
   return record;
 }
 
-/** The keys that go in the backup: protected with the recovery phrase, newest first. */
+/** The keys that go in the backup: protected with the recovery phrase, the current one first, then replaced ones, newest first. */
 export function recoveryKeys(): PgpKeyRecord[] {
   return records()
     .filter((k): k is PgpKeyRecord => k.kind === 'pgp' && k.hasPrivate && !!k.recovery)
-    .sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
+    .sort((a, b) => Number(!!a.revoked) - Number(!!b.revoked) || Date.parse(b.created) - Date.parse(a.created));
+}
+
+/** The member's current (not replaced) recovery key, if any. */
+export function currentRecoveryKey(): PgpKeyRecord | undefined {
+  return recoveryKeys().find((k) => !k.revoked);
+}
+
+/**
+ * Revoke and replace (rootiest-wks #10): the current recovery key is
+ * revoked as superseded but kept, still unlocked, so old mail stays
+ * readable; a new key for the same addresses and name is made, protected
+ * with the same recovery phrase, and becomes the current one. `phrase` must
+ * open the current key (PgpWrongPassphraseError otherwise, before anything
+ * changes). Publishing the new key and refreshing the backup are the caller's.
+ */
+export async function replaceMemberKey(opts: { phrase: string; mode: KeyUnlockMode; prompt?: string; date?: Date }): Promise<{ previous: PgpKeyRecord; current: PgpKeyRecord }> {
+  const old = currentRecoveryKey();
+  if (!old) throw new Error('There is no key to replace');
+  const phrase = normalizePhrase(opts.phrase);
+  const secret = await getSecret(pgpSecretId(old.id));
+  if (!secret) throw new Error('The private key is missing from the secure storage');
+  const unlocked = await unlockPrivateKey(secret, phrase);
+  const openpgp = await (await import('./openpgp-module')).loadOpenPgp();
+  const { privateKey: revoked } = await openpgp.revokeKey({
+    key: unlocked,
+    reasonForRevocation: { flag: openpgp.enums.reasonForRevocation.keySuperseded, string: 'replaced by a new key' },
+    date: opts.date,
+    format: 'object',
+  });
+  const revokedArmored = (await openpgp.encryptKey({ privateKey: revoked, passphrase: phrase })).armor();
+  const name = /^(.*?)\s*<[^>]+>\s*$/.exec(old.userIDs[0] ?? '')?.[1]?.trim() ?? '';
+  const armored = await createMemberKey({ name, emails: old.emails, passphrase: phrase, date: opts.date });
+
+  await setSecret(pgpSecretId(old.id), revokedArmored);
+  unlockedPgp.set(old.id, revoked);
+  const previous: PgpKeyRecord = { ...old, revoked: true, publicKeyArmored: revoked.toPublic().armor() };
+  upsert(previous);
+  const current = { ...(await importPgpKey(armored, phrase, 'setup')), recovery: true };
+  upsert(current);
+  await rememberPassphrase(current, phrase, opts.mode, opts.prompt);
+  notify();
+  return { previous, current };
 }
 
 /** The key backup file for the member's keys, armored (see key-backup.ts). */
@@ -400,7 +442,7 @@ export async function renewDueRecoveryKeys(now = new Date()): Promise<PgpKeyReco
     if (!renewalDue(record.expiration, now.getTime())) continue;
     const unlocked = unlockedPgp.get(record.id);
     const phrase = sessionPassphrases.get(passphraseId(record));
-    if (!unlocked || !phrase || (await unlocked.isRevoked())) continue;
+    if (record.revoked || !unlocked || !phrase || (await unlocked.isRevoked())) continue;
     const armored = await renewMemberKey(unlocked, phrase, now);
     const info = await inspectKey(armored);
     await setSecret(pgpSecretId(record.id), armored);
@@ -417,7 +459,7 @@ export async function renewDueRecoveryKeys(now = new Date()): Promise<PgpKeyReco
 
 /** Your own key for signing from this address. */
 export function ownKeyFor(kind: CryptoKeyRecord['kind'], email: string): CryptoKeyRecord | undefined {
-  const mine = keysForEmail(records(), email).filter((k) => k.kind === kind && k.hasPrivate && isRecordCurrent(k));
+  const mine = keysForEmail(records(), email).filter((k) => k.kind === kind && k.hasPrivate && isRecordCurrent(k) && !(k.kind === 'pgp' && k.revoked));
   if (kind === 'smime') return mine.find((k) => (k as SmimeCertRecord).canSign) ?? mine[0];
   return mine[0];
 }

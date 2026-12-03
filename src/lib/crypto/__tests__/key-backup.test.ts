@@ -12,7 +12,7 @@ import * as openpgp from 'openpgp';
 import { completeWord, isValidPhrase, newRecoveryPhrase, normalizePhrase, phraseWords } from '../recovery-phrase';
 import { createMemberKey, KEY_LIFETIME_SECONDS, renewalDue, renewMemberKey } from '../member-key';
 import { BACKUP_COMMENT, backupFileName, buildBackup, KeyBackupFormatError, KeyBackupPhraseError, readBackup } from '../key-backup';
-import { lockAll, isUnlocked, memberBackup, recoveryKeys, renewDueRecoveryKeys, restoreBackup, setUpMemberKey } from '../keyring';
+import { lockAll, isUnlocked, memberBackup, ownKeyFor, recoveryKeys, renewDueRecoveryKeys, replaceMemberKey, restoreBackup, setUpMemberKey, unlockedPgpKey } from '../keyring';
 import { useCryptoKeysStore } from '../../../stores/crypto-keys-store';
 import { useNodeCrypto } from './helpers';
 
@@ -266,5 +266,34 @@ describe('renewal', () => {
     const v = vectors.backups[1];
     const revoked = await openpgp.decryptKey({ privateKey: await openpgp.readPrivateKey({ armoredKey: (await readBackup(fixture(v.file), v.phrase))[1].armored }), passphrase: v.phrase });
     await expect(renewMemberKey(revoked, v.phrase)).rejects.toThrow(/revoked/);
+  });
+});
+
+describe('revoke and replace', () => {
+  it('revokes the old key but keeps it for old mail, and makes a new current one', async () => {
+    const phrase = newRecoveryPhrase();
+    const old = await setUpMemberKey({ name: 'Sam', emails: ['sam@rootiest.org', 'sam@rootiest.me'], phrase, mode: 'device' });
+    // Mail sent to the old key before the replacement.
+    const oldMail = await openpgp.encrypt({ message: await openpgp.createMessage({ text: 'before' }), encryptionKeys: await openpgp.readKey({ armoredKey: old.publicKeyArmored }) });
+
+    await expect(replaceMemberKey({ phrase: newRecoveryPhrase(), mode: 'device' })).rejects.toThrow();
+    expect(recoveryKeys().map((k) => [k.id, !!k.revoked])).toEqual([[old.id, false]]);
+
+    const { previous, current } = await replaceMemberKey({ phrase: phrase.toUpperCase(), mode: 'device' });
+    expect(previous).toMatchObject({ id: old.id, revoked: true });
+    expect(current.id).not.toBe(old.id);
+    expect(current).toMatchObject({ recovery: true, source: 'setup', emails: ['sam@rootiest.org', 'sam@rootiest.me'] });
+    expect(current.userIDs).toEqual(['Sam <sam@rootiest.org>', 'Sam <sam@rootiest.me>']);
+    expect(await (await openpgp.readKey({ armoredKey: previous.publicKeyArmored })).isRevoked()).toBe(true);
+    // Sign and encrypt with the new key only.
+    expect(ownKeyFor('pgp', 'sam@rootiest.org')?.id).toBe(current.id);
+    // The old key still opens old mail.
+    const { data } = await openpgp.decrypt({ message: await openpgp.readMessage({ armoredMessage: oldMail }), decryptionKeys: unlockedPgpKey(old.id)! });
+    expect(data).toBe('before');
+    // The backup: the new key first, then the revoked one, both under the same phrase.
+    const inBackup = await readBackup(await memberBackup(), phrase);
+    expect(inBackup.map((k) => [k.fingerprint, k.revoked])).toEqual([[current.id, false], [old.id, true]]);
+    // A revoked key is never renewed.
+    expect(await renewDueRecoveryKeys(new Date(Date.now() + 1000 * 86400 * 1000))).toEqual([expect.objectContaining({ id: current.id })]);
   });
 });
