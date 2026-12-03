@@ -26,8 +26,15 @@ export interface PgpKeyRecord {
   publicKeyArmored: string;
   /** The private key is in SecureStore under `pgp.<id>`. */
   hasPrivate: boolean;
-  source: 'import' | 'keyserver' | 'wkd' | 'message' | 'contact';
+  /** 'setup': made here by Set up encryption; 'backup': restored from a key backup. */
+  source: 'import' | 'keyserver' | 'wkd' | 'message' | 'contact' | 'setup' | 'backup';
   addedAt: string;
+  /**
+   * Protected with the member's recovery phrase, so it goes in the key
+   * backup (rootiest-wks docs/key-backup.md). Only keys from Set up
+   * encryption or a restored backup.
+   */
+  recovery?: boolean;
 }
 
 export interface SmimeCertRecord {

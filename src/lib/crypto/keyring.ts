@@ -13,6 +13,9 @@ import { useCryptoKeysStore, upsertRecord, keysForEmail, isRecordCurrent, type C
 import { setSecret, getSecret, deleteSecret, setBiometricSecret, getBiometricSecret, deleteBiometricSecret } from './secret-store';
 import { inspectKey, keyNamesOnly, unlockPrivateKey, privateKeyNeedsPassphrase, type PgpKeyInfo } from './pgp';
 import { base64Decode, base64Encode } from './mime';
+import { createMemberKey } from './member-key';
+import { buildBackup, readBackup } from './key-backup';
+import { normalizePhrase } from './recovery-phrase';
 
 const pgpSecretId = (id: string) => `pgp.${id}`;
 const smimeSecretId = (id: string) => `smime.${id}`;
@@ -319,6 +322,68 @@ export async function exportPublic(record: CryptoKeyRecord): Promise<string> {
   if (record.kind === 'pgp') return record.publicKeyArmored;
   const { derToPem } = await import('./smime/certificate');
   return derToPem(base64Decode(record.certificate));
+}
+
+// ── set up encryption and key backups ─────────────────────────────────
+// rootiest-wks docs/key-backup.md. The member's key is protected with the
+// recovery phrase, on the device as in the backup, and the phrase is kept
+// the way the unlock mode says, like any other key's passphrase.
+
+/**
+ * Make the member's key for `emails` (the default sending identity first),
+ * protected with `phrase`, keep it, and keep the phrase as `mode` says.
+ * Resolves with the record; the key is unlocked for this session.
+ */
+export async function setUpMemberKey(opts: {
+  name: string;
+  emails: string[];
+  phrase: string;
+  mode: KeyUnlockMode;
+  prompt?: string;
+  date?: Date;
+}): Promise<PgpKeyRecord> {
+  const phrase = normalizePhrase(opts.phrase);
+  const armored = await createMemberKey({ name: opts.name, emails: opts.emails, passphrase: phrase, date: opts.date });
+  const record = { ...(await importPgpKey(armored, phrase, 'setup')), recovery: true };
+  upsert(record);
+  await rememberPassphrase(record, phrase, opts.mode, opts.prompt);
+  return record;
+}
+
+/** The keys that go in the backup: protected with the recovery phrase, newest first. */
+export function recoveryKeys(): PgpKeyRecord[] {
+  return records()
+    .filter((k): k is PgpKeyRecord => k.kind === 'pgp' && k.hasPrivate && !!k.recovery)
+    .sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
+}
+
+/** The key backup file for the member's keys, armored (see key-backup.ts). */
+export async function memberBackup(): Promise<string> {
+  const armored: string[] = [];
+  for (const record of recoveryKeys()) {
+    const secret = await getSecret(pgpSecretId(record.id));
+    if (!secret) throw new Error('The private key is missing from the secure storage');
+    armored.push(secret);
+  }
+  return buildBackup(armored);
+}
+
+/**
+ * Restore a key backup with its recovery phrase: every key in it is kept,
+ * marked as a recovery key, and the phrase kept as `mode` says. Throws
+ * KeyBackupFormatError or KeyBackupPhraseError before anything is stored.
+ */
+export async function restoreBackup(text: string, phrase: string, mode: KeyUnlockMode, prompt?: string): Promise<PgpKeyRecord[]> {
+  const normalized = normalizePhrase(phrase);
+  const keys = await readBackup(text, normalized);
+  const restored: PgpKeyRecord[] = [];
+  for (const key of keys) {
+    const record = { ...(await importPgpKey(key.armored, normalized, 'backup')), recovery: true };
+    upsert(record);
+    await rememberPassphrase(record, normalized, mode, prompt);
+    restored.push(record);
+  }
+  return restored;
 }
 
 // ── lookups ──────────────────────────────────────────────────────────

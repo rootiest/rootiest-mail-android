@@ -1,0 +1,73 @@
+{
+  "generator": "openpgp@6.3.2, @scure/bip39@1.6.0",
+  "wordlist_sha256": "2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda",
+  "phrases": [
+    {
+      "entropy": "00000000000000000000000000000000",
+      "phrase": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+    },
+    {
+      "entropy": "7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f",
+      "phrase": "legal winner thank year wave sausage worth useful legal winner thank yellow"
+    },
+    {
+      "entropy": "80808080808080808080808080808080",
+      "phrase": "letter advice cage absurd amount doctor acoustic avoid letter advice cage above"
+    },
+    {
+      "entropy": "ffffffffffffffffffffffffffffffff",
+      "phrase": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong"
+    },
+    {
+      "entropy": "3df8ef8ae5073f204b39ba0c755df348",
+      "phrase": "digital shuffle tired skate initial mother coconut dance arrest priority lamp museum"
+    }
+  ],
+  "invalid_phrases": [
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon",
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon rootiest"
+  ],
+  "backups": [
+    {
+      "file": "one-key.asc",
+      "phrase": "buddy brown zero sun final fine scheme entire spider pass inspire laptop",
+      "keys": [
+        {
+          "fingerprint": "F37E3F9828A2286854AB7A1BAA35BEBED0F19C63",
+          "user_ids": [
+            "Alice Example <alice@rootiest.org>",
+            "Alice Example <alice@rootiest.fyi>"
+          ],
+          "created": "2026-12-01T00:00:00.000Z",
+          "expires": "2029-12-01T00:00:00.000Z",
+          "revoked": false
+        }
+      ]
+    },
+    {
+      "file": "replaced-key.asc",
+      "phrase": "frown captain regular power fork ghost nominee clap avoid city panda april",
+      "keys": [
+        {
+          "fingerprint": "81103F21D2DB1FAC9FEF5F11BB27447F44953C22",
+          "user_ids": [
+            "Bob Example <bob@rootiest.me>"
+          ],
+          "created": "2026-12-01T00:00:00.000Z",
+          "expires": "2029-12-01T00:00:00.000Z",
+          "revoked": false
+        },
+        {
+          "fingerprint": "69CCBA68BE753FB0D1B8DE7120434A8DFE877AAC",
+          "user_ids": [
+            "Bob Example <bob@rootiest.me>"
+          ],
+          "created": "2026-01-01T00:00:00.000Z",
+          "expires": "2029-01-01T00:00:00.000Z",
+          "revoked": true
+        }
+      ]
+    }
+  ]
+}
