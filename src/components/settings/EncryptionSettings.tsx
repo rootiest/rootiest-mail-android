@@ -23,6 +23,8 @@ import {
 } from '../../lib/crypto/keyring';
 import { KeyBackupFormatError, KeyBackupPhraseError } from '../../lib/crypto/key-backup';
 import { shareBackup } from '../../lib/crypto/encryption-setup';
+import { deleteServerBackup, fetchServerBackup, serverBackupAvailable, storeServerBackup, KeyBackupServerError } from '../../api/key-backup-server';
+import { UnderstandDialog } from './UnderstandDialog';
 import { biometricPrompt, keyUnlockMode, rememberTypedPassphrase, unlockWithoutTyping } from '../../lib/crypto/unlock-mode';
 import { canUseBiometricSecrets } from '../../lib/crypto/secret-store';
 import { formatFingerprint, keyLabel, shortDate, shortFingerprint } from '../../lib/crypto/key-labels';
@@ -42,6 +44,11 @@ async function pickFileBytes(types: string[]): Promise<{ bytes: Uint8Array; name
 function errorText(err: unknown, t: Translate): string {
   if (err instanceof KeyBackupPhraseError) return t('encryption.backup_wrong_phrase', 'That recovery phrase doesn\'t open this backup. Check each word.');
   if (err instanceof KeyBackupFormatError) return t('encryption.backup_not_a_backup', 'This file is not a key backup.');
+  if (err instanceof KeyBackupServerError) {
+    if (err.status === 401) return t('encryption.backup_server_signin', 'The key service did not accept your sign-in. Sign in again, then retry.');
+    if (err.status === 429) return t('encryption.backup_server_busy', 'Too many backup requests. Try again later.');
+    return t('encryption.backup_server_error', 'The key service could not do that right now ({code}). Try again later.', { code: err.code });
+  }
   const msg = err instanceof Error ? err.message : String(err);
   if (/wrong passphrase|incorrect key passphrase|wrong password/i.test(msg)) return t('encryption.wrong_passphrase', 'That passphrase is not right.');
   if (/Misformed armored text|Unknown ASCII armor|No valid key|not a PGP|Invalid PKCS#12|ASN\.1/i.test(msg)) return t('encryption.not_a_key', 'This is not a key or certificate the app can read.');
@@ -94,6 +101,19 @@ export function EncryptionSettings() {
   const [selfTestRunning, setSelfTestRunning] = React.useState(false);
   const [setupOpen, setSetupOpen] = React.useState(false);
   const [pendingBackup, setPendingBackup] = React.useState<string | null>(null);
+  const serverAvailable = React.useMemo(() => serverBackupAvailable(), []);
+  // The server copy: unknown until asked, then when it was last saved, or none.
+  const [serverCopy, setServerCopy] = React.useState<{ updated: string } | null | 'unknown'>('unknown');
+  const [confirmServerDelete, setConfirmServerDelete] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!serverAvailable || !hasRecoveryKey) return;
+    let live = true;
+    fetchServerBackup()
+      .then((found) => { if (live) setServerCopy(found ? { updated: found.updated } : null); })
+      .catch(() => { if (live) setServerCopy('unknown'); });
+    return () => { live = false; };
+  }, [serverAvailable, hasRecoveryKey]);
 
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -170,6 +190,29 @@ export function EncryptionSettings() {
   // ── key backups (rootiest/rootiest-wks#8) ──
   const downloadBackup = () => run(async () => {
     await shareBackup(await memberBackup(), t('encryption.backup_download', 'Download backup'));
+  });
+
+  const saveServerCopy = () => run(async () => {
+    const saved = await storeServerBackup(await memberBackup());
+    setServerCopy({ updated: saved.updated });
+    toast.success(t('encryption.backup_server_saved', 'Your backup is saved on the server'));
+  });
+
+  const removeServerCopy = () => run(async () => {
+    await deleteServerBackup();
+    setServerCopy(null);
+    toast.info(t('encryption.backup_server_removed', 'The server copy of your backup is removed'));
+  });
+
+  const restoreFromServer = () => run(async () => {
+    const found = await fetchServerBackup();
+    if (!found) {
+      Alert.alert(t('encryption.backup_restore', 'Restore from a backup'), t('encryption.backup_server_none', 'There is no backup of your key on the server.'));
+      return;
+    }
+    setSecret('');
+    setSecretError(null);
+    setPendingBackup(found.backup);
   });
 
   const pickBackup = () => run(async () => {
@@ -274,7 +317,8 @@ export function EncryptionSettings() {
             <Text style={styles.setupText}>{t('encryption.setup_card_text', 'Make your own key in a few steps, so people whose mail app supports encryption can write to you privately. No technical knowledge needed.')}</Text>
             <View style={styles.buttons}>
               <Button size="sm" disabled={busy} onPress={() => setSetupOpen(true)}>{t('encryption.setup_title', 'Set up encryption')}</Button>
-              <Button size="sm" variant="outline" disabled={busy} onPress={pickBackup}>{t('encryption.backup_restore', 'Restore from a backup')}</Button>
+              {serverAvailable && <Button size="sm" variant="outline" disabled={busy} onPress={restoreFromServer}>{t('encryption.backup_restore_server', 'Restore from the server')}</Button>}
+              <Button size="sm" variant="outline" disabled={busy} onPress={pickBackup}>{serverAvailable ? t('encryption.backup_restore_file', 'Restore from a file') : t('encryption.backup_restore', 'Restore from a backup')}</Button>
             </View>
           </View>
         )}
@@ -283,6 +327,25 @@ export function EncryptionSettings() {
         {hasRecoveryKey && (
           <SettingItem label={t('encryption.backup_title', 'Key backup')} description={t('encryption.backup_description', 'A file with your keys that opens with your recovery phrase: on a new device, in the webmail or in another mail app. Save a new one after your keys change.')}>
             <Button size="sm" variant="outline" disabled={busy} onPress={downloadBackup}>{t('encryption.backup_download', 'Download backup')}</Button>
+          </SettingItem>
+        )}
+        {hasRecoveryKey && serverAvailable && (
+          <SettingItem
+            label={t('encryption.backup_server_title', 'Backup on the server')}
+            description={serverCopy === 'unknown'
+              ? t('encryption.backup_server_unknown', 'Your backup can be kept on the Rootiest server, locked with your recovery phrase.')
+              : serverCopy
+              ? t('encryption.backup_server_kept', 'Kept on the Rootiest server, locked with your recovery phrase. Saved {date}.', { date: shortDate(serverCopy.updated) })
+              : t('encryption.backup_server_missing', 'Not on the server. Without a backup, a lost key cannot be recovered.')}
+          >
+            <View style={styles.rowActions}>
+              <Button size="sm" variant="outline" disabled={busy} onPress={saveServerCopy}>
+                {serverCopy && serverCopy !== 'unknown' ? t('encryption.backup_server_update', 'Update') : t('encryption.backup_server_save', 'Save to server')}
+              </Button>
+              {serverCopy !== null && (
+                <Button size="sm" variant="destructiveOutline" disabled={busy} onPress={() => setConfirmServerDelete(true)}>{t('encryption.backup_server_remove', 'Remove')}</Button>
+              )}
+            </View>
           </SettingItem>
         )}
         <View style={styles.buttons}>
@@ -375,6 +438,14 @@ export function EncryptionSettings() {
       />
 
       <SetupEncryptionSheet visible={setupOpen} onClose={() => setSetupOpen(false)} />
+
+      <UnderstandDialog
+        visible={confirmServerDelete}
+        title={t('encryption.backup_server_remove_title', 'Remove the server backup?')}
+        confirmText={t('encryption.backup_server_remove', 'Remove')}
+        onConfirm={() => { setConfirmServerDelete(false); void removeServerCopy(); }}
+        onCancel={() => setConfirmServerDelete(false)}
+      />
 
       <Dialog
         visible={!!deleteRecord}

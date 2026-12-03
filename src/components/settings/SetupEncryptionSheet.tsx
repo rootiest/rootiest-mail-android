@@ -15,6 +15,8 @@ import { newRecoveryPhrase, phraseWords } from '../../lib/crypto/recovery-phrase
 import { setupAddresses, shareBackup, shareTextFile } from '../../lib/crypto/encryption-setup';
 import { memberBackup, setUpMemberKey } from '../../lib/crypto/keyring';
 import { biometricPrompt, keyUnlockMode } from '../../lib/crypto/unlock-mode';
+import { serverBackupAvailable, storeServerBackup } from '../../api/key-backup-server';
+import { UnderstandDialog } from './UnderstandDialog';
 
 type Step = 'intro' | 'addresses' | 'phrase' | 'creating' | 'backup';
 
@@ -22,7 +24,8 @@ type Step = 'intro' | 'addresses' | 'phrase' | 'creating' | 'backup';
  * Set up encryption (rootiest/rootiest-wks#8): make the member's own key on
  * this device in a few plain steps. The recovery phrase is shown and saved
  * before the key is made, so leaving halfway leaves nothing behind; then the
- * key is made, protected with the phrase, and the backup file offered.
+ * key is made, protected with the phrase, and the backup kept on the server
+ * (unless the member types "I understand" to go without) and offered as a file.
  * Publishing and the automatic-encryption step follow in the next phase.
  */
 export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -40,6 +43,10 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
   const [saved, setSaved] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [onServer, setOnServer] = React.useState(true);
+  const [confirmOff, setConfirmOff] = React.useState(false);
+  const [uploadFailed, setUploadFailed] = React.useState(false);
+  const serverAvailable = React.useMemo(() => visible && serverBackupAvailable(), [visible]);
 
   React.useEffect(() => {
     if (!visible) return;
@@ -49,6 +56,8 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
     setPhrase('');
     setSaved(false);
     setError(null);
+    setOnServer(true);
+    setUploadFailed(false);
     let live = true;
     void (async () => {
       try {
@@ -113,7 +122,20 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
     }
   };
 
-  const finish = () => {
+  const finish = async () => {
+    if (serverAvailable && onServer) {
+      setBusy(true);
+      setError(null);
+      try {
+        await storeServerBackup(await memberBackup());
+      } catch (err) {
+        setUploadFailed(true);
+        setError(t('encryption.backup_server_failed', 'Your backup could not be saved on the server: {error}', { error: err instanceof Error ? err.message : String(err) }));
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
     toast.success(t('encryption.setup_done_toast', 'Encryption is set up'));
     onClose();
   };
@@ -193,13 +215,33 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
     body = (
       <>
         <Text style={styles.text}>{t('encryption.setup_backup_text', 'Your key is ready. Save a backup of it too: the file opens with your recovery phrase, on a new device or in another mail app.')}</Text>
+        {serverAvailable && (
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>{t('encryption.backup_server_toggle', 'Keep a backup on the Rootiest server')}</Text>
+              <Text style={styles.note}>{t('encryption.backup_server_note', 'Locked with your recovery phrase, which never leaves this device. Lets you restore your key on a new device without the file.')}</Text>
+            </View>
+            <ToggleSwitch
+              checked={onServer}
+              onChange={(v) => { if (v) setOnServer(true); else setConfirmOff(true); }}
+              accessibilityLabel={t('encryption.backup_server_toggle', 'Keep a backup on the Rootiest server')}
+            />
+          </View>
+        )}
         <View style={styles.buttons}>
           <Button size="sm" variant="outline" loading={busy} disabled={busy} onPress={() => void downloadBackup()}>{t('encryption.backup_download', 'Download backup')}</Button>
         </View>
         <Text style={styles.note}>{t('encryption.setup_backup_later', 'You can download it again any time in Settings › Encryption.')}</Text>
       </>
     );
-    footer = <Button size="sm" onPress={finish}>{t('encryption.setup_finish', 'Done')}</Button>;
+    footer = uploadFailed ? (
+      <>
+        <Button size="sm" variant="outline" disabled={busy} onPress={() => setConfirmOff(true)}>{t('encryption.backup_server_skip', 'Finish without it')}</Button>
+        <Button size="sm" loading={busy} disabled={busy} onPress={() => void finish()}>{t('encryption.backup_server_retry', 'Try again')}</Button>
+      </>
+    ) : (
+      <Button size="sm" loading={busy} disabled={busy} onPress={() => void finish()}>{t('encryption.setup_finish', 'Done')}</Button>
+    );
   }
 
   return (
@@ -214,6 +256,13 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
           {footer && <View style={styles.footer}>{footer}</View>}
         </Pressable>
       </Pressable>
+      <UnderstandDialog
+        visible={confirmOff}
+        title={t('encryption.backup_server_off_title', 'Go without a server backup?')}
+        confirmText={t('encryption.backup_server_off_confirm', 'No server backup')}
+        onConfirm={() => { setConfirmOff(false); setOnServer(false); setUploadFailed(false); setError(null); }}
+        onCancel={() => setConfirmOff(false)}
+      />
     </Modal>
   );
 }
