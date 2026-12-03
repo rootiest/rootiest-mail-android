@@ -9,6 +9,7 @@ import Dialog from '../Dialog';
 import { UnlockKeyDialog } from '../crypto/UnlockKeyDialog';
 import { PublishKeySheet } from './PublishKeySheet';
 import { SetupEncryptionSheet } from './SetupEncryptionSheet';
+import { ReplaceKeySheet } from './ReplaceKeySheet';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
@@ -18,11 +19,11 @@ import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
 import {
   importPgpKey, importPkcs12File, importCertificate, deleteKey, exportPublic, isUnlocked, lockAll, onUnlockChange, changeUnlockMode,
-  memberBackup, restoreBackup, replaceMemberKey,
+  memberBackup, restoreBackup,
   type KeyUnlockMode,
 } from '../../lib/crypto/keyring';
 import { KeyBackupFormatError, KeyBackupPhraseError } from '../../lib/crypto/key-backup';
-import { publishMemberKey, removePublishedKeys, shareBackup } from '../../lib/crypto/encryption-setup';
+import { removePublishedKeys, shareBackup } from '../../lib/crypto/encryption-setup';
 import { deleteServerBackup, fetchServerBackup, serverBackupAvailable, storeServerBackup, KeyBackupServerError } from '../../api/key-backup-server';
 import { UnderstandDialog } from './UnderstandDialog';
 import { biometricPrompt, keyUnlockMode, rememberTypedPassphrase, unlockWithoutTyping } from '../../lib/crypto/unlock-mode';
@@ -193,36 +194,6 @@ export function EncryptionSettings() {
     await shareBackup(await memberBackup(), t('encryption.backup_download', 'Download backup'));
   });
 
-  // ── revoke and replace (rootiest/rootiest-wks#10) ──
-  const submitReplace = async () => {
-    setBusy(true);
-    setSecretError(null);
-    try {
-      const { current } = await replaceMemberKey({ phrase: secret, mode: unlockMode, prompt: biometricPrompt() });
-      setReplaceOpen(false);
-      setSecret('');
-      const { getIdentities } = await import('../../api/identity');
-      const results = await publishMemberKey(current, await getIdentities()).catch(() => []);
-      if (serverAvailable && serverCopy && serverCopy !== 'unknown') {
-        const saved = await storeServerBackup(await memberBackup()).catch(() => null);
-        if (saved) setServerCopy({ updated: saved.updated });
-      }
-      Alert.alert(
-        t('encryption.replace_done_title', 'Your key is replaced'),
-        [
-          results.some((x) => x.sent)
-            ? t('encryption.replace_done_published', 'The new key is sent for publishing; you get a reply by mail.')
-            : t('encryption.replace_done_unpublished', 'Publish the new key from its row below.'),
-          t('encryption.replace_done_backup', 'Download a new backup and import it in your other mail apps: the old one does not have the new key.'),
-        ].join('\n\n'),
-      );
-    } catch (err) {
-      setSecretError(errorText(err, t));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const confirmRemovePublished = () => {
     Alert.alert(
       t('encryption.remove_published_title', 'Remove your published key?'),
@@ -350,7 +321,7 @@ export function EncryptionSettings() {
             <Button size="sm" variant="outline" onPress={() => setPublishRecord(record)}>{t('encryption.publish', 'Publish')}</Button>
           )}
           {mine && record.kind === 'pgp' && record.recovery && !record.revoked && (
-            <Button size="sm" variant="outline" onPress={() => { setSecret(''); setSecretError(null); setReplaceOpen(true); }}>{t('encryption.replace_key', 'Replace key')}</Button>
+            <Button size="sm" variant="outline" onPress={() => setReplaceOpen(true)}>{t('encryption.replace_key', 'Replace key')}</Button>
           )}
           <Button size="sm" variant="outline" onPress={() => share(record)}>
             {record.kind === 'pgp' ? t('encryption.share_key', 'Share public key') : t('encryption.share_cert', 'Share certificate')}
@@ -498,20 +469,11 @@ export function EncryptionSettings() {
 
       <SetupEncryptionSheet visible={setupOpen} onClose={() => setSetupOpen(false)} />
 
-      <Dialog
+      <ReplaceKeySheet
         visible={replaceOpen}
-        variant="destructive"
-        title={t('encryption.replace_title', 'Replace your key?')}
-        message={[
-          t('encryption.replace_message', 'Do this if your key may have been seen by someone else. A new key is made and published, and the old one is revoked: it stays here to read old mail, but nobody can encrypt to it any more. Other mail apps need your new backup.'),
-          t('encryption.backup_phrase_message', 'Enter the twelve words of your recovery phrase.'),
-          secretError,
-        ].filter(Boolean).join('\n\n')}
-        confirmText={t('encryption.replace_confirm', 'Replace')}
-        confirmDisabled={busy}
-        input={{ value: secret, onChangeText: setSecret, placeholder: t('encryption.backup_phrase', 'Recovery phrase'), props: { autoCapitalize: 'none', autoCorrect: false, multiline: true } }}
-        onConfirm={() => void submitReplace()}
-        onCancel={() => { setReplaceOpen(false); setSecret(''); }}
+        onClose={() => setReplaceOpen(false)}
+        errorText={(err) => errorText(err, t)}
+        onServerBackup={(updated) => setServerCopy({ updated })}
       />
 
       <UnderstandDialog

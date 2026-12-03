@@ -12,7 +12,7 @@ import * as openpgp from 'openpgp';
 import { completeWord, isValidPhrase, newRecoveryPhrase, normalizePhrase, phraseWords } from '../recovery-phrase';
 import { createMemberKey, KEY_LIFETIME_SECONDS, renewalDue, renewMemberKey } from '../member-key';
 import { BACKUP_COMMENT, backupFileName, buildBackup, KeyBackupFormatError, KeyBackupPhraseError, readBackup } from '../key-backup';
-import { lockAll, isUnlocked, memberBackup, ownKeyFor, recoveryKeys, renewDueRecoveryKeys, replaceMemberKey, restoreBackup, setUpMemberKey, unlockedPgpKey } from '../keyring';
+import { checkRecoveryPhrase, lockAll, isUnlocked, memberBackup, ownKeyFor, recoveryKeys, renewDueRecoveryKeys, replaceMemberKey, restoreBackup, setUpMemberKey, unlockedPgpKey } from '../keyring';
 import { useCryptoKeysStore } from '../../../stores/crypto-keys-store';
 import { useNodeCrypto } from './helpers';
 
@@ -270,30 +270,94 @@ describe('renewal', () => {
 });
 
 describe('revoke and replace', () => {
-  it('revokes the old key but keeps it for old mail, and makes a new current one', async () => {
+  /** Does `phrase` open the private key stored for `id`? */
+  async function opens(id: string, phrase: string): Promise<boolean> {
+    const stored = [...secure.plain.entries()].filter(([k]) => k.startsWith(`bulwark_crypto_pgp.${id}.`) && !k.endsWith('.n'))
+      .sort(([a], [b]) => Number(a.split('.').pop()) - Number(b.split('.').pop()))
+      .map(([, v]) => v).join('');
+    const key = await openpgp.readPrivateKey({ armoredKey: stored });
+    return openpgp.decryptKey({ privateKey: key, passphrase: phrase }).then(() => true, () => false);
+  }
+
+  /** Every saved passphrase, wherever it is kept. */
+  const savedPhrases = () => [...secure.plain.entries(), ...secure.bio.entries()].filter(([k]) => k.includes('pass.') && !k.endsWith('.n')).map(([, v]) => v);
+
+  it('revokes the old key but keeps it for old mail, and makes a new current one under a new phrase', async () => {
     const phrase = newRecoveryPhrase();
+    const next = newRecoveryPhrase();
     const old = await setUpMemberKey({ name: 'Sam', emails: ['sam@rootiest.org', 'sam@rootiest.me'], phrase, mode: 'device' });
     // Mail sent to the old key before the replacement.
     const oldMail = await openpgp.encrypt({ message: await openpgp.createMessage({ text: 'before' }), encryptionKeys: await openpgp.readKey({ armoredKey: old.publicKeyArmored }) });
 
-    await expect(replaceMemberKey({ phrase: newRecoveryPhrase(), mode: 'device' })).rejects.toThrow();
-    expect(recoveryKeys().map((k) => [k.id, !!k.revoked])).toEqual([[old.id, false]]);
-
-    const { previous, current } = await replaceMemberKey({ phrase: phrase.toUpperCase(), mode: 'device' });
+    const { previous, current } = await replaceMemberKey({ oldPhrase: phrase.toUpperCase(), newPhrase: next, mode: 'device' });
     expect(previous).toMatchObject({ id: old.id, revoked: true });
     expect(current.id).not.toBe(old.id);
     expect(current).toMatchObject({ recovery: true, source: 'setup', emails: ['sam@rootiest.org', 'sam@rootiest.me'] });
     expect(current.userIDs).toEqual(['Sam <sam@rootiest.org>', 'Sam <sam@rootiest.me>']);
     expect(await (await openpgp.readKey({ armoredKey: previous.publicKeyArmored })).isRevoked()).toBe(true);
+    expect(isUnlocked(current)).toBe(true);
     // Sign and encrypt with the new key only.
     expect(ownKeyFor('pgp', 'sam@rootiest.org')?.id).toBe(current.id);
     // The old key still opens old mail.
     const { data } = await openpgp.decrypt({ message: await openpgp.readMessage({ armoredMessage: oldMail }), decryptionKeys: unlockedPgpKey(old.id)! });
     expect(data).toBe('before');
-    // The backup: the new key first, then the revoked one, both under the same phrase.
-    const inBackup = await readBackup(await memberBackup(), phrase);
-    expect(inBackup.map((k) => [k.fingerprint, k.revoked])).toEqual([[current.id, false], [old.id, true]]);
     // A revoked key is never renewed.
     expect(await renewDueRecoveryKeys(new Date(Date.now() + 1000 * 86400 * 1000))).toEqual([expect.objectContaining({ id: current.id })]);
+  });
+
+  it('moves every key to the new phrase, and the old phrase opens none', async () => {
+    const first = newRecoveryPhrase();
+    const second = newRecoveryPhrase();
+    const third = newRecoveryPhrase();
+    const a = await setUpMemberKey({ name: 'Sam', emails: ['sam@rootiest.org'], phrase: first, mode: 'device', date: new Date('2026-01-01T00:00:00Z') });
+    const { current: b } = await replaceMemberKey({ oldPhrase: first, newPhrase: second, mode: 'device', date: new Date('2026-02-01T00:00:00Z') });
+    const { current: c } = await replaceMemberKey({ oldPhrase: second, newPhrase: third, mode: 'device', date: new Date('2026-03-01T00:00:00Z') });
+
+    for (const id of [a.id, b.id, c.id]) {
+      expect(await opens(id, third)).toBe(true);
+      expect(await opens(id, first)).toBe(false);
+      expect(await opens(id, second)).toBe(false);
+    }
+    // The saved passphrases (with the device) are the new phrase only, one per key.
+    expect(savedPhrases()).toEqual([third, third, third]);
+
+    // The backup opens with the new phrase only, the current key first, then the replaced ones, newest first.
+    const backup = await memberBackup();
+    const inBackup = await readBackup(backup, third);
+    expect(inBackup.map((k) => [k.fingerprint, k.revoked])).toEqual([[c.id, false], [b.id, true], [a.id, true]]);
+    await expect(readBackup(backup, first)).rejects.toBeInstanceOf(KeyBackupPhraseError);
+    await expect(readBackup(backup, second)).rejects.toBeInstanceOf(KeyBackupPhraseError);
+  });
+
+  it('keeps the new phrase behind a fingerprint for every key, and none in passphrase mode', async () => {
+    const phrase = newRecoveryPhrase();
+    const next = newRecoveryPhrase();
+    await setUpMemberKey({ name: 'Sam', emails: ['sam@rootiest.org'], phrase, mode: 'biometric' });
+    await replaceMemberKey({ oldPhrase: phrase, newPhrase: next, mode: 'biometric' });
+    expect([...secure.bio.values()].sort()).toEqual([next, next]);
+    expect(savedPhrases()).not.toContain(phrase);
+
+    const last = newRecoveryPhrase();
+    await replaceMemberKey({ oldPhrase: next, newPhrase: last, mode: 'passphrase' });
+    expect(savedPhrases()).toEqual([]);
+  });
+
+  it('changes nothing with a wrong current phrase', async () => {
+    const phrase = newRecoveryPhrase();
+    const old = await setUpMemberKey({ name: 'Sam', emails: ['sam@rootiest.org'], phrase, mode: 'device' });
+    const keysBefore = useCryptoKeysStore.getState().keys;
+    const plainBefore = new Map(secure.plain);
+
+    await expect(checkRecoveryPhrase(newRecoveryPhrase())).rejects.toBeInstanceOf(KeyBackupPhraseError);
+    await expect(replaceMemberKey({ oldPhrase: newRecoveryPhrase(), newPhrase: newRecoveryPhrase(), mode: 'device' })).rejects.toBeInstanceOf(KeyBackupPhraseError);
+    expect(useCryptoKeysStore.getState().keys).toBe(keysBefore);
+    expect(secure.plain).toEqual(plainBefore);
+    expect(recoveryKeys().map((k) => [k.id, !!k.revoked])).toEqual([[old.id, false]]);
+    expect(await opens(old.id, phrase)).toBe(true);
+    // The right phrase passes the check; the new one must be a valid phrase and a new one.
+    await expect(checkRecoveryPhrase(` ${phrase.toUpperCase()} `)).resolves.toBeUndefined();
+    await expect(replaceMemberKey({ oldPhrase: phrase, newPhrase: phrase, mode: 'device' })).rejects.toThrow(/differ/);
+    await expect(replaceMemberKey({ oldPhrase: phrase, newPhrase: 'not a phrase', mode: 'device' })).rejects.toThrow(/not valid/);
+    expect(secure.plain).toEqual(plainBefore);
   });
 });
