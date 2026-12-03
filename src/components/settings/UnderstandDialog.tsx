@@ -1,6 +1,7 @@
 import React from 'react';
 import Dialog from '../Dialog';
 import { useLocaleStore } from '../../stores/locale-store';
+import { typedMatches } from '../../lib/typed-confirmation';
 
 /**
  * Asks the member to type "I understand" before going without a server copy
@@ -18,7 +19,7 @@ export function UnderstandDialog({ visible, title, confirmText, onConfirm, onCan
   const [typed, setTyped] = React.useState('');
   React.useEffect(() => { if (visible) setTyped(''); }, [visible]);
   const words = t('encryption.backup_understand_words', 'I understand');
-  const matches = typed.trim().toLowerCase() === words.trim().toLowerCase();
+  const matches = typedMatches(typed, words);
   return (
     <Dialog
       visible={visible}
