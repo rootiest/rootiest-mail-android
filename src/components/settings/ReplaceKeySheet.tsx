@@ -208,8 +208,10 @@ export function ReplaceKeySheet({ visible, onClose, errorText, onServerBackup }:
 
   return (
     <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} transparent animationType="fade" onRequestClose={close}>
-      <Pressable accessible={false} style={[styles.backdrop, { paddingBottom: spacing.lg + bottomInset }]} onPress={close}>
-        <Pressable accessible={false} style={styles.card} onPress={() => {}}>
+      <View style={[styles.backdrop, { paddingBottom: spacing.lg + bottomInset }]}>
+        {/* Behind the card, not around it: a Pressable around the ScrollView takes swipes on its text, so it would not scroll on Android */}
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
+        <View style={styles.card}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
             <Text style={styles.title} accessibilityRole="header">
               {step === 'done' ? t('encryption.replace_done_title', 'Your key is replaced') : t('encryption.replace_title', 'Replace your key?')}
@@ -218,8 +220,8 @@ export function ReplaceKeySheet({ visible, onClose, errorText, onServerBackup }:
             {error && <Text style={[styles.note, { color: c.error }]}>{error}</Text>}
           </ScrollView>
           {footer && <View style={styles.footer}>{footer}</View>}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

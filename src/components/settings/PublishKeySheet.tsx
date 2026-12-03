@@ -102,8 +102,10 @@ export function PublishKeySheet({ record, onClose }: { record: PgpKeyRecord | nu
 
   return (
     <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={!!record} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable accessible={false} style={[styles.backdrop, { paddingBottom: spacing.lg + bottomInset }]} onPress={onClose}>
-        <Pressable accessible={false} style={styles.card} onPress={() => {}}>
+      <View style={[styles.backdrop, { paddingBottom: spacing.lg + bottomInset }]}>
+        {/* Behind the card, not around it: a Pressable around the ScrollView takes swipes on its text, so it would not scroll on Android */}
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={styles.card}>
           <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.title} accessibilityRole="header">{t('encryption.publish_title', 'Publish your key')}</Text>
             {record && <Text style={styles.keyName}>{keyLabel(record)}</Text>}
@@ -146,8 +148,8 @@ export function PublishKeySheet({ record, onClose }: { record: PgpKeyRecord | nu
               <Button size="sm" variant="outline" onPress={onClose}>{t('common.close', 'Close')}</Button>
             </View>
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
