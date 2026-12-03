@@ -4,6 +4,7 @@
 // and saving the backup file through the system's share sheet.
 
 import type { Identity } from '../../api/types';
+import type { PgpKeyRecord } from '../../stores/crypto-keys-store';
 import { defaultSenderIdentity } from '../identity-order';
 import { backupFileName } from './key-backup';
 
@@ -59,4 +60,40 @@ async function clearCachedBackups(): Promise<void> {
 export async function shareBackup(armored: string, dialogTitle: string): Promise<void> {
   await clearCachedBackups();
   await shareTextFile(backupFileName(), armored, 'application/pgp-keys', dialogTitle);
+}
+
+export interface PublishResult {
+  email: string;
+  /** Sent to the domain's key service; it replies by mail when the key is published. */
+  sent: boolean;
+  error?: string;
+}
+
+/**
+ * Publish a new key for every address it covers whose domain takes
+ * submissions (lib/crypto/key-publishing.ts): the key is mailed from each
+ * address to its domain's key service, which filters it to that address.
+ * Addresses on other domains are left out; one failure doesn't stop the rest.
+ */
+export async function publishMemberKey(
+  record: Pick<PgpKeyRecord, 'emails' | 'publicKeyArmored'>,
+  identities: Identity[],
+): Promise<PublishResult[]> {
+  const [{ publishTargets }, { sendKeySubmission }] = await Promise.all([
+    import('./key-publishing'),
+    import('../../api/key-submission'),
+  ]);
+  const targets = await publishTargets(record, identities.map((i) => i.email));
+  const results: PublishResult[] = [];
+  for (const target of targets) {
+    const identity = identities.find((i) => i.email.trim().toLowerCase() === target.email);
+    if (!identity) continue;
+    try {
+      await sendKeySubmission({ identity, to: target.submissionAddress, publicKeyArmored: record.publicKeyArmored });
+      results.push({ email: target.email, sent: true });
+    } catch (err) {
+      results.push({ email: target.email, sent: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return results;
 }

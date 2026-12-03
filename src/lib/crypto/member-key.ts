@@ -41,3 +41,36 @@ export async function createMemberKey(req: MemberKeyRequest): Promise<string> {
   });
   return privateKey;
 }
+
+/** Is a key with this expiry due for renewal (less than 180 days left)? A key with no expiry never is. */
+export function renewalDue(expiration: string | null, now = Date.now()): boolean {
+  if (!expiration) return false;
+  const at = Date.parse(expiration);
+  return Number.isFinite(at) && at - now < RENEW_BEFORE_MS;
+}
+
+/**
+ * Renew an unlocked member key: new self-signatures on every user ID and the
+ * subkey, valid for KEY_LIFETIME_SECONDS from `now` (openpgp counts a key's
+ * lifetime from its creation, so the time since then is added). Returns it
+ * armored and protected with `passphrase`. Never for a revoked key: making
+ * new self-signatures would drop its revocation.
+ */
+export async function renewMemberKey(unlocked: import('openpgp').PrivateKey, passphrase: string, now = new Date()): Promise<string> {
+  if (await unlocked.isRevoked()) throw new Error('A revoked key is not renewed');
+  const openpgp = await loadOpenPgp();
+  const userIDs = unlocked.users
+    .map((u) => u.userID)
+    .filter((u): u is NonNullable<typeof u> => !!u)
+    .map((u) => (u.name ? { name: u.name, email: u.email } : { email: u.email }));
+  const age = Math.max(0, Math.floor((now.getTime() - unlocked.getCreationTime().getTime()) / 1000));
+  const { privateKey } = await openpgp.reformatKey({
+    privateKey: unlocked,
+    userIDs,
+    passphrase,
+    keyExpirationTime: age + KEY_LIFETIME_SECONDS,
+    date: now,
+    format: 'armored',
+  });
+  return privateKey;
+}

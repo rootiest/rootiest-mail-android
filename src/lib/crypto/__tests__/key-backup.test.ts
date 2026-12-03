@@ -10,9 +10,9 @@ import path from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as openpgp from 'openpgp';
 import { completeWord, isValidPhrase, newRecoveryPhrase, normalizePhrase, phraseWords } from '../recovery-phrase';
-import { createMemberKey, KEY_LIFETIME_SECONDS } from '../member-key';
+import { createMemberKey, KEY_LIFETIME_SECONDS, renewalDue, renewMemberKey } from '../member-key';
 import { BACKUP_COMMENT, backupFileName, buildBackup, KeyBackupFormatError, KeyBackupPhraseError, readBackup } from '../key-backup';
-import { lockAll, isUnlocked, memberBackup, recoveryKeys, restoreBackup, setUpMemberKey } from '../keyring';
+import { lockAll, isUnlocked, memberBackup, recoveryKeys, renewDueRecoveryKeys, restoreBackup, setUpMemberKey } from '../keyring';
 import { useCryptoKeysStore } from '../../../stores/crypto-keys-store';
 import { useNodeCrypto } from './helpers';
 
@@ -224,5 +224,47 @@ describe('set up encryption on the device', () => {
     expect([...secure.plain.keys(), ...secure.bio.keys()].some((k) => k.includes('pass'))).toBe(false);
     expect([...secure.plain.keys()].every((k) => k.includes('pgp'))).toBe(true);
     expect([...secure.plain.values()]).not.toContain(v.phrase);
+  });
+});
+
+describe('renewal', () => {
+  const DAY = 86400 * 1000;
+
+  it('is due with less than 180 days left', () => {
+    const now = Date.parse('2026-12-03T00:00:00Z');
+    expect(renewalDue(new Date(now + 179 * DAY).toISOString(), now)).toBe(true);
+    expect(renewalDue(new Date(now + 181 * DAY).toISOString(), now)).toBe(false);
+    expect(renewalDue(null, now)).toBe(false);
+  });
+
+  it('renews a due key for three more years, still opened by the phrase', async () => {
+    const phrase = newRecoveryPhrase();
+    const made = new Date('2024-06-01T00:00:00Z');
+    const now = new Date('2027-04-01T00:00:00Z');
+    const record = await setUpMemberKey({ name: 'Sam', emails: ['sam@rootiest.org', 'sam@rootiest.fyi'], phrase, mode: 'device', date: made });
+    expect(renewalDue(record.expiration, now.getTime())).toBe(true);
+    const [renewed] = await renewDueRecoveryKeys(now);
+    expect(renewed.id).toBe(record.id);
+    expect(Date.parse(renewed.expiration!)).toBe(now.getTime() + KEY_LIFETIME_SECONDS * 1000);
+    expect(recoveryKeys()[0].expiration).toBe(renewed.expiration);
+    const pub = await openpgp.readKey({ armoredKey: renewed.publicKeyArmored });
+    expect(pub.getUserIDs()).toEqual(['Sam <sam@rootiest.org>', 'Sam <sam@rootiest.fyi>']);
+    expect(await pub.getExpirationTime()).toEqual(new Date(renewed.expiration!));
+    // The backup holds the renewed key, protected with the same phrase.
+    const [inBackup] = await readBackup(await memberBackup(), phrase);
+    expect(inBackup.fingerprint).toBe(record.id);
+    expect(await (await openpgp.readKey({ armoredKey: inBackup.armored })).getExpirationTime()).toEqual(new Date(renewed.expiration!));
+    // Nothing more to do.
+    expect(await renewDueRecoveryKeys(now)).toEqual([]);
+  });
+
+  it('leaves a locked key, and never renews a revoked one', async () => {
+    const phrase = newRecoveryPhrase();
+    await setUpMemberKey({ name: 'Sam', emails: ['sam@rootiest.org'], phrase, mode: 'device', date: new Date('2024-06-01T00:00:00Z') });
+    lockAll();
+    expect(await renewDueRecoveryKeys(new Date('2027-04-01T00:00:00Z'))).toEqual([]);
+    const v = vectors.backups[1];
+    const revoked = await openpgp.decryptKey({ privateKey: await openpgp.readPrivateKey({ armoredKey: (await readBackup(fixture(v.file), v.phrase))[1].armored }), passphrase: v.phrase });
+    await expect(renewMemberKey(revoked, v.phrase)).rejects.toThrow(/revoked/);
   });
 });

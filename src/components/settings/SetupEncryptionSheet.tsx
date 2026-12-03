@@ -12,13 +12,15 @@ import { toast } from '../../stores/toast-store';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
 import { newRecoveryPhrase, phraseWords } from '../../lib/crypto/recovery-phrase';
-import { setupAddresses, shareBackup, shareTextFile } from '../../lib/crypto/encryption-setup';
+import { publishMemberKey, setupAddresses, shareBackup, shareTextFile, type PublishResult } from '../../lib/crypto/encryption-setup';
+import type { Identity } from '../../api/types';
+import type { PgpKeyRecord } from '../../stores/crypto-keys-store';
 import { memberBackup, setUpMemberKey } from '../../lib/crypto/keyring';
 import { biometricPrompt, keyUnlockMode } from '../../lib/crypto/unlock-mode';
 import { serverBackupAvailable, storeServerBackup } from '../../api/key-backup-server';
 import { UnderstandDialog } from './UnderstandDialog';
 
-type Step = 'intro' | 'addresses' | 'phrase' | 'creating' | 'backup';
+type Step = 'intro' | 'addresses' | 'phrase' | 'creating' | 'backup' | 'publish' | 'automatic' | 'done';
 
 /**
  * Set up encryption (rootiest/rootiest-wks#8): make the member's own key on
@@ -26,7 +28,9 @@ type Step = 'intro' | 'addresses' | 'phrase' | 'creating' | 'backup';
  * before the key is made, so leaving halfway leaves nothing behind; then the
  * key is made, protected with the phrase, and the backup kept on the server
  * (unless the member types "I understand" to go without) and offered as a file.
- * Publishing and the automatic-encryption step follow in the next phase.
+ * Then the key is published for the member's addresses, automatic
+ * encryption is explained with its costs and switched on, and the member is
+ * told how to use the key in another mail app (rootiest/rootiest-wks#9).
  */
 export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const c = useColors();
@@ -37,6 +41,12 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
 
   const [step, setStep] = React.useState<Step>('intro');
   const [name, setName] = React.useState('');
+  const [identities, setIdentities] = React.useState<Identity[]>([]);
+  const [record, setRecord] = React.useState<PgpKeyRecord | null>(null);
+  const [published, setPublished] = React.useState<PublishResult[] | null>(null);
+  const autoEncrypt = useSettingsStore((s) => s.autoEncrypt);
+  const autoSign = useSettingsStore((s) => s.autoSign);
+  const updateSetting = useSettingsStore((s) => s.updateSetting);
   const [emails, setEmails] = React.useState<string[] | null>(null);
   const [chosen, setChosen] = React.useState<Record<string, boolean>>({});
   const [phrase, setPhrase] = React.useState('');
@@ -68,6 +78,7 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
         const found = setupAddresses(ids, login, accountId ? preferredIdentityIds[accountId] : undefined);
         if (!live) return;
         setName(found.name);
+        setIdentities(ids);
         setEmails(found.emails);
         setChosen(Object.fromEntries(found.emails.map((e) => [e, true])));
       } catch (err) {
@@ -90,7 +101,8 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
     setStep('creating');
     setError(null);
     try {
-      await setUpMemberKey({ name, emails: picked, phrase, mode: keyUnlockMode(), prompt: biometricPrompt() });
+      setRecord(await setUpMemberKey({ name, emails: picked, phrase, mode: keyUnlockMode(), prompt: biometricPrompt() }));
+      setPublished(null);
       setStep('backup');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -136,12 +148,29 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
         setBusy(false);
       }
     }
+    setStep('publish');
+  };
+
+  const publish = async () => {
+    if (!record) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setPublished(await publishMemberKey(record, identities));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const done = () => {
     toast.success(t('encryption.setup_done_toast', 'Encryption is set up'));
     onClose();
   };
 
   // Closing mid-way before the key exists leaves nothing behind; while it is being made, wait.
-  const close = () => { if (step !== 'creating') onClose(); };
+  const close = () => { if (step !== 'creating' && !busy) onClose(); };
 
   let body: React.ReactNode;
   let footer: React.ReactNode;
@@ -211,7 +240,7 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
       </View>
     );
     footer = null;
-  } else {
+  } else if (step === 'backup') {
     body = (
       <>
         <Text style={styles.text}>{t('encryption.setup_backup_text', 'Your key is ready. Save a backup of it too: the file opens with your recovery phrase, on a new device or in another mail app.')}</Text>
@@ -240,8 +269,59 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
         <Button size="sm" loading={busy} disabled={busy} onPress={() => void finish()}>{t('encryption.backup_server_retry', 'Try again')}</Button>
       </>
     ) : (
-      <Button size="sm" loading={busy} disabled={busy} onPress={() => void finish()}>{t('encryption.setup_finish', 'Done')}</Button>
+      <Button size="sm" loading={busy} disabled={busy} onPress={() => void finish()}>{t('encryption.setup_next', 'Next')}</Button>
     );
+  } else if (step === 'publish') {
+    const anySent = !!published?.some((p) => p.sent);
+    body = (
+      <>
+        <Text style={styles.text}>{t('encryption.setup_publish_text', 'Let people find your key. It is sent from each of your addresses to the Rootiest key service, which publishes it so other people\'s mail apps can encrypt mail to you. Only your public key is published; your private key stays on this device.')}</Text>
+        {published === null && <Text style={styles.note}>{t('encryption.setup_publish_addresses', 'For: {emails}', { emails: (record?.emails ?? []).join(', ') })}</Text>}
+        {published?.length === 0 && <Text style={styles.note}>{t('encryption.setup_publish_none', 'None of your addresses can be published from here.')}</Text>}
+        {published?.map((p) => (
+          <Text key={p.email} style={[styles.note, { color: p.sent ? c.success : c.error }]}>
+            {p.sent
+              ? t('encryption.setup_publish_sent', '{email}: sent. You get a reply by mail when it is published, usually within a few minutes.', { email: p.email })
+              : t('encryption.setup_publish_failed', '{email}: not sent ({error}). You can publish it later in Settings › Encryption.', { email: p.email, error: p.error ?? '' })}
+          </Text>
+        ))}
+      </>
+    );
+    footer = published === null ? (
+      <>
+        <Button size="sm" variant="outline" disabled={busy} onPress={() => setStep('automatic')}>{t('encryption.setup_publish_later', 'Not now')}</Button>
+        <Button size="sm" loading={busy} disabled={busy} onPress={() => void publish()}>{t('encryption.setup_publish', 'Publish my key')}</Button>
+      </>
+    ) : (
+      <Button size="sm" onPress={() => setStep('automatic')}>{anySent || published.length === 0 ? t('encryption.setup_next', 'Next') : t('encryption.setup_publish_skip', 'Go on without it')}</Button>
+    );
+  } else if (step === 'automatic') {
+    body = (
+      <>
+        <Text style={styles.text}>{t('encryption.setup_auto_text', 'The app can encrypt by itself whenever everyone you write to has a published key, and sign what it encrypts so they know it came from you.')}</Text>
+        <Text style={styles.note}>{t('encryption.setup_auto_benefit', 'Good: that mail stays private, even from us and the mail servers it passes through.')}</Text>
+        <Text style={styles.note}>{t('encryption.setup_auto_cost', 'To know: other mail apps (and iOS Mail or Outlook) show encrypted mail as unreadable until you import your backup there, and encrypted messages can\'t be searched on the server.')}</Text>
+        <View style={styles.row}>
+          <Text style={styles.rowLabel}>{t('encryption.auto_encrypt', 'Encrypt automatically')}</Text>
+          <ToggleSwitch checked={autoEncrypt} onChange={(v) => updateSetting('autoEncrypt', v)} accessibilityLabel={t('encryption.auto_encrypt', 'Encrypt automatically')} />
+        </View>
+        <View style={styles.row}>
+          <Text style={styles.rowLabel}>{t('encryption.sign_unencrypted', 'Also sign mail that isn\'t encrypted')}</Text>
+          <ToggleSwitch checked={autoSign} onChange={(v) => updateSetting('autoSign', v)} accessibilityLabel={t('encryption.sign_unencrypted', 'Also sign mail that isn\'t encrypted')} />
+        </View>
+        <Text style={styles.note}>{t('encryption.sign_unencrypted_note', 'Off is best for most people: some mail apps show a signature on ordinary mail as a strange attachment.')}</Text>
+      </>
+    );
+    footer = <Button size="sm" onPress={() => setStep('done')}>{t('encryption.setup_next', 'Next')}</Button>;
+  } else if (step === 'done') {
+    body = (
+      <>
+        <Text style={styles.text}>{t('encryption.setup_done_text', 'You\'re all set. Your key works in this app now.')}</Text>
+        <Text style={styles.rowLabel}>{t('encryption.setup_other_apps_title', 'Using another mail app?')}</Text>
+        <Text style={styles.note}>{t('encryption.setup_other_apps_text', 'Import your backup file there (in Thunderbird: Account Settings › End-To-End Encryption › Add Key › Import). When it asks for a passphrase, enter your recovery phrase. In the Rootiest webmail, use Restore from the server.')}</Text>
+      </>
+    );
+    footer = <Button size="sm" onPress={done}>{t('encryption.setup_finish', 'Done')}</Button>;
   }
 
   return (

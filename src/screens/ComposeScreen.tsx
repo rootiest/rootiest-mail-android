@@ -1667,11 +1667,14 @@ export default function ComposeScreen({ route, navigation }: Props) {
       setSecureMode(secureMode === 'pgp' ? 'smime' : 'pgp');
     }
   }, [secureAvailable, secureMode]);
-  // Sign while the From address has a key in the chosen mode, unless signing was set by hand.
+  // Sign what is encrypted, always, and unencrypted mail only with "Also
+  // sign mail that isn't encrypted" (autoSign), while the From address has
+  // a key in the chosen mode, unless signing was set by hand
+  // (rootiest/rootiest-wks#9).
   React.useEffect(() => {
-    if (!autoSign || signChosenRef.current) return;
-    setSecureSign(secureAvailable[secureMode]);
-  }, [autoSign, secureAvailable, secureMode]);
+    if (signChosenRef.current) return;
+    setSecureSign(secureAvailable[secureMode] && (autoSign || secureEncrypt));
+  }, [autoSign, secureAvailable, secureMode, secureEncrypt]);
   // Recipients without a PGP key are looked up in their domain's key
   // directory (WKD) while encryption is on; a key found is saved, and the
   // hint below updates with the store.

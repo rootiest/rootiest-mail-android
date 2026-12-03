@@ -13,7 +13,7 @@ import { useCryptoKeysStore, upsertRecord, keysForEmail, isRecordCurrent, type C
 import { setSecret, getSecret, deleteSecret, setBiometricSecret, getBiometricSecret, deleteBiometricSecret } from './secret-store';
 import { inspectKey, keyNamesOnly, unlockPrivateKey, privateKeyNeedsPassphrase, type PgpKeyInfo } from './pgp';
 import { base64Decode, base64Encode } from './mime';
-import { createMemberKey } from './member-key';
+import { createMemberKey, renewalDue, renewMemberKey } from './member-key';
 import { buildBackup, readBackup } from './key-backup';
 import { normalizePhrase } from './recovery-phrase';
 
@@ -386,6 +386,31 @@ export async function restoreBackup(text: string, phrase: string, mode: KeyUnloc
     restored.push(record);
   }
   return restored;
+}
+
+/**
+ * Renew the member's current recovery keys that are due (less than 180 days
+ * left), when they are unlocked and their phrase is known this session.
+ * Replaced (revoked) keys are left as they are. Resolves with the renewed
+ * records; publishing them and refreshing the backup is the caller's.
+ */
+export async function renewDueRecoveryKeys(now = new Date()): Promise<PgpKeyRecord[]> {
+  const renewed: PgpKeyRecord[] = [];
+  for (const record of recoveryKeys()) {
+    if (!renewalDue(record.expiration, now.getTime())) continue;
+    const unlocked = unlockedPgp.get(record.id);
+    const phrase = sessionPassphrases.get(passphraseId(record));
+    if (!unlocked || !phrase || (await unlocked.isRevoked())) continue;
+    const armored = await renewMemberKey(unlocked, phrase, now);
+    const info = await inspectKey(armored);
+    await setSecret(pgpSecretId(record.id), armored);
+    unlockedPgp.set(record.id, await unlockPrivateKey(armored, phrase));
+    const next: PgpKeyRecord = { ...record, expiration: info.expiration, publicKeyArmored: info.publicKeyArmored };
+    upsert(next);
+    renewed.push(next);
+  }
+  if (renewed.length) notify();
+  return renewed;
 }
 
 // ── lookups ──────────────────────────────────────────────────────────

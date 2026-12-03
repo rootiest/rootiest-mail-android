@@ -366,8 +366,8 @@ export function EncryptionSettings() {
 
       <SettingsSection title={t('encryption.writing_title', 'When you write')}>
         <SettingItem
-          label={t('encryption.auto_sign', 'Sign automatically')}
-          description={t('encryption.auto_sign_description', 'Sign every message you send from an address you have a key for, so recipients can tell it came from you.')}
+          label={t('encryption.sign_unencrypted', 'Also sign mail that isn\'t encrypted')}
+          description={t('encryption.sign_unencrypted_description', 'Encrypted mail is always signed. This signs your other mail too, from an address you have a key for. Some mail apps show such a signature as a strange attachment.')}
         >
           <ToggleSwitch checked={autoSign} onChange={(v) => updateSetting('autoSign', v)} />
         </SettingItem>

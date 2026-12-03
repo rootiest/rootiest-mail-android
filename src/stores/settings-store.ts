@@ -513,7 +513,7 @@ export const DEFAULT_PERSISTED: PersistedSettings = {
   signatureReplyForwardEnabled: true,
   requestReadReceiptDefault: false,
   autoEncrypt: true,
-  autoSign: true,
+  autoSign: false,
   keyUnlock: 'biometric',
   emptySubjectWarningEnabled: true,
   placeholderWarningEnabled: true,

@@ -81,6 +81,7 @@ import { AppIconBadge } from './src/components/AppIconBadge';
 import { getEmails } from './src/api/email';
 import { signOutWidgets, startWidgetSync } from './src/widgets/sync';
 import { startSettingsSync } from './src/stores/settings-sync-store';
+import { startMemberKeyMaintenance } from './src/lib/crypto/member-key-maintenance';
 import { draftContextFromEmail } from './src/lib/draft-context';
 import {
   acceptSignInLink,
@@ -476,6 +477,13 @@ export default function App() {
   // there is something to sync with only while one is signed in.
   React.useEffect(() => {
     if (isAuthenticated) return startSettingsSync();
+    return undefined;
+  }, [isAuthenticated]);
+
+  // The member's own key is renewed before it expires, while signed in
+  // (rootiest/rootiest-wks#9).
+  React.useEffect(() => {
+    if (isAuthenticated) return startMemberKeyMaintenance();
     return undefined;
   }, [isAuthenticated]);
 
