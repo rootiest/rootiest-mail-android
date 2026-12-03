@@ -585,8 +585,10 @@ function KeyLookupSheet({ visible, onClose }: { visible: boolean; onClose: () =>
 
   return (
     <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable accessible={false} style={[styles.backdrop, { paddingBottom: spacing.lg + bottomInset }]} onPress={onClose}>
-        <Pressable accessible={false} style={styles.card} onPress={() => {}}>
+      <View style={[styles.backdrop, { paddingBottom: spacing.lg + bottomInset }]}>
+        {/* Behind the card, not around it: a Pressable around the ScrollView takes swipes on its text, so it would not scroll on Android */}
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={styles.card}>
           <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.cardTitle} accessibilityRole="header">{t('encryption.find_key_any', 'Find a key')}</Text>
             <Text style={styles.lookupMessage}>{t('encryption.lookup_where', "An address is looked up in its own domain's key directory (WKD), then on keys.openpgp.org. A fingerprint or key ID is looked up on keys.openpgp.org.")}</Text>
@@ -624,8 +626,8 @@ function KeyLookupSheet({ visible, onClose }: { visible: boolean; onClose: () =>
                 : <Button size="sm" disabled={!query.trim() || searching} onPress={() => void search()}>{t('encryption.lookup_search', 'Search')}</Button>}
             </View>
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
