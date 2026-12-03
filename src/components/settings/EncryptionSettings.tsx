@@ -8,6 +8,7 @@ import Button from '../Button';
 import Dialog from '../Dialog';
 import { UnlockKeyDialog } from '../crypto/UnlockKeyDialog';
 import { PublishKeySheet } from './PublishKeySheet';
+import { SetupEncryptionSheet } from './SetupEncryptionSheet';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
@@ -17,8 +18,11 @@ import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
 import {
   importPgpKey, importPkcs12File, importCertificate, deleteKey, exportPublic, isUnlocked, lockAll, onUnlockChange, changeUnlockMode,
+  memberBackup, restoreBackup,
   type KeyUnlockMode,
 } from '../../lib/crypto/keyring';
+import { KeyBackupFormatError, KeyBackupPhraseError } from '../../lib/crypto/key-backup';
+import { shareBackup } from '../../lib/crypto/encryption-setup';
 import { biometricPrompt, keyUnlockMode, rememberTypedPassphrase, unlockWithoutTyping } from '../../lib/crypto/unlock-mode';
 import { canUseBiometricSecrets } from '../../lib/crypto/secret-store';
 import { formatFingerprint, keyLabel, shortDate, shortFingerprint } from '../../lib/crypto/key-labels';
@@ -36,6 +40,8 @@ async function pickFileBytes(types: string[]): Promise<{ bytes: Uint8Array; name
 }
 
 function errorText(err: unknown, t: Translate): string {
+  if (err instanceof KeyBackupPhraseError) return t('encryption.backup_wrong_phrase', 'That recovery phrase doesn\'t open this backup. Check each word.');
+  if (err instanceof KeyBackupFormatError) return t('encryption.backup_not_a_backup', 'This file is not a key backup.');
   const msg = err instanceof Error ? err.message : String(err);
   if (/wrong passphrase|incorrect key passphrase|wrong password/i.test(msg)) return t('encryption.wrong_passphrase', 'That passphrase is not right.');
   if (/Misformed armored text|Unknown ASCII armor|No valid key|not a PGP|Invalid PKCS#12|ASN\.1/i.test(msg)) return t('encryption.not_a_key', 'This is not a key or certificate the app can read.');
@@ -64,6 +70,8 @@ export function EncryptionSettings() {
   useUnlockTick();
 
   const own = React.useMemo(() => keys.filter((k) => k.hasPrivate), [keys]);
+  const hasRecoveryKey = React.useMemo(() => keys.some((k) => k.kind === 'pgp' && k.hasPrivate && k.recovery), [keys]);
+  const hasOwnPgp = React.useMemo(() => own.some((k) => k.kind === 'pgp'), [own]);
   const others = React.useMemo(() => keys.filter((k) => !k.hasPrivate), [keys]);
   const autoEncrypt = useSettingsStore((s) => s.autoEncrypt);
   const autoSign = useSettingsStore((s) => s.autoSign);
@@ -84,6 +92,8 @@ export function EncryptionSettings() {
   const [publishRecord, setPublishRecord] = React.useState<PgpKeyRecord | null>(null);
   const [selfTest, setSelfTest] = React.useState<SelfTestResult[] | null>(null);
   const [selfTestRunning, setSelfTestRunning] = React.useState(false);
+  const [setupOpen, setSetupOpen] = React.useState(false);
+  const [pendingBackup, setPendingBackup] = React.useState<string | null>(null);
 
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -150,6 +160,35 @@ export function EncryptionSettings() {
       setPendingP12(null);
       setSecret('');
       toast.success(t('encryption.imported', 'Imported {key}', { key: keyLabel(record) }));
+    } catch (err) {
+      setSecretError(errorText(err, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ── key backups (rootiest/rootiest-wks#8) ──
+  const downloadBackup = () => run(async () => {
+    await shareBackup(await memberBackup(), t('encryption.backup_download', 'Download backup'));
+  });
+
+  const pickBackup = () => run(async () => {
+    const file = await pickFileBytes(['application/pgp-keys', 'text/plain', '*/*']);
+    if (!file) return;
+    setSecret('');
+    setSecretError(null);
+    setPendingBackup(new TextDecoder('utf-8', { fatal: false }).decode(file.bytes));
+  });
+
+  const submitBackupPhrase = async () => {
+    if (!pendingBackup) return;
+    setBusy(true);
+    setSecretError(null);
+    try {
+      await restoreBackup(pendingBackup, secret, unlockMode, biometricPrompt());
+      setPendingBackup(null);
+      setSecret('');
+      toast.success(t('encryption.backup_restored', 'Your keys are restored from the backup'));
     } catch (err) {
       setSecretError(errorText(err, t));
     } finally {
@@ -229,12 +268,28 @@ export function EncryptionSettings() {
         title={t('encryption.own_title', 'Your keys')}
         description={t('encryption.own_keys_description', 'Sign and decrypt mail with OpenPGP or S/MIME. Private keys stay in this device\'s secure storage.')}
       >
+        {!hasOwnPgp && (
+          <View style={styles.setupCard}>
+            <Text style={styles.setupTitle}>{t('encryption.setup_title', 'Set up encryption')}</Text>
+            <Text style={styles.setupText}>{t('encryption.setup_card_text', 'Make your own key in a few steps, so people whose mail app supports encryption can write to you privately. No technical knowledge needed.')}</Text>
+            <View style={styles.buttons}>
+              <Button size="sm" disabled={busy} onPress={() => setSetupOpen(true)}>{t('encryption.setup_title', 'Set up encryption')}</Button>
+              <Button size="sm" variant="outline" disabled={busy} onPress={pickBackup}>{t('encryption.backup_restore', 'Restore from a backup')}</Button>
+            </View>
+          </View>
+        )}
         {own.length === 0 && <Text style={styles.empty}>{t('encryption.no_own_keys', 'No keys yet.')}</Text>}
         {own.map((k) => keyRow(k, true))}
+        {hasRecoveryKey && (
+          <SettingItem label={t('encryption.backup_title', 'Key backup')} description={t('encryption.backup_description', 'A file with your keys that opens with your recovery phrase: on a new device, in the webmail or in another mail app. Save a new one after your keys change.')}>
+            <Button size="sm" variant="outline" disabled={busy} onPress={downloadBackup}>{t('encryption.backup_download', 'Download backup')}</Button>
+          </SettingItem>
+        )}
         <View style={styles.buttons}>
           <Button size="sm" variant="outline" disabled={busy} onPress={() => pickPgpFile('private')}>{t('encryption.import_pgp_file', 'Import PGP key file')}</Button>
           <Button size="sm" variant="outline" disabled={busy} onPress={() => setPasteMode('private')}>{t('encryption.paste_pgp', 'Paste PGP key')}</Button>
           <Button size="sm" variant="outline" disabled={busy} onPress={pickP12}>{t('encryption.import_p12', 'Import S/MIME certificate (.p12)')}</Button>
+          {hasOwnPgp && <Button size="sm" variant="outline" disabled={busy} onPress={pickBackup}>{t('encryption.backup_restore', 'Restore from a backup')}</Button>}
         </View>
         <SettingItem label={t('encryption.unlock_mode', 'Unlock your keys')} description={unlockModeDescription}>
           <Select value={unlockMode} onChange={(v) => void changeMode(v)} options={unlockModeOptions} />
@@ -307,6 +362,19 @@ export function EncryptionSettings() {
         onConfirm={() => void submitSecret()}
         onCancel={() => { setPendingPrivate(null); setPendingP12(null); setSecret(''); }}
       />
+
+      <Dialog
+        visible={!!pendingBackup}
+        title={t('encryption.backup_restore', 'Restore from a backup')}
+        message={[t('encryption.backup_phrase_message', 'Enter the twelve words of your recovery phrase.'), secretError].filter(Boolean).join('\n\n')}
+        confirmText={t('encryption.backup_restore_confirm', 'Restore')}
+        confirmDisabled={busy}
+        input={{ value: secret, onChangeText: setSecret, placeholder: t('encryption.backup_phrase', 'Recovery phrase'), props: { autoCapitalize: 'none', autoCorrect: false, secureTextEntry: false, multiline: true } }}
+        onConfirm={() => void submitBackupPhrase()}
+        onCancel={() => { setPendingBackup(null); setSecret(''); }}
+      />
+
+      <SetupEncryptionSheet visible={setupOpen} onClose={() => setSetupOpen(false)} />
 
       <Dialog
         visible={!!deleteRecord}
@@ -461,6 +529,9 @@ function makeStyles(c: ThemePalette) {
     buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.md },
     rowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'flex-end' },
     checkRow: { ...typography.caption, paddingVertical: 2 },
+    setupCard: { borderWidth: 1, borderColor: c.primary, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs, marginBottom: spacing.md },
+    setupTitle: { ...typography.bodyMedium, color: c.text },
+    setupText: { ...typography.body, color: c.textMuted },
     backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
     card: {
       width: '100%', maxWidth: 480, maxHeight: '90%', backgroundColor: c.background, borderRadius: radius.md,
