@@ -1,8 +1,22 @@
 // Which addresses "Set up encryption" offers, and the name on the key
 // (rootiest/rootiest-wks#8): every address the member sends from, the
 // default sending identity first, never a catch-all.
-import { describe, expect, it } from 'vitest';
-import { setupAddresses } from '../encryption-setup';
+import { describe, expect, it, vi } from 'vitest';
+
+const publishing = vi.hoisted(() => ({
+  targets: [] as { email: string; submissionAddress: string }[],
+  sent: [] as { from: string; to: string; key?: string }[],
+  failFor: '' as string,
+}));
+vi.mock('../key-publishing', () => ({ publishTargets: vi.fn(async () => publishing.targets) }));
+vi.mock('../../../api/key-submission', () => ({
+  sendKeySubmission: vi.fn(async (o: { identity: { email: string }; to: string; publicKeyArmored?: string }) => {
+    if (o.identity.email.toLowerCase() === publishing.failFor) throw new Error('server said no');
+    publishing.sent.push({ from: o.identity.email, to: o.to, key: o.publicKeyArmored });
+  }),
+}));
+
+import { publishMemberKey, setupAddresses } from '../encryption-setup';
 
 const id = (id: string, email: string, name = '', mayDelete = true) => ({ id, email, name, mayDelete });
 
@@ -27,5 +41,25 @@ describe('setupAddresses', () => {
 
   it('copes with no identities', () => {
     expect(setupAddresses([], null)).toEqual({ emails: [], name: '' });
+  });
+});
+
+describe('publishMemberKey', () => {
+  it('sends the key from each publishable address, and goes on past a failure', async () => {
+    publishing.sent = [];
+    publishing.failFor = 'sam@rootiest.fyi';
+    publishing.targets = [
+      { email: 'sam@rootiest.org', submissionAddress: 'key-submission@rootiest.org' },
+      { email: 'sam@rootiest.fyi', submissionAddress: 'key-submission@rootiest.fyi' },
+      { email: 'sam@rootiest.me', submissionAddress: 'key-submission@rootiest.me' },
+    ];
+    const ids = ['sam@rootiest.org', 'Sam@Rootiest.fyi', 'sam@rootiest.me'].map((e, n) => ({ id: `i${n}`, email: e, name: 'Sam', mayDelete: true }));
+    const results = await publishMemberKey({ emails: ['sam@rootiest.org', 'sam@rootiest.fyi', 'sam@rootiest.me'], publicKeyArmored: 'PUBLIC' }, ids);
+    expect(results.map((r) => [r.email, r.sent])).toEqual([['sam@rootiest.org', true], ['sam@rootiest.fyi', false], ['sam@rootiest.me', true]]);
+    expect(results[1].error).toBe('server said no');
+    expect(publishing.sent).toEqual([
+      { from: 'sam@rootiest.org', to: 'key-submission@rootiest.org', key: 'PUBLIC' },
+      { from: 'sam@rootiest.me', to: 'key-submission@rootiest.me', key: 'PUBLIC' },
+    ]);
   });
 });
