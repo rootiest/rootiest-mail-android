@@ -32,6 +32,9 @@ export const BULWARK_MOBILE_URL = 'https://github.com/bulwarkmail/native';
 /** Rootiest's mail server (Stalwart), where JMAP lives. */
 export const ROOTIEST_SERVER_URL = 'https://mail.rootiest.dev';
 
+/** Rootiest's key service: the server copy of members' key backups (rootiest-wks docs/api.md). */
+export const ROOTIEST_KEY_BACKUP_URL = 'https://wks.rootiest.dev/api/v1/key-backup';
+
 // RootiestID sign-in in the app: PKCE in the browser against RootiestID with the app's own public client
 // ("Rootiest Mail App"). Its id is in Stalwart's acceptedAudiences, so Stalwart takes the access token as it
 // takes the webmail's, and the app renews it with RootiestID. Shows in RootiestID as its own app, revocable alone.
