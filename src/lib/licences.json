@@ -41,6 +41,12 @@
       "url": "https://github.com/software-mansion/react-native-screens"
     },
     {
+      "name": "@scure/bip39",
+      "version": "1.6.0",
+      "license": "MIT",
+      "url": "https://paulmillr.com/"
+    },
+    {
       "name": "asn1js",
       "version": "3.1.0",
       "license": "BSD-3-Clause",
