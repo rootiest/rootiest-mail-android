@@ -93,7 +93,9 @@ export async function needsPassphrase(record: CryptoKeyRecord): Promise<boolean>
 }
 
 /** Unlock a private key for this session. Throws on a wrong passphrase. */
-export async function unlock(record: CryptoKeyRecord, passphrase: string): Promise<void> {
+export async function unlock(record: CryptoKeyRecord, typed: string): Promise<void> {
+  // A recovery key's passphrase is the recovery phrase: case and spacing don't matter.
+  const passphrase = record.kind === 'pgp' && record.recovery ? normalizePhrase(typed) : typed;
   if (record.kind === 'pgp') {
     const armored = await getSecret(pgpSecretId(record.id));
     if (!armored) throw new Error('The private key is missing from the secure storage');
