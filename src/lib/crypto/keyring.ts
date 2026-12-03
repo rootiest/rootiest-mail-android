@@ -11,11 +11,11 @@
 import type * as OpenPgp from 'openpgp';
 import { useCryptoKeysStore, upsertRecord, keysForEmail, isRecordCurrent, type CryptoKeyRecord, type PgpKeyRecord, type SmimeCertRecord } from '../../stores/crypto-keys-store';
 import { setSecret, getSecret, deleteSecret, setBiometricSecret, getBiometricSecret, deleteBiometricSecret } from './secret-store';
-import { inspectKey, keyNamesOnly, unlockPrivateKey, privateKeyNeedsPassphrase, type PgpKeyInfo } from './pgp';
+import { inspectKey, keyNamesOnly, unlockPrivateKey, privateKeyNeedsPassphrase, PgpWrongPassphraseError, type PgpKeyInfo } from './pgp';
 import { base64Decode, base64Encode } from './mime';
 import { createMemberKey, renewalDue, renewMemberKey } from './member-key';
-import { buildBackup, readBackup } from './key-backup';
-import { normalizePhrase } from './recovery-phrase';
+import { buildBackup, readBackup, KeyBackupPhraseError } from './key-backup';
+import { isValidPhrase, normalizePhrase } from './recovery-phrase';
 
 const pgpSecretId = (id: string) => `pgp.${id}`;
 const smimeSecretId = (id: string) => `smime.${id}`;
@@ -352,11 +352,142 @@ export async function setUpMemberKey(opts: {
   return record;
 }
 
-/** The keys that go in the backup: protected with the recovery phrase, newest first. */
+/** The keys that go in the backup: protected with the recovery phrase, the current one first, then replaced ones, newest first. */
 export function recoveryKeys(): PgpKeyRecord[] {
   return records()
     .filter((k): k is PgpKeyRecord => k.kind === 'pgp' && k.hasPrivate && !!k.recovery)
-    .sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
+    .sort((a, b) => Number(!!a.revoked) - Number(!!b.revoked) || Date.parse(b.created) - Date.parse(a.created));
+}
+
+/** The member's current (not replaced) recovery key, if any. */
+export function currentRecoveryKey(): PgpKeyRecord | undefined {
+  return recoveryKeys().find((k) => !k.revoked);
+}
+
+// A replacement is under way: renewal waits, and a second one is refused.
+let replacing = false;
+
+/** Is the member's key being replaced right now (renewal waits)? */
+export function isReplacing(): boolean {
+  return replacing;
+}
+
+/**
+ * Check that `phrase` opens the member's current recovery key, before a
+ * new phrase is shown for a replacement. KeyBackupPhraseError otherwise.
+ */
+export async function checkRecoveryPhrase(phrase: string): Promise<void> {
+  const current = currentRecoveryKey();
+  if (!current) throw new Error('There is no key to replace');
+  const secret = await getSecret(pgpSecretId(current.id));
+  if (!secret) throw new Error('The private key is missing from the secure storage');
+  try {
+    await unlockPrivateKey(secret, normalizePhrase(phrase));
+  } catch (err) {
+    if (err instanceof PgpWrongPassphraseError) throw new KeyBackupPhraseError();
+    throw err;
+  }
+}
+
+/**
+ * Revoke and replace (rootiest-wks #10). The current recovery key is
+ * revoked as superseded but kept, so old mail stays readable; a new key for
+ * the same addresses and name is made with `newPhrase` and becomes the
+ * current one; every recovery key, the replaced ones included, is moved to
+ * `newPhrase`, so one phrase still opens the whole backup and the old one
+ * opens none. The phrase is kept as `mode` says for every one of them.
+ *
+ * Everything is done in memory first: `oldPhrase` must open every recovery
+ * key (KeyBackupPhraseError otherwise) and the revocation, the new key and
+ * the re-protection must succeed before anything is stored. Publishing the
+ * new key and refreshing the backup are the caller's.
+ */
+export async function replaceMemberKey(opts: {
+  oldPhrase: string;
+  newPhrase: string;
+  mode: KeyUnlockMode;
+  prompt?: string;
+  date?: Date;
+}): Promise<{ previous: PgpKeyRecord; current: PgpKeyRecord }> {
+  const oldPhrase = normalizePhrase(opts.oldPhrase);
+  const newPhrase = normalizePhrase(opts.newPhrase);
+  if (!isValidPhrase(newPhrase)) throw new Error('The new recovery phrase is not valid');
+  if (oldPhrase === newPhrase) throw new Error('The new recovery phrase must differ from the old one');
+  if (replacing) throw new Error('A key is already being replaced');
+  replacing = true;
+  try {
+    const old = currentRecoveryKey();
+    if (!old) throw new Error('There is no key to replace');
+
+    // 1. Open every recovery key with the current phrase.
+    const opened: { record: PgpKeyRecord; stored: string; key: OpenPgp.PrivateKey }[] = [];
+    for (const record of recoveryKeys()) {
+      const stored = await getSecret(pgpSecretId(record.id));
+      if (!stored) throw new Error('The private key is missing from the secure storage');
+      try {
+        opened.push({ record, stored, key: await unlockPrivateKey(stored, oldPhrase) });
+      } catch (err) {
+        if (err instanceof PgpWrongPassphraseError) throw new KeyBackupPhraseError();
+        throw err;
+      }
+    }
+
+    // 2. Revoke the current key and make the new one.
+    const openpgp = await (await import('./openpgp-module')).loadOpenPgp();
+    const oldKey = opened.find((o) => o.record.id === old.id)!.key;
+    const { privateKey: revoked } = await openpgp.revokeKey({
+      key: oldKey,
+      reasonForRevocation: { flag: openpgp.enums.reasonForRevocation.keySuperseded, string: 'replaced by a new key' },
+      date: opts.date,
+      format: 'object',
+    });
+    const name = /^(.*?)\s*<[^>]+>\s*$/.exec(old.userIDs[0] ?? '')?.[1]?.trim() ?? '';
+    const newArmored = await createMemberKey({ name, emails: old.emails, passphrase: newPhrase, date: opts.date });
+    const newKey = await unlockPrivateKey(newArmored, newPhrase);
+    const current: PgpKeyRecord = { ...pgpRecord(await inspectKey(newArmored), true, 'setup'), recovery: true };
+
+    // 3. Every recovery key under the new phrase; the current one revoked.
+    const moved = [];
+    for (const o of opened) {
+      const isOld = o.record.id === old.id;
+      const key = isOld ? revoked : o.key;
+      const armored = (await openpgp.encryptKey({ privateKey: key, passphrase: newPhrase })).armor();
+      const record: PgpKeyRecord = isOld ? { ...o.record, revoked: true, publicKeyArmored: revoked.toPublic().armor() } : o.record;
+      moved.push({ record, armored, key, stored: o.stored });
+    }
+
+    // 4. Keep them. Should the secure storage fail halfway, put back what was there.
+    const written: typeof moved = [];
+    try {
+      await setSecret(pgpSecretId(current.id), newArmored);
+      for (const m of moved) {
+        await setSecret(pgpSecretId(m.record.id), m.armored);
+        written.push(m);
+      }
+    } catch (err) {
+      for (const m of written) await setSecret(pgpSecretId(m.record.id), m.stored).catch(() => undefined);
+      await deleteSecret(pgpSecretId(current.id)).catch(() => undefined);
+      throw err;
+    }
+    for (const m of moved) {
+      upsert(m.record);
+      unlockedPgp.set(m.record.id, m.key);
+      sessionPassphrases.set(passphraseId(m.record), newPhrase);
+    }
+    upsert(current);
+    unlockedPgp.set(current.id, newKey);
+    sessionPassphrases.set(passphraseId(current), newPhrase);
+    notify();
+
+    // 5. The new phrase, kept as the unlock mode says, for every key; the old one nowhere.
+    for (const record of [current, ...moved.map((m) => m.record)]) {
+      if (opts.mode === 'passphrase') await forgetPassphrase(record).catch(() => undefined);
+      else await rememberPassphrase(record, newPhrase, opts.mode, opts.prompt);
+    }
+    return { previous: moved.find((m) => m.record.id === old.id)!.record, current };
+  } finally {
+    replacing = false;
+  }
 }
 
 /** The key backup file for the member's keys, armored (see key-backup.ts). */
@@ -395,12 +526,13 @@ export async function restoreBackup(text: string, phrase: string, mode: KeyUnloc
  * records; publishing them and refreshing the backup is the caller's.
  */
 export async function renewDueRecoveryKeys(now = new Date()): Promise<PgpKeyRecord[]> {
+  if (replacing) return [];
   const renewed: PgpKeyRecord[] = [];
   for (const record of recoveryKeys()) {
     if (!renewalDue(record.expiration, now.getTime())) continue;
     const unlocked = unlockedPgp.get(record.id);
     const phrase = sessionPassphrases.get(passphraseId(record));
-    if (!unlocked || !phrase || (await unlocked.isRevoked())) continue;
+    if (record.revoked || !unlocked || !phrase || (await unlocked.isRevoked())) continue;
     const armored = await renewMemberKey(unlocked, phrase, now);
     const info = await inspectKey(armored);
     await setSecret(pgpSecretId(record.id), armored);
@@ -417,7 +549,7 @@ export async function renewDueRecoveryKeys(now = new Date()): Promise<PgpKeyReco
 
 /** Your own key for signing from this address. */
 export function ownKeyFor(kind: CryptoKeyRecord['kind'], email: string): CryptoKeyRecord | undefined {
-  const mine = keysForEmail(records(), email).filter((k) => k.kind === kind && k.hasPrivate && isRecordCurrent(k));
+  const mine = keysForEmail(records(), email).filter((k) => k.kind === kind && k.hasPrivate && isRecordCurrent(k) && !(k.kind === 'pgp' && k.revoked));
   if (kind === 'smime') return mine.find((k) => (k as SmimeCertRecord).canSign) ?? mine[0];
   return mine[0];
 }

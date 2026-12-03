@@ -9,6 +9,7 @@ import Dialog from '../Dialog';
 import { UnlockKeyDialog } from '../crypto/UnlockKeyDialog';
 import { PublishKeySheet } from './PublishKeySheet';
 import { SetupEncryptionSheet } from './SetupEncryptionSheet';
+import { ReplaceKeySheet } from './ReplaceKeySheet';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
@@ -22,7 +23,7 @@ import {
   type KeyUnlockMode,
 } from '../../lib/crypto/keyring';
 import { KeyBackupFormatError, KeyBackupPhraseError } from '../../lib/crypto/key-backup';
-import { shareBackup } from '../../lib/crypto/encryption-setup';
+import { removePublishedKeys, shareBackup } from '../../lib/crypto/encryption-setup';
 import { deleteServerBackup, fetchServerBackup, serverBackupAvailable, storeServerBackup, KeyBackupServerError } from '../../api/key-backup-server';
 import { UnderstandDialog } from './UnderstandDialog';
 import { biometricPrompt, keyUnlockMode, rememberTypedPassphrase, unlockWithoutTyping } from '../../lib/crypto/unlock-mode';
@@ -105,6 +106,7 @@ export function EncryptionSettings() {
   // The server copy: unknown until asked, then when it was last saved, or none.
   const [serverCopy, setServerCopy] = React.useState<{ updated: string } | null | 'unknown'>('unknown');
   const [confirmServerDelete, setConfirmServerDelete] = React.useState(false);
+  const [replaceOpen, setReplaceOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (!serverAvailable || !hasRecoveryKey) return;
@@ -191,6 +193,27 @@ export function EncryptionSettings() {
   const downloadBackup = () => run(async () => {
     await shareBackup(await memberBackup(), t('encryption.backup_download', 'Download backup'));
   });
+
+  const confirmRemovePublished = () => {
+    Alert.alert(
+      t('encryption.remove_published_title', 'Remove your published key?'),
+      t('encryption.remove_published_message', 'If you lost your key and its backup, take the old key out of the key directory, so nobody encrypts mail you can no longer read. Then set up encryption again.'),
+      [
+        { text: t('common.cancel', 'Cancel'), style: 'cancel' },
+        {
+          text: t('encryption.remove_published_confirm', 'Remove'),
+          style: 'destructive',
+          onPress: () => void run(async () => {
+            const { getIdentities } = await import('../../api/identity');
+            const results = await removePublishedKeys(await getIdentities());
+            if (!results.length) toast.info(t('encryption.remove_published_none', 'None of your addresses has a key directory that takes requests.'));
+            else if (results.every((x) => x.sent)) toast.success(t('encryption.remove_published_sent', 'Asked to remove your published key; you get a reply by mail.'));
+            else throw new Error(results.filter((x) => !x.sent).map((x) => `${x.email}: ${x.error ?? ''}`).join('\n'));
+          }),
+        },
+      ],
+    );
+  };
 
   const saveServerCopy = () => run(async () => {
     const saved = await storeServerBackup(await memberBackup());
@@ -286,6 +309,7 @@ export function EncryptionSettings() {
       shortFingerprint(record.fingerprint),
       expires ? (current ? t('encryption.expires', 'Expires {date}', { date: shortDate(expires) }) : t('encryption.expired', 'Expired {date}', { date: shortDate(expires) })) : null,
       mine ? (isUnlocked(record) ? t('encryption.unlocked', 'Unlocked') : t('encryption.locked', 'Locked')) : null,
+      record.kind === 'pgp' && record.revoked ? t('encryption.replaced_key', 'Replaced: kept to read old mail') : null,
     ].filter(Boolean).join('\n');
     return (
       <SettingItem key={`${record.kind}:${record.id}`} label={keyLabel(record)} description={details}>
@@ -293,8 +317,11 @@ export function EncryptionSettings() {
           {mine && !isUnlocked(record) && (
             <Button size="sm" variant="outline" onPress={() => onUnlockPress(record)}>{t('encryption.unlock', 'Unlock')}</Button>
           )}
-          {mine && record.kind === 'pgp' && isRecordCurrent(record) && (
+          {mine && record.kind === 'pgp' && isRecordCurrent(record) && !record.revoked && (
             <Button size="sm" variant="outline" onPress={() => setPublishRecord(record)}>{t('encryption.publish', 'Publish')}</Button>
+          )}
+          {mine && record.kind === 'pgp' && record.recovery && !record.revoked && (
+            <Button size="sm" variant="outline" onPress={() => setReplaceOpen(true)}>{t('encryption.replace_key', 'Replace key')}</Button>
           )}
           <Button size="sm" variant="outline" onPress={() => share(record)}>
             {record.kind === 'pgp' ? t('encryption.share_key', 'Share public key') : t('encryption.share_cert', 'Share certificate')}
@@ -320,6 +347,9 @@ export function EncryptionSettings() {
               {serverAvailable && <Button size="sm" variant="outline" disabled={busy} onPress={restoreFromServer}>{t('encryption.backup_restore_server', 'Restore from the server')}</Button>}
               <Button size="sm" variant="outline" disabled={busy} onPress={pickBackup}>{serverAvailable ? t('encryption.backup_restore_file', 'Restore from a file') : t('encryption.backup_restore', 'Restore from a backup')}</Button>
             </View>
+            <Pressable accessibilityRole="button" disabled={busy} onPress={confirmRemovePublished}>
+              <Text style={styles.link}>{t('encryption.remove_published_link', 'Lost your key and its backup? Remove your published key')}</Text>
+            </Pressable>
           </View>
         )}
         {own.length === 0 && <Text style={styles.empty}>{t('encryption.no_own_keys', 'No keys yet.')}</Text>}
@@ -438,6 +468,13 @@ export function EncryptionSettings() {
       />
 
       <SetupEncryptionSheet visible={setupOpen} onClose={() => setSetupOpen(false)} />
+
+      <ReplaceKeySheet
+        visible={replaceOpen}
+        onClose={() => setReplaceOpen(false)}
+        errorText={(err) => errorText(err, t)}
+        onServerBackup={(updated) => setServerCopy({ updated })}
+      />
 
       <UnderstandDialog
         visible={confirmServerDelete}
@@ -603,6 +640,7 @@ function makeStyles(c: ThemePalette) {
     setupCard: { borderWidth: 1, borderColor: c.primary, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs, marginBottom: spacing.md },
     setupTitle: { ...typography.bodyMedium, color: c.text },
     setupText: { ...typography.body, color: c.textMuted },
+    link: { ...typography.caption, color: c.primary, paddingTop: spacing.xs },
     backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
     card: {
       width: '100%', maxWidth: 480, maxHeight: '90%', backgroundColor: c.background, borderRadius: radius.md,

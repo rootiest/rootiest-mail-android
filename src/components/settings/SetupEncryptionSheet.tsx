@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet, Modal, Pressable, ScrollView, ActivityIndicator } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import Button from '../Button';
 import { ToggleSwitch } from './settings-section';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
@@ -11,14 +10,15 @@ import { useAccountStore } from '../../stores/account-store';
 import { toast } from '../../stores/toast-store';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
-import { newRecoveryPhrase, phraseWords } from '../../lib/crypto/recovery-phrase';
-import { publishMemberKey, setupAddresses, shareBackup, shareTextFile, type PublishResult } from '../../lib/crypto/encryption-setup';
+import { newRecoveryPhrase } from '../../lib/crypto/recovery-phrase';
+import { publishMemberKey, setupAddresses, shareBackup, type PublishResult } from '../../lib/crypto/encryption-setup';
 import type { Identity } from '../../api/types';
 import type { PgpKeyRecord } from '../../stores/crypto-keys-store';
 import { memberBackup, setUpMemberKey } from '../../lib/crypto/keyring';
 import { biometricPrompt, keyUnlockMode } from '../../lib/crypto/unlock-mode';
 import { serverBackupAvailable, storeServerBackup } from '../../api/key-backup-server';
 import { UnderstandDialog } from './UnderstandDialog';
+import { NewPhrasePanel } from './NewPhrasePanel';
 
 type Step = 'intro' | 'addresses' | 'phrase' | 'creating' | 'backup' | 'publish' | 'automatic' | 'done';
 
@@ -89,7 +89,6 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
   }, [visible, preferredIdentityIds]);
 
   const picked = (emails ?? []).filter((e) => chosen[e]);
-  const words = phraseWords(phrase);
 
   const toPhrase = () => {
     setPhrase(newRecoveryPhrase());
@@ -107,19 +106,6 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setStep('phrase');
-    }
-  };
-
-  const copyPhrase = async () => {
-    await Clipboard.setStringAsync(phrase);
-    toast.info(t('encryption.setup_phrase_copied', 'Copied. Paste it somewhere safe, then copy something else so it doesn\'t stay on the clipboard.'));
-  };
-
-  const savePhraseFile = async () => {
-    try {
-      await shareTextFile('rootiest-recovery-phrase.txt', `${t('encryption.setup_phrase_file_header', 'Rootiest Mail recovery phrase')}\n\n${phrase}\n`, 'text/plain', t('encryption.setup_phrase_save', 'Save as a file'));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -208,23 +194,13 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
     );
   } else if (step === 'phrase') {
     body = (
-      <>
-        <Text style={styles.text}>{t('encryption.setup_phrase_text', 'This is your recovery phrase. Write it down, or save it in a password manager. Anyone who has it and your backup can read your encrypted mail, so keep it private.')}</Text>
-        <View style={styles.words} accessibilityLabel={phrase}>
-          {words.map((word, i) => (
-            <Text key={`${i}-${word}`} style={styles.word} selectable>{`${i + 1}. ${word}`}</Text>
-          ))}
-        </View>
-        <View style={styles.buttons}>
-          <Button size="sm" variant="outline" onPress={() => void copyPhrase()}>{t('encryption.setup_phrase_copy', 'Copy')}</Button>
-          <Button size="sm" variant="outline" onPress={() => void savePhraseFile()}>{t('encryption.setup_phrase_save', 'Save as a file')}</Button>
-        </View>
-        <View style={styles.row}>
-          <Text style={styles.rowLabel}>{t('encryption.setup_phrase_saved', 'I\'ve saved my recovery phrase')}</Text>
-          <ToggleSwitch checked={saved} onChange={setSaved} accessibilityLabel={t('encryption.setup_phrase_saved', 'I\'ve saved my recovery phrase')} />
-        </View>
-        <Text style={styles.note}>{t('encryption.setup_phrase_note', 'We can\'t show it again after this, and we can\'t recover it for you.')}</Text>
-      </>
+      <NewPhrasePanel
+        phrase={phrase}
+        text={t('encryption.setup_phrase_text', 'This is your recovery phrase. Write it down, or save it in a password manager. Anyone who has it and your backup can read your encrypted mail, so keep it private.')}
+        saved={saved}
+        onSaved={setSaved}
+        onError={setError}
+      />
     );
     footer = (
       <>
@@ -360,11 +336,6 @@ function makeStyles(c: ThemePalette) {
     note: { ...typography.caption, color: c.textMuted },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.xs },
     rowLabel: { ...typography.body, color: c.text, flex: 1 },
-    words: {
-      flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, padding: spacing.md,
-      borderWidth: 1, borderColor: c.border, borderRadius: radius.sm,
-    },
-    word: { width: '30%', fontFamily: 'monospace', fontSize: 14, color: c.text },
     buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     center: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg },
     footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.md },

@@ -97,3 +97,29 @@ export async function publishMemberKey(
   }
   return results;
 }
+
+/**
+ * Take the member's published key down for every address they send from
+ * whose domain takes submissions: the key service's `remove` request, which
+ * needs no key (for a member who lost both key and backup, rootiest-wks #10).
+ */
+export async function removePublishedKeys(identities: Identity[]): Promise<PublishResult[]> {
+  const [{ publishTargets }, { sendKeySubmission }] = await Promise.all([
+    import('./key-publishing'),
+    import('../../api/key-submission'),
+  ]);
+  const emails = identities.map((i) => i.email.trim().toLowerCase()).filter((e) => e.includes('@') && !e.includes('*'));
+  const targets = await publishTargets({ emails }, identities.map((i) => i.email));
+  const results: PublishResult[] = [];
+  for (const target of targets) {
+    const identity = identities.find((i) => i.email.trim().toLowerCase() === target.email);
+    if (!identity) continue;
+    try {
+      await sendKeySubmission({ identity, to: target.submissionAddress });
+      results.push({ email: target.email, sent: true });
+    } catch (err) {
+      results.push({ email: target.email, sent: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return results;
+}
