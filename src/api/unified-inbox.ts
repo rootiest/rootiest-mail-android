@@ -12,6 +12,7 @@ import {
   filterHasSnippetTerms, snippetFilterFor, type SearchSnippetResult, type SnippetBatch,
 } from '../lib/search-snippet';
 import { LIST_AUTH_RESULTS_PROPERTY } from '../lib/email-headers';
+import { LIST_CONTENT_TYPE_PROPERTY } from '../lib/encrypted-preview';
 import { generateAccountId } from '../lib/account-utils';
 
 // Aggregated views across accounts ("All inboxes", "All Sent", All mail /
@@ -28,6 +29,8 @@ const EMAIL_LIST_PROPERTIES = [
   'receivedAt', 'from', 'to', 'cc', 'subject', 'preview', 'hasAttachment', 'sentAt',
   // The sender check, for the warning shield on a forged From (#1439).
   LIST_AUTH_RESULTS_PROPERTY,
+  // Whether the message is encrypted, so the row says so in place of a preview.
+  LIST_CONTENT_TYPE_PROPERTY,
 ];
 
 const SESSION_CACHE_TTL_MS = 10 * 60 * 1000;

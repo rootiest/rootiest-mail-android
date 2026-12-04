@@ -425,6 +425,7 @@
     "cross_account_move_offline": "Cần có kết nối để di chuyển giữa các tài khoản",
     "emails_archived_count": "Đã lưu trữ {count, plural, other {# email}}",
     "emails_moved_to": "Đã chuyển {count, plural, other {# email}} vào {mailbox}",
+    "encrypted_message": "Thư đã mã hóa",
     "error": "Lỗi",
     "filter_chip": "{field}: {value}",
     "filter_title": "Lọc email",

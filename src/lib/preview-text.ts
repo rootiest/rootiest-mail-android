@@ -2,7 +2,9 @@
 // #1260): some servers build the preview from an HTML body without skipping
 // its <style>, so a marketing mail's preview began with CSS; preheaders pad
 // with invisible characters; text/plain emphasis markers ("*bold*") show.
-// Copied from the webmail as it is.
+// Copied from the webmail as it is, but for the encrypted bodies.
+
+import { isArmoredPreview } from './encrypted-preview';
 
 // Marketing emails pad the preheader with whitespace, format chars (soft
 // hyphens, zero-width chars, BOM, directional marks) and combining marks
@@ -82,7 +84,11 @@ export function stripEmphasisMarkers(text: string): string {
   return text.replace(EMPHASIS_RE, '$1$3');
 }
 
-/** A message preview ready to show: no leading padding, style sheet or emphasis markers. */
+/**
+ * A message preview ready to show: no leading padding, style sheet or emphasis
+ * markers, and nothing for an encrypted body.
+ */
 export function cleanPreview(text: string | null | undefined): string {
+  if (isArmoredPreview(text)) return '';
   return stripEmphasisMarkers(stripInvisibleLeading(stripLeadingCss(stripInvisibleLeading(text ?? ''))));
 }

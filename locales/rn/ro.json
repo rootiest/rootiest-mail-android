@@ -454,6 +454,7 @@
     "cross_account_move_offline": "Mutarea între conturi necesită conexiune",
     "emails_archived_count": "{count, plural, one {# e-mail arhivat} few {# e-mailuri arhivate} other {# de e-mailuri arhivate}}",
     "emails_moved_to": "{count, plural, one {# e-mail mutat} few {# e-mailuri mutate} other {# de e-mailuri mutate}} în {mailbox}",
+    "encrypted_message": "Mesaj criptat",
     "error": "Eroare",
     "filter_chip": "{field}: {value}",
     "filter_title": "Filtrați e-mailurile",

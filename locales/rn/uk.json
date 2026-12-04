@@ -456,6 +456,7 @@
     "cross_account_move_offline": "Для переміщення між обліковими записами потрібне з'єднання",
     "emails_archived_count": "{count, plural, one {# лист заархівовано} few {# листи заархівовано} many {# листів заархівовано} other {# листа заархівовано}}",
     "emails_moved_to": "{count, plural, one {# лист переміщено} few {# листи переміщено} many {# листів переміщено} other {# листа переміщено}} до папки «{mailbox}»",
+    "encrypted_message": "Зашифроване повідомлення",
     "error": "Помилка",
     "filter_chip": "{field}: {value}",
     "filter_title": "Фільтр листів",

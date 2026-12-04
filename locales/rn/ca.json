@@ -454,6 +454,7 @@
     "cross_account_move_offline": "Per moure entre comptes cal connexió",
     "emails_archived_count": "{count, plural, one {S'ha arxivat # correu} other {S'han arxivat # correus}}",
     "emails_moved_to": "{count, plural, one {S'ha mogut # correu} other {S'han mogut # correus}} a {mailbox}",
+    "encrypted_message": "Missatge xifrat",
     "error": "Error",
     "filter_chip": "{field}: {value}",
     "filter_title": "Filtra els correus",

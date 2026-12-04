@@ -453,6 +453,7 @@
     "cross_account_move_offline": "Pārvietošanai starp kontiem nepieciešams savienojums",
     "emails_archived_count": "{count, plural, zero {Arhivētas # vēstules} one {Arhivēta # vēstule} other {Arhivētas # vēstules}}",
     "emails_moved_to": "{count, plural, zero {# vēstules pārvietotas} one {# vēstule pārvietota} other {# vēstules pārvietotas}} uz mapi {mailbox}",
+    "encrypted_message": "Šifrēts ziņojums",
     "error": "Kļūda",
     "filter_chip": "{field}: {value}",
     "filter_title": "Filtrēt vēstules",

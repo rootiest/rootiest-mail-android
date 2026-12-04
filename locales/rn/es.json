@@ -460,6 +460,7 @@
     "cross_account_move_offline": "Mover entre cuentas requiere conexión",
     "emails_archived_count": "{count, plural, one {# correo archivado} other {# correos archivados}}",
     "emails_moved_to": "{count, plural, one {# correo movido} other {# correos movidos}} a {mailbox}",
+    "encrypted_message": "Mensaje cifrado",
     "error": "Error",
     "filter_chip": "{field}: {value}",
     "filter_title": "Filtrar correos",

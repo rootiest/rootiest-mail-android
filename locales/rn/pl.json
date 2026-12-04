@@ -454,6 +454,7 @@
     "cross_account_move_offline": "Przenoszenie między kontami wymaga połączenia",
     "emails_archived_count": "{count, plural, one {Zarchiwizowano # wiadomość} few {Zarchiwizowano # wiadomości} many {Zarchiwizowano # wiadomości} other {Zarchiwizowano # wiadomości}}",
     "emails_moved_to": "{count, plural, one {Przeniesiono # wiadomość} few {Przeniesiono # wiadomości} many {Przeniesiono # wiadomości} other {Przeniesiono # wiadomości}} do folderu {mailbox}",
+    "encrypted_message": "Zaszyfrowana wiadomość",
     "error": "Błąd",
     "filter_chip": "{field}: {value}",
     "filter_title": "Filtruj wiadomości",

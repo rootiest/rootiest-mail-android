@@ -448,6 +448,7 @@
     "cross_account_move_offline": "انتقال بین حساب‌ها به اتصال اینترنت نیاز دارد",
     "emails_archived_count": "{count, plural, one {# ایمیل بایگانی شد} other {# ایمیل بایگانی شد}}",
     "emails_moved_to": "{count, plural, one {# ایمیل} other {# ایمیل}} به {mailbox} منتقل شد",
+    "encrypted_message": "پیام رمزنگاری‌شده",
     "error": "خطا",
     "filter_chip": "{field}: {value}",
     "filter_title": "فیلتر ایمیل‌ها",

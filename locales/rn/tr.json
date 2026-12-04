@@ -455,6 +455,7 @@
     "cross_account_move_offline": "Hesaplar arasında taşımak için bağlantı gerekiyor",
     "emails_archived_count": "{count, plural, one {# e-posta arşivlendi} other {# e-posta arşivlendi}}",
     "emails_moved_to": "{count, plural, one {# e-posta} other {# e-posta}} {mailbox} klasörüne taşındı",
+    "encrypted_message": "Şifreli ileti",
     "error": "Hata",
     "filter_chip": "{field}: {value}",
     "filter_title": "E-postaları filtrele",

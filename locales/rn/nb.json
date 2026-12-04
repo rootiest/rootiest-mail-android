@@ -451,6 +451,7 @@
     "cross_account_move_offline": "Du må være tilkoblet for å flytte mellom kontoer",
     "emails_archived_count": "{count, plural, one {# e-post} other {# e-poster}} arkivert",
     "emails_moved_to": "{count, plural, one {# e-post} other {# e-poster}} flyttet til {mailbox}",
+    "encrypted_message": "Kryptert melding",
     "error": "Feil",
     "filter_chip": "{field}: {value}",
     "filter_title": "Filtrer e-post",

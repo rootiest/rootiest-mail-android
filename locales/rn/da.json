@@ -451,6 +451,7 @@
     "cross_account_move_offline": "Flytning mellem konti kræver forbindelse",
     "emails_archived_count": "{count, plural, one {# e-mail} other {# e-mails}} arkiveret",
     "emails_moved_to": "{count, plural, one {# e-mail} other {# e-mails}} flyttet til {mailbox}",
+    "encrypted_message": "Krypteret besked",
     "error": "Fejl",
     "filter_chip": "{field}: {value}",
     "filter_title": "Filtrér e-mails",

@@ -456,6 +456,7 @@
     "cross_account_move_offline": "Per spostare tra account serve una connessione",
     "emails_archived_count": "{count, plural, one {# email archiviata} other {# email archiviate}}",
     "emails_moved_to": "{count, plural, one {# email spostata} other {# email spostate}} in {mailbox}",
+    "encrypted_message": "Messaggio cifrato",
     "error": "Errore",
     "filter_chip": "{field}: {value}",
     "filter_title": "Filtra email",

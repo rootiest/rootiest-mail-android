@@ -16,6 +16,8 @@ import { useSettingsStore } from '../../stores/settings-store';
 import { getDateFnsLocale } from '../../lib/calendar-locale';
 import { hasCalendarCapability } from '../../lib/capabilities';
 import { singleLine } from '../../lib/single-line';
+import { isEncryptedEmail } from '../../lib/encrypted-preview';
+import { EncryptedPreview } from '../email/EncryptedPreview';
 import { prefetchMessage } from '../../lib/email-detail-cache';
 import SenderAvatar from '../SenderAvatar';
 import { radius, spacing, typography, componentSizes, type ThemePalette } from '../../theme/tokens';
@@ -224,7 +226,9 @@ export function ContactActivity({ contact }: Props) {
                     <Text style={styles.rowSubject} numberOfLines={1}>
                       {singleLine(email.subject) || t('contacts.activity.no_subject', '(No subject)')}
                     </Text>
-                    {preview ? (
+                    {isEncryptedEmail(email) ? (
+                      <EncryptedPreview style={styles.rowPreview} />
+                    ) : preview ? (
                       <Text style={styles.rowPreview} numberOfLines={1}>{preview}</Text>
                     ) : null}
                   </View>

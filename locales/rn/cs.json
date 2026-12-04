@@ -454,6 +454,7 @@
     "cross_account_move_offline": "Přesun mezi účty vyžaduje připojení",
     "emails_archived_count": "{count, plural, one {Archivován # e-mail} few {Archivovány # e-maily} many {Archivováno # e-mailu} other {Archivováno # e-mailů}}",
     "emails_moved_to": "{count, plural, one {# e-mail přesunut} few {# e-maily přesunuty} many {# e-mailu přesunuto} other {# e-mailů přesunuto}} do složky {mailbox}",
+    "encrypted_message": "Šifrovaná zpráva",
     "error": "Chyba",
     "filter_chip": "{field}: {value}",
     "filter_title": "Filtrovat zprávy",
