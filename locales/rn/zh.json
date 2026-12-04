@@ -1758,7 +1758,6 @@
     "backup_phrase_message": "请输入恢复短语中的 12 个单词。单词之间有空格、逗号或编号都没关系。",
     "backup_restore": "从备份恢复",
     "backup_restore_confirm": "恢复",
-    "backup_restore_file": "从文件恢复",
     "backup_restore_server": "从服务器恢复",
     "backup_restored": "已从备份恢复您的密钥",
     "backup_server_busy": "备份请求过多。请稍后再试。",
@@ -1820,7 +1819,6 @@
     "import": "导入",
     "import_cert": "导入证书",
     "import_p12": "导入 S/MIME 证书（.p12）",
-    "import_pgp_file": "导入 PGP 密钥文件",
     "import_public_file": "导入公钥文件",
     "imported": "已导入 {key}",
     "lock": "锁定",
@@ -1996,7 +1994,8 @@
     "unlocked": "已解锁",
     "unlocking": "正在解锁…",
     "writing_title": "撰写邮件时",
-    "wrong_passphrase": "密码不正确。"
+    "wrong_passphrase": "密码不正确。",
+    "import_key_or_backup": "导入密钥或备份"
   },
   "notifications": {
     "vacation_filters_off": "外出设置已保存，但您的过滤器已关闭。再次保存即可重新开启。"

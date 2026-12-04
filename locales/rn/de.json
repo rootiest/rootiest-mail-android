@@ -1957,7 +1957,6 @@
     "backup_phrase_message": "Geben Sie die zwölf Wörter Ihrer Wiederherstellungsphrase ein. Leerzeichen, Kommas oder Zahlen dazwischen sind in Ordnung.",
     "backup_restore": "Aus einer Sicherung wiederherstellen",
     "backup_restore_confirm": "Wiederherstellen",
-    "backup_restore_file": "Aus einer Datei wiederherstellen",
     "backup_restore_server": "Vom Server wiederherstellen",
     "backup_restored": "Ihre Schlüssel sind aus der Sicherung wiederhergestellt",
     "backup_server_busy": "Zu viele Sicherungsanfragen. Versuchen Sie es später noch einmal.",
@@ -2019,7 +2018,6 @@
     "import": "Importieren",
     "import_cert": "Zertifikat importieren",
     "import_p12": "S/MIME-Zertifikat importieren (.p12)",
-    "import_pgp_file": "PGP-Schlüsseldatei importieren",
     "import_public_file": "Datei mit öffentlichem Schlüssel importieren",
     "imported": "{key} importiert",
     "lock": "Sperren",
@@ -2195,7 +2193,8 @@
     "unlocked": "Entsperrt",
     "unlocking": "Wird entsperrt…",
     "writing_title": "Beim Schreiben",
-    "wrong_passphrase": "Diese Passphrase ist nicht richtig."
+    "wrong_passphrase": "Diese Passphrase ist nicht richtig.",
+    "import_key_or_backup": "Schlüssel oder Sicherung importieren"
   },
   "offlineWipe": {
     "hidden_until_sign_in": "Der Server akzeptiert die gespeicherte Anmeldung für {account} nicht mehr. Die E-Mails des Kontos bleiben auf diesem Gerät ausgeblendet, bis Sie sich erneut anmelden."

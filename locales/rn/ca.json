@@ -1759,7 +1759,6 @@
     "backup_phrase_message": "Escriviu les dotze paraules de la frase de recuperació. Pots posar espais, comes o números entre elles.",
     "backup_restore": "Restaura des d'una còpia de seguretat",
     "backup_restore_confirm": "Restaura",
-    "backup_restore_file": "Restaura des d'un fitxer",
     "backup_restore_server": "Restaura des del servidor",
     "backup_restored": "S'han restaurat les claus des de la còpia de seguretat",
     "backup_server_busy": "Massa sol·licituds de còpia de seguretat. Torneu-ho a provar més tard.",
@@ -1821,7 +1820,6 @@
     "import": "Importa",
     "import_cert": "Importa un certificat",
     "import_p12": "Importa un certificat S/MIME (.p12)",
-    "import_pgp_file": "Importa un fitxer de clau PGP",
     "import_public_file": "Importa un fitxer de clau pública",
     "imported": "S'ha importat {key}",
     "lock": "Bloqueja",
@@ -1997,7 +1995,8 @@
     "unlocked": "Desbloquejada",
     "unlocking": "S'està desbloquejant…",
     "writing_title": "Quan escriviu",
-    "wrong_passphrase": "La contrasenya no és correcta."
+    "wrong_passphrase": "La contrasenya no és correcta.",
+    "import_key_or_backup": "Importa una clau o una còpia de seguretat"
   },
   "notifications": {
     "vacation_filters_off": "S'ha desat la configuració d'absència, però els filtres estan desactivats. Torneu a desar per activar-los de nou."

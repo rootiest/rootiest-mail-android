@@ -1426,7 +1426,6 @@
     "backup_phrase_message": "Sisesta oma taastefraasi kaksteist sõna. Tühikud, komad või numbrid nende vahel sobivad.",
     "backup_restore": "Taasta varukoopiast",
     "backup_restore_confirm": "Taasta",
-    "backup_restore_file": "Taasta failist",
     "backup_restore_server": "Taasta serverist",
     "backup_restored": "Sinu võtmed on varukoopiast taastatud",
     "backup_server_busy": "Liiga palju varukoopia päringuid. Proovi hiljem uuesti.",
@@ -1488,7 +1487,6 @@
     "import": "Impordi",
     "import_cert": "Impordi sertifikaat",
     "import_p12": "Impordi S/MIME sertifikaat (.p12)",
-    "import_pgp_file": "Impordi PGP-võtme fail",
     "import_public_file": "Impordi avaliku võtme fail",
     "imported": "Imporditud: {key}",
     "lock": "Lukusta",
@@ -1664,7 +1662,8 @@
     "unlocked": "Avatud",
     "unlocking": "Avamine…",
     "writing_title": "Kirjutamisel",
-    "wrong_passphrase": "See paroolfraas pole õige."
+    "wrong_passphrase": "See paroolfraas pole õige.",
+    "import_key_or_backup": "Impordi võti või varukoopia"
   },
   "identities": {
     "badge": {

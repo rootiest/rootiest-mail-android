@@ -1759,7 +1759,6 @@
     "backup_phrase_message": "Zadejte dvanáct slov své fráze pro obnovení. Mezery, čárky nebo čísla mezi nimi nevadí.",
     "backup_restore": "Obnovit ze zálohy",
     "backup_restore_confirm": "Obnovit",
-    "backup_restore_file": "Obnovit ze souboru",
     "backup_restore_server": "Obnovit ze serveru",
     "backup_restored": "Vaše klíče jsou obnovené ze zálohy",
     "backup_server_busy": "Příliš mnoho požadavků na zálohu. Zkuste to později.",
@@ -1821,7 +1820,6 @@
     "import": "Importovat",
     "import_cert": "Importovat certifikát",
     "import_p12": "Importovat certifikát S/MIME (.p12)",
-    "import_pgp_file": "Importovat soubor s klíčem PGP",
     "import_public_file": "Importovat soubor s veřejným klíčem",
     "imported": "Importováno: {key}",
     "lock": "Zamknout",
@@ -1997,7 +1995,8 @@
     "unlocked": "Odemčeno",
     "unlocking": "Odemykání…",
     "writing_title": "Při psaní",
-    "wrong_passphrase": "Toto heslo není správné."
+    "wrong_passphrase": "Toto heslo není správné.",
+    "import_key_or_backup": "Importovat klíč nebo zálohu"
   },
   "notifications": {
     "vacation_filters_off": "Nastavení nepřítomnosti bylo uloženo, ale vaše filtry jsou vypnuté. Uložte znovu, aby se zase zapnuly."

@@ -1758,7 +1758,6 @@
     "backup_phrase_message": "請輸入復原片語中的 12 個單字。單字之間有空格、逗號或編號都沒關係。",
     "backup_restore": "從備份還原",
     "backup_restore_confirm": "還原",
-    "backup_restore_file": "從檔案還原",
     "backup_restore_server": "從伺服器還原",
     "backup_restored": "已從備份還原您的金鑰",
     "backup_server_busy": "備份要求過多。請稍後再試。",
@@ -1820,7 +1819,6 @@
     "import": "匯入",
     "import_cert": "匯入憑證",
     "import_p12": "匯入 S/MIME 憑證（.p12）",
-    "import_pgp_file": "匯入 PGP 金鑰檔案",
     "import_public_file": "匯入公開金鑰檔案",
     "imported": "已匯入 {key}",
     "lock": "鎖定",
@@ -1996,7 +1994,8 @@
     "unlocked": "已解鎖",
     "unlocking": "正在解鎖…",
     "writing_title": "撰寫郵件時",
-    "wrong_passphrase": "密碼片語不正確。"
+    "wrong_passphrase": "密碼片語不正確。",
+    "import_key_or_backup": "匯入金鑰或備份"
   },
   "notifications": {
     "vacation_filters_off": "外出設定已儲存，但您的篩選規則已關閉。再次儲存即可重新開啟。"

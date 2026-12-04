@@ -1759,7 +1759,6 @@
     "backup_phrase_message": "Introduceți cele douăsprezece cuvinte ale frazei de recuperare. Spațiile, virgulele sau numerele dintre ele sunt acceptate.",
     "backup_restore": "Restaurați dintr-o copie de rezervă",
     "backup_restore_confirm": "Restaurați",
-    "backup_restore_file": "Restaurați dintr-un fișier",
     "backup_restore_server": "Restaurați de pe server",
     "backup_restored": "Cheile dvs. au fost restaurate din copia de rezervă",
     "backup_server_busy": "Prea multe cereri de copie de rezervă. Încercați din nou mai târziu.",
@@ -1821,7 +1820,6 @@
     "import": "Import",
     "import_cert": "Importați un certificat",
     "import_p12": "Importați un certificat S/MIME (.p12)",
-    "import_pgp_file": "Importați un fișier de cheie PGP",
     "import_public_file": "Importați un fișier de cheie publică",
     "imported": "Importat: {key}",
     "lock": "Blocați",
@@ -1997,7 +1995,8 @@
     "unlocked": "Deblocată",
     "unlocking": "Se deblochează…",
     "writing_title": "Când scrieți",
-    "wrong_passphrase": "Fraza de acces nu este corectă."
+    "wrong_passphrase": "Fraza de acces nu este corectă.",
+    "import_key_or_backup": "Importă o cheie sau o copie de rezervă"
   },
   "notifications": {
     "vacation_filters_off": "Setările de absență au fost salvate, dar filtrele dvs. sunt dezactivate. Salvați din nou pentru a le reactiva."

@@ -10,6 +10,11 @@ import { loadOpenPgp } from './openpgp-module';
 
 export const BACKUP_COMMENT = 'Rootiest key backup: import with your recovery phrase as the passphrase';
 
+/** Does the file say it is a key backup? Other mail apps may drop the comment, so a backup may not. */
+export function isMarkedBackup(text: string): boolean {
+  return text.includes('Rootiest key backup');
+}
+
 /** The file name for a backup made on `date`. */
 export function backupFileName(date = new Date()): string {
   return `rootiest-key-backup-${date.toISOString().slice(0, 10)}.asc`;

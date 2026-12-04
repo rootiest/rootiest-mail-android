@@ -1754,7 +1754,6 @@
     "backup_phrase_message": "أدخل الكلمات الاثنتي عشرة في عبارة الاسترداد الخاصة بك. لا بأس بالمسافات أو الفواصل أو الأرقام بينها.",
     "backup_restore": "الاستعادة من نسخة احتياطية",
     "backup_restore_confirm": "استعادة",
-    "backup_restore_file": "الاستعادة من ملف",
     "backup_restore_server": "الاستعادة من الخادم",
     "backup_restored": "تمت استعادة مفاتيحك من النسخة الاحتياطية",
     "backup_server_busy": "طلبات نسخ احتياطي كثيرة جدًا. حاول مرة أخرى لاحقًا.",
@@ -1816,7 +1815,6 @@
     "import": "استيراد",
     "import_cert": "استيراد شهادة",
     "import_p12": "استيراد شهادة S/MIME (.p12)",
-    "import_pgp_file": "استيراد ملف مفتاح PGP",
     "import_public_file": "استيراد ملف مفتاح عام",
     "imported": "تم استيراد {key}",
     "lock": "قفل",
@@ -1992,7 +1990,8 @@
     "unlocked": "مفتوح",
     "unlocking": "جارٍ الفتح…",
     "writing_title": "عند الكتابة",
-    "wrong_passphrase": "عبارة المرور هذه غير صحيحة."
+    "wrong_passphrase": "عبارة المرور هذه غير صحيحة.",
+    "import_key_or_backup": "استيراد مفتاح أو نسخة احتياطية"
   },
   "notifications": {
     "vacation_filters_off": "تم حفظ إعدادات الغياب، لكن المرشحات لديك معطّلة. احفظ مجددًا لإعادة تفعيلها."

@@ -1760,7 +1760,6 @@
     "backup_phrase_message": "Kurtarma ifadenizin on iki kelimesini girin. Aralarında boşluk, virgül veya numara olması sorun değil.",
     "backup_restore": "Yedekten geri yükle",
     "backup_restore_confirm": "Geri yükle",
-    "backup_restore_file": "Dosyadan geri yükle",
     "backup_restore_server": "Sunucudan geri yükle",
     "backup_restored": "Anahtarlarınız yedekten geri yüklendi",
     "backup_server_busy": "Çok fazla yedekleme isteği var. Daha sonra yeniden deneyin.",
@@ -1822,7 +1821,6 @@
     "import": "İçe Aktar",
     "import_cert": "Sertifika içe aktar",
     "import_p12": "S/MIME sertifikası içe aktar (.p12)",
-    "import_pgp_file": "PGP anahtar dosyası içe aktar",
     "import_public_file": "Ortak anahtar dosyası içe aktar",
     "imported": "İçe aktarıldı: {key}",
     "lock": "Kilitle",
@@ -1998,7 +1996,8 @@
     "unlocked": "Kilidi açık",
     "unlocking": "Kilit açılıyor…",
     "writing_title": "Yazarken",
-    "wrong_passphrase": "Bu parola doğru değil."
+    "wrong_passphrase": "Bu parola doğru değil.",
+    "import_key_or_backup": "Anahtar veya yedek içe aktar"
   },
   "notifications": {
     "vacation_filters_off": "Ofis dışında ayarları kaydedildi, ancak filtreleriniz kapalı. Yeniden açmak için tekrar kaydedin."

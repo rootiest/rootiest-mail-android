@@ -1758,7 +1758,6 @@
     "backup_phrase_message": "Ievadiet savas atkopšanas frāzes divpadsmit vārdus. Atstarpes, komati vai skaitļi starp tiem ir pieļaujami.",
     "backup_restore": "Atjaunot no dublējuma",
     "backup_restore_confirm": "Atjaunot",
-    "backup_restore_file": "Atjaunot no faila",
     "backup_restore_server": "Atjaunot no servera",
     "backup_restored": "Jūsu atslēgas ir atjaunotas no dublējuma",
     "backup_server_busy": "Pārāk daudz dublējuma pieprasījumu. Mēģiniet vēlreiz vēlāk.",
@@ -1820,7 +1819,6 @@
     "import": "Importēt",
     "import_cert": "Importēt sertifikātu",
     "import_p12": "Importēt S/MIME sertifikātu (.p12)",
-    "import_pgp_file": "Importēt PGP atslēgas failu",
     "import_public_file": "Importēt publiskās atslēgas failu",
     "imported": "Importēta: {key}",
     "lock": "Bloķēt",
@@ -1996,7 +1994,8 @@
     "unlocked": "Atbloķēta",
     "unlocking": "Atbloķē…",
     "writing_title": "Rakstot",
-    "wrong_passphrase": "Parole nav pareiza."
+    "wrong_passphrase": "Parole nav pareiza.",
+    "import_key_or_backup": "Importēt atslēgu vai dublējumu"
   },
   "notifications": {
     "vacation_filters_off": "Prombūtnes iestatījumi saglabāti, taču jūsu filtri ir izslēgti. Saglabājiet vēlreiz, lai tos atkal ieslēgtu."

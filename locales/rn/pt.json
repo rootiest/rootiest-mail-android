@@ -1762,7 +1762,6 @@
     "backup_phrase_message": "Digite as doze palavras da sua frase de recuperação. Espaços, vírgulas ou números entre elas não são problema.",
     "backup_restore": "Restaurar de um backup",
     "backup_restore_confirm": "Restaurar",
-    "backup_restore_file": "Restaurar de um arquivo",
     "backup_restore_server": "Restaurar do servidor",
     "backup_restored": "Suas chaves foram restauradas do backup",
     "backup_server_busy": "Muitas solicitações de backup. Tente de novo mais tarde.",
@@ -1824,7 +1823,6 @@
     "import": "Importar",
     "import_cert": "Importar certificado",
     "import_p12": "Importar certificado S/MIME (.p12)",
-    "import_pgp_file": "Importar arquivo de chave PGP",
     "import_public_file": "Importar arquivo de chave pública",
     "imported": "{key} importada",
     "lock": "Bloquear",
@@ -2000,7 +1998,8 @@
     "unlocked": "Desbloqueada",
     "unlocking": "Desbloqueando…",
     "writing_title": "Ao escrever",
-    "wrong_passphrase": "A frase secreta não está correta."
+    "wrong_passphrase": "A frase secreta não está correta.",
+    "import_key_or_backup": "Importar uma chave ou backup"
   },
   "notifications": {
     "vacation_filters_off": "Configurações de ausência salvas, mas seus filtros estão desativados. Salve de novo para reativá-los."

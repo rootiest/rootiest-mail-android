@@ -1756,7 +1756,6 @@
     "backup_phrase_message": "Skriv inn de tolv ordene i gjenopprettingsfrasen din. Mellomrom, komma eller tall mellom dem går fint.",
     "backup_restore": "Gjenopprett fra en sikkerhetskopi",
     "backup_restore_confirm": "Gjenopprett",
-    "backup_restore_file": "Gjenopprett fra en fil",
     "backup_restore_server": "Gjenopprett fra serveren",
     "backup_restored": "Nøklene dine er gjenopprettet fra sikkerhetskopien",
     "backup_server_busy": "For mange forespørsler om sikkerhetskopi. Prøv igjen senere.",
@@ -1818,7 +1817,6 @@
     "import": "Importer",
     "import_cert": "Importer sertifikat",
     "import_p12": "Importer S/MIME-sertifikat (.p12)",
-    "import_pgp_file": "Importer PGP-nøkkelfil",
     "import_public_file": "Importer fil med offentlig nøkkel",
     "imported": "{key} er importert",
     "lock": "Lås",
@@ -1994,7 +1992,8 @@
     "unlocked": "Låst opp",
     "unlocking": "Låser opp…",
     "writing_title": "Når du skriver",
-    "wrong_passphrase": "Passordfrasen er feil."
+    "wrong_passphrase": "Passordfrasen er feil.",
+    "import_key_or_backup": "Importer en nøkkel eller sikkerhetskopi"
   },
   "notifications": {
     "vacation_filters_off": "Fraværsinnstillingene er lagret, men filtrene dine er slått av. Lagre på nytt for å slå dem på igjen."

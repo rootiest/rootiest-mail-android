@@ -2,13 +2,16 @@
 // SecureStore can hold; public keys and certificates are listed; unlocking
 // checks the passphrase and lasts for the session.
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setSecret, getSecret, deleteSecret } from '../secret-store';
 import {
-  importPgpKey, importPkcs12File, importCertificate, deleteKey, exportPublic, unlock, lockAll, isUnlocked, needsPassphrase, ownKeyFor,
+  importKeyFile, importPgpKey, importPkcs12File, importCertificate, deleteKey, exportPublic, unlock, lockAll, isUnlocked, needsPassphrase, ownKeyFor,
 } from '../keyring';
 import { useCryptoKeysStore } from '../../../stores/crypto-keys-store';
 import { PgpWrongPassphraseError } from '../pgp';
+import { KeyBackupPhraseError } from '../key-backup';
 import { hasOpenssl, makePgpKey, makeSmimeCert, openssl, useNodeCrypto } from './helpers';
 
 const secure = vi.hoisted(() => new Map<string, string>());
@@ -45,6 +48,32 @@ describe('secret store', () => {
     await deleteSecret('pgp.abc');
     expect(secure.size).toBe(0);
     expect(await getSecret('pgp.abc')).toBeNull();
+  });
+});
+
+describe('importing a key file of any kind', () => {
+  const dir = path.join(__dirname, 'fixtures/key-backup');
+  const { backups } = JSON.parse(fs.readFileSync(path.join(dir, 'vectors.json'), 'utf8')) as { backups: Array<{ file: string; phrase: string }> };
+  const { phrase } = backups.find((b) => b.file === 'one-key.asc')!;
+  const backup = fs.readFileSync(path.join(dir, 'one-key.asc'), 'utf8');
+
+  it('opens a key with its own passphrase, exactly as typed', async () => {
+    const k = await makePgpKey('me@example.org', 'Old Pass, 1999!', 'rsa');
+    await expect(importKeyFile(k.privateKey, 'old pass 1999', 'passphrase')).rejects.toBeInstanceOf(PgpWrongPassphraseError);
+    const [record] = await importKeyFile(k.privateKey, 'Old Pass, 1999!', 'passphrase');
+    expect(record.recovery).toBeFalsy();
+    expect(isUnlocked(record)).toBe(true);
+  });
+
+  it('opens a backup with its recovery phrase, also without the comment that marks it', async () => {
+    const typed = phrase.toUpperCase().split(' ').join(', ');
+    for (const text of [backup, backup.replace(/^Comment: .*\r?\n/m, '')]) {
+      lockAll();
+      useCryptoKeysStore.setState({ keys: [] });
+      const [record] = await importKeyFile(text, typed, 'passphrase');
+      expect(record.recovery).toBe(true);
+    }
+    await expect(importKeyFile(backup, 'not the phrase', 'passphrase')).rejects.toBeInstanceOf(KeyBackupPhraseError);
   });
 });
 

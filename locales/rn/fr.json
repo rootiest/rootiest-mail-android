@@ -1763,7 +1763,6 @@
     "backup_phrase_message": "Saisissez les douze mots de votre phrase de récupération. Les espaces, virgules ou numéros entre eux sont acceptés.",
     "backup_restore": "Restaurer depuis une sauvegarde",
     "backup_restore_confirm": "Restaurer",
-    "backup_restore_file": "Restaurer depuis un fichier",
     "backup_restore_server": "Restaurer depuis le serveur",
     "backup_restored": "Vos clés ont été restaurées depuis la sauvegarde",
     "backup_server_busy": "Trop de demandes de sauvegarde. Réessayez plus tard.",
@@ -1825,7 +1824,6 @@
     "import": "Importer",
     "import_cert": "Importer un certificat",
     "import_p12": "Importer un certificat S/MIME (.p12)",
-    "import_pgp_file": "Importer un fichier de clé PGP",
     "import_public_file": "Importer un fichier de clé publique",
     "imported": "Importé : {key}",
     "lock": "Verrouiller",
@@ -2001,7 +1999,8 @@
     "unlocked": "Déverrouillée",
     "unlocking": "Déverrouillage…",
     "writing_title": "Quand vous écrivez",
-    "wrong_passphrase": "Cette phrase secrète est incorrecte."
+    "wrong_passphrase": "Cette phrase secrète est incorrecte.",
+    "import_key_or_backup": "Importer une clé ou une sauvegarde"
   },
   "notifications": {
     "vacation_filters_off": "Paramètres d'absence enregistrés, mais vos filtres sont désactivés. Enregistrez à nouveau pour les réactiver."

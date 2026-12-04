@@ -743,7 +743,6 @@
     "backup_phrase_message": "Enter the twelve words of your recovery phrase. Spaces, commas or numbers between them are fine.",
     "backup_restore": "Restore from a backup",
     "backup_restore_confirm": "Restore",
-    "backup_restore_file": "Restore from a file",
     "backup_restore_server": "Restore from the server",
     "backup_restored": "Your keys are restored from the backup",
     "backup_server_busy": "Too many backup requests. Try again later.",
@@ -805,7 +804,6 @@
     "import": "Import",
     "import_cert": "Import certificate",
     "import_p12": "Import S/MIME certificate (.p12)",
-    "import_pgp_file": "Import PGP key file",
     "import_public_file": "Import public key file",
     "imported": "Imported {key}",
     "lock": "Lock",
@@ -981,7 +979,8 @@
     "unlocked": "Unlocked",
     "unlocking": "Unlocking…",
     "writing_title": "When you write",
-    "wrong_passphrase": "That passphrase is not right."
+    "wrong_passphrase": "That passphrase is not right.",
+    "import_key_or_backup": "Import a key or backup"
   },
   "files": {
     "batch_delete_confirm_message": "Are you sure you want to delete {count, plural, one {# item} other {# items}}? This cannot be undone.",

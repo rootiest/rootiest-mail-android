@@ -1757,7 +1757,6 @@
     "backup_phrase_message": "복구 문구의 단어 12개를 입력하세요. 단어 사이의 공백, 쉼표, 번호는 그대로 두어도 됩니다.",
     "backup_restore": "백업에서 복원",
     "backup_restore_confirm": "복원",
-    "backup_restore_file": "파일에서 복원",
     "backup_restore_server": "서버에서 복원",
     "backup_restored": "백업에서 키를 복원했어요",
     "backup_server_busy": "백업 요청이 너무 많아요. 나중에 다시 시도하세요.",
@@ -1819,7 +1818,6 @@
     "import": "가져오기",
     "import_cert": "인증서 가져오기",
     "import_p12": "S/MIME 인증서(.p12) 가져오기",
-    "import_pgp_file": "PGP 키 파일 가져오기",
     "import_public_file": "공개 키 파일 가져오기",
     "imported": "{key}을(를) 가져왔어요",
     "lock": "잠금",
@@ -1995,7 +1993,8 @@
     "unlocked": "잠금 해제됨",
     "unlocking": "잠금 해제하는 중…",
     "writing_title": "메일을 쓸 때",
-    "wrong_passphrase": "비밀번호가 올바르지 않아요."
+    "wrong_passphrase": "비밀번호가 올바르지 않아요.",
+    "import_key_or_backup": "키 또는 백업 가져오기"
   },
   "notifications": {
     "vacation_filters_off": "부재중 설정은 저장되었지만 필터가 꺼져 있어요. 다시 켜려면 한 번 더 저장해 주세요."
