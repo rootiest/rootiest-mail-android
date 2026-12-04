@@ -1747,7 +1747,7 @@
     "backup_download": "بارگیری نسخهٔ پشتیبان",
     "backup_not_a_backup": "این فایل نسخهٔ پشتیبان کلید نیست.",
     "backup_phrase": "عبارت بازیابی",
-    "backup_phrase_message": "دوازده کلمهٔ عبارت بازیابی خود را وارد کنید.",
+    "backup_phrase_message": "دوازده کلمهٔ عبارت بازیابی خود را وارد کنید. فاصله، ویرگول یا عدد بین آن‌ها اشکالی ندارد.",
     "backup_restore": "بازیابی از نسخهٔ پشتیبان",
     "backup_restore_confirm": "بازیابی",
     "backup_restore_file": "بازیابی از فایل",

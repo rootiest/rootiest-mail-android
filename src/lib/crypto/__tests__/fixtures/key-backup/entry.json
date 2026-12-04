@@ -1,0 +1,108 @@
+{
+ "about": "Typed recovery phrases and how they read (docs/key-backup.md, \"The recovery phrase\"). Each accepted entry reads as `phrase`; each rejected one is refused before any decryption.",
+ "accepted": [
+  {
+   "description": "spaces, tabs and capitals",
+   "typed": "  LEGAL winner\tthank  Year wave sausage worth useful legal winner thank yellow \n",
+   "phrase": "legal winner thank year wave sausage worth useful legal winner thank yellow"
+  },
+  {
+   "description": "commas",
+   "typed": "legal, winner, thank, year, wave, sausage, worth, useful, legal, winner, thank, yellow",
+   "phrase": "legal winner thank year wave sausage worth useful legal winner thank yellow"
+  },
+  {
+   "description": "commas without spaces",
+   "typed": "legal,winner,thank,year,wave,sausage,worth,useful,legal,winner,thank,yellow",
+   "phrase": "legal winner thank year wave sausage worth useful legal winner thank yellow"
+  },
+  {
+   "description": "colons",
+   "typed": "legal:winner:thank:year:wave:sausage:worth:useful:legal:winner:thank:yellow",
+   "phrase": "legal winner thank year wave sausage worth useful legal winner thank yellow"
+  },
+  {
+   "description": "dashes",
+   "typed": "legal - winner - thank - year - wave - sausage - worth - useful - legal - winner - thank - yellow",
+   "phrase": "legal winner thank year wave sausage worth useful legal winner thank yellow"
+  },
+  {
+   "description": "numbered lines",
+   "typed": "1. legal\n2. winner\n3. thank\n4. year\n5. wave\n6. sausage\n7. worth\n8. useful\n9. legal\n10. winner\n11. thank\n12. yellow",
+   "phrase": "legal winner thank year wave sausage worth useful legal winner thank yellow"
+  },
+  {
+   "description": "numbered with parentheses",
+   "typed": "1) legal 2) winner 3) thank 4) year 5) wave 6) sausage 7) worth 8) useful 9) legal 10) winner 11) thank 12) yellow",
+   "phrase": "legal winner thank year wave sausage worth useful legal winner thank yellow"
+  },
+  {
+   "description": "first four letters",
+   "typed": "lega winn than year wave saus wort usef lega winn than yell",
+   "phrase": "legal winner thank year wave sausage worth useful legal winner thank yellow"
+  },
+  {
+   "description": "first four letters, mixed",
+   "typed": "lega winner than year wave saus worth usef legal winn thank yell",
+   "phrase": "legal winner thank year wave sausage worth useful legal winner thank yellow"
+  },
+  {
+   "description": "written together",
+   "typed": "legalwinnerthankyearwavesausageworthusefullegalwinnerthankyellow",
+   "phrase": "legal winner thank year wave sausage worth useful legal winner thank yellow"
+  },
+  {
+   "description": "written together",
+   "typed": "abandonabandonabandonabandonabandonabandonabandonabandonabandonabandonabandonabout",
+   "phrase": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+  },
+  {
+   "description": "written together",
+   "typed": "digitalshuffletiredskateinitialmothercoconutdancearrestprioritylampmuseum",
+   "phrase": "digital shuffle tired skate initial mother coconut dance arrest priority lamp museum"
+  },
+  {
+   "description": "a mixture",
+   "typed": "Legal winnerthank  year, wave-sausage 7. worth usef legal\twinner THANK yell.",
+   "phrase": "legal winner thank year wave sausage worth useful legal winner thank yellow"
+  }
+ ],
+ "rejected": [
+  {
+   "description": "eleven words",
+   "typed": "legal winner thank year wave sausage worth useful legal winner thank"
+  },
+  {
+   "description": "thirteen words",
+   "typed": "legal winner thank year wave sausage worth useful legal winner thank yellow yellow"
+  },
+  {
+   "description": "checksum fails",
+   "typed": "legal winner thank year wave sausage worth useful legal winner thank year"
+  },
+  {
+   "description": "checksum fails, written together",
+   "typed": "legalwinnerthankyearwavesausageworthusefullegalwinnerthankyear"
+  },
+  {
+   "description": "a word not on the list",
+   "typed": "legal winner thank year wave sausage worth useful legal winner thank rootiest"
+  },
+  {
+   "description": "first three letters only",
+   "typed": "leg win tha yea wav sau wor use leg win tha yel"
+  },
+  {
+   "description": "a misspelt word",
+   "typed": "legel winner thank year wave sausage worth useful legal winner thank yellow"
+  },
+  {
+   "description": "empty",
+   "typed": ""
+  },
+  {
+   "description": "numbers only",
+   "typed": "1 2 3 4 5 6 7 8 9 10 11 12"
+  }
+ ]
+}

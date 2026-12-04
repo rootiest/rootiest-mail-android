@@ -1754,7 +1754,7 @@
     "backup_download": "Back-up downloaden",
     "backup_not_a_backup": "Dit bestand is geen sleutelback-up.",
     "backup_phrase": "Herstelzin",
-    "backup_phrase_message": "Voer de twaalf woorden van je herstelzin in.",
+    "backup_phrase_message": "Voer de twaalf woorden van je herstelzin in. Spaties, komma's of nummers ertussen zijn geen probleem.",
     "backup_restore": "Terugzetten vanaf een back-up",
     "backup_restore_confirm": "Terugzetten",
     "backup_restore_file": "Terugzetten vanaf een bestand",

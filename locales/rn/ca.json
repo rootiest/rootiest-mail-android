@@ -1753,7 +1753,7 @@
     "backup_download": "Baixa la còpia de seguretat",
     "backup_not_a_backup": "Aquest fitxer no és una còpia de seguretat de claus.",
     "backup_phrase": "Frase de recuperació",
-    "backup_phrase_message": "Escriviu les dotze paraules de la frase de recuperació.",
+    "backup_phrase_message": "Escriviu les dotze paraules de la frase de recuperació. Pots posar espais, comes o números entre elles.",
     "backup_restore": "Restaura des d'una còpia de seguretat",
     "backup_restore_confirm": "Restaura",
     "backup_restore_file": "Restaura des d'un fitxer",

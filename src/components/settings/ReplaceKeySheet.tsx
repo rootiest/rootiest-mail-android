@@ -132,7 +132,7 @@ export function ReplaceKeySheet({ visible, onClose, errorText, onServerBackup }:
       <>
         <Text style={styles.text}>{t('encryption.replace_message', 'Do this if your key may have been seen by someone else. A new key is made and published, and the old one is revoked: it stays here to read old mail, but nobody can encrypt to it any more. Other mail apps need your new backup.')}</Text>
         <Text style={styles.note}>{t('encryption.replace_new_phrase', 'You also get a new recovery phrase. Enter your current one first.')}</Text>
-        <Text style={styles.text}>{t('encryption.backup_phrase_message', 'Enter the twelve words of your recovery phrase.')}</Text>
+        <Text style={styles.text}>{t('encryption.backup_phrase_message', 'Enter the twelve words of your recovery phrase. Spaces, commas or numbers between them are fine.')}</Text>
         <TextInput
           value={oldPhrase}
           onChangeText={setOldPhrase}

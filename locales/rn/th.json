@@ -554,7 +554,7 @@
     "backup_download": "ดาวน์โหลดข้อมูลสำรอง",
     "backup_not_a_backup": "ไฟล์นี้ไม่ใช่ข้อมูลสำรองของคีย์",
     "backup_phrase": "วลีกู้คืน",
-    "backup_phrase_message": "ป้อนคำทั้ง 12 คำของวลีกู้คืน",
+    "backup_phrase_message": "ป้อนคำทั้ง 12 คำของวลีกู้คืนเว้นวรรค จุลภาค หรือตัวเลขระหว่างคำได้",
     "backup_restore": "กู้คืนจากข้อมูลสำรอง",
     "backup_restore_confirm": "กู้คืน",
     "backup_restore_file": "กู้คืนจากไฟล์",

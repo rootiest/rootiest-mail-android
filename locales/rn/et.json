@@ -1420,7 +1420,7 @@
     "backup_download": "Laadi varukoopia alla",
     "backup_not_a_backup": "See fail ei ole võtmete varukoopia.",
     "backup_phrase": "Taastefraas",
-    "backup_phrase_message": "Sisesta oma taastefraasi kaksteist sõna.",
+    "backup_phrase_message": "Sisesta oma taastefraasi kaksteist sõna. Tühikud, komad või numbrid nende vahel sobivad.",
     "backup_restore": "Taasta varukoopiast",
     "backup_restore_confirm": "Taasta",
     "backup_restore_file": "Taasta failist",

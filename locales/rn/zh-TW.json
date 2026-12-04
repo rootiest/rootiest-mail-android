@@ -1752,7 +1752,7 @@
     "backup_download": "下載備份",
     "backup_not_a_backup": "這個檔案不是金鑰備份。",
     "backup_phrase": "復原片語",
-    "backup_phrase_message": "請輸入復原片語中的 12 個單字。",
+    "backup_phrase_message": "請輸入復原片語中的 12 個單字。單字之間有空格、逗號或編號都沒關係。",
     "backup_restore": "從備份還原",
     "backup_restore_confirm": "還原",
     "backup_restore_file": "從檔案還原",

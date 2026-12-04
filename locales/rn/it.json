@@ -1755,7 +1755,7 @@
     "backup_download": "Scarica il backup",
     "backup_not_a_backup": "Questo file non è un backup delle chiavi.",
     "backup_phrase": "Frase di recupero",
-    "backup_phrase_message": "Inserisci le dodici parole della tua frase di recupero.",
+    "backup_phrase_message": "Inserisci le dodici parole della tua frase di recupero. Spazi, virgole o numeri tra le parole vanno bene.",
     "backup_restore": "Ripristina da un backup",
     "backup_restore_confirm": "Ripristina",
     "backup_restore_file": "Ripristina da un file",

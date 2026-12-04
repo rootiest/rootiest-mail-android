@@ -1752,7 +1752,7 @@
     "backup_download": "Lejupielādēt dublējumu",
     "backup_not_a_backup": "Šis fails nav atslēgu dublējums.",
     "backup_phrase": "Atkopšanas frāze",
-    "backup_phrase_message": "Ievadiet savas atkopšanas frāzes divpadsmit vārdus.",
+    "backup_phrase_message": "Ievadiet savas atkopšanas frāzes divpadsmit vārdus. Atstarpes, komati vai skaitļi starp tiem ir pieļaujami.",
     "backup_restore": "Atjaunot no dublējuma",
     "backup_restore_confirm": "Atjaunot",
     "backup_restore_file": "Atjaunot no faila",

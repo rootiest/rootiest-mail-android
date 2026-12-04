@@ -1757,7 +1757,7 @@
     "backup_download": "Télécharger la sauvegarde",
     "backup_not_a_backup": "Ce fichier n'est pas une sauvegarde de clés.",
     "backup_phrase": "Phrase de récupération",
-    "backup_phrase_message": "Saisissez les douze mots de votre phrase de récupération.",
+    "backup_phrase_message": "Saisissez les douze mots de votre phrase de récupération. Les espaces, virgules ou numéros entre eux sont acceptés.",
     "backup_restore": "Restaurer depuis une sauvegarde",
     "backup_restore_confirm": "Restaurer",
     "backup_restore_file": "Restaurer depuis un fichier",

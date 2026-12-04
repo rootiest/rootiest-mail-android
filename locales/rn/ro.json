@@ -1753,7 +1753,7 @@
     "backup_download": "Descărcați copia de rezervă",
     "backup_not_a_backup": "Acest fișier nu este o copie de rezervă a cheilor.",
     "backup_phrase": "Frază de recuperare",
-    "backup_phrase_message": "Introduceți cele douăsprezece cuvinte ale frazei de recuperare.",
+    "backup_phrase_message": "Introduceți cele douăsprezece cuvinte ale frazei de recuperare. Spațiile, virgulele sau numerele dintre ele sunt acceptate.",
     "backup_restore": "Restaurați dintr-o copie de rezervă",
     "backup_restore_confirm": "Restaurați",
     "backup_restore_file": "Restaurați dintr-un fișier",

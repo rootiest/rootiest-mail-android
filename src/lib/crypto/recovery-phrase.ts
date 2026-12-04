@@ -14,9 +14,83 @@ export function newRecoveryPhrase(): string {
   return entropyToMnemonic(randomBytes(16), wordlist);
 }
 
-/** The phrase as the passphrase: trimmed, lower case, words split by single spaces. */
+// Reading a typed phrase (rootiest-wks docs/key-backup.md, "The recovery
+// phrase"; reference tests/phrase_entry.py, vectors entry.json). Members copy
+// it back from paper or a file, so it is read generously: any non-letter
+// separates words, a word may be written as its first four or more letters,
+// and words written together are split. The checksum decides: a phrase is
+// read only when exactly one reading gives twelve words with a valid one.
+
+const INDEX = new Map(wordlist.map((w, i) => [w, i] as [string, number]));
+/** Readings of one phrase tried at most; past that it is refused, not guessed. */
+const MAX_READINGS = 1024;
+
+function pieces(input: string): string[] {
+  return input.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+}
+
+/** The listed word a piece is: itself, or the one word it is the first four or more letters of. */
+function wordFor(piece: string): string | null {
+  if (INDEX.has(piece)) return piece;
+  if (piece.length >= 4) {
+    const found = wordlist.filter((w) => w.startsWith(piece));
+    if (found.length === 1) return found[0];
+  }
+  return null;
+}
+
+/** Ways to write `run` as whole listed words, at most `limit`. */
+function splits(run: string, limit: number): string[][] {
+  const out: string[][] = [];
+  const walk = (start: number, acc: string[]) => {
+    if (out.length >= limit) return;
+    if (start === run.length) {
+      out.push([...acc]);
+      return;
+    }
+    for (let end = start + 3; end <= Math.min(run.length, start + 8); end++) {
+      const word = run.slice(start, end);
+      if (INDEX.has(word)) {
+        acc.push(word);
+        walk(end, acc);
+        acc.pop();
+      }
+    }
+  };
+  walk(0, []);
+  return out;
+}
+
+/** The phrase as twelve words joined by single spaces, or null when it can't be read as exactly one valid phrase. */
+export function readPhrase(input: string): string | null {
+  const options: string[][][] = [];
+  for (const piece of pieces(input)) {
+    const word = wordFor(piece);
+    const choice = word ? [[word]] : splits(piece, MAX_READINGS);
+    if (!choice.length) return null;
+    options.push(choice);
+  }
+  let readings: string[][] = [[]];
+  for (const choice of options) {
+    const next: string[][] = [];
+    for (const r of readings) {
+      for (const c of choice) if (r.length + c.length <= PHRASE_WORDS) next.push([...r, ...c]);
+    }
+    if (next.length > MAX_READINGS) return null;
+    readings = next;
+  }
+  const valid = new Set(
+    readings.filter((r) => r.length === PHRASE_WORDS).map((r) => r.join(' ')).filter((p) => validateMnemonic(p, wordlist)),
+  );
+  return valid.size === 1 ? [...valid][0] : null;
+}
+
+/**
+ * The phrase as the passphrase: as read by readPhrase when it reads, else
+ * lower case with its words split by single spaces (and then it opens nothing).
+ */
 export function normalizePhrase(input: string): string {
-  return input.trim().toLowerCase().split(/\s+/).filter(Boolean).join(' ');
+  return readPhrase(input) ?? pieces(input).join(' ');
 }
 
 /** The words of a phrase, as typed (normalized). */
@@ -25,10 +99,9 @@ export function phraseWords(input: string): string[] {
   return text ? text.split(' ') : [];
 }
 
-/** Is this a phrase the app could have made: twelve listed words with a valid checksum? */
+/** Is this a phrase the app could have made: twelve listed words with a valid checksum, however it was written? */
 export function isValidPhrase(input: string): boolean {
-  const words = phraseWords(input);
-  return words.length === PHRASE_WORDS && validateMnemonic(words.join(' '), wordlist);
+  return readPhrase(input) !== null;
 }
 
 /** Is this word on the list? */

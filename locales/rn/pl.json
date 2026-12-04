@@ -1753,7 +1753,7 @@
     "backup_download": "Pobierz kopię zapasową",
     "backup_not_a_backup": "Ten plik nie jest kopią zapasową kluczy.",
     "backup_phrase": "Fraza odzyskiwania",
-    "backup_phrase_message": "Wpisz dwanaście słów swojej frazy odzyskiwania.",
+    "backup_phrase_message": "Wpisz dwanaście słów swojej frazy odzyskiwania. Spacje, przecinki lub numery między nimi są w porządku.",
     "backup_restore": "Przywróć z kopii zapasowej",
     "backup_restore_confirm": "Przywróć",
     "backup_restore_file": "Przywróć z pliku",

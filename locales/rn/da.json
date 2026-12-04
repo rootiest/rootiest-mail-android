@@ -1750,7 +1750,7 @@
     "backup_download": "Download sikkerhedskopi",
     "backup_not_a_backup": "Denne fil er ikke en sikkerhedskopi af nøgler.",
     "backup_phrase": "Gendannelsessætning",
-    "backup_phrase_message": "Indtast de tolv ord i din gendannelsessætning.",
+    "backup_phrase_message": "Indtast de tolv ord i din gendannelsessætning. Mellemrum, kommaer eller tal mellem dem er fint.",
     "backup_restore": "Gendan fra en sikkerhedskopi",
     "backup_restore_confirm": "Gendan",
     "backup_restore_file": "Gendan fra en fil",

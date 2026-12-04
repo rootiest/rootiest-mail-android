@@ -561,7 +561,7 @@
     "backup_download": "Tải xuống bản sao lưu",
     "backup_not_a_backup": "Tệp này không phải là bản sao lưu khóa.",
     "backup_phrase": "Cụm từ khôi phục",
-    "backup_phrase_message": "Nhập mười hai từ trong cụm từ khôi phục của bạn.",
+    "backup_phrase_message": "Nhập mười hai từ trong cụm từ khôi phục của bạn. Có dấu cách, dấu phẩy hoặc số giữa các từ cũng được.",
     "backup_restore": "Khôi phục từ bản sao lưu",
     "backup_restore_confirm": "Khôi phục",
     "backup_restore_file": "Khôi phục từ tệp",

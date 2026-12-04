@@ -1749,7 +1749,7 @@
     "backup_download": "Biztonsági mentés letöltése",
     "backup_not_a_backup": "Ez a fájl nem a kulcsok biztonsági mentése.",
     "backup_phrase": "Helyreállítási kifejezés",
-    "backup_phrase_message": "Írd be a helyreállítási kifejezésed tizenkét szavát.",
+    "backup_phrase_message": "Írd be a helyreállítási kifejezésed tizenkét szavát. Szóköz, vessző vagy szám is lehet közöttük.",
     "backup_restore": "Visszaállítás biztonsági mentésből",
     "backup_restore_confirm": "Visszaállítás",
     "backup_restore_file": "Visszaállítás fájlból",

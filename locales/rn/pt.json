@@ -1756,7 +1756,7 @@
     "backup_download": "Baixar backup",
     "backup_not_a_backup": "Este arquivo não é um backup de chaves.",
     "backup_phrase": "Frase de recuperação",
-    "backup_phrase_message": "Digite as doze palavras da sua frase de recuperação.",
+    "backup_phrase_message": "Digite as doze palavras da sua frase de recuperação. Espaços, vírgulas ou números entre elas não são problema.",
     "backup_restore": "Restaurar de um backup",
     "backup_restore_confirm": "Restaurar",
     "backup_restore_file": "Restaurar de um arquivo",

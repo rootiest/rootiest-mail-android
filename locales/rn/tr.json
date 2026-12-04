@@ -1754,7 +1754,7 @@
     "backup_download": "Yedeği indir",
     "backup_not_a_backup": "Bu dosya bir anahtar yedeği değil.",
     "backup_phrase": "Kurtarma ifadesi",
-    "backup_phrase_message": "Kurtarma ifadenizin on iki kelimesini girin.",
+    "backup_phrase_message": "Kurtarma ifadenizin on iki kelimesini girin. Aralarında boşluk, virgül veya numara olması sorun değil.",
     "backup_restore": "Yedekten geri yükle",
     "backup_restore_confirm": "Geri yükle",
     "backup_restore_file": "Dosyadan geri yükle",

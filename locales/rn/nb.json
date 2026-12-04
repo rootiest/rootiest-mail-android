@@ -1750,7 +1750,7 @@
     "backup_download": "Last ned sikkerhetskopi",
     "backup_not_a_backup": "Denne filen er ikke en sikkerhetskopi av nøkler.",
     "backup_phrase": "Gjenopprettingsfrase",
-    "backup_phrase_message": "Skriv inn de tolv ordene i gjenopprettingsfrasen din.",
+    "backup_phrase_message": "Skriv inn de tolv ordene i gjenopprettingsfrasen din. Mellomrom, komma eller tall mellom dem går fint.",
     "backup_restore": "Gjenopprett fra en sikkerhetskopi",
     "backup_restore_confirm": "Gjenopprett",
     "backup_restore_file": "Gjenopprett fra en fil",
