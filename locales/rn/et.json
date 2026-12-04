@@ -2121,5 +2121,8 @@
     "server_error": "Serveril {host} on probleeme. Uued kirjad ei pruugi kohale jõuda.",
     "rate_limited": "{host} piirab päringuid. Uued kirjad võivad hilineda.",
     "sign_in_failing": "Sisselogimist serverisse {host} ei saa uuendada. Uued kirjad ei jõua kohale enne, kui see õnnestub."
+  },
+  "mailbox_context_menu": {
+    "import_mail": "Impordi kirju (.eml või .zip)"
   }
 }

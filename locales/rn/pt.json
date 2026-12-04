@@ -2205,5 +2205,8 @@
     "server_error": "{host} está com problemas. Novos e-mails podem não chegar.",
     "rate_limited": "{host} está limitando as solicitações. Novos e-mails podem atrasar.",
     "sign_in_failing": "Não foi possível renovar o login em {host}. Novos e-mails não vão chegar até que ele seja renovado."
+  },
+  "mailbox_context_menu": {
+    "import_mail": "Importar e-mails (.eml ou .zip)"
   }
 }

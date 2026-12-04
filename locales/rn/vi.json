@@ -983,6 +983,9 @@
       "your_server": "máy chủ của bạn"
     }
   },
+  "mailbox_context_menu": {
+    "import_mail": "Nhập thư (.eml hoặc .zip)"
+  },
   "notifications": {
     "vacation_filters_off": "Đã lưu cài đặt vắng mặt, nhưng bộ lọc của bạn đang tắt. Hãy lưu lại để bật lại bộ lọc."
   },

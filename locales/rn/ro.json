@@ -2202,5 +2202,8 @@
     "server_error": "{host} are probleme. Este posibil ca e-mailurile noi să nu sosească.",
     "rate_limited": "{host} limitează solicitările. E-mailurile noi pot întârzia.",
     "sign_in_failing": "Autentificarea la {host} nu poate fi reînnoită. E-mailurile noi nu vor sosi până nu este reînnoită."
+  },
+  "mailbox_context_menu": {
+    "import_mail": "Importați e-mailuri (.eml sau .zip)"
   }
 }

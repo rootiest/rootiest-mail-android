@@ -983,6 +983,9 @@
       "your_server": "serveren din"
     }
   },
+  "mailbox_context_menu": {
+    "import_mail": "Importer e-post (.eml eller .zip)"
+  },
   "notifications": {
     "vacation_filters_off": "Fråværsinnstillingane er lagra, men filtera dine er slått av. Lagre igjen for å slå dei på att."
   },

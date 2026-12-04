@@ -2202,5 +2202,8 @@
     "server_error": "{host} té problemes. És possible que no arribi el correu nou.",
     "rate_limited": "{host} està limitant les sol·licituds. El correu nou pot arribar amb retard.",
     "sign_in_failing": "No es pot renovar l'inici de sessió a {host}. El correu nou no arribarà fins que es renovi."
+  },
+  "mailbox_context_menu": {
+    "import_mail": "Importa correu (.eml o .zip)"
   }
 }
