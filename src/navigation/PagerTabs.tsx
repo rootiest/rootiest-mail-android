@@ -35,6 +35,7 @@ import Animated, {
 import { Freeze } from 'react-freeze';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAnimDuration } from '../theme/dynamic';
+import { showButtonName } from '../lib/button-name';
 import { haptic } from '../lib/haptics';
 import { indicatorCenter, jumpOffset, pageOffset, scrubPosition, settlePage, visiblePages } from './pager-tabs-math';
 
@@ -432,7 +433,10 @@ function PagerTabBar({
               key={route.key}
               testID={o.tabBarButtonTestID}
               onPress={() => press(route)}
-              onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key } as never)}
+              onLongPress={(e) => {
+                showButtonName(e);
+                navigation.emit({ type: 'tabLongPress', target: route.key } as never);
+              }}
               onLayout={(e) => {
                 const { x, y, width: w, height: h } = e.nativeEvent.layout;
                 const at = vertical ? y : x;

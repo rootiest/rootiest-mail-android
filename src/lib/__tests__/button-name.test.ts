@@ -50,6 +50,10 @@ describe('the wiring', () => {
       .toContain('add(BulwarkTooltipModule(reactContext))');
   });
 
+  it('names the tabs of the tab bar', () => {
+    expect(read('src/navigation/PagerTabs.tsx')).toMatch(/onLongPress=\{\(e\) => \{\s+showButtonName\(e\);/);
+  });
+
   it('only goes on buttons that have a name and no other long press', () => {
     const files = (fs.readdirSync(path.join(ROOT, 'src'), { recursive: true }) as string[])
       .filter((f) => f.endsWith('.tsx'));
