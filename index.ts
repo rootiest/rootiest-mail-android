@@ -1,6 +1,9 @@
 // First: wraps react-native's Text for the reading font before any module
 // copies it (src/theme/reading-font-text).
 import './src/theme/reading-font-install';
+// Before anything adds a BackHandler listener: tells the activity whether JS
+// takes Back, so Android can preview going home (src/lib/back-claim).
+import './src/lib/back-claim-install';
 // WebCrypto for PGP and S/MIME (#58), before openpgp or pkijs can load.
 // Loads nothing native until first used.
 import './src/lib/crypto/install-webcrypto';

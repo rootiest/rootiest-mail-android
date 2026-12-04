@@ -79,6 +79,22 @@ class BulwarkBackModule(reactContext: ReactApplicationContext) : ReactContextBas
         callbacks[key] = callback
     }
 
+    /**
+     * Whether JS would take Back now (src/lib/back-claim). While it would not,
+     * the activity leaves Back to Android, which on Android 14 and newer
+     * previews going to the home screen (MainActivity.applyBackClaim).
+     */
+    @ReactMethod
+    fun setBackClaimed(claimed: Boolean) {
+        UiThreadUtil.runOnUiThread { MainActivity.setBackClaimed(claimed) }
+    }
+
+    // A reload or teardown: JS can't say anything until it is back, so it takes Back.
+    override fun invalidate() {
+        UiThreadUtil.runOnUiThread { MainActivity.setBackClaimed(true) }
+        super.invalidate()
+    }
+
     @ReactMethod
     fun unwatch(id: Double) {
         UiThreadUtil.runOnUiThread {

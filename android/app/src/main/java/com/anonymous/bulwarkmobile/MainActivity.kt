@@ -5,8 +5,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.InputDevice
+import android.util.Log
 import android.view.MotionEvent
 
+import androidx.activity.OnBackPressedCallback
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
@@ -22,8 +24,62 @@ class MainActivity : ReactActivity() {
     setTheme(R.style.AppTheme);
     ShareIntentStore.rewriteSendToAsView(intent)
     super.onCreate(null)
+    takeOverBack()
     NotificationTapStore.captureFromIntent(intent)
     ShareIntentStore.captureFromIntent(intent, contentResolver)
+  }
+
+  // Takes Back to JS (BackHandler) while JS says it would handle it; null
+  // where React Native's own always-enabled callback is left in place.
+  private var backCallback: OnBackPressedCallback? = null
+
+  /**
+   * Predictive back to the home screen (#27). React Native's ReactActivity
+   * registers a Back callback that is always enabled, so Android never
+   * previews leaving the app. On Android 14 and newer that callback is
+   * replaced by one enabled only while JS would take Back (src/lib/back-claim,
+   * through BulwarkBackModule.setBackClaimed); while it is disabled, Back
+   * goes to Android, which previews and then does what JS would have done:
+   * move the app to the background. Anything unexpected keeps React
+   * Native's callback, which is the old behaviour.
+   */
+  private fun takeOverBack() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+    val reactCallback = try {
+      // Private; found by its type, as release builds may rename it.
+      ReactActivity::class.java.declaredFields
+        .firstOrNull { OnBackPressedCallback::class.java.isAssignableFrom(it.type) }
+        ?.apply { isAccessible = true }
+        ?.get(this) as? OnBackPressedCallback
+    } catch (e: Exception) {
+      null
+    }
+    if (reactCallback == null) {
+      Log.w(TAG, "React Native's back callback not found; Back stays with JS")
+      return
+    }
+    reactCallback.remove()
+    val callback = object : OnBackPressedCallback(backClaimed) {
+      override fun handleOnBackPressed() {
+        // As React Native's own: to JS, which ends in invokeDefaultOnBackPressed
+        // when no listener takes it.
+        isEnabled = false
+        onBackPressed()
+        isEnabled = backClaimed
+      }
+    }
+    onBackPressedDispatcher.addCallback(this, callback)
+    backCallback = callback
+    current = this
+  }
+
+  private fun applyBackClaim() {
+    backCallback?.isEnabled = backClaimed
+  }
+
+  override fun onDestroy() {
+    if (current === this) current = null
+    super.onDestroy()
   }
 
   override fun onResume() {
@@ -148,6 +204,16 @@ class MainActivity : ReactActivity() {
     * @see <a href="https://developer.android.com/reference/android/app/Activity#onBackPressed()">onBackPressed</a>
     */
   override fun invokeDefaultOnBackPressed() {
+      // super.onBackPressed() below runs every enabled callback first.
+      backCallback?.isEnabled = false
+      try {
+        defaultBack()
+      } finally {
+        applyBackClaim()
+      }
+  }
+
+  private fun defaultBack() {
       if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) {
           if (!moveTaskToBack(false)) {
               // For non-root activities, use the default implementation to finish them.
@@ -162,6 +228,22 @@ class MainActivity : ReactActivity() {
   }
 
   companion object {
+    private const val TAG = "MainActivity"
+
+    // Whether JS would take Back (src/lib/back-claim). Until JS says, it does.
+    @Volatile
+    private var backClaimed = true
+
+    // The activity whose Back callback follows backClaimed. UI thread only.
+    private var current: MainActivity? = null
+
+    /** From BulwarkBackModule, on the UI thread. */
+    @JvmStatic
+    fun setBackClaimed(claimed: Boolean) {
+      backClaimed = claimed
+      current?.applyBackClaim()
+    }
+
     /**
      * Whether the app's screen is resumed, the state in which React Native
      * refuses to start a headless task (HeadlessJsTaskContext). Pushes read
