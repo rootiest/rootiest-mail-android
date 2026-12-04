@@ -17,7 +17,7 @@ script writes those overrides; after each upstream merge run it and review `git 
 - drawable/ic_launcher_*.xml and mipmap-anydpi-v26/: the adaptive launcher icon, from rootiest-icons
   icons/color/rootiest-mail.svg (the swirl and the mail emblem) on Catppuccin Mocha base, with a themed
   (monochrome) layer.
-- drawable/ic_notification.xml: the status-bar icon, the same shapes in white.
+- drawable/ic_notification.xml: the status-bar icon, in white, from the icon's 24 px layout (a larger emblem).
 - mipmap-*/ic_launcher*.webp: the launcher icon as pictures, for Android 7 (before adaptive icons).
 - drawable-xxxhdpi/splashscreen_logo.png: the logo on the launch screen.
 - assets/rootiest/logo-{dark,light}.png: the logo in the app (sign-in, About), for dark and light backgrounds; the light
@@ -310,19 +310,25 @@ def attr(element: ET.Element, name: str) -> str:
     return value
 
 
+def layout_shapes(svg: ET.Element, layout: str) -> tuple[str, str, float, float, float]:
+    """The swirl's path, the emblem's path and the emblem's place (x, y, scale) in one of the icon's size layouts."""
+    group = child(svg, f"svg:g[@class='{layout}']")
+    emblem_group = child(group, "svg:g")
+    tx, ty, scale = map(float, re.findall(r"-?[0-9.]+", attr(emblem_group, "transform")))
+    return attr(child(group, "svg:path"), "d"), attr(child(emblem_group, "svg:path"), "d"), tx, ty, scale
+
+
 def icon_outputs(icons: Path) -> dict[Path, str]:
     source = icons / ICON
     origin_note = GENERATED.format(source="rootiest-icons " + ICON)
     svg_text = source.read_text(encoding="utf-8")
     svg = ET.fromstring(svg_text)
-    full = child(svg, "svg:g[@class='SizeFull']")
-    swirl = attr(child(full, "svg:path"), "d")
-    emblem_group = child(full, "svg:g")
-    emblem = attr(child(emblem_group, "svg:path"), "d")
-    tx, ty, scale = map(float, re.findall(r"-?[0-9.]+", attr(emblem_group, "transform")))
     min_x, min_y, width, _ = map(float, attr(svg, "viewBox").split())
 
-    def vector(what: str, size: float, canvas: float, swirl_color: str, emblem_color: str) -> str:
+    def vector(
+        what: str, size: float, canvas: float, swirl_color: str, emblem_color: str, layout: str = "SizeFull"
+    ) -> str:
+        swirl, emblem, tx, ty, scale = layout_shapes(svg, layout)
         fit = size / width
         offset = (canvas - size) / 2
         return (
@@ -372,7 +378,8 @@ def icon_outputs(icons: Path) -> dict[Path, str]:
             "The themed (monochrome) launcher icon.", ICON_SIZE, CANVAS, white, white
         ),
         drawable / "ic_notification.xml": vector(
-            "Status-bar icon for mail notifications; Android draws only its alpha.", SMALL_SIZE, SMALL_CANVAS, white, white
+            "Status-bar icon for mail notifications; Android draws only its alpha.",
+            SMALL_SIZE, SMALL_CANVAS, white, white, "Size24",
         ),
         OUT_RES / "mipmap-anydpi-v26/ic_launcher.xml": adaptive,
         OUT_RES / "mipmap-anydpi-v26/ic_launcher_round.xml": adaptive,
