@@ -187,10 +187,16 @@ describe('crafted mail cannot stall the code search', () => {
   const BUDGET_MS = 250;
   const part = (partId: string, type: string) => ({ partId, blobId: `blob-${partId}`, size: 1, type });
   const value = (v: string) => ({ value: v, isEncodingProblem: false, isTruncated: false });
+  // CPU time, not wall time: on a busy machine (parallel test workers, a
+  // shared CI runner) the clock keeps running while this process waits for
+  // a core, so a linear search could overrun the budget without being slow.
+  // The CPU time the search itself burns does not grow with load, and a
+  // backtracking pattern still spends seconds of it.
   function timed(fn: () => unknown): number {
-    const started = performance.now();
+    const started = process.cpuUsage();
     fn();
-    return performance.now() - started;
+    const used = process.cpuUsage(started);
+    return (used.user + used.system) / 1000;
   }
   const htmlMail = (body: string) => ({
     htmlBody: [part('1', 'text/html')],
