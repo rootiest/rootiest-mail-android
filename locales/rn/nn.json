@@ -561,7 +561,7 @@
     "backup_download": "Last ned reservekopi",
     "backup_not_a_backup": "Denne fila er ikkje ein reservekopi av nøklar.",
     "backup_phrase": "Gjenopprettingsfrase",
-    "backup_phrase_message": "Skriv inn dei tolv orda i gjenopprettingsfrasen din.",
+    "backup_phrase_message": "Skriv inn dei tolv orda i gjenopprettingsfrasen din. Mellomrom, komma eller tal mellom dei går fint.",
     "backup_restore": "Gjenopprett frå ein reservekopi",
     "backup_restore_confirm": "Gjenopprett",
     "backup_restore_file": "Gjenopprett frå ei fil",

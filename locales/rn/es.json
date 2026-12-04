@@ -1759,7 +1759,7 @@
     "backup_download": "Descargar copia de seguridad",
     "backup_not_a_backup": "Este archivo no es una copia de seguridad de claves.",
     "backup_phrase": "Frase de recuperación",
-    "backup_phrase_message": "Escribe las doce palabras de tu frase de recuperación.",
+    "backup_phrase_message": "Escribe las doce palabras de tu frase de recuperación. Puedes poner espacios, comas o números entre ellas.",
     "backup_restore": "Restaurar desde una copia de seguridad",
     "backup_restore_confirm": "Restaurar",
     "backup_restore_file": "Restaurar desde un archivo",

@@ -459,7 +459,7 @@ export function EncryptionSettings() {
       <Dialog
         visible={!!pendingBackup}
         title={t('encryption.backup_restore', 'Restore from a backup')}
-        message={[t('encryption.backup_phrase_message', 'Enter the twelve words of your recovery phrase.'), secretError].filter(Boolean).join('\n\n')}
+        message={[t('encryption.backup_phrase_message', 'Enter the twelve words of your recovery phrase. Spaces, commas or numbers between them are fine.'), secretError].filter(Boolean).join('\n\n')}
         confirmText={t('encryption.backup_restore_confirm', 'Restore')}
         confirmDisabled={busy}
         input={{ value: secret, onChangeText: setSecret, placeholder: t('encryption.backup_phrase', 'Recovery phrase'), props: { autoCapitalize: 'none', autoCorrect: false, secureTextEntry: false, multiline: true } }}

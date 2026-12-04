@@ -1752,7 +1752,7 @@
     "backup_download": "下载备份",
     "backup_not_a_backup": "此文件不是密钥备份。",
     "backup_phrase": "恢复短语",
-    "backup_phrase_message": "请输入恢复短语中的 12 个单词。",
+    "backup_phrase_message": "请输入恢复短语中的 12 个单词。单词之间有空格、逗号或编号都没关系。",
     "backup_restore": "从备份恢复",
     "backup_restore_confirm": "恢复",
     "backup_restore_file": "从文件恢复",

@@ -1951,7 +1951,7 @@
     "backup_download": "Sicherung herunterladen",
     "backup_not_a_backup": "Diese Datei ist keine Schlüsselsicherung.",
     "backup_phrase": "Wiederherstellungsphrase",
-    "backup_phrase_message": "Geben Sie die zwölf Wörter Ihrer Wiederherstellungsphrase ein.",
+    "backup_phrase_message": "Geben Sie die zwölf Wörter Ihrer Wiederherstellungsphrase ein. Leerzeichen, Kommas oder Zahlen dazwischen sind in Ordnung.",
     "backup_restore": "Aus einer Sicherung wiederherstellen",
     "backup_restore_confirm": "Wiederherstellen",
     "backup_restore_file": "Aus einer Datei wiederherstellen",

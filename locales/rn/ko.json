@@ -1751,7 +1751,7 @@
     "backup_download": "백업 다운로드",
     "backup_not_a_backup": "이 파일은 키 백업이 아니에요.",
     "backup_phrase": "복구 문구",
-    "backup_phrase_message": "복구 문구의 단어 12개를 입력하세요.",
+    "backup_phrase_message": "복구 문구의 단어 12개를 입력하세요. 단어 사이의 공백, 쉼표, 번호는 그대로 두어도 됩니다.",
     "backup_restore": "백업에서 복원",
     "backup_restore_confirm": "복원",
     "backup_restore_file": "파일에서 복원",

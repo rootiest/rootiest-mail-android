@@ -1753,7 +1753,7 @@
     "backup_download": "バックアップをダウンロード",
     "backup_not_a_backup": "このファイルは鍵のバックアップではありません。",
     "backup_phrase": "リカバリーフレーズ",
-    "backup_phrase_message": "リカバリーフレーズの 12 個の単語を入力してください。",
+    "backup_phrase_message": "リカバリーフレーズの 12 個の単語を入力してください。単語の間のスペース、カンマ、番号はそのままで大丈夫です。",
     "backup_restore": "バックアップから復元",
     "backup_restore_confirm": "復元",
     "backup_restore_file": "ファイルから復元",

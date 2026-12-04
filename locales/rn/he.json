@@ -1751,7 +1751,7 @@
     "backup_download": "הורד גיבוי",
     "backup_not_a_backup": "הקובץ הזה אינו גיבוי של מפתחות.",
     "backup_phrase": "ביטוי שחזור",
-    "backup_phrase_message": "הזן את שתים־עשרה המילים של ביטוי השחזור שלך.",
+    "backup_phrase_message": "הזן את שתים־עשרה המילים של ביטוי השחזור שלך. אפשר רווחים, פסיקים או מספרים ביניהן.",
     "backup_restore": "שחזר מגיבוי",
     "backup_restore_confirm": "שחזר",
     "backup_restore_file": "שחזר מקובץ",

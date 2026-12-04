@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as openpgp from 'openpgp';
-import { completeWord, isValidPhrase, newRecoveryPhrase, normalizePhrase, phraseWords } from '../recovery-phrase';
+import { completeWord, isValidPhrase, newRecoveryPhrase, normalizePhrase, phraseWords, readPhrase } from '../recovery-phrase';
 import { createMemberKey, KEY_LIFETIME_SECONDS, renewalDue, renewMemberKey } from '../member-key';
 import { BACKUP_COMMENT, backupFileName, buildBackup, KeyBackupFormatError, KeyBackupPhraseError, readBackup } from '../key-backup';
 import { checkRecoveryPhrase, lockAll, isUnlocked, memberBackup, ownKeyFor, recoveryKeys, renewDueRecoveryKeys, replaceMemberKey, restoreBackup, setUpMemberKey, unlockedPgpKey } from '../keyring';
@@ -109,6 +109,24 @@ describe('recovery phrase', () => {
     expect(completeWord('aban')).toEqual(['abandon']);
     expect(completeWord('ab')).toHaveLength(4);
     expect(completeWord('qqq')).toEqual([]);
+  });
+});
+
+describe('typed phrases (entry.json)', () => {
+  const entry = JSON.parse(fixture('entry.json')) as {
+    accepted: { description: string; typed: string; phrase: string }[];
+    rejected: { description: string; typed: string }[];
+  };
+
+  it.each(entry.accepted.map((v) => [v.description, v] as const))('reads %s', (_d, v) => {
+    expect(readPhrase(v.typed)).toBe(v.phrase);
+    expect(normalizePhrase(v.typed)).toBe(v.phrase);
+    expect(isValidPhrase(v.typed)).toBe(true);
+  });
+
+  it.each(entry.rejected.map((v) => [v.description, v] as const))('refuses %s', (_d, v) => {
+    expect(readPhrase(v.typed)).toBeNull();
+    expect(isValidPhrase(v.typed)).toBe(false);
   });
 });
 

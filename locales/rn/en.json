@@ -739,7 +739,7 @@
     "backup_download": "Download backup",
     "backup_not_a_backup": "This file is not a key backup.",
     "backup_phrase": "Recovery phrase",
-    "backup_phrase_message": "Enter the twelve words of your recovery phrase.",
+    "backup_phrase_message": "Enter the twelve words of your recovery phrase. Spaces, commas or numbers between them are fine.",
     "backup_restore": "Restore from a backup",
     "backup_restore_confirm": "Restore",
     "backup_restore_file": "Restore from a file",

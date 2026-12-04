@@ -1752,7 +1752,7 @@
     "backup_download": "Stiahnuť zálohu",
     "backup_not_a_backup": "Tento súbor nie je záloha kľúčov.",
     "backup_phrase": "Fráza na obnovenie",
-    "backup_phrase_message": "Zadajte dvanásť slov svojej frázy na obnovenie.",
+    "backup_phrase_message": "Zadajte dvanásť slov svojej frázy na obnovenie. Medzery, čiarky alebo čísla medzi nimi nevadia.",
     "backup_restore": "Obnoviť zo zálohy",
     "backup_restore_confirm": "Obnoviť",
     "backup_restore_file": "Obnoviť zo súboru",
