@@ -80,6 +80,14 @@ vi.mock('../../device-sync/app/reminders', () => ({
   }),
 }));
 
+// Loaded once while the file is collected, where loading has no time limit.
+// Each test still gets a fresh copy (vi.resetModules below), but only
+// re-evaluates the graph: the first cold load (transforming the module graph,
+// locale files included) would otherwise count against the first test's
+// beforeEach, which overruns the hook timeout on a busy machine and leaves the
+// next test importing while that load is still under way.
+await import('../calendar-notifications');
+
 const NOW = new Date('2026-09-24T08:00:00Z').getTime();
 const TAG = 'bulwark-calendar-alert';
 
