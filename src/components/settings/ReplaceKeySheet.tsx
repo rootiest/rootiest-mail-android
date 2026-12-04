@@ -12,6 +12,7 @@ import { checkRecoveryPhrase, memberBackup, replaceMemberKey } from '../../lib/c
 import { KeyBackupPhraseError } from '../../lib/crypto/key-backup';
 import { biometricPrompt, keyUnlockMode } from '../../lib/crypto/unlock-mode';
 import { fetchServerBackup, serverBackupAvailable, storeServerBackup } from '../../api/key-backup-server';
+import { keepStoredMailKeyCurrent } from '../../lib/crypto/stored-mail';
 import { NewPhrasePanel } from './NewPhrasePanel';
 
 type Step = 'current' | 'phrase' | 'working' | 'done';
@@ -20,6 +21,9 @@ interface Outcome {
   published: PublishResult[];
   backup: 'updated' | 'failed' | 'none';
   backupError?: string;
+  /** Stored mail encrypted with the old key now is with the new one, or couldn't be switched. */
+  storedMail: 'updated' | 'failed' | 'unchanged';
+  storedMailError?: string;
 }
 
 /**
@@ -28,7 +32,8 @@ interface Outcome {
  * phrase is shown and must be marked saved, then the old key is revoked, a
  * new one made, every key moved to the new phrase (keyring.replaceMemberKey),
  * the new key alone published, the server copy of the backup updated if
- * there is one, and a new backup offered as a file.
+ * there is one, stored mail encrypted with the new key if it was with the
+ * old one (lib/crypto/stored-mail.ts), and a new backup offered as a file.
  */
 export function ReplaceKeySheet({ visible, onClose, errorText, onServerBackup }: {
   visible: boolean;
@@ -103,7 +108,15 @@ export function ReplaceKeySheet({ visible, onClose, errorText, onServerBackup }:
           backupError = errorText(err);
         }
       }
-      setOutcome({ published, backup, backupError });
+      let storedMail: Outcome['storedMail'] = 'unchanged';
+      let storedMailError: string | undefined;
+      try {
+        storedMail = await keepStoredMailKeyCurrent(current);
+      } catch (err) {
+        storedMail = 'failed';
+        storedMailError = err instanceof Error ? err.message : String(err);
+      }
+      setOutcome({ published, backup, backupError, storedMail, storedMailError });
       setStep('done');
     } catch (err) {
       setError(describe(err));
@@ -196,6 +209,12 @@ export function ReplaceKeySheet({ visible, onClose, errorText, onServerBackup }:
         {outcome?.backup === 'updated' && <Text style={[styles.note, { color: c.success }]}>{t('encryption.replace_backup_updated', 'Your backup on the server is updated.')}</Text>}
         {outcome?.backup === 'failed' && (
           <Text style={[styles.note, { color: c.error }]}>{t('encryption.backup_server_failed', 'Your backup could not be saved on the server: {error}', { error: outcome.backupError ?? '' })}</Text>
+        )}
+        {outcome?.storedMail === 'updated' && (
+          <Text style={[styles.note, { color: c.success }]}>{t('encryption.stored_replace_updated', 'Your stored mail is encrypted with the new key from now on.')}</Text>
+        )}
+        {outcome?.storedMail === 'failed' && (
+          <Text style={[styles.note, { color: c.error }]}>{t('encryption.stored_replace_failed', 'The server still encrypts your stored mail with the old key ({error}). Update it under Stored mail.', { error: outcome.storedMailError ?? '' })}</Text>
         )}
         <Text style={styles.text}>{t('encryption.replace_done_backup', 'Download a new backup and import it in your other mail apps: the old one does not have the new key.')}</Text>
         <View style={styles.buttons}>

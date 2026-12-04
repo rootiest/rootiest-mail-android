@@ -48,6 +48,8 @@ import {
   serverOffersSecurityScope,
   signedInWithPassword,
   updateEncryptionAtRest,
+  fetchPublicKeys,
+  updatePublicKeyText,
 } from '../account-security';
 
 const queries = [
@@ -338,5 +340,39 @@ describe('createPublicKey', () => {
       ['description', 'emailAddresses', 'expiresAt', 'key'],
       ['description', 'key'],
     ]);
+  });
+});
+
+describe('public keys for stored mail (rootiest/rootiest-wks#12)', () => {
+  beforeEach(() => { fake.sent = []; });
+
+  it('reads the fingerprints and warnings Stalwart 1.2 sets on a key', async () => {
+    const originalRequest = fake.request;
+    const replies = [
+      [['x:PublicKey/query', { ids: ['k1'] }, '0']],
+      [['x:PublicKey/get', { list: [{
+        id: 'k1', description: 'Mine', key: '-----BEGIN PGP PUBLIC KEY BLOCK-----', expiresAt: '2026-12-11T07:40:40Z',
+        emailAddresses: { 'sam@example.org': true }, fingerprints: ['797693EDFEBFD2CE1C4CEF254813467235A626A3'], warnings: ['expiresSoon'],
+        authenticatedEncryption: false,
+      }] }, '0']],
+    ];
+    fake.request = async function request(this: typeof fake, calls: unknown[][]) {
+      this.sent.push(...calls);
+      return { methodResponses: replies.shift() ?? [] };
+    } as typeof fake.request;
+    try {
+      const [key] = await fetchPublicKeys();
+      expect(key).toMatchObject({ id: 'k1', fingerprints: ['797693EDFEBFD2CE1C4CEF254813467235A626A3'], warnings: ['expiresSoon'], hasKeyOptions: true });
+    } finally {
+      fake.request = originalRequest;
+    }
+  });
+
+  it('updates the key text in place, and reports a refused key', async () => {
+    fake.responses = [['x:PublicKey/set', { updated: { k1: { expiresAt: '2029-12-04T07:40:39Z' } } }, '0']];
+    await updatePublicKeyText('k1', 'renewed');
+    expect(fake.sent).toEqual([['x:PublicKey/set', { accountId: 'h', update: { k1: { key: 'renewed' } } }, '0']]);
+    fake.responses = [['x:PublicKey/set', { notUpdated: { k1: { type: 'invalidProperties', description: 'The key or certificate has expired.' } } }, '0']];
+    await expect(updatePublicKeyText('k1', 'old')).rejects.toThrow('The key or certificate has expired.');
   });
 });

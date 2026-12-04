@@ -10,6 +10,8 @@ import { UnlockKeyDialog } from '../crypto/UnlockKeyDialog';
 import { PublishKeySheet } from './PublishKeySheet';
 import { SetupEncryptionSheet } from './SetupEncryptionSheet';
 import { ReplaceKeySheet } from './ReplaceKeySheet';
+import { StoredMailSection } from './StoredMailSection';
+import { isStalwartSupported } from '../../api/account-security';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
@@ -80,6 +82,10 @@ export function EncryptionSettings() {
   const own = React.useMemo(() => keys.filter((k) => k.hasPrivate), [keys]);
   const hasRecoveryKey = React.useMemo(() => keys.some((k) => k.kind === 'pgp' && k.hasPrivate && k.recovery), [keys]);
   const hasOwnPgp = React.useMemo(() => own.some((k) => k.kind === 'pgp'), [own]);
+  // The member's current key and its expiry: stored-mail encryption reads again when they change.
+  const memberKeyStamp = React.useMemo(() => keys
+    .filter((k): k is PgpKeyRecord => k.kind === 'pgp' && k.hasPrivate && !!k.recovery)
+    .map((k) => `${k.id}:${k.expiration ?? ''}:${k.revoked ? 'r' : ''}`).join('|'), [keys]);
   const others = React.useMemo(() => keys.filter((k) => !k.hasPrivate), [keys]);
   const autoEncrypt = useSettingsStore((s) => s.autoEncrypt);
   const autoSign = useSettingsStore((s) => s.autoSign);
@@ -409,6 +415,8 @@ export function EncryptionSettings() {
           <ToggleSwitch checked={autoEncrypt} onChange={(v) => updateSetting('autoEncrypt', v)} />
         </SettingItem>
       </SettingsSection>
+
+      {hasRecoveryKey && isStalwartSupported() && <StoredMailSection keyStamp={memberKeyStamp} />}
 
       <SettingsSection
         title={t('encryption.others_title', 'Other people\'s keys')}
