@@ -1755,7 +1755,6 @@
     "backup_phrase_message": "Írd be a helyreállítási kifejezésed tizenkét szavát. Szóköz, vessző vagy szám is lehet közöttük.",
     "backup_restore": "Visszaállítás biztonsági mentésből",
     "backup_restore_confirm": "Visszaállítás",
-    "backup_restore_file": "Visszaállítás fájlból",
     "backup_restore_server": "Visszaállítás a szerverről",
     "backup_restored": "A kulcsaid visszaálltak a biztonsági mentésből",
     "backup_server_busy": "Túl sok mentési kérés. Próbáld újra később.",
@@ -1817,7 +1816,6 @@
     "import": "Importálás",
     "import_cert": "Tanúsítvány importálása",
     "import_p12": "S/MIME-tanúsítvány importálása (.p12)",
-    "import_pgp_file": "PGP-kulcsfájl importálása",
     "import_public_file": "Nyilvános kulcsfájl importálása",
     "imported": "Importálva: {key}",
     "lock": "Zárolás",
@@ -1993,7 +1991,8 @@
     "unlocked": "Feloldva",
     "unlocking": "Feloldás…",
     "writing_title": "Íráskor",
-    "wrong_passphrase": "Ez a jelszó nem megfelelő."
+    "wrong_passphrase": "Ez a jelszó nem megfelelő.",
+    "import_key_or_backup": "Kulcs vagy biztonsági mentés importálása"
   },
   "notifications": {
     "vacation_filters_off": "Távolléti beállítások elmentve, de a szűrőid ki vannak kapcsolva. Mentsd újra, hogy visszakapcsold őket."

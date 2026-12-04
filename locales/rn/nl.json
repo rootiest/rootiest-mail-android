@@ -1760,7 +1760,6 @@
     "backup_phrase_message": "Voer de twaalf woorden van je herstelzin in. Spaties, komma's of nummers ertussen zijn geen probleem.",
     "backup_restore": "Terugzetten vanaf een back-up",
     "backup_restore_confirm": "Terugzetten",
-    "backup_restore_file": "Terugzetten vanaf een bestand",
     "backup_restore_server": "Terugzetten vanaf de server",
     "backup_restored": "Je sleutels zijn teruggezet vanaf de back-up",
     "backup_server_busy": "Te veel back-upverzoeken. Probeer het later opnieuw.",
@@ -1822,7 +1821,6 @@
     "import": "Importeren",
     "import_cert": "Certificaat importeren",
     "import_p12": "S/MIME-certificaat importeren (.p12)",
-    "import_pgp_file": "PGP-sleutelbestand importeren",
     "import_public_file": "Bestand met openbare sleutel importeren",
     "imported": "{key} geïmporteerd",
     "lock": "Vergrendelen",
@@ -1998,7 +1996,8 @@
     "unlocked": "Ontgrendeld",
     "unlocking": "Ontgrendelen…",
     "writing_title": "Bij het schrijven",
-    "wrong_passphrase": "Die wachtwoordzin klopt niet."
+    "wrong_passphrase": "Die wachtwoordzin klopt niet.",
+    "import_key_or_backup": "Sleutel of back-up importeren"
   },
   "notifications": {
     "vacation_filters_off": "Afwezigheidsinstellingen opgeslagen, maar je filters staan uit. Sla opnieuw op om ze weer in te schakelen."

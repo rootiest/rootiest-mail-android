@@ -22,10 +22,10 @@ import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
 import {
   importPgpKey, importPkcs12File, importCertificate, deleteKey, exportPublic, isUnlocked, lockAll, onUnlockChange, changeUnlockMode,
-  memberBackup, restoreBackup,
+  importKeyFile, memberBackup,
   type KeyUnlockMode,
 } from '../../lib/crypto/keyring';
-import { KeyBackupFormatError, KeyBackupPhraseError } from '../../lib/crypto/key-backup';
+import { isMarkedBackup, KeyBackupFormatError, KeyBackupPhraseError } from '../../lib/crypto/key-backup';
 import { removePublishedKeys, shareBackup } from '../../lib/crypto/encryption-setup';
 import { deleteServerBackup, fetchServerBackup, serverBackupAvailable, storeServerBackup, KeyBackupServerError } from '../../api/key-backup-server';
 import { UnderstandDialog } from './UnderstandDialog';
@@ -151,7 +151,9 @@ export function EncryptionSettings() {
       if (err instanceof PgpWrongPassphraseError) {
         setSecret('');
         setSecretError(null);
-        setPendingPrivate(armored);
+        // A backup asks for the twelve words, in a field made for them.
+        if (isMarkedBackup(armored)) setPendingBackup(armored);
+        else setPendingPrivate(armored);
         return;
       }
       throw err;
@@ -183,8 +185,13 @@ export function EncryptionSettings() {
     setBusy(true);
     setSecretError(null);
     try {
-      const record = pendingPrivate ? await importPgpKey(pendingPrivate, secret) : await importPkcs12File(pendingP12!, secret);
-      await rememberTypedPassphrase(record, secret);
+      let record: CryptoKeyRecord;
+      if (pendingPrivate) {
+        [record] = await importKeyFile(pendingPrivate, secret, unlockMode, biometricPrompt());
+      } else {
+        record = await importPkcs12File(pendingP12!, secret);
+        await rememberTypedPassphrase(record, secret);
+      }
       setPendingPrivate(null);
       setPendingP12(null);
       setSecret('');
@@ -245,20 +252,12 @@ export function EncryptionSettings() {
     setPendingBackup(found.backup);
   });
 
-  const pickBackup = () => run(async () => {
-    const file = await pickFileBytes(['application/pgp-keys', 'text/plain', '*/*']);
-    if (!file) return;
-    setSecret('');
-    setSecretError(null);
-    setPendingBackup(new TextDecoder('utf-8', { fatal: false }).decode(file.bytes));
-  });
-
   const submitBackupPhrase = async () => {
     if (!pendingBackup) return;
     setBusy(true);
     setSecretError(null);
     try {
-      await restoreBackup(pendingBackup, secret, unlockMode, biometricPrompt());
+      await importKeyFile(pendingBackup, secret, unlockMode, biometricPrompt());
       setPendingBackup(null);
       setSecret('');
       toast.success(t('encryption.backup_restored', 'Your keys are restored from the backup'));
@@ -352,7 +351,7 @@ export function EncryptionSettings() {
             <View style={styles.buttons}>
               <Button size="sm" disabled={busy} onPress={() => setSetupOpen(true)}>{t('encryption.setup_title', 'Set up encryption')}</Button>
               {serverAvailable && <Button size="sm" variant="outline" disabled={busy} onPress={restoreFromServer}>{t('encryption.backup_restore_server', 'Restore from the server')}</Button>}
-              <Button size="sm" variant="outline" disabled={busy} onPress={pickBackup}>{serverAvailable ? t('encryption.backup_restore_file', 'Restore from a file') : t('encryption.backup_restore', 'Restore from a backup')}</Button>
+              <Button size="sm" variant="outline" disabled={busy} onPress={() => pickPgpFile('private')}>{t('encryption.import_key_or_backup', 'Import a key or backup')}</Button>
             </View>
             <Pressable accessibilityRole="button" disabled={busy} onPress={confirmRemovePublished}>
               <Text style={styles.link}>{t('encryption.remove_published_link', 'Lost your key and its backup? Remove your published key')}</Text>
@@ -386,10 +385,9 @@ export function EncryptionSettings() {
           </SettingItem>
         )}
         <View style={styles.buttons}>
-          <Button size="sm" variant="outline" disabled={busy} onPress={() => pickPgpFile('private')}>{t('encryption.import_pgp_file', 'Import PGP key file')}</Button>
+          {hasOwnPgp && <Button size="sm" variant="outline" disabled={busy} onPress={() => pickPgpFile('private')}>{t('encryption.import_key_or_backup', 'Import a key or backup')}</Button>}
           <Button size="sm" variant="outline" disabled={busy} onPress={() => setPasteMode('private')}>{t('encryption.paste_pgp', 'Paste PGP key')}</Button>
           <Button size="sm" variant="outline" disabled={busy} onPress={pickP12}>{t('encryption.import_p12', 'Import S/MIME certificate (.p12)')}</Button>
-          {hasOwnPgp && <Button size="sm" variant="outline" disabled={busy} onPress={pickBackup}>{t('encryption.backup_restore', 'Restore from a backup')}</Button>}
         </View>
         <SettingItem label={t('encryption.unlock_mode', 'Unlock your keys')} description={unlockModeDescription}>
           <Select value={unlockMode} onChange={(v) => void changeMode(v)} options={unlockModeOptions} />

@@ -1759,7 +1759,6 @@
     "backup_phrase_message": "リカバリーフレーズの 12 個の単語を入力してください。単語の間のスペース、カンマ、番号はそのままで大丈夫です。",
     "backup_restore": "バックアップから復元",
     "backup_restore_confirm": "復元",
-    "backup_restore_file": "ファイルから復元",
     "backup_restore_server": "サーバーから復元",
     "backup_restored": "バックアップから鍵を復元しました",
     "backup_server_busy": "バックアップのリクエストが多すぎます。しばらくしてからもう一度お試しください。",
@@ -1821,7 +1820,6 @@
     "import": "インポート",
     "import_cert": "証明書をインポート",
     "import_p12": "S/MIME 証明書（.p12）をインポート",
-    "import_pgp_file": "PGP 鍵ファイルをインポート",
     "import_public_file": "公開鍵ファイルをインポート",
     "imported": "{key} をインポートしました",
     "lock": "ロック",
@@ -1997,7 +1995,8 @@
     "unlocked": "ロック解除済み",
     "unlocking": "ロックを解除しています…",
     "writing_title": "メール作成時",
-    "wrong_passphrase": "パスフレーズが正しくありません。"
+    "wrong_passphrase": "パスフレーズが正しくありません。",
+    "import_key_or_backup": "鍵またはバックアップをインポート"
   },
   "notifications": {
     "vacation_filters_off": "不在の設定を保存しましたが、フィルターがオフになっています。オンに戻すには、もう一度保存してください。"

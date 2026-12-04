@@ -565,7 +565,6 @@
     "backup_phrase_message": "Nhập mười hai từ trong cụm từ khôi phục của bạn. Có dấu cách, dấu phẩy hoặc số giữa các từ cũng được.",
     "backup_restore": "Khôi phục từ bản sao lưu",
     "backup_restore_confirm": "Khôi phục",
-    "backup_restore_file": "Khôi phục từ tệp",
     "backup_restore_server": "Khôi phục từ máy chủ",
     "backup_restored": "Đã khôi phục các khóa của bạn từ bản sao lưu",
     "backup_server_busy": "Có quá nhiều yêu cầu sao lưu. Hãy thử lại sau.",
@@ -627,7 +626,6 @@
     "import": "Nhập",
     "import_cert": "Nhập chứng chỉ",
     "import_p12": "Nhập chứng chỉ S/MIME (.p12)",
-    "import_pgp_file": "Nhập tệp khóa PGP",
     "import_public_file": "Nhập tệp khóa công khai",
     "imported": "Đã nhập {key}",
     "lock": "Khóa",
@@ -803,7 +801,8 @@
     "unlocked": "Đã mở khóa",
     "unlocking": "Đang mở khóa…",
     "writing_title": "Khi soạn thư",
-    "wrong_passphrase": "Cụm mật khẩu không đúng."
+    "wrong_passphrase": "Cụm mật khẩu không đúng.",
+    "import_key_or_backup": "Nhập khóa hoặc bản sao lưu"
   },
   "files": {
     "batch_delete_confirm_message": "Bạn có chắc muốn xóa {count, plural, other {# mục}}? Không thể hoàn tác thao tác này.",

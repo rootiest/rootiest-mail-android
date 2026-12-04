@@ -565,7 +565,6 @@
     "backup_phrase_message": "Skriv inn dei tolv orda i gjenopprettingsfrasen din. Mellomrom, komma eller tal mellom dei går fint.",
     "backup_restore": "Gjenopprett frå ein reservekopi",
     "backup_restore_confirm": "Gjenopprett",
-    "backup_restore_file": "Gjenopprett frå ei fil",
     "backup_restore_server": "Gjenopprett frå serveren",
     "backup_restored": "Nøklane dine er gjenoppretta frå reservekopien",
     "backup_server_busy": "For mange førespurnader om reservekopi. Prøv att seinare.",
@@ -627,7 +626,6 @@
     "import": "Importer",
     "import_cert": "Importer sertifikat",
     "import_p12": "Importer S/MIME-sertifikat (.p12)",
-    "import_pgp_file": "Importer PGP-nøkkelfil",
     "import_public_file": "Importer fil med offentleg nøkkel",
     "imported": "Importerte {key}",
     "lock": "Lås",
@@ -803,7 +801,8 @@
     "unlocked": "Låst opp",
     "unlocking": "Låser opp …",
     "writing_title": "Når du skriv",
-    "wrong_passphrase": "Passfrasen er ikkje rett."
+    "wrong_passphrase": "Passfrasen er ikkje rett.",
+    "import_key_or_backup": "Importer ein nøkkel eller tryggingskopi"
   },
   "files": {
     "batch_delete_confirm_message": "Er du sikker på at du vil slette {count, plural, one {# element} other {# element}}? Dette kan ikkje angrast.",

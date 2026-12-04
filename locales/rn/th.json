@@ -558,7 +558,6 @@
     "backup_phrase_message": "ป้อนคำทั้ง 12 คำของวลีกู้คืนเว้นวรรค จุลภาค หรือตัวเลขระหว่างคำได้",
     "backup_restore": "กู้คืนจากข้อมูลสำรอง",
     "backup_restore_confirm": "กู้คืน",
-    "backup_restore_file": "กู้คืนจากไฟล์",
     "backup_restore_server": "กู้คืนจากเซิร์ฟเวอร์",
     "backup_restored": "กู้คืนคีย์ของคุณจากข้อมูลสำรองแล้ว",
     "backup_server_busy": "มีคำขอสำรองข้อมูลมากเกินไป ลองอีกครั้งในภายหลัง",
@@ -620,7 +619,6 @@
     "import": "นำเข้า",
     "import_cert": "นำเข้าใบรับรอง",
     "import_p12": "นำเข้าใบรับรอง S/MIME (.p12)",
-    "import_pgp_file": "นำเข้าไฟล์คีย์ PGP",
     "import_public_file": "นำเข้าไฟล์พับลิกคีย์",
     "imported": "นำเข้า {key} แล้ว",
     "lock": "ล็อก",
@@ -796,7 +794,8 @@
     "unlocked": "ปลดล็อกแล้ว",
     "unlocking": "กำลังปลดล็อก…",
     "writing_title": "ขณะเขียนอีเมล",
-    "wrong_passphrase": "รหัสผ่านไม่ถูกต้อง"
+    "wrong_passphrase": "รหัสผ่านไม่ถูกต้อง",
+    "import_key_or_backup": "นำเข้าคีย์หรือข้อมูลสำรอง"
   },
   "files": {
     "batch_delete_confirm_message": "คุณแน่ใจหรือไม่ว่าต้องการลบ {count, plural, other {# รายการ}}? การดำเนินการนี้ไม่สามารถเลิกทำได้",

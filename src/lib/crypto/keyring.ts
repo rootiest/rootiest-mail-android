@@ -14,7 +14,7 @@ import { setSecret, getSecret, deleteSecret, setBiometricSecret, getBiometricSec
 import { inspectKey, keyNamesOnly, unlockPrivateKey, privateKeyNeedsPassphrase, PgpWrongPassphraseError, type PgpKeyInfo } from './pgp';
 import { base64Decode, base64Encode } from './mime';
 import { createMemberKey, renewalDue, renewMemberKey } from './member-key';
-import { buildBackup, readBackup, KeyBackupPhraseError } from './key-backup';
+import { buildBackup, isMarkedBackup, readBackup, KeyBackupFormatError, KeyBackupPhraseError } from './key-backup';
 import { isValidPhrase, normalizePhrase } from './recovery-phrase';
 
 const pgpSecretId = (id: string) => `pgp.${id}`;
@@ -517,6 +517,31 @@ export async function restoreBackup(text: string, phrase: string, mode: KeyUnloc
     restored.push(record);
   }
   return restored;
+}
+
+/**
+ * Import a private key file of any kind: a key backup with its recovery
+ * phrase, or another key with its passphrase, exactly as typed.
+ */
+export async function importKeyFile(text: string, secret: string, mode: KeyUnlockMode, prompt?: string): Promise<PgpKeyRecord[]> {
+  const marked = isMarkedBackup(text);
+  let refused: unknown;
+  if (marked || isValidPhrase(secret)) {
+    try {
+      return await restoreBackup(text, secret, mode, prompt);
+    } catch (err) {
+      if (!(err instanceof KeyBackupPhraseError || err instanceof KeyBackupFormatError)) throw err;
+      refused = err;
+    }
+  }
+  let record: PgpKeyRecord;
+  try {
+    record = await importPgpKey(text, secret);
+  } catch (err) {
+    throw marked ? refused : err;
+  }
+  await rememberPassphrase(record, secret, mode, prompt);
+  return [record];
 }
 
 /**

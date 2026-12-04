@@ -1756,7 +1756,6 @@
     "backup_phrase_message": "Indtast de tolv ord i din gendannelsessætning. Mellemrum, kommaer eller tal mellem dem er fint.",
     "backup_restore": "Gendan fra en sikkerhedskopi",
     "backup_restore_confirm": "Gendan",
-    "backup_restore_file": "Gendan fra en fil",
     "backup_restore_server": "Gendan fra serveren",
     "backup_restored": "Dine nøgler er gendannet fra sikkerhedskopien",
     "backup_server_busy": "For mange anmodninger om sikkerhedskopi. Prøv igen senere.",
@@ -1818,7 +1817,6 @@
     "import": "Importér",
     "import_cert": "Importér certifikat",
     "import_p12": "Importér S/MIME-certifikat (.p12)",
-    "import_pgp_file": "Importér PGP-nøglefil",
     "import_public_file": "Importér fil med offentlig nøgle",
     "imported": "{key} er importeret",
     "lock": "Lås",
@@ -1994,7 +1992,8 @@
     "unlocked": "Låst op",
     "unlocking": "Låser op…",
     "writing_title": "Når du skriver",
-    "wrong_passphrase": "Adgangssætningen er forkert."
+    "wrong_passphrase": "Adgangssætningen er forkert.",
+    "import_key_or_backup": "Importér en nøgle eller sikkerhedskopi"
   },
   "notifications": {
     "vacation_filters_off": "Fraværsindstillinger gemt, men dine filtre er slået fra. Gem igen for at slå dem til igen."

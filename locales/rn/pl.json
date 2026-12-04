@@ -1759,7 +1759,6 @@
     "backup_phrase_message": "Wpisz dwanaście słów swojej frazy odzyskiwania. Spacje, przecinki lub numery między nimi są w porządku.",
     "backup_restore": "Przywróć z kopii zapasowej",
     "backup_restore_confirm": "Przywróć",
-    "backup_restore_file": "Przywróć z pliku",
     "backup_restore_server": "Przywróć z serwera",
     "backup_restored": "Twoje klucze zostały przywrócone z kopii zapasowej",
     "backup_server_busy": "Za dużo żądań kopii zapasowej. Spróbuj ponownie później.",
@@ -1821,7 +1820,6 @@
     "import": "Importuj",
     "import_cert": "Importuj certyfikat",
     "import_p12": "Importuj certyfikat S/MIME (.p12)",
-    "import_pgp_file": "Importuj plik klucza PGP",
     "import_public_file": "Importuj plik klucza publicznego",
     "imported": "Zaimportowano {key}",
     "lock": "Zablokuj",
@@ -1997,7 +1995,8 @@
     "unlocked": "Odblokowany",
     "unlocking": "Odblokowywanie…",
     "writing_title": "Podczas pisania",
-    "wrong_passphrase": "To hasło jest nieprawidłowe."
+    "wrong_passphrase": "To hasło jest nieprawidłowe.",
+    "import_key_or_backup": "Importuj klucz lub kopię zapasową"
   },
   "notifications": {
     "vacation_filters_off": "Ustawienia nieobecności zapisane, ale Twoje filtry są wyłączone. Zapisz ponownie, aby je włączyć."

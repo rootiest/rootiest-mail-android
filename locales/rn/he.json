@@ -1757,7 +1757,6 @@
     "backup_phrase_message": "הזן את שתים־עשרה המילים של ביטוי השחזור שלך. אפשר רווחים, פסיקים או מספרים ביניהן.",
     "backup_restore": "שחזר מגיבוי",
     "backup_restore_confirm": "שחזר",
-    "backup_restore_file": "שחזר מקובץ",
     "backup_restore_server": "שחזר מהשרת",
     "backup_restored": "המפתחות שלך שוחזרו מהגיבוי",
     "backup_server_busy": "יותר מדי בקשות גיבוי. נסה שוב מאוחר יותר.",
@@ -1819,7 +1818,6 @@
     "import": "ייבוא",
     "import_cert": "ייבא תעודה",
     "import_p12": "ייבא תעודת S/MIME (.p12)",
-    "import_pgp_file": "ייבא קובץ מפתח PGP",
     "import_public_file": "ייבא קובץ מפתח ציבורי",
     "imported": "{key} יובא",
     "lock": "נעל",
@@ -1995,7 +1993,8 @@
     "unlocked": "פתוח",
     "unlocking": "פותח נעילה…",
     "writing_title": "בזמן כתיבה",
-    "wrong_passphrase": "ביטוי הסיסמה שגוי."
+    "wrong_passphrase": "ביטוי הסיסמה שגוי.",
+    "import_key_or_backup": "ייבוא מפתח או גיבוי"
   },
   "notifications": {
     "vacation_filters_off": "הגדרות ההיעדרות נשמרו, אבל המסננים שלך כבויים. שמור שוב כדי להפעיל אותם מחדש."
