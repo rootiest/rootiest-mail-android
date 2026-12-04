@@ -62,11 +62,12 @@ const EASE = Easing.bezier(0.2, 0, 0, 1);
 const INDICATOR_W = 64;
 const INDICATOR_H = 32;
 
-function PagerTabView({ state, navigation, descriptors, preloadAll }: {
+function PagerTabView({ state, navigation, descriptors, preloadAll, overlay }: {
   state: TabNavigationState<ParamListBase>;
   navigation: Navigation;
   descriptors: Descriptors;
   preloadAll: boolean;
+  overlay?: React.ReactNode;
 }) {
   const { routes } = state;
   const focusedKey = routes[state.index].key;
@@ -233,6 +234,7 @@ function PagerTabView({ state, navigation, descriptors, preloadAll }: {
           </PagerScene>
         );
       })}
+      {overlay}
     </View>
   );
 
@@ -505,11 +507,13 @@ type Props = DefaultNavigatorOptions<
 > & TabRouterOptions & {
   /** Load every tab once the app has settled, not only the ones next to the current tab. */
   preloadAll?: boolean;
+  /** Drawn over the tab pages and above the tab bar, such as a note that must not move them. */
+  overlay?: React.ReactNode;
 };
 
 function PagerTabNavigator({
   id, initialRouteName, backBehavior, UNSTABLE_routeNamesChangeBehavior, children, layout,
-  screenListeners, screenOptions, screenLayout, UNSTABLE_router, preloadAll = false,
+  screenListeners, screenOptions, screenLayout, UNSTABLE_router, preloadAll = false, overlay,
 }: Props) {
   const { state, descriptors, navigation, NavigationContent } = useNavigationBuilder<
     TabNavigationState<ParamListBase>,
@@ -528,6 +532,7 @@ function PagerTabNavigator({
         navigation={navigation as unknown as Navigation}
         descriptors={descriptors as unknown as Descriptors}
         preloadAll={preloadAll}
+        overlay={overlay}
       />
     </NavigationContent>
   );

@@ -32,6 +32,7 @@ const TRANSLATED_FILES: Record<string, string[]> = {
   'screens/EmailSourceScreen.tsx': [],
   'components/OfflineBanner.tsx': [],
   'components/OfflineCacheBanner.tsx': [],
+  'components/OfflineSyncNote.tsx': [],
   'components/UndoSnackbar.tsx': [],
   'components/UpdateBanner.tsx': [],
   'components/ToastHost.tsx': [],

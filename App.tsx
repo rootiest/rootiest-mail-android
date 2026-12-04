@@ -96,7 +96,7 @@ import {
 import { usePendingSignInLinkStore } from './src/navigation/pending-sign-in-link';
 import { MAX_ACCOUNTS } from './src/lib/account-utils';
 import { addShareListener, getInitialShare, shareAttachments } from './src/lib/share-intent';
-import { OfflineCacheBanner } from './src/components/OfflineCacheBanner';
+import { OfflineSyncNote } from './src/components/OfflineSyncNote';
 import { SessionTimeoutGuard } from './src/components/SessionTimeoutGuard';
 import { AppLockGate } from './src/components/AppLockGate';
 import { useOfflineCacheStore } from './src/stores/offline-cache-store';
@@ -280,12 +280,13 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
   return (
     <View style={{ flex: 1, backgroundColor: c.background, paddingBottom: isSplit ? bottomInset : 0 }}>
       <UpdateBanner />
-      <OfflineCacheBanner />
       <PushOnboardingPrompt />
       <AppIconBadge />
       <SessionTimeoutGuard />
     <Tab.Navigator
       preloadAll={preloadAllTabs(preloadTabs, lowMemoryDevice)}
+      // The offline sync's note, over the pages so the header never moves.
+      overlay={<OfflineSyncNote />}
       screenListeners={perfMarksEnabled() ? ({ route }) => ({
         tabPress: () => perfStart('tab-switch'),
         focus: () => perfEndAfterPaint('tab-switch', { to: route.name }),
