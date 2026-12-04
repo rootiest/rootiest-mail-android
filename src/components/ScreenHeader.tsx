@@ -3,6 +3,7 @@ import { Pressable, type ViewStyle } from 'react-native';
 import { Menu } from './icons';
 import { spacing, radius, componentSizes } from '../theme/tokens';
 import { useColors } from '../theme/colors';
+import { showButtonName } from '../lib/button-name';
 
 // The header row of Mail, Calendar and Contacts. Its height, its padding and
 // the button at its start are the same on all three, so the menu button
@@ -39,6 +40,7 @@ export function HeaderMenuButton({ onPress, accessibilityLabel, hitSlop }: Heade
       hitSlop={hitSlop}
       style={headerLeadingButton}
       accessibilityRole="button"
+      onLongPress={showButtonName}
       accessibilityLabel={accessibilityLabel}
     >
       <Menu size={20} color={c.text} />

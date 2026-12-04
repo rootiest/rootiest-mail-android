@@ -31,6 +31,7 @@ import {
 import { isInactiveEvent } from '../../lib/calendar-participants';
 import { SafeAreaModal } from '../SafeAreaModal';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
+import { showButtonName } from '../../lib/button-name';
 
 const DEBOUNCE_MS = 250;
 
@@ -201,6 +202,7 @@ export function CalendarSearchSheet({
             hitSlop={8}
             style={styles.headerBtn}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('calendar.search.close', 'Close search')}
           >
             <ArrowLeft size={20} color={c.text} />
@@ -223,6 +225,7 @@ export function CalendarSearchSheet({
                 onPress={() => setQuery('')}
                 hitSlop={8}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={t('calendar.search.clear', 'Clear search')}
               >
                 <X size={16} color={c.textMuted} />

@@ -31,6 +31,7 @@ import { useColors } from '../theme/colors';
 import { useLocaleStore, type TranslateFn } from '../stores/locale-store';
 import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
 import { addressBookLabel } from '../lib/address-book-label';
+import { showButtonName } from '../lib/button-name';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'ContactForm'>;
 type Route = RouteProp<RootStackParamList, 'ContactForm'>;
@@ -225,6 +226,7 @@ function RemovableRow({
         hitSlop={8}
         style={styles.removeBtn}
         accessibilityRole="button"
+        onLongPress={showButtonName}
         accessibilityLabel={t('common.remove', 'Remove')}
       >
         <XIcon size={14} color={c.textMuted} />
@@ -643,6 +645,7 @@ export default function ContactFormScreen() {
         style={styles.headerBtn}
         hitSlop={8}
         accessibilityRole="button"
+        onLongPress={showButtonName}
         accessibilityLabel={t('common.back', 'Back')}
       >
         <ArrowLeft size={22} color={c.text} />
@@ -698,6 +701,7 @@ export default function ContactFormScreen() {
             style={styles.headerBtn}
             hitSlop={8}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('common.back', 'Back')}
           >
             <ArrowLeft size={22} color={c.text} />
@@ -952,6 +956,7 @@ export default function ContactFormScreen() {
                           hitSlop={8}
                           style={styles.removeBtn}
                           accessibilityRole="button"
+                          onLongPress={showButtonName}
                           accessibilityLabel={t('common.remove', 'Remove')}
                         >
                           <XIcon size={14} color={c.textMuted} />
@@ -1354,6 +1359,7 @@ export default function ContactFormScreen() {
                     style={styles.datePickerBtn}
                     hitSlop={8}
                     accessibilityRole="button"
+                    onLongPress={showButtonName}
                     accessibilityLabel={t('contacts.form.pick_date', 'Pick a date')}
                   >
                     <Calendar size={18} color={c.primary} />

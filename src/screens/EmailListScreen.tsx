@@ -113,6 +113,7 @@ import { RefusedAccountPrompt } from '../components/RefusedAccountPrompt';
 import { useRefusedActiveAccount } from '../lib/refused-accounts';
 import { isRootiest } from '../lib/rootiest';
 import { ROOTIEST_LOGO_DARK, ROOTIEST_LOGO_LIGHT } from '../lib/rootiest-logo';
+import { showButtonName } from '../lib/button-name';
 
 // The server refuses keywords per message (a read-only shared folder;
 // Stalwart 1.0: over 128 bytes, or more than 100 on one message), and the
@@ -1573,6 +1574,7 @@ export default function EmailListScreen({
         onPress={toggleSelectAllVisible}
         hitSlop={6}
         accessibilityRole="checkbox"
+        onLongPress={showButtonName}
         accessibilityLabel={selectAll.label}
         accessibilityState={{ checked: selectAll.checked }}
       >
@@ -1614,6 +1616,7 @@ export default function EmailListScreen({
             style={styles.searchClearButton}
             accessibilityRole="button"
             // Named for what it does: on an empty field it closes the search.
+            onLongPress={showButtonName}
             accessibilityLabel={searchInput.length > 0 ? t('contacts.clear_search', 'Clear search') : t('common.close', 'Close')}
           >
             <X size={14} color={c.textMuted} />
@@ -1624,6 +1627,7 @@ export default function EmailListScreen({
         style={styles.filterButton}
         onPress={() => setSortMenuOpen(true)}
         accessibilityRole="button"
+        onLongPress={showButtonName}
         accessibilityLabel={t('email_list.sort.title', 'Sort')}
         accessibilityValue={currentSortChoice ? { text: sortChoiceLabel(currentSortChoice, t) } : undefined}
       >
@@ -1639,6 +1643,7 @@ export default function EmailListScreen({
         style={[styles.filterButton, activeFilterCount > 0 && styles.filterButtonActive]}
         onPress={() => setFilterMenuOpen(true)}
         accessibilityRole="button"
+        onLongPress={showButtonName}
         accessibilityLabel={filterButtonLabel(activeFilterCount, t)}
       >
         <Filter size={18} color={activeFilterCount > 0 ? c.primary : c.textMuted} />
@@ -1670,6 +1675,7 @@ export default function EmailListScreen({
             onPress={clearSelection}
             style={styles.headerButton}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('email_list.batch_actions.clear_selection', 'Clear selection')}
           >
             <X size={20} color={c.text} />
@@ -1692,6 +1698,7 @@ export default function EmailListScreen({
                 style={styles.headerButton}
                 hitSlop={6}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={action.label}
               >
                 {action.icon}
@@ -1704,6 +1711,7 @@ export default function EmailListScreen({
               style={styles.headerButton}
               hitSlop={6}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('email_list.batch_actions.more', 'More actions')}
             >
               <MoreVertical size={20} color={c.text} />
@@ -1763,6 +1771,7 @@ export default function EmailListScreen({
                     onPress={() => removeRecentSearch(q)}
                     hitSlop={18}
                     accessibilityRole="button"
+                    onLongPress={showButtonName}
                     accessibilityLabel={t('advanced_search.suggestions_remove_recent', 'Remove from recent searches')}
                   >
                     <X size={12} color={c.textMuted} />
@@ -2236,6 +2245,7 @@ export default function EmailListScreen({
                             onPress={() => setFilterField('dateAfter', undefined)}
                             hitSlop={12}
                             accessibilityRole="button"
+                            onLongPress={showButtonName}
                             accessibilityLabel={t('advanced_search.clear', 'Clear')}
                           >
                             <X size={14} color={c.textMuted} />
@@ -2258,6 +2268,7 @@ export default function EmailListScreen({
                             onPress={() => setFilterField('dateBefore', undefined)}
                             hitSlop={12}
                             accessibilityRole="button"
+                            onLongPress={showButtonName}
                             accessibilityLabel={t('advanced_search.clear', 'Clear')}
                           >
                             <X size={14} color={c.textMuted} />
@@ -2514,6 +2525,7 @@ function FilterChip({
           hitSlop={8}
           style={styles.chipRemove}
           accessibilityRole="button"
+          onLongPress={showButtonName}
           accessibilityLabel={t('email_list.remove_filter', 'Remove filter {label}', { label })}
         >
           <X size={11} color={c.textMuted} />

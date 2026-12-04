@@ -16,6 +16,7 @@ import LoginFrame from './LoginFrame';
 import { isRootiest, ROOTIEST_APP_NAME } from '../../lib/rootiest';
 import { APP_VERSION } from '../../lib/app-version';
 import { LoginLanguagePicker } from './LoginLanguagePicker';
+import { showButtonName } from '../../lib/button-name';
 
 
 interface LoginShellProps {
@@ -58,6 +59,7 @@ export default function LoginShell({
               hitSlop={12}
               style={styles.headerButton}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('common.back', 'Back')}
             >
               <ArrowLeft size={22} color={c.textSecondary} />

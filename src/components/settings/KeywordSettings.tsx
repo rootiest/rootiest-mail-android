@@ -18,6 +18,7 @@ import { chooseKeywordId, isKeywordNameTaken, MAX_KEYWORD_ID_LENGTH } from '../.
 import {
   formatKeyword, getKeywordVisibility, getParentKeywordId, hasChildKeywords, parentKeywordOptions,
 } from '../../lib/keyword-nesting';
+import { showButtonName } from '../../lib/button-name';
 
 type Keyword = KeywordDef;
 
@@ -150,7 +151,7 @@ export function KeywordSettings() {
                 <View style={[styles.kwDot, { backgroundColor: palette.dot }]} />
                 <Text style={styles.kwLabel}>{formatKeyword(kw.id, keywords, nested)}</Text>
                 <View style={{ flexDirection: 'row', gap: 2 }}>
-                  <Pressable style={styles.iconBtn} onPress={() => setEditingId(kw.id)} accessibilityRole="button" accessibilityLabel={t('settings.keywords.edit_tag', 'Edit {name}', { name: kw.label })}>
+                  <Pressable style={styles.iconBtn} onPress={() => setEditingId(kw.id)} accessibilityRole="button" onLongPress={showButtonName} accessibilityLabel={t('settings.keywords.edit_tag', 'Edit {name}', { name: kw.label })}>
                     <Pencil size={14} color={c.mutedForeground} />
                   </Pressable>
                   <Pressable
@@ -159,6 +160,7 @@ export function KeywordSettings() {
                     disabled={hasChildren}
                     accessibilityRole="button"
                     accessibilityState={{ disabled: hasChildren }}
+                    onLongPress={showButtonName}
                     accessibilityLabel={t('settings.keywords.delete_tag', 'Delete {name}', { name: kw.label })}
                     accessibilityHint={hasChildren ? t('settings.keywords.has_children_delete', 'Remove the tags nested under this one first') : undefined}
                   >

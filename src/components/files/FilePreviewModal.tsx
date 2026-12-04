@@ -6,6 +6,7 @@ import { previewKindOf, useFilePreview } from '../email/use-file-preview';
 import { ChevronLeft, ChevronRight } from '../icons';
 import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
+import { showButtonName } from '../../lib/button-name';
 
 export type PreviewableFileNode = Pick<FileNode, 'name' | 'type' | 'size' | 'blobId' | 'accountId'>;
 
@@ -60,6 +61,7 @@ export function FilePreviewModal({ file, onClose, docked = false, onPrevious, on
         style={styles.button}
         hitSlop={8}
         accessibilityRole="button"
+        onLongPress={showButtonName}
         accessibilityLabel={t('files.previous_file', 'Previous file')}
         accessibilityState={{ disabled: !onPrevious }}
       >
@@ -71,6 +73,7 @@ export function FilePreviewModal({ file, onClose, docked = false, onPrevious, on
         style={styles.button}
         hitSlop={8}
         accessibilityRole="button"
+        onLongPress={showButtonName}
         accessibilityLabel={t('files.next_file', 'Next file')}
         accessibilityState={{ disabled: !onNext }}
       >

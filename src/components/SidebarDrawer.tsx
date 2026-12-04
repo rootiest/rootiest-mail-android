@@ -30,6 +30,7 @@ import {
 import { localizeMailboxName } from '../lib/mailbox-label';
 import { showUnifiedSection, unifiedViewOffered, visibleCrossViews } from '../lib/unified-section';
 import { generateAvatarColor, getAccountInitials } from '../lib/avatar-utils';
+import { showButtonName } from '../lib/button-name';
 import AccountAvatar from './AccountAvatar';
 import { jmapClient } from '../api/jmap-client';
 import {
@@ -217,6 +218,7 @@ function SidebarRow({
             hitSlop={12}
             style={styles.chevron}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={isExpanded ? t('sidebar.collapse', 'Collapse') : t('sidebar.expand', 'Expand')}
             accessibilityState={{ expanded: isExpanded }}
           >
@@ -1118,6 +1120,7 @@ export default function SidebarDrawer({ visible, onClose, docked = false }: Side
                         hitSlop={8}
                         style={styles.accountMenuRemove}
                         accessibilityRole="button"
+                        onLongPress={showButtonName}
                         accessibilityLabel={t('sidebar.remove_account', 'Remove account')}
                       >
                         <UserMinus size={14} color={c.textMuted} />
@@ -1317,6 +1320,7 @@ export default function SidebarDrawer({ visible, onClose, docked = false }: Side
                 navigation.navigate('MainTabs', { screen: 'Settings' } as never);
               }}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('settings.tabs.folders', 'Folders')}
             >
               <Settings size={14} color={c.textMuted} />

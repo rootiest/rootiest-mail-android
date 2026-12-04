@@ -121,6 +121,7 @@ import { shareEventICS } from '../lib/calendar-ics-export';
 import * as Clipboard from 'expo-clipboard';
 import type { Calendar, CalendarEvent } from '../api/types';
 import { OrgAnnouncementBanner } from '../components/OrgAnnouncementBanner';
+import { showButtonName } from '../lib/button-name';
 
 type ViewMode = 'month' | 'week' | '3day' | 'day' | 'agenda';
 
@@ -1088,6 +1089,7 @@ export default function CalendarScreen() {
             hitSlop={8}
             style={headerLeadingButton}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('calendar.back_to_month', 'Back to month')}
           >
             <ArrowLeft size={22} color={c.text} />
@@ -1123,6 +1125,7 @@ export default function CalendarScreen() {
             }}
             hitSlop={4}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('calendar.search.title', 'Search events')}
           >
             <Search size={20} color={c.text} />
@@ -1135,6 +1138,7 @@ export default function CalendarScreen() {
                 style={styles.headerBtn}
                 hitSlop={4}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={t('calendar.nav_prev', 'Previous')}
               >
                 <ChevronLeft size={22} color={c.text} />
@@ -1144,6 +1148,7 @@ export default function CalendarScreen() {
                 style={styles.headerBtn}
                 hitSlop={4}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={t('calendar.nav_next', 'Next')}
               >
                 <ChevronRight size={22} color={c.text} />
@@ -1158,6 +1163,7 @@ export default function CalendarScreen() {
             }}
             hitSlop={4}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('calendar.events.go_to_today', 'Go to today')}
           >
             <CalendarFrame size={26} color={c.text} strokeWidth={1.75} />
@@ -1171,6 +1177,7 @@ export default function CalendarScreen() {
               onPress={() => setTasksVisible(true)}
               hitSlop={4}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('calendar.views.tasks', 'Tasks')}
             >
               <ListChecks size={22} color={c.text} />

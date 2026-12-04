@@ -48,6 +48,7 @@ import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetInsets } from '../../lib/use-layout';
 import { SafeAreaModal } from '../SafeAreaModal';
 import { useCollectionNames } from '../../lib/use-collection-names';
+import { showButtonName } from '../../lib/button-name';
 
 type TaskFilter = 'all' | 'pending' | 'completed' | 'overdue';
 
@@ -300,6 +301,7 @@ export function TasksSheet({
               disabled={!editor.title.trim() || !editor.calendarId || saving}
               style={[styles.addBtn, (!editor.title.trim() || saving) && styles.addBtnDisabled]}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={editor.id ? t('calendar.tasks.save', 'Save') : t('calendar.tasks.create', 'New Task')}
             >
               {editor.id ? <Check size={18} color={c.primaryForeground} /> : <Plus size={18} color={c.primaryForeground} />}
@@ -331,6 +333,7 @@ export function TasksSheet({
                       hitSlop={6}
                       onPress={() => setEditor((e) => ({ ...e, due: null, withTime: false }))}
                       accessibilityRole="button"
+                      onLongPress={showButtonName}
                       accessibilityLabel={t('calendar.tasks.clear_due_date', 'Clear due date')}
                     >
                       <X size={12} color={c.textMuted} />
@@ -459,6 +462,7 @@ export function TasksSheet({
                       hitSlop={8}
                       style={styles.taskDelete}
                       accessibilityRole="button"
+                      onLongPress={showButtonName}
                       accessibilityLabel={t('calendar.tasks.delete', 'Delete')}
                     >
                       <Trash2 size={16} color={c.textMuted} />

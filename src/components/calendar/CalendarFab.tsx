@@ -6,6 +6,7 @@ import { componentSizes, radius, spacing, typography, type ThemePalette } from '
 import { useColors } from '../../theme/colors';
 import { useAnimDuration } from '../../theme/dynamic';
 import { useLocaleStore } from '../../stores/locale-store';
+import { showButtonName } from '../../lib/button-name';
 
 interface CalendarFabProps {
   onNewEvent: () => void;
@@ -75,6 +76,7 @@ export function CalendarFab({ onNewEvent, onNewTask }: CalendarFabProps) {
               style={styles.miniFab}
               onPress={() => pick(onNewTask)}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('calendar.events.new_task', 'New task')}
             >
               <CircleCheck size={20} color={c.text} />
@@ -91,6 +93,7 @@ export function CalendarFab({ onNewEvent, onNewTask }: CalendarFabProps) {
             style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
             onPress={onMainPress}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('calendar.events.new_event', 'New event')}
           >
             {open ? (

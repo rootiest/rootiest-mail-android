@@ -32,6 +32,7 @@ import { toast } from '../../stores/toast-store';
 import { forwardsOfEditedRule, rulesForwardLimit } from '../../lib/sieve/forward-limit';
 import { deleteFilterRuleWithUndo } from '../../lib/settings-undo';
 import Badge from '../Badge';
+import { showButtonName } from '../../lib/button-name';
 
 type Translate = (key: string, fallback?: string) => string;
 
@@ -475,6 +476,7 @@ export function FilterSettings({ onOpenVacation }: FilterSettingsProps = {}) {
                       hitSlop={6}
                       style={[styles.reorderBtn, editIdx <= 0 && styles.reorderBtnDisabled]}
                       accessibilityRole="button"
+                      onLongPress={showButtonName}
                       accessibilityLabel={t('settings.appearance.message_list_order.move_up', 'Move up')}
                     >
                       <ChevronUp size={16} color={c.mutedForeground} />
@@ -485,6 +487,7 @@ export function FilterSettings({ onOpenVacation }: FilterSettingsProps = {}) {
                       hitSlop={6}
                       style={[styles.reorderBtn, editIdx === editableIds.length - 1 && styles.reorderBtnDisabled]}
                       accessibilityRole="button"
+                      onLongPress={showButtonName}
                       accessibilityLabel={t('settings.appearance.message_list_order.move_down', 'Move down')}
                     >
                       <ChevronDown size={16} color={c.mutedForeground} />
@@ -496,6 +499,7 @@ export function FilterSettings({ onOpenVacation }: FilterSettingsProps = {}) {
                     hitSlop={6}
                     style={styles.deleteBtn}
                     accessibilityRole="button"
+                    onLongPress={showButtonName}
                     accessibilityLabel={t('settings.filters.delete_rule', 'Delete Rule')}
                   >
                     <X size={16} color={c.mutedForeground} />

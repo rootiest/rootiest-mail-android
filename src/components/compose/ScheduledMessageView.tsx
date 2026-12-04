@@ -8,6 +8,7 @@ import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
 import { useSettingsStore } from '../../stores/settings-store';
 import { MessageContent } from '../email/MessageContent';
+import { showButtonName } from '../../lib/button-name';
 
 interface Props {
   item: ScheduledEmail;
@@ -55,6 +56,7 @@ export function ScheduledMessageView({
           style={styles.headerBtn}
           hitSlop={8}
           accessibilityRole="button"
+          onLongPress={showButtonName}
           accessibilityLabel={t('common.back', 'Back')}
         >
           <ArrowLeft size={22} color={c.text} />

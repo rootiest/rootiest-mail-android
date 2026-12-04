@@ -29,6 +29,7 @@ import { brandIndicatorDomain } from '../../lib/avatar-bimi';
 import { useInternalMailDomains } from '../../lib/avatar-internal-domains';
 import { ExternalSenderChip } from './ExternalSenderChip';
 import { ReceivedLabelChip } from './ReceivedLabelChip';
+import { showButtonName } from '../../lib/button-name';
 
 interface Props {
   email: Email;
@@ -241,6 +242,7 @@ export function MessageHeader({ email, identities, headerInfo, onToggleStar, onA
               hitSlop={8}
               style={styles.star}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={starred ? t('email_viewer.unstar', 'Unstar') : t('email_viewer.star', 'Star')}
             >
               <Star size={16} color={starred ? c.starred : c.textMuted} fill={starred ? c.starred : 'transparent'} />

@@ -72,6 +72,7 @@ import { Watermark } from '../components/Watermark';
 import { ExpandFromRow } from '../components/ExpandFromRow';
 import SenderAvatar from '../components/SenderAvatar';
 import type { RowSummary } from '../lib/open-from-row';
+import { showButtonName } from '../lib/button-name';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EmailThread'> & {
   /** Shown in a split view's detail pane: no back button. */
@@ -901,6 +902,7 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
             style={styles.toolbarBack}
             hitSlop={8}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('common.back', 'Back')}
           >
             <ArrowLeft size={22} color={c.text} />
@@ -1413,6 +1415,7 @@ function EmailPane({
               hitSlop={8}
               style={styles.subjectStar}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={shown.keywords?.$flagged ? t('email_viewer.unstar', 'Unstar') : t('email_viewer.star', 'Star')}
             >
               <Star
@@ -1870,6 +1873,7 @@ function ToolbarButton({
       onPress={onPress}
       style={styles.toolbarAction}
       hitSlop={6}
+      onLongPress={showLabels ? undefined : showButtonName}
       accessibilityLabel={label}
     >
       {icon}
@@ -1893,6 +1897,7 @@ function BottomBarButton({
       onPress={disabled ? undefined : onPress}
       style={[styles.bottomBarBtn, disabled && styles.bottomBarBtnDisabled]}
       hitSlop={4}
+      onLongPress={showLabels ? undefined : showButtonName}
       accessibilityLabel={label}
     >
       {icon}

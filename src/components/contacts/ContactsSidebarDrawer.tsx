@@ -22,6 +22,7 @@ import { SideDrawer } from '../SideDrawer';
 import { useCollectionNames } from '../../lib/use-collection-names';
 import { DrawerPanel } from '../DrawerPanel';
 import { withLongPressHaptic } from '../../lib/haptics';
+import { showButtonName } from '../../lib/button-name';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -269,6 +270,7 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
                     hitSlop={6}
                     style={styles.renameBtn}
                     accessibilityRole="button"
+                    onLongPress={showButtonName}
                     accessibilityLabel={t('common.save', 'Save')}
                   >
                     <Check size={16} color={c.primary} />
@@ -278,6 +280,7 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
                     hitSlop={6}
                     style={styles.renameBtn}
                     accessibilityRole="button"
+                    onLongPress={showButtonName}
                     accessibilityLabel={t('contacts.delete_category', 'Delete category')}
                   >
                     <Trash2 size={16} color={c.error} />
@@ -287,6 +290,7 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
                     hitSlop={6}
                     style={styles.renameBtn}
                     accessibilityRole="button"
+                    onLongPress={showButtonName}
                     accessibilityLabel={t('common.cancel', 'Cancel')}
                   >
                     <X size={16} color={c.textMuted} />
