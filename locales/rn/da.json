@@ -1161,6 +1161,8 @@
     },
     "layout": {
       "description": "Tilpas interaktionerne i e-maillisten til mobil.",
+      "mail_tab_home": "Fanen Mail vender tilbage til",
+      "mail_tab_home_description": "Den liste, der åbnes, når du trykker på Mail, mens den allerede er åben.",
       "quick_actions": {
         "description": "De tre knapper mellem Forrige/Næste nederst i en åben e-mail. Standard er Svar, Svar alle og Videresend.",
         "label": "Hurtighandlinger ved læsning",

@@ -1674,6 +1674,8 @@
     },
     "layout": {
       "description": "Tune the email list interactions for mobile.",
+      "mail_tab_home": "Mail tab returns to",
+      "mail_tab_home_description": "The list that opens when you tap Mail while it is already open.",
       "quick_actions": {
         "description": "The three buttons shown between Prev/Next at the bottom of an open email. Defaults to Reply, Reply All and Forward.",
         "label": "Reader quick actions",

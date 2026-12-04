@@ -1174,6 +1174,8 @@
     },
     "layout": {
       "description": "Die Interaktionen der E-Mail-Liste für Mobilgeräte anpassen.",
+      "mail_tab_home": "E-Mail-Tab kehrt zurück zu",
+      "mail_tab_home_description": "Die Liste, die sich öffnet, wenn Sie auf E-Mail tippen, während der Tab schon geöffnet ist.",
       "quick_actions": {
         "description": "Die drei Schaltflächen zwischen Zurück/Weiter unten in einer geöffneten E-Mail. Standard: Antworten, Allen antworten und Weiterleiten.",
         "label": "Schnellaktionen beim Lesen",

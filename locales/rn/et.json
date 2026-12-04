@@ -918,6 +918,8 @@
     },
     "layout": {
       "description": "Kohanda kirjade loendi toiminguid mobiilis.",
+      "mail_tab_home": "Kirjade kaart naaseb vaatesse",
+      "mail_tab_home_description": "Loend, mis avaneb, kui puudutad juba avatud kaarti Kirjad.",
       "quick_actions": {
         "description": "Kolm nuppu, mis kuvatakse avatud kirja allosas nuppude Eelmine/Järgmine vahel. Vaikimisi Vasta, Vasta kõigile ja Saada edasi.",
         "label": "Lugemisvaate kiirtoimingud",

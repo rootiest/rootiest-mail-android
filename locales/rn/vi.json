@@ -1474,6 +1474,8 @@
     },
     "layout": {
       "description": "Điều chỉnh cách tương tác với danh sách email trên thiết bị di động.",
+      "mail_tab_home": "Thẻ Thư quay về",
+      "mail_tab_home_description": "Danh sách mở ra khi bạn chạm vào Thư lúc thẻ này đang mở.",
       "quick_actions": {
         "description": "Ba nút hiển thị giữa Trước/Tiếp ở cuối email đang mở. Mặc định là Trả lời, Trả lời tất cả và Chuyển tiếp.",
         "label": "Thao tác nhanh khi đọc",

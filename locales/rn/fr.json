@@ -1168,6 +1168,8 @@
     },
     "layout": {
       "description": "Ajustez les interactions de la liste des e-mails pour le mobile.",
+      "mail_tab_home": "L'onglet Messagerie revient à",
+      "mail_tab_home_description": "La liste qui s'ouvre quand vous touchez Messagerie alors que l'onglet est déjà ouvert.",
       "quick_actions": {
         "description": "Les trois boutons entre Précédent/Suivant en bas d'un e-mail ouvert. Par défaut : Répondre, Répondre à tous et Transférer.",
         "label": "Actions rapides de lecture",

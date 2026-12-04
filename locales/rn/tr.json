@@ -1165,6 +1165,8 @@
     },
     "layout": {
       "description": "Mobil için e-posta listesi etkileşimlerini ayarlayın.",
+      "mail_tab_home": "Posta sekmesinin döndüğü yer",
+      "mail_tab_home_description": "Posta zaten açıkken Posta sekmesine dokunduğunuzda açılan liste.",
       "quick_actions": {
         "description": "Açık bir e-postanın altında Önceki/Sonraki arasında gösterilen üç düğme. Varsayılan olarak Yanıtla, Tümünü Yanıtla ve İlet.",
         "label": "Okuyucu hızlı işlemleri",

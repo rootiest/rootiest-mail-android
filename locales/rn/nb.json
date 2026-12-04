@@ -1161,6 +1161,8 @@
     },
     "layout": {
       "description": "Tilpass samhandlingen med e-postlisten for mobil.",
+      "mail_tab_home": "E-post-fanen går tilbake til",
+      "mail_tab_home_description": "Listen som åpnes når du trykker på E-post mens den allerede er åpen.",
       "quick_actions": {
         "description": "De tre knappene mellom Forrige/Neste nederst i en åpen e-post. Standard er Svar, Svar alle og Videresend.",
         "label": "Hurtighandlinger ved lesing",

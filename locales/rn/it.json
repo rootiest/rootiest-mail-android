@@ -1166,6 +1166,8 @@
     },
     "layout": {
       "description": "Regola le interazioni dell'elenco email per il mobile.",
+      "mail_tab_home": "La scheda Posta torna a",
+      "mail_tab_home_description": "L'elenco che si apre quando tocchi Posta mentre è già aperta.",
       "quick_actions": {
         "description": "I tre pulsanti mostrati tra Precedente/Successivo in fondo a un'email aperta. Predefiniti: Rispondi, Rispondi a tutti e Inoltra.",
         "label": "Azioni rapide del lettore",

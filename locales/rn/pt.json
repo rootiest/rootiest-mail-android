@@ -1167,6 +1167,8 @@
     },
     "layout": {
       "description": "Ajuste as interações da lista de e-mails para celular.",
+      "mail_tab_home": "A aba E-mail volta para",
+      "mail_tab_home_description": "A lista que abre quando você toca em E-mail com a aba já aberta.",
       "quick_actions": {
         "description": "Os três botões exibidos entre Anterior/Próximo na parte inferior de um e-mail aberto. Padrão: Responder, Responder a todos e Encaminhar.",
         "label": "Ações rápidas do leitor",
