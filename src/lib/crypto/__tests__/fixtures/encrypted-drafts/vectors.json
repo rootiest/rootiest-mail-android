@@ -1,0 +1,100 @@
+{
+  "marker": "Rootiest encrypted draft",
+  "drafts": [
+    {
+      "name": "plain-text",
+      "key": "one-key.asc",
+      "encrypted_to": [
+        "54A595C2EFA32D9D"
+      ],
+      "subject": "Friday",
+      "body": "plain-text.body.asc",
+      "payload": {
+        "type": "rootiest-draft",
+        "version": 1,
+        "text": "Hi Bob,\n\nSee you on Friday.\n\nAlice\n",
+        "attachments": []
+      },
+      "parts": []
+    },
+    {
+      "name": "html-attachments",
+      "key": "one-key.asc",
+      "encrypted_to": [
+        "54A595C2EFA32D9D"
+      ],
+      "subject": "Annual report",
+      "body": "html-attachments.body.asc",
+      "payload": {
+        "type": "rootiest-draft",
+        "version": 1,
+        "text": "Hi Bob,\n\nThe report is attached. Here is the chart:\n[chart]\n",
+        "html": "<p>Hi Bob,</p><p>The report is attached. Here is the chart:</p><p><img src=\"cid:chart@rootiest\" alt=\"chart\"></p>",
+        "attachments": [
+          {
+            "part": "4dfc7da304f7fddcd6cd5290c1afc817.pgp",
+            "name": "Rapport annuel – 2026 (é).txt",
+            "type": "text/plain",
+            "size": 70,
+            "disposition": "attachment"
+          },
+          {
+            "part": "d4f37d283d087ae85cc98a42654fed6f.pgp",
+            "name": "chart.png",
+            "type": "image/png",
+            "size": 70,
+            "disposition": "inline",
+            "cid": "chart@rootiest"
+          }
+        ]
+      },
+      "parts": [
+        {
+          "part": "4dfc7da304f7fddcd6cd5290c1afc817.pgp",
+          "file": "4dfc7da304f7fddcd6cd5290c1afc817.pgp",
+          "sha256": "d4ec5e4088213c106bc447ac2100ab9260d7de9108515ee65e585628a9b97090",
+          "size": 70
+        },
+        {
+          "part": "d4f37d283d087ae85cc98a42654fed6f.pgp",
+          "file": "d4f37d283d087ae85cc98a42654fed6f.pgp",
+          "sha256": "6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0",
+          "size": 70
+        }
+      ]
+    },
+    {
+      "name": "replaced-key",
+      "key": "replaced-key.asc",
+      "encrypted_to": [
+        "1E77B26FD1D06170"
+      ],
+      "subject": "Old draft",
+      "body": "replaced-key.body.asc",
+      "payload": {
+        "type": "rootiest-draft",
+        "version": 1,
+        "text": "Written before the key was replaced.\n",
+        "attachments": []
+      },
+      "parts": []
+    }
+  ],
+  "refused": [
+    {
+      "file": "not-a-draft.asc",
+      "key": "one-key.asc",
+      "reason": "no-marker"
+    },
+    {
+      "file": "newer-version.body.asc",
+      "key": "one-key.asc",
+      "reason": "newer-version"
+    },
+    {
+      "file": "not-a-payload.body.asc",
+      "key": "one-key.asc",
+      "reason": "not-a-payload"
+    }
+  ]
+}

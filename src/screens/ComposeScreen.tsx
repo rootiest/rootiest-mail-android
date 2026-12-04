@@ -108,6 +108,10 @@ import { discoverPgpKeys } from '../lib/crypto/key-discovery';
 import type { SecureMode } from '../lib/crypto/secure-send';
 import { useCryptoKeysStore, type CryptoKeyRecord } from '../stores/crypto-keys-store';
 import { fetchBlobBytes } from '../lib/email-export';
+import { DraftSealer, type SealedPart, type SealerIo } from '../lib/crypto/draft-sealer';
+import { draftDecryptionKeys, draftKeyRecord, encryptAllDrafts, ownEncryptionKeyIds, sealerKeys } from '../lib/crypto/draft-keys';
+import { isEncryptedDraftBody } from '../lib/crypto/encrypted-drafts';
+import { EncryptedDraftGate } from '../components/compose/EncryptedDraftGate';
 import type { MessagePriority } from '../lib/message-priority';
 import { supportsSubmissionExtension } from '../lib/submission-options';
 import {
@@ -130,7 +134,7 @@ import {
   assertComposerLogin, ComposerLoginMovedError, loginMovedFrom, uploadBytesForLogin, uploadFileForLogin,
 } from '../lib/compose-login';
 import {
-  initialDraftPartBlobState, liveBlobId, rebaseDraftPartBlobs, withSnapshotBody,
+  initialDraftPartBlobState, liveBlobId, matchDraftParts, rebaseDraftPartBlobs, repointDraftPart, withSnapshotBody,
 } from '../lib/draft-part-blobs';
 import {
   signatureIdentityFor, buildEmbeddedSignatureHtml, containsEmbeddedSignature, spliceSignature,
@@ -397,7 +401,28 @@ function OptionsSheet({
   );
 }
 
-export default function ComposeScreen({ route, navigation }: Props) {
+/**
+ * The composer. A draft saved encrypted (rootiest/rootiest-wks#18) opens
+ * once the member's key has decrypted it (EncryptedDraftGate); the composer
+ * then gets its content in the clear and keeps saving it encrypted.
+ */
+export default function ComposeScreen(props: Props) {
+  const draft = props.route.params?.draft;
+  const [opened, setOpened] = React.useState<{ draft: NonNullable<typeof draft>; sealed: Map<string, SealedPart> } | null>(null);
+  if (!draft || !isEncryptedDraftBody(draft.textBody)) return <ComposeEditor {...props} />;
+  if (!opened) {
+    return <EncryptedDraftGate draft={draft} onOpened={setOpened} onClose={() => props.navigation.goBack()} />;
+  }
+  return (
+    <ComposeEditor
+      {...props}
+      route={{ ...props.route, params: { ...props.route.params, draft: opened.draft } }}
+      openedSealed={opened.sealed}
+    />
+  );
+}
+
+function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSealed?: Map<string, SealedPart> }) {
   const filePreview = useFilePreview();
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
@@ -771,6 +796,11 @@ export default function ComposeScreen({ route, navigation }: Props) {
   // `buildOutgoing` sends. Kept out of the attachment state so the dirty
   // snapshot does not change on every save.
   const draftPartBlobsRef = React.useRef(initialDraftPartBlobState());
+  // What this composer encrypted of its draft (rootiest/rootiest-wks#18):
+  // an encrypted draft stays encrypted, and a message that will be
+  // encrypted gets encrypted drafts (lib/crypto/draft-sealer).
+  const sealerRef = React.useRef<DraftSealer | null>(null);
+  if (!sealerRef.current) sealerRef.current = new DraftSealer(openedSealed);
 
   const getAutocomplete = useContactsStore((s) => s.getAutocomplete);
   const getGroupRecipients = useContactsStore((s) => s.getGroupRecipients);
@@ -974,13 +1004,22 @@ export default function ComposeScreen({ route, navigation }: Props) {
         if (!att?.blobId) continue;
         try {
           const buf = await jmapClient.fetchBlobArrayBuffer(att.blobId, att.name, att.type, seedOwnerAccountId);
-          const bytes = new Uint8Array(buf);
+          const fetched = new Uint8Array(buf);
+          // An encrypted draft's image is shown decrypted; its part stays encrypted.
+          const sealedImage = sealerRef.current!.isSealed(att.blobId);
+          const bytes = sealedImage
+            ? await sealerRef.current!.clearBytes(fetched, await ownEncryptionKeyIds(), draftDecryptionKeys())
+            : fetched;
           // Never the part's type as it came: it goes into the data URI and
           // into the part sent with the reply.
           const mime = inlineImageType(att.type, sniffImageMime(bytes));
           map.set(cid, `data:${mime};base64,${bytesToBase64(bytes)}`);
           let blobId = att.blobId;
-          if (seedOwnerAccountId) blobId = (await uploadBytesForLogin(ownerLoginRef.current, bytes, mime)).blobId;
+          if (seedOwnerAccountId) {
+            blobId = sealedImage
+              ? sealerRef.current!.adopt((await uploadBytesForLogin(ownerLoginRef.current, fetched, 'application/octet-stream')).blobId, att.blobId)
+              : (await uploadBytesForLogin(ownerLoginRef.current, bytes, mime)).blobId;
+          }
           inlineRegistryRef.current.set(cid, {
             localId: `cid-${cid}`,
             name: att.name || 'image',
@@ -1771,7 +1810,13 @@ export default function ComposeScreen({ route, navigation }: Props) {
     try {
       return await prepareSecureSend(outgoing, choice, {
         contacts: useContactsStore.getState().contacts,
-        fetchBlob: (blobId, name, type) => fetchBlobBytes(blobId, name, type),
+        // An encrypted draft's attachments are decrypted first (rootiest/rootiest-wks#18).
+        fetchBlob: async (blobId, name, type) => {
+          const bytes = await fetchBlobBytes(blobId, name, type);
+          const sealer = sealerRef.current!;
+          if (!sealer.encrypted && !sealer.isSealed(blobId)) return bytes;
+          return sealer.clearBytes(bytes, await ownEncryptionKeyIds(), draftDecryptionKeys());
+        },
         upload: async (bytes) => (await uploadBytesForLogin(ownerLoginRef.current, bytes, 'message/rfc822', accountId)).blobId,
       });
     } catch (e) {
@@ -1784,6 +1829,21 @@ export default function ComposeScreen({ route, navigation }: Props) {
       throw e;
     }
   };
+
+  // Is this draft saved encrypted (rootiest/rootiest-wks#18)? Once it was,
+  // or when it was opened encrypted; with "Encrypt all drafts and
+  // attachments"; or when the message will be encrypted: PGP encryption on,
+  // a key of the member's own for the From address, and a keyed recipient
+  // (every recipient, when encryption turned on by itself).
+  const draftShouldBeSealed = (fromEmail: string): boolean => {
+    if (sealerRef.current!.encrypted || encryptAllDrafts()) return true;
+    return secureEncrypt && secureMode === 'pgp' && keyedRecipients.size > 0 && !!ownKeyFor('pgp', fromEmail);
+  };
+  // Where the sealer reads and uploads attachments: the draft's account.
+  const sealerIo = (accountId: string | undefined): SealerIo => ({
+    fetch: async (blobId) => new Uint8Array(await jmapClient.fetchBlobArrayBuffer(blobId, undefined, undefined, accountId)),
+    upload: async (bytes, name, type) => (await uploadBytesForLogin(ownerLoginRef.current, bytes, type, accountId)).blobId,
+  });
 
   // Save one draft version (create, then destroy the previous one - #849).
   const saveDraftOnce = async (opts: { live: boolean }): Promise<string | null> => {
@@ -1809,6 +1869,8 @@ export default function ComposeScreen({ route, navigation }: Props) {
     setDraftStatus('saving');
     let outgoing: OutgoingEmail | null = null;
     let saveIn: { accountId: string | undefined; draftsMailboxId: string } = { accountId: undefined, draftsMailboxId: draftsMailbox.id };
+    // Encrypted, but not yet: never kept on the device in the clear.
+    let sealPending = false;
     try {
       outgoing = buildOutgoing(identity, html, { forDraft: true });
       // A draft From a group identity is saved in the group's Drafts, like
@@ -1820,6 +1882,24 @@ export default function ComposeScreen({ route, navigation }: Props) {
       }
       if (target.accountId && target.draftsMailboxId) {
         saveIn = { accountId: target.accountId, draftsMailboxId: target.draftsMailboxId };
+      }
+      // The draft of a message that will be encrypted is saved encrypted to
+      // the member's own key (rootiest/rootiest-wks#18); attachments not
+      // encrypted yet are, and the entries point at those copies from now on.
+      const fromEmail = outgoing.from[0]?.email ?? identity.email;
+      const keys = draftShouldBeSealed(fromEmail) ? await sealerKeys(fromEmail) : null;
+      if (keys) {
+        sealPending = true;
+        const sealed = await sealerRef.current!.seal(outgoing, keys, sealerIo(saveIn.accountId));
+        for (const [from, to] of sealed.replacements) {
+          draftPartBlobsRef.current = repointDraftPart(draftPartBlobsRef.current, from, to);
+        }
+        outgoing = sealed.outgoing;
+        sealPending = false;
+        if (loginMoved()) {
+          setDraftStatus('idle');
+          return draftIdRef.current;
+        }
       }
       const saved = await saveDraftVersion(
         outgoing,
@@ -1836,6 +1916,7 @@ export default function ComposeScreen({ route, navigation }: Props) {
       draftPartBlobsRef.current = rebaseDraftPartBlobs(
         draftPartBlobsRef.current, outgoing.attachments ?? [], saved.attachments,
       );
+      if (keys) sealerRef.current!.moved(matchDraftParts(outgoing.attachments ?? [], saved.attachments));
       lastSavedRef.current = snapshot;
       lastSaveAtRef.current = Date.now();
       setDraftStatus('saved');
@@ -1852,7 +1933,7 @@ export default function ComposeScreen({ route, navigation }: Props) {
       setDraftStatus('failed');
       // The server can't be reached or no longer takes the sign-in: keep
       // the draft on the device instead (lib/compose-rescue).
-      if (outgoing && ownerLoginRef.current && !loginMoved() && (isAuthError(err) || isTransientNetworkError(err))) {
+      if (outgoing && !sealPending && ownerLoginRef.current && !loginMoved() && (isAuthError(err) || isTransientNetworkError(err))) {
         keptOnDeviceRef.current = true;
         await rescueDraft(ownerLoginRef.current, {
           id: composeIdRef.current,
@@ -3028,10 +3109,25 @@ export default function ComposeScreen({ route, navigation }: Props) {
 
     setSending(true);
     try {
-      const outgoing = buildOutgoing(primaryIdentity, liveBodyHtml, { forDraft: false });
+      let outgoing = buildOutgoing(primaryIdentity, liveBodyHtml, { forDraft: false });
       const secureChoice: SecureChoice | null = secureSign || secureEncrypt
         ? { mode: secureMode, sign: secureSign, encrypt: secureEncrypt }
         : null;
+      // Attachments of an encrypted draft (rootiest/rootiest-wks#18) go out
+      // decrypted: the key must be unlocked, and the server reachable.
+      const sealer = sealerRef.current!;
+      const unsealing = sealer.encrypted || encryptAllDrafts() || sealer.hasSealed(outgoing);
+      if (unsealing && (outgoing.attachments?.length ?? 0) > 0) {
+        if (!useNetworkStore.getState().online) {
+          Alert.alert(
+            t('email_composer.send_failed', 'Send failed'),
+            t('encryption.draft_send_offline', 'This draft\'s attachments are encrypted, so it can\'t wait in the Outbox. Send it when you are online.'),
+          );
+          return;
+        }
+        const own = draftKeyRecord(outgoing.from[0]?.email);
+        if (own && !isUnlocked(own) && !(await unlockWithoutTyping(own)) && !(await askUnlock(own))) return;
+      }
       if (secureChoice) {
         // The Outbox would send it as plain mail later: a signed or
         // encrypted message only goes out now.
@@ -3052,6 +3148,11 @@ export default function ComposeScreen({ route, navigation }: Props) {
       // copy goes there (#1090).
       const target = await sendTargetFor(primaryIdentity, outgoing.from[0]?.email ?? primaryIdentity.email, mailboxes);
       if (refuseSendAfterSwitch()) return;
+      if (unsealing && !secureChoice && (outgoing.attachments?.length ?? 0) > 0) {
+        outgoing = await sealer.unsealForSend(outgoing, sealerIo(target.accountId), await ownEncryptionKeyIds(), draftDecryptionKeys());
+        if (queuedOutgoing) queuedOutgoing = outgoing;
+        if (refuseSendAfterSwitch()) return;
+      }
       const submissionAccountId = target.accountId ?? jmapClient.connectedAccountId ?? undefined;
       let rawBlobId: string | undefined;
       if (secureChoice) {
