@@ -1655,7 +1655,10 @@
       "cache_desc": "Ja saraksts izskatās novecojis vai nepareizs.",
       "cache_title": "Kešatmiņas dati",
       "row_desc": "Atsvaidzināt kešatmiņas datus, atkļūdošanas žurnāls",
-      "title": "Problēmu novēršana"
+      "title": "Problēmu novēršana",
+      "help_title": "Palīdzība",
+      "help_link": "Palīdzības ceļvedis",
+      "help_desc": "Iestatīšanas soļi un atbildes uz biežākajām problēmām"
     }
   },
   "sharing": {

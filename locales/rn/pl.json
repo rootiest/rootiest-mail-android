@@ -1656,7 +1656,10 @@
       "cache_desc": "Gdy lista wygląda na nieaktualną lub błędną.",
       "cache_title": "Dane w pamięci podręcznej",
       "row_desc": "Odświeżanie pamięci podręcznej, logowanie debugowania",
-      "title": "Rozwiązywanie problemów"
+      "title": "Rozwiązywanie problemów",
+      "help_title": "Pomoc",
+      "help_link": "Przewodnik pomocy",
+      "help_desc": "Kroki konfiguracji i odpowiedzi na częste problemy"
     }
   },
   "sharing": {

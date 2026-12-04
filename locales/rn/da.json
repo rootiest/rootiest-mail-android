@@ -1653,7 +1653,10 @@
       "cache_desc": "Når en liste ser forældet eller forkert ud.",
       "cache_title": "Cachelagrede data",
       "row_desc": "Opdater cachelagrede data, debuglogning",
-      "title": "Fejlfinding"
+      "title": "Fejlfinding",
+      "help_title": "Hjælp",
+      "help_link": "Hjælpeguide",
+      "help_desc": "Opsætningstrin og svar på almindelige problemer"
     }
   },
   "sharing": {

@@ -1657,7 +1657,10 @@
       "cache_desc": "Als een lijst verouderd of verkeerd lijkt.",
       "cache_title": "Gegevens in de cache",
       "row_desc": "Cachegegevens vernieuwen, debuglogboek",
-      "title": "Probleemoplossing"
+      "title": "Probleemoplossing",
+      "help_title": "Help",
+      "help_link": "Helpgids",
+      "help_desc": "Installatiestappen en antwoorden op veelvoorkomende problemen"
     }
   },
   "sharing": {

@@ -1655,7 +1655,10 @@
       "cache_desc": "清單看起來過時或有誤時使用。",
       "cache_title": "快取資料",
       "row_desc": "重新整理快取資料、除錯記錄",
-      "title": "疑難排解"
+      "title": "疑難排解",
+      "help_title": "說明",
+      "help_link": "說明指南",
+      "help_desc": "設定步驟與常見問題解答"
     }
   },
   "sharing": {

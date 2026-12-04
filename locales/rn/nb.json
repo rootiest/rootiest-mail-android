@@ -1653,7 +1653,10 @@
       "cache_desc": "Når en liste ser utdatert eller feil ut.",
       "cache_title": "Bufrede data",
       "row_desc": "Oppdater bufrede data, feilsøkingslogging",
-      "title": "Feilsøking"
+      "title": "Feilsøking",
+      "help_title": "Hjelp",
+      "help_link": "Hjelpeveiledning",
+      "help_desc": "Oppsettstrinn og svar på vanlige problemer"
     }
   },
   "sharing": {

@@ -1658,7 +1658,10 @@
       "cache_desc": "Quando un elenco sembra non aggiornato o errato.",
       "cache_title": "Dati in cache",
       "row_desc": "Aggiorna i dati in cache, log di debug",
-      "title": "Risoluzione dei problemi"
+      "title": "Risoluzione dei problemi",
+      "help_title": "Aiuto",
+      "help_link": "Guida",
+      "help_desc": "Passaggi di configurazione e risposte ai problemi comuni"
     }
   },
   "sharing": {
