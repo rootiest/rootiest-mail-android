@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Inbox, Send, File as FileIcon, Trash2, Ban, Archive, Star,
   Folder, FolderOpen, ChevronDown, ChevronRight, X, Settings, LogOut, Check, Plus,
-  Clock, Layers, Users, Tag, Mails, MoreHorizontal, Share2, MailOpen, StickyNote, AlarmClock, Flag,
+  Clock, Layers, Users, Tag, Mails, MoreHorizontal, Share2, MailOpen, StickyNote, AlarmClock, Flag, Import,
   CheckCheck, Eraser, FolderPlus, Pencil, AlertTriangle, UserMinus, Bell, BellOff, RotateCcw,
   ArrowUp, ArrowDown,
   type AppIcon,
@@ -67,6 +67,7 @@ import { useNetworkStore } from '../stores/network-store';
 import { unreadRowLabel } from '../lib/unread-row-label';
 import { DOCKED_WIDTH } from '../lib/use-layout';
 import { withLongPressHaptic } from '../lib/haptics';
+import { importMailInto } from '../lib/import-mail';
 
 const CHEVRON_SLOT = 20;
 const INDENT_STEP = 12;
@@ -731,6 +732,14 @@ export default function SidebarDrawer({ visible, onClose, docked = false }: Side
             false,
           ),
         }),
+      });
+    }
+    if (mb.myRights?.mayAddItems !== false) {
+      actions.push({
+        key: 'import',
+        label: t('mailbox_context_menu.import_mail', 'Import mail (.eml or .zip)'),
+        icon: Import,
+        onPress: () => void importMailInto(mb.id, setBusy),
       });
     }
     if (canShareMailbox(mb, supportsMailboxSharing())) {

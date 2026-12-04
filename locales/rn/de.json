@@ -2206,5 +2206,8 @@
     "server_error": "{host} hat Probleme. Neue E-Mails kommen eventuell nicht an.",
     "rate_limited": "{host} begrenzt die Anfragen. Neue E-Mails können sich verzögern.",
     "sign_in_failing": "Ihre Anmeldung bei {host} kann nicht erneuert werden. Neue E-Mails kommen erst wieder an, wenn das gelingt."
+  },
+  "mailbox_context_menu": {
+    "import_mail": "E-Mails importieren (.eml oder .zip)"
   }
 }

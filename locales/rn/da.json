@@ -2199,5 +2199,8 @@
     "server_error": "{host} har problemer. Ny post kommer måske ikke frem.",
     "rate_limited": "{host} begrænser antallet af forespørgsler. Ny post kan blive forsinket.",
     "sign_in_failing": "Dit login til {host} kan ikke fornyes. Ny post kommer ikke frem, før det er fornyet."
+  },
+  "mailbox_context_menu": {
+    "import_mail": "Importér mail (.eml eller .zip)"
   }
 }

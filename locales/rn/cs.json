@@ -2202,5 +2202,8 @@
     "server_error": "{host} má potíže. Nová pošta nemusí dorazit.",
     "rate_limited": "{host} omezuje počet požadavků. Nová pošta může přijít se zpožděním.",
     "sign_in_failing": "Přihlášení k {host} nelze obnovit. Nová pošta nedorazí, dokud se neobnoví."
+  },
+  "mailbox_context_menu": {
+    "import_mail": "Importovat poštu (.eml nebo .zip)"
   }
 }

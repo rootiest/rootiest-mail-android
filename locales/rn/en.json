@@ -1170,6 +1170,9 @@
       "your_server": "your server"
     }
   },
+  "mailbox_context_menu": {
+    "import_mail": "Import mail (.eml or .zip)"
+  },
   "notifications": {
     "emails_marked_read": "{count, plural, one {# email marked as read} other {# emails marked as read}}",
     "emails_marked_unread": "{count, plural, one {# email marked as unread} other {# emails marked as unread}}",

@@ -2203,5 +2203,8 @@
     "server_error": "{host} sunucusunda sorun var. Yeni postalar gelmeyebilir.",
     "rate_limited": "{host} istekleri sınırlıyor. Yeni postalar gecikebilir.",
     "sign_in_failing": "{host} oturumu yenilenemiyor. Yenilenene kadar yeni posta gelmeyecek."
+  },
+  "mailbox_context_menu": {
+    "import_mail": "E-posta içe aktar (.eml veya .zip)"
   }
 }

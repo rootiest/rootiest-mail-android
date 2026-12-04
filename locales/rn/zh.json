@@ -2201,5 +2201,8 @@
     "server_error": "{host} 出现问题。新邮件可能无法送达。",
     "rate_limited": "{host} 正在限制请求。新邮件可能会延迟。",
     "sign_in_failing": "无法续期您在 {host} 的登录。续期成功前不会收到新邮件。"
+  },
+  "mailbox_context_menu": {
+    "import_mail": "导入邮件（.eml 或 .zip）"
   }
 }

@@ -2199,5 +2199,8 @@
     "server_error": "{host} har problemer. Ny e-post kommer kanskje ikke fram.",
     "rate_limited": "{host} begrenser antall forespørsler. Ny e-post kan bli forsinket.",
     "sign_in_failing": "Påloggingen til {host} kan ikke fornyes. Ny e-post kommer ikke fram før den er fornyet."
+  },
+  "mailbox_context_menu": {
+    "import_mail": "Importer e-post (.eml eller .zip)"
   }
 }

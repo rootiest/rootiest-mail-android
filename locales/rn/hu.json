@@ -2198,5 +2198,8 @@
     "server_error": "A(z) {host} hibásan működik. Előfordulhat, hogy az új levelek nem érkeznek meg.",
     "rate_limited": "A(z) {host} korlátozza a kéréseket. Az új levelek késhetnek.",
     "sign_in_failing": "A(z) {host} bejelentkezése nem újítható meg. Új levelek addig nem érkeznek, amíg ez nem sikerül."
+  },
+  "mailbox_context_menu": {
+    "import_mail": "Levelek importálása (.eml vagy .zip)"
   }
 }
