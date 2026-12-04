@@ -158,6 +158,19 @@ export interface HookResult<T> {
   renders: () => number;
 }
 
+/** Unmount functions of the hooks still mounted, for unmountAllHooks. */
+const mountedHooks = new Set<() => void>();
+
+/**
+ * Unmount every hook renderHook mounted and the test left mounted. Call it
+ * in afterEach, before the test's clocks and stores are reset: a hook left
+ * mounted keeps its store subscriptions and renders again (and reruns its
+ * effects) on the next test's store and clock changes.
+ */
+export function unmountAllHooks(): void {
+  for (const unmount of [...mountedHooks]) unmount();
+}
+
 /**
  * Run `hook` like a component would: state survives renders, a state change
  * or store update renders again, effects run after each render and clean up
@@ -290,17 +303,21 @@ export function renderHook<T>(hook: () => T): HookResult<T> {
     } while (dirty);
   }
 
+  const unmount = () => {
+    if (!mounted) return;
+    mounted = false;
+    mountedHooks.delete(unmount);
+    for (const slot of slots) {
+      slot?.cleanup?.();
+      slot?.unsubscribe?.();
+    }
+  };
+  mountedHooks.add(unmount);
   run();
   return {
     get current() { return result; },
     rerender: () => run(),
-    unmount: () => {
-      mounted = false;
-      for (const slot of slots) {
-        slot?.cleanup?.();
-        slot?.unsubscribe?.();
-      }
-    },
+    unmount,
     renders: () => count,
   };
 }

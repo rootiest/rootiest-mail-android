@@ -25,7 +25,7 @@ import { CalendarAccountChangedError, useCalendarStore } from '../../../../store
 import { useCalendarSubscriptionsStore } from '../../../../stores/calendar-subscriptions-store';
 import { BookingCalendarActions } from '../booking-calendar-actions';
 import { resetRemovedBookingUids, useBookingCalendar } from '../use-booking-calendar';
-import { byTestId, findAll, render, renderHook, textOf, waitFor, type HostNode } from './render-native';
+import { byTestId, findAll, render, renderHook, textOf, unmountAllHooks, waitFor, type HostNode } from './render-native';
 
 const ctx = 'http://schema.org';
 const NOW = new Date('2026-11-01T12:00:00Z');
@@ -108,6 +108,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // First, while the test's clock and stores still hold: a hook left mounted
+  // would render again on the resets below and look its events up again in
+  // the next test.
+  unmountAllHooks();
   vi.useRealTimers();
   useCalendarStore.setState(initialCalendar, true);
   useCalendarSubscriptionsStore.setState(initialSubscriptions, true);
