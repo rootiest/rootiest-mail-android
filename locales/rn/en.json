@@ -510,6 +510,7 @@
     "cross_account_move_offline": "Moving between accounts needs a connection",
     "emails_archived_count": "{count, plural, one {# email} other {# emails}} archived",
     "emails_moved_to": "{count, plural, one {# email} other {# emails}} moved to {mailbox}",
+    "encrypted_message": "Encrypted message",
     "error": "Error",
     "filter_chip": "{field}: {value}",
     "filter_title": "Filter emails",

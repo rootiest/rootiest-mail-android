@@ -450,6 +450,7 @@
     "cross_account_move_offline": "A fiókok közötti áthelyezéshez kapcsolat szükséges",
     "emails_archived_count": "{count, plural, one {# e-mail archiválva} other {# e-mail archiválva}}",
     "emails_moved_to": "{count, plural, one {# e-mail áthelyezve} other {# e-mail áthelyezve}} ide: {mailbox}",
+    "encrypted_message": "Titkosított üzenet",
     "error": "Hiba",
     "filter_chip": "{field}: {value}",
     "filter_title": "E-mailek szűrése",

@@ -453,6 +453,7 @@
     "cross_account_move_offline": "在账户之间移动需要网络连接",
     "emails_archived_count": "{count, plural, other {已归档 # 封邮件}}",
     "emails_moved_to": "{count, plural, other {# 封邮件}}已移至 {mailbox}",
+    "encrypted_message": "已加密的消息",
     "error": "错误",
     "filter_chip": "{field}：{value}",
     "filter_title": "筛选邮件",

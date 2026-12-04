@@ -12,6 +12,7 @@ import { normalizeRecurrenceProperties, normalizeTaskProgress } from '../api/cal
 import { realAttachments } from '../lib/list-attachments';
 import { findArchiveMailbox, findJunkMailbox, findTrashMailbox } from '../lib/mailbox-tree';
 import { generateEmailAvatarColor, getEmailInitials } from '../lib/avatar-utils';
+import { isArmoredPreview } from '../lib/encrypted-preview';
 import { normalizeHex } from './theme';
 import type { AttachmentGroup, FolderCount, MailItem, Person, QuotaState, VacationState } from './snapshot';
 
@@ -58,7 +59,7 @@ export function toMailItem(
     initials: getEmailInitials(from?.name ?? '', from?.email) || '?',
     color: normalizeHex(generateEmailAvatarColor(from?.name ?? '', from?.email)),
     subject: email.subject ?? '',
-    preview: (email.preview ?? '').replace(/\s+/g, ' ').trim(),
+    preview: isArmoredPreview(email.preview) ? '' : (email.preview ?? '').replace(/\s+/g, ' ').trim(),
     receivedAt: Date.parse(email.receivedAt) || 0,
     unread: !email.keywords?.$seen,
     starred: !!email.keywords?.$flagged,

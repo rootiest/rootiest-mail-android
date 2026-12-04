@@ -421,6 +421,7 @@
     "cross_account_move_offline": "การย้ายระหว่างบัญชีต้องใช้การเชื่อมต่อ",
     "emails_archived_count": "{count, plural, other {เก็บถาวรอีเมล # ฉบับแล้ว}}",
     "emails_moved_to": "{count, plural, other {ย้ายอีเมล # ฉบับ}}ไปที่ {mailbox} แล้ว",
+    "encrypted_message": "ข้อความที่เข้ารหัสลับ",
     "error": "เกิดข้อผิดพลาด",
     "filter_chip": "{field}: {value}",
     "filter_title": "กรองอีเมล",

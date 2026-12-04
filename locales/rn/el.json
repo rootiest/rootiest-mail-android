@@ -425,6 +425,7 @@
     "cross_account_move_offline": "Η μετακίνηση μεταξύ λογαριασμών χρειάζεται σύνδεση",
     "emails_archived_count": "{count, plural, one {# email αρχειοθετήθηκε} other {# email αρχειοθετήθηκαν}}",
     "emails_moved_to": "{count, plural, one {# email μετακινήθηκε} other {# email μετακινήθηκαν}} στο {mailbox}",
+    "encrypted_message": "Κρυπτογραφημένο μήνυμα",
     "error": "Σφάλμα",
     "filter_chip": "{field}: {value}",
     "filter_title": "Φιλτράρισμα email",

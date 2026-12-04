@@ -453,6 +453,7 @@
     "cross_account_move_offline": "在帳號之間移動需要網路連線",
     "emails_archived_count": "{count, plural, other {已封存 # 封郵件}}",
     "emails_moved_to": "{count, plural, other {# 封郵件}}已移至 {mailbox}",
+    "encrypted_message": "已加密的郵件",
     "error": "錯誤",
     "filter_chip": "{field}：{value}",
     "filter_title": "篩選郵件",

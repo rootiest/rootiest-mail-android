@@ -1368,6 +1368,7 @@
     "cross_account_move_offline": "Kontode vahel teisaldamiseks on vaja ühendust",
     "emails_archived_count": "{count, plural, one {# kiri} other {# kirja}} arhiveeritud",
     "emails_moved_to": "{count, plural, one {# kiri} other {# kirja}} teisaldati kausta {mailbox}",
+    "encrypted_message": "Krüpteeritud sõnum",
     "error": "Viga",
     "filter_chip": "{field}: {value}",
     "filter_title": "Filtreeri kirju",

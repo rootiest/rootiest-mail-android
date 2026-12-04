@@ -449,6 +449,7 @@
     "cross_account_move_offline": "يتطلب النقل بين الحسابات اتصالًا بالإنترنت",
     "emails_archived_count": "{count, plural, zero {تمت أرشفة # رسالة} one {تمت أرشفة رسالة واحدة} two {تمت أرشفة رسالتين} few {تمت أرشفة # رسائل} many {تمت أرشفة # رسالة} other {تمت أرشفة # رسالة}}",
     "emails_moved_to": "{count, plural, zero {تم نقل # رسالة} one {تم نقل رسالة واحدة} two {تم نقل رسالتين} few {تم نقل # رسائل} many {تم نقل # رسالة} other {تم نقل # رسالة}} إلى {mailbox}",
+    "encrypted_message": "رسالة مشفّرة",
     "error": "خطأ",
     "filter_chip": "{field}: {value}",
     "filter_title": "تصفية الرسائل",

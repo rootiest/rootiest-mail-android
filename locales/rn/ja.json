@@ -454,6 +454,7 @@
     "cross_account_move_offline": "アカウント間の移動には接続が必要です",
     "emails_archived_count": "{count, plural, other {#件のメール}}をアーカイブしました",
     "emails_moved_to": "{count, plural, other {#件のメール}}を{mailbox}に移動しました",
+    "encrypted_message": "暗号化されたメッセージ",
     "error": "エラー",
     "filter_chip": "{field}：{value}",
     "filter_title": "メールを絞り込む",

@@ -452,6 +452,7 @@
     "cross_account_move_offline": "계정 간 이동은 인터넷 연결이 필요해요",
     "emails_archived_count": "{count, plural, other {메일 #개}}를 보관했어요",
     "emails_moved_to": "{count, plural, other {메일 #개}}를 {mailbox}(으)로 이동했어요",
+    "encrypted_message": "암호화된 메시지",
     "error": "오류",
     "filter_chip": "{field}: {value}",
     "filter_title": "메일 필터",

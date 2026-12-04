@@ -77,6 +77,8 @@ import { useOwnDomainAddress } from '../lib/use-own-domain-address';
 import { formatListDate } from '../lib/date-format';
 import { singleLine } from '../lib/single-line';
 import { cleanPreview } from '../lib/preview-text';
+import { isEncryptedEmail } from '../lib/encrypted-preview';
+import { EncryptedPreview } from '../components/email/EncryptedPreview';
 import { SearchSnippetText } from '../components/email/SearchSnippetText';
 import {
   findTrashMailbox, findArchiveMailbox, findJunkMailbox, mailboxesForSiblingOf, ownMailboxes, mailboxesOfAccount,
@@ -408,13 +410,15 @@ const EmailRow = React.memo(function EmailRow({
         </View>
 
         {/* Row 3: Preview - hidden in compact density modes regardless of toggle */}
-        {showPreview && density.showPreview && (
+        {showPreview && density.showPreview && (!item.searchSnippet?.preview && isEncryptedEmail(item) ? (
+          <EncryptedPreview style={[styles.emailPreview, dyn.body]} />
+        ) : (
           <Text style={[styles.emailPreview, dyn.body]} numberOfLines={2}>
             {item.searchSnippet?.preview
               ? <SearchSnippetText snippet={item.searchSnippet.preview} />
               : singleLine(cleanPreview(item.preview))}
           </Text>
-        )}
+        ))}
         {verificationCode && <VerificationCodeChip code={verificationCode} disabled={selectionMode} inList />}
         {onOpenAttachment && (
           <ListAttachmentChips

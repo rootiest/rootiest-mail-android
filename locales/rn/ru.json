@@ -457,6 +457,7 @@
     "cross_account_move_offline": "Для перемещения между аккаунтами нужно подключение",
     "emails_archived_count": "{count, plural, one {# письмо архивировано} few {# письма архивированы} many {# писем архивировано} other {# письма архивировано}}",
     "emails_moved_to": "{count, plural, one {# письмо перемещено} few {# письма перемещены} many {# писем перемещено} other {# письма перемещено}} в папку «{mailbox}»",
+    "encrypted_message": "Зашифрованное сообщение",
     "error": "Ошибка",
     "filter_chip": "{field}: {value}",
     "filter_title": "Фильтр писем",

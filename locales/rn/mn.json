@@ -449,6 +449,7 @@
     "cross_account_move_offline": "Бүртгэл хооронд зөөхөд холболт шаардлагатай",
     "emails_archived_count": "{count, plural, one {# имэйлийг архивласан} other {# имэйлийг архивласан}}",
     "emails_moved_to": "{count, plural, one {# имэйлийг} other {# имэйлийг}} \"{mailbox}\" руу зөөсөн",
+    "encrypted_message": "Шифрлэгдсэн зурвас",
     "error": "Алдаа",
     "filter_chip": "{field}: {value}",
     "filter_title": "Имэйл шүүх",

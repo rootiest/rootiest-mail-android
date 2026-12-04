@@ -452,6 +452,7 @@
     "cross_account_move_offline": "העברה בין חשבונות דורשת חיבור",
     "emails_archived_count": "{count, plural, one {הודעה אחת הועברה לארכיון} two {שתי הודעות הועברו לארכיון} other {# הודעות הועברו לארכיון}}",
     "emails_moved_to": "{count, plural, one {הודעה אחת הועברה} two {שתי הודעות הועברו} other {# הודעות הועברו}} אל {mailbox}",
+    "encrypted_message": "הודעה מוצפנת",
     "error": "שגיאה",
     "filter_chip": "{field}: {value}",
     "filter_title": "סינון הודעות",

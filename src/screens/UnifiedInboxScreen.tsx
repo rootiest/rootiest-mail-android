@@ -40,6 +40,8 @@ import { singleLine } from '../lib/single-line';
 import { listAddressLabel } from '../lib/list-sender';
 import { useOwnDomainAddress } from '../lib/use-own-domain-address';
 import { cleanPreview } from '../lib/preview-text';
+import { isEncryptedEmail } from '../lib/encrypted-preview';
+import { EncryptedPreview } from '../components/email/EncryptedPreview';
 import { prefetchMessage, rememberRows } from '../lib/email-detail-cache';
 import { isPermanentDelete, confirmPermanentDelete } from '../lib/delete-confirm';
 import { confirmMailRemoval } from '../lib/mail-removal-confirm';
@@ -643,7 +645,9 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
                   )}
                 </View>
                 {/* Same settings as the folder list: preview on/off, density, text size. */}
-                {(item.searchSnippet?.preview || item.preview) && showPreview && density.showPreview ? (
+                {!item.searchSnippet?.preview && isEncryptedEmail(item) && showPreview && density.showPreview ? (
+                  <EncryptedPreview style={[styles.preview, dyn.body]} />
+                ) : (item.searchSnippet?.preview || item.preview) && showPreview && density.showPreview ? (
                   <Text style={[styles.preview, dyn.body]} numberOfLines={2}>
                     {item.searchSnippet?.preview
                       ? <SearchSnippetText snippet={item.searchSnippet.preview} />
