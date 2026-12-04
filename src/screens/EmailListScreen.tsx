@@ -6,11 +6,10 @@ import { haptic } from '../lib/haptics';
 import { setOpenOrigin } from '../lib/open-from-row';
 import { useTabReselect } from '../lib/use-tab-reselect';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import * as DocumentPicker from 'expo-document-picker';
 import {
   Search, SquarePen, Filter, Square, SquareCheck, Minus, X,
   Star, Paperclip, Mail as MailIcon, MailOpen, Trash2, RotateCcw, CalendarDays,
-  Archive, FolderInput, Tag, Import, ArrowDownWideNarrow, ArrowUpNarrowWide,
+  Archive, FolderInput, Tag, ArrowDownWideNarrow, ArrowUpNarrowWide,
   Pin, Reply, Forward, ShieldAlert, ShieldCheck, Folder, ArrowUpDown, Check, Globe, MoreVertical,
 } from '../components/icons';
 import { HeaderMenuButton, screenHeaderRow } from '../components/ScreenHeader';
@@ -616,7 +615,6 @@ export default function EmailListScreen({
   const selectMailbox = useEmailStore((s) => s.selectMailbox);
   const loadMoreEmails = useEmailStore((s) => s.loadMoreEmails);
   const refreshEmails = useEmailStore((s) => s.refreshEmails);
-  const importEmails = useEmailStore((s) => s.importEmails);
   const setSearchQuery = useEmailStore((s) => s.setSearchQuery);
   const setFilters = useEmailStore((s) => s.setFilters);
   const clearSearchAndFilters = useEmailStore((s) => s.clearSearchAndFilters);
@@ -827,56 +825,6 @@ export default function EmailListScreen({
     () => findJunkMailbox(scopedMailboxes)?.id ?? null,
     [scopedMailboxes],
   );
-
-  // Import .eml / .zip files into the current mailbox (falls back to Inbox).
-  const [importing, setImporting] = React.useState(false);
-  const handleImport = React.useCallback(async () => {
-    const targetMailboxId =
-      currentMailboxId ?? ownMailboxes(mailboxes).find((m) => m.role === 'inbox')?.id ?? null;
-    if (!targetMailboxId || importing) return;
-    let result: DocumentPicker.DocumentPickerResult;
-    try {
-      result = await DocumentPicker.getDocumentAsync({
-        multiple: true,
-        copyToCacheDirectory: true,
-        type: [
-          'message/rfc822',
-          'application/zip',
-          'application/x-zip-compressed',
-          'application/octet-stream',
-        ],
-      });
-    } catch {
-      return; // picker dismissed / unavailable
-    }
-    if (result.canceled) return;
-    if (result.assets.length === 0) return;
-    setImporting(true);
-    try {
-      const files = result.assets.map((a) => ({
-        uri: a.uri,
-        name: a.name,
-        mimeType: a.mimeType,
-      }));
-      const { imported, failed } = await importEmails(files, targetMailboxId);
-      Alert.alert(
-        t('email_list.import.title', 'Import'),
-        failed > 0
-          ? t('email_list.import.partial', '{imported} imported, {failed} failed.', { imported, failed })
-          : imported === 0
-            ? t('email_list.import.none', 'No messages were imported.')
-            : t('email_list.import.success', '{count, plural, one {# message imported.} other {# messages imported.}}', { count: imported }),
-      );
-    } catch (err) {
-      // A failed import used to end without a word.
-      Alert.alert(
-        t('email_list.import.title', 'Import'),
-        err instanceof Error ? err.message : t('email_list.import.none', 'No messages were imported.'),
-      );
-    } finally {
-      setImporting(false);
-    }
-  }, [currentMailboxId, mailboxes, importEmails, importing]);
 
   // Move-to-folder picker triggered by the swipe action.
   const [pendingMoveId, setPendingMoveId] = React.useState<string | null>(null);
@@ -1776,20 +1724,6 @@ export default function EmailListScreen({
           {/* A phone in landscape has room for a few rows only: the search
               shares the header row instead of taking its own. */}
           {shortHeight ? renderSearchBar(true) : <View style={{ flex: 1 }} />}
-          <Pressable
-            onPress={() => { void handleImport(); }}
-            style={styles.headerButton}
-            disabled={importing}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel={t('email_viewer.import_email', 'Import .eml or .zip')}
-          >
-            {importing ? (
-              <ActivityIndicator size="small" color={c.textMuted} />
-            ) : (
-              <Import size={20} color={c.textMuted} />
-            )}
-          </Pressable>
           <Image
             // The white logo vanished on the light header.
             source={resolvedTheme === 'light' ? LOGO_ON_LIGHT : LOGO_ON_DARK}
