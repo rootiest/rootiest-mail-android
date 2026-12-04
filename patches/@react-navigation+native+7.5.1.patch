@@ -1,0 +1,29 @@
+diff --git a/node_modules/@react-navigation/native/lib/module/useBackButton.native.js b/node_modules/@react-navigation/native/lib/module/useBackButton.native.js
+index 0c30384..86b45ad 100644
+--- a/node_modules/@react-navigation/native/lib/module/useBackButton.native.js
++++ b/node_modules/@react-navigation/native/lib/module/useBackButton.native.js
+@@ -4,10 +4,7 @@ import * as React from 'react';
+ import { BackHandler } from 'react-native';
+ export function useBackButton(ref) {
+   React.useEffect(() => {
+-    // eslint-disable-next-line @eslint-react/web-api/no-leaked-event-listener
+-    const subscription = BackHandler.addEventListener('hardwareBackPress',
+-    // eslint-disable-next-line @eslint-react/web-api/no-leaked-event-listener
+-    () => {
++    const handler = () => {
+       const navigation = ref.current;
+       if (navigation == null) {
+         return false;
+@@ -17,7 +14,11 @@ export function useBackButton(ref) {
+         return true;
+       }
+       return false;
+-    });
++    };
++    // Whether the handler would take Back, without taking it (src/lib/back-claim).
++    handler.canHandleBack = () => ref.current?.canGoBack() ?? false;
++    // eslint-disable-next-line @eslint-react/web-api/no-leaked-event-listener
++    const subscription = BackHandler.addEventListener('hardwareBackPress', handler);
+     return () => subscription.remove();
+   }, [ref]);
+ }

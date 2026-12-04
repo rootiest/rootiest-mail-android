@@ -269,15 +269,15 @@ export default function LoginScreen({ onLogin, isAddMode = false, onCancel }: Lo
   // Android hardware back mirrors the on-screen back: one step at a time, and
   // out of the flow entirely from the first step.
   React.useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      const action = loginBackAction({
-        busy: !!busy,
-        searching,
-        scannerVisible,
-        pasteVisible,
-        historyLength: history.length,
-        canLeave: isAddMode && !!onCancel,
-      });
+    const action = loginBackAction({
+      busy: !!busy,
+      searching,
+      scannerVisible,
+      pasteVisible,
+      historyLength: history.length,
+      canLeave: isAddMode && !!onCancel,
+    });
+    const handler = Object.assign(() => {
       switch (action) {
         case 'cancel':
           cancelSignIn();
@@ -297,7 +297,11 @@ export default function LoginScreen({ onLogin, isAddMode = false, onCancel }: Lo
         default:
           return false;
       }
+    }, {
+      // On the first step Back leaves the app, so Android may preview that (lib/back-claim).
+      canHandleBack: () => action !== 'exit',
     });
+    const subscription = BackHandler.addEventListener('hardwareBackPress', handler);
     return () => subscription.remove();
   }, [busy, searching, scannerVisible, pasteVisible, history.length, goBack, isAddMode, onCancel, cancelSignIn]);
 

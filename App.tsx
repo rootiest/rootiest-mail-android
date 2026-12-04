@@ -10,6 +10,7 @@ import { createPagerTabNavigator } from './src/navigation/PagerTabs';
 import { preloadAllTabs } from './src/navigation/pager-tabs-math';
 import { lowMemoryDevice } from './src/lib/platform-capabilities';
 import { setHapticsEnabled } from './src/lib/haptics';
+import { refreshBackClaim } from './src/lib/back-claim';
 import { appShortcuts, syncAppShortcuts } from './src/lib/app-shortcuts';
 import { useLocales } from 'expo-localization';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -951,7 +952,13 @@ export default function App() {
   }
 
   return (
-    <NavigationContainer ref={navigationRef} theme={navigationTheme}>
+    <NavigationContainer
+      ref={navigationRef}
+      theme={navigationTheme}
+      // Whether Back goes back in the app or home depends on the screens open.
+      onReady={refreshBackClaim}
+      onStateChange={refreshBackClaim}
+    >
       <StatusBar style={statusBarStyle} />
       {/* On Fabric, native-stack keeps the screen right below the top live and
           freezes the ones further down. */}
