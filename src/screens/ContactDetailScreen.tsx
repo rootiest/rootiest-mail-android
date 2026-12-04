@@ -42,6 +42,7 @@ import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
 import { useSheetInsets } from '../lib/use-layout';
 import { SafeAreaModal } from '../components/SafeAreaModal';
 import { withLongPressHaptic } from '../lib/haptics';
+import { showButtonName } from '../lib/button-name';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'ContactDetail'>;
 type Route = RouteProp<RootStackParamList, 'ContactDetail'>;
@@ -181,6 +182,7 @@ export default function ContactDetailScreen() {
             style={styles.headerBtn}
             hitSlop={8}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('common.back', 'Back')}
           >
             <ArrowLeft size={22} color={c.text} />
@@ -390,6 +392,7 @@ export default function ContactDetailScreen() {
             style={styles.headerBtn}
             hitSlop={8}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('common.back', 'Back')}
           >
             <ArrowLeft size={22} color={c.text} />
@@ -405,6 +408,7 @@ export default function ContactDetailScreen() {
               style={styles.headerBtn}
               hitSlop={8}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('contacts.context_menu.edit', 'Edit')}
             >
               <Pencil size={18} color={c.text} />
@@ -415,6 +419,7 @@ export default function ContactDetailScreen() {
             style={styles.headerBtn}
             hitSlop={8}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('contacts.detail.more_actions', 'More actions')}
           >
             <MoreHorizontal size={20} color={c.text} />
@@ -506,6 +511,7 @@ export default function ContactDetailScreen() {
                         hitSlop={6}
                         style={styles.smallActionBtn}
                         accessibilityRole="button"
+                        onLongPress={showButtonName}
                         accessibilityLabel={t('contacts.detail.sms', 'SMS')}
                       >
                         <MessageSquare size={14} color={c.textMuted} />

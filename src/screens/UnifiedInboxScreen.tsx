@@ -59,6 +59,7 @@ import { haptic, withLongPressHaptic } from '../lib/haptics';
 import { useTabReselect } from '../lib/use-tab-reselect';
 import { peekOpenOrigin, setOpenOrigin } from '../lib/open-from-row';
 import { useShouldAnimate } from '../theme/dynamic';
+import { showButtonName } from '../lib/button-name';
 
 interface Props {
   navigation: NativeStackNavigationProp<RootStackParamList, 'MainTabs'>;
@@ -666,6 +667,7 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
             style={styles.headerBtn}
             hitSlop={8}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('email_list.batch_actions.clear_selection', 'Clear selection')}
           >
             <X size={20} color={c.text} />
@@ -678,6 +680,7 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
             style={styles.headerBtn}
             hitSlop={6}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={allStarred ? t('context_menu.unstar', 'Unstar') : t('context_menu.star', 'Star')}
           >
             <Star size={20} color={allStarred ? c.starred : c.text} fill={allStarred ? c.starred : 'transparent'} />
@@ -687,6 +690,7 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
             style={styles.headerBtn}
             hitSlop={6}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={allRead
               ? t('email_list.batch_actions.mark_unread', 'Mark as unread')
               : t('email_list.batch_actions.mark_read', 'Mark as read')}
@@ -699,6 +703,7 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
               style={styles.headerBtn}
               hitSlop={6}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={role === 'junk' ? t('context_menu.not_spam', 'Not spam') : t('context_menu.mark_as_spam', 'Report spam')}
             >
               {role === 'junk' ? <ShieldCheck size={20} color={c.text} /> : <ShieldAlert size={20} color={c.text} />}
@@ -710,6 +715,7 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
               style={styles.headerBtn}
               hitSlop={6}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('context_menu.archive', 'Archive')}
             >
               <Archive size={20} color={c.text} />
@@ -720,6 +726,7 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
             style={styles.headerBtn}
             hitSlop={6}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('email_list.batch_actions.delete', 'Delete')}
           >
             <Trash2 size={20} color={c.text} />
@@ -733,6 +740,7 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
               style={styles.headerBtn}
               hitSlop={8}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('sidebar.mobile.toggle_menu', 'Toggle menu')}
             >
               <Menu size={20} color={c.textMuted} />
@@ -747,6 +755,7 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
               style={styles.headerBtn}
               hitSlop={6}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('mailbox_context_menu.empty_folder', 'Empty folder')}
               testID="unified-empty"
             >
@@ -781,6 +790,7 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
             onPress={() => { setSearchInput(''); setQuery(''); }}
             hitSlop={8}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('contacts.clear_search', 'Clear search')}
           >
             <X size={14} color={c.textMuted} />

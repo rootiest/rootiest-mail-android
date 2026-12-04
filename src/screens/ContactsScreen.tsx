@@ -61,6 +61,7 @@ import { useColors } from '../theme/colors';
 import { useCollectionNames } from '../lib/use-collection-names';
 import { OrgAnnouncementBanner } from '../components/OrgAnnouncementBanner';
 import { withLongPressHaptic } from '../lib/haptics';
+import { showButtonName } from '../lib/button-name';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -490,6 +491,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
               style={headerLeadingButton}
               hitSlop={8}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('contacts.bulk.clear', 'Clear selection')}
             >
               <X size={22} color={c.text} />
@@ -503,6 +505,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
                 style={styles.headerIconBtn}
                 hitSlop={8}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={t('contacts.bulk.select_all', 'Select all')}
               >
                 <CheckSquare size={20} color={c.text} />
@@ -512,6 +515,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
                 style={styles.headerIconBtn}
                 hitSlop={8}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={t('contacts.context_menu.send_email', 'Send email')}
               >
                 <Mail size={20} color={c.text} />
@@ -521,6 +525,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
                 style={styles.headerIconBtn}
                 hitSlop={8}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={t('contacts.bulk.add_to_group', 'Add to group')}
               >
                 <Users size={20} color={c.text} />
@@ -530,6 +535,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
                 style={styles.headerIconBtn}
                 hitSlop={8}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={t('contacts.detail.more_actions', 'More actions')}
               >
                 <MoreHorizontal size={20} color={c.text} />
@@ -539,6 +545,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
                 style={styles.headerIconBtn}
                 hitSlop={8}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={t('contacts.bulk.delete', 'Delete')}
               >
                 <Trash2 size={20} color={c.error} />
@@ -560,6 +567,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
                 style={styles.headerIconBtn}
                 hitSlop={8}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={t('common.search', 'Search')}
               >
                 <Search size={20} color={c.text} />
@@ -569,6 +577,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
                 style={styles.headerIconBtn}
                 hitSlop={8}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={t('contacts.import_vcard', 'Import vCard')}
               >
                 <Upload size={20} color={c.text} />
@@ -607,6 +616,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
               onPress={() => setSearchQuery('')}
               hitSlop={8}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('contacts.clear_search', 'Clear search')}
             >
               <X size={16} color={c.textMuted} />
@@ -616,6 +626,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
             onPress={() => setFiltersOpen((v) => !v)}
             hitSlop={8}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('contacts.filters.toggle', 'Filters')}
             accessibilityState={{ expanded: filtersOpen }}
           >

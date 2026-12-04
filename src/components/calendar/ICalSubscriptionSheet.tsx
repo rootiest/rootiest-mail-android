@@ -21,6 +21,7 @@ import { jmapClient } from '../../api/jmap-client';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetInsets } from '../../lib/use-layout';
 import { SafeAreaModal } from '../SafeAreaModal';
+import { showButtonName } from '../../lib/button-name';
 
 // The webmail's refresh intervals and their labels.
 const INTERVAL_OPTIONS: { minutes: number; key: string; fallback: string }[] = [
@@ -277,6 +278,7 @@ export function ICalSubscriptionSheet({ visible, onClose }: Props) {
                         style={styles.subBtn}
                         disabled={busy}
                         accessibilityRole="button"
+                        onLongPress={showButtonName}
                         accessibilityLabel={t('calendar.subscription.refresh', 'Refresh now')}
                       >
                         {busy ? (
@@ -307,6 +309,7 @@ export function ICalSubscriptionSheet({ visible, onClose }: Props) {
                         hitSlop={6}
                         style={styles.subBtn}
                         accessibilityRole="button"
+                        onLongPress={showButtonName}
                         accessibilityLabel={t('calendar.subscription.unsubscribe', 'Unsubscribe')}
                       >
                         <Trash2 size={16} color={c.error} />

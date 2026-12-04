@@ -10,6 +10,7 @@ import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useModalKeyboardPadding } from '../../lib/sheet-bottom-inset';
 import type { RecipientSuggestion } from '../../stores/contacts-store';
 import { RecipientChip, RecipientSuggestionList, type ChipRecipient } from './RecipientSuggestionList';
+import { showButtonName } from '../../lib/button-name';
 
 /**
  * Full-screen recipient picker (U-069) for where the inline suggestions have
@@ -66,6 +67,7 @@ export function RecipientPicker<R extends ChipRecipient>({
               hitSlop={10}
               style={styles.headerBtn}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('common.back', 'Back')}
             >
               <ArrowLeft size={22} color={c.text} />

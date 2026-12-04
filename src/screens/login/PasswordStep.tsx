@@ -6,6 +6,7 @@ import { useColors } from '../../theme/colors';
 import { Button, Input } from '../../components';
 import LoginNotice from './LoginNotice';
 import { useLocaleStore } from '../../stores/locale-store';
+import { showButtonName } from '../../lib/button-name';
 
 interface PasswordStepProps {
   serverUrl: string;
@@ -122,6 +123,7 @@ export default function PasswordStep({
                 onPress={() => setShowPassword((v) => !v)}
                 hitSlop={14}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={showPassword ? t('login.hide_password', 'Hide password') : t('login.show_password', 'Show password')}
               >
                 {showPassword ? <EyeOff size={20} color={c.textMuted} /> : <Eye size={20} color={c.textMuted} />}

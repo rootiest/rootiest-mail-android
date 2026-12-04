@@ -38,6 +38,7 @@ import type { FilledVacationTemplate } from '../../lib/vacation-templates';
 import { usePolicyStore } from '../../stores/policy-store';
 import { jmapClient } from '../../api/jmap-client';
 import { getSieveCapabilities } from '../../api/sieve';
+import { showButtonName } from '../../lib/button-name';
 
 // Ported from the webmail's components/settings/vacation-settings.tsx. Dates
 // are typed as local wall-clock time and sent as RFC 8621 UTCDate strings;
@@ -632,6 +633,7 @@ function ToolbarButton({
       onPress={onPress}
       hitSlop={6}
       accessibilityRole="button"
+      onLongPress={showButtonName}
       accessibilityLabel={label}
       style={({ pressed }) => ({
         width: 32, height: 32, borderRadius: radius.sm,

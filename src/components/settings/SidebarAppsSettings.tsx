@@ -10,6 +10,7 @@ import { useColors } from '../../theme/colors';
 import { useSettingsStore, type SidebarApp } from '../../stores/settings-store';
 import { useLocaleStore } from '../../stores/locale-store';
 import Badge from '../Badge';
+import { showButtonName } from '../../lib/button-name';
 
 export function SidebarAppsSettings() {
   const c = useColors();
@@ -83,10 +84,10 @@ export function SidebarAppsSettings() {
                 <Badge variant={app.openMode === 'inline' ? 'primary' : 'default'}>
                   {app.openMode === 'inline' ? t('settings.sidebar_apps.open_mode.inline', "Inline") : t('settings.sidebar_apps.open_mode.tab', "Tab")}
                 </Badge>
-                <Pressable style={styles.iconBtn} onPress={() => setEditingId(app.id)} accessibilityRole="button" accessibilityLabel={t('common.edit', "Edit")}>
+                <Pressable style={styles.iconBtn} onPress={() => setEditingId(app.id)} accessibilityRole="button" onLongPress={showButtonName} accessibilityLabel={t('common.edit', "Edit")}>
                   <Pencil size={14} color={c.mutedForeground} />
                 </Pressable>
-                <Pressable style={styles.iconBtn} onPress={() => removeApp(app.id)} accessibilityRole="button" accessibilityLabel={t('common.delete', "Delete")}>
+                <Pressable style={styles.iconBtn} onPress={() => removeApp(app.id)} accessibilityRole="button" onLongPress={showButtonName} accessibilityLabel={t('common.delete', "Delete")}>
                   <Trash2 size={14} color={c.mutedForeground} />
                 </Pressable>
               </View>

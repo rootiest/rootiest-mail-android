@@ -79,6 +79,7 @@ import {
 import { BUILTIN_THEMES } from '../theme/builtin-themes';
 import { getDictionary } from '../i18n';
 import { OrgAnnouncementBanner } from '../components/OrgAnnouncementBanner';
+import { showButtonName } from '../lib/button-name';
 
 type Tab = SettingsTabId;
 
@@ -508,6 +509,7 @@ export default function SettingsScreen({ onLogout, onBack, onTabSelect }: Settin
             <Pressable
               onPress={closePane}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('common.back', 'Back')}
               style={({ pressed }) => [styles.headerBackBtn, pressed && styles.headerBackBtnPressed]}
             >
@@ -561,6 +563,7 @@ export default function SettingsScreen({ onLogout, onBack, onTabSelect }: Settin
           <Pressable
             onPress={onBack}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('common.back', 'Back')}
             style={({ pressed }) => [styles.headerBackBtn, pressed && styles.headerBackBtnPressed]}
           >
@@ -618,6 +621,7 @@ export default function SettingsScreen({ onLogout, onBack, onTabSelect }: Settin
               onPress={() => setSearchQuery('')}
               hitSlop={12}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('settings.search_clear', 'Clear search')}
             >
               <X size={16} color={c.mutedForeground} />

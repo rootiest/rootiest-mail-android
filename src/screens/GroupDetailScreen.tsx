@@ -26,6 +26,7 @@ import Dialog from '../components/Dialog';
 import { spacing, radius, typography, type ThemePalette } from '../theme/tokens';
 import { useColors } from '../theme/colors';
 import { useLocaleStore } from '../stores/locale-store';
+import { showButtonName } from '../lib/button-name';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'GroupDetail'>;
 type Route = RouteProp<RootStackParamList, 'GroupDetail'>;
@@ -69,6 +70,7 @@ export default function GroupDetailScreen() {
             style={styles.headerBtn}
             hitSlop={8}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('common.back', 'Back')}
           >
             <ArrowLeft size={22} color={c.text} />
@@ -142,6 +144,7 @@ export default function GroupDetailScreen() {
             style={styles.headerBtn}
             hitSlop={8}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('common.back', 'Back')}
           >
             <ArrowLeft size={22} color={c.text} />
@@ -154,6 +157,7 @@ export default function GroupDetailScreen() {
             style={styles.headerBtn}
             hitSlop={8}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('contacts.groups.edit', 'Edit Group')}
           >
             <Edit2 size={18} color={c.text} />
@@ -163,6 +167,7 @@ export default function GroupDetailScreen() {
             style={styles.headerBtn}
             hitSlop={8}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('contacts.groups.delete_confirm_title', 'Delete group')}
           >
             <Trash2 size={18} color={c.error} />
@@ -211,6 +216,7 @@ export default function GroupDetailScreen() {
               style={styles.removeMemberBtn}
               hitSlop={8}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('contacts.groups.remove_member', 'Remove member')}
             >
               <UserMinus size={16} color={c.error} />

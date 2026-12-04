@@ -33,6 +33,7 @@ import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
 import Badge from '../Badge';
 import { identityDraftChanged } from './identity-draft';
 import { SignatureEditor } from './SignatureEditor';
+import { showButtonName } from '../../lib/button-name';
 
 type DraftIdentity = {
   id: string;
@@ -304,6 +305,7 @@ export function IdentitySettings() {
               hitSlop={8}
               style={styles.identityDelete}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('identities.set_as_primary', 'Set as primary')}
             >
               <Star
@@ -322,6 +324,7 @@ export function IdentitySettings() {
               style={styles.identityDelete}
               disabled={deletingId === identity.id}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('common.delete', "Delete")}
             >
               {deletingId === identity.id ? (

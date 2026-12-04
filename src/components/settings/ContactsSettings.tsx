@@ -25,6 +25,7 @@ import { useColors } from '../../theme/colors';
 import type { AddressBook } from '../../api/types';
 import { addressBookLabel } from '../../lib/address-book-label';
 import { showsDefaultBadge } from './address-book-rows';
+import { showButtonName } from '../../lib/button-name';
 
 export function ContactsSettings() {
   const c = useColors();
@@ -267,6 +268,7 @@ export function ContactsSettings() {
                   hitSlop={6}
                   style={styles.iconBtn}
                   accessibilityRole="button"
+                  onLongPress={showButtonName}
                   accessibilityLabel={t('common.save', 'Save')}
                 >
                   <Check size={16} color={c.primary} />
@@ -276,6 +278,7 @@ export function ContactsSettings() {
                   hitSlop={6}
                   style={styles.iconBtn}
                   accessibilityRole="button"
+                  onLongPress={showButtonName}
                   accessibilityLabel={t('common.cancel', 'Cancel')}
                 >
                   <X size={16} color={c.textMuted} />
@@ -299,6 +302,7 @@ export function ContactsSettings() {
                     hitSlop={6}
                     style={styles.iconBtn}
                     accessibilityRole="button"
+                    onLongPress={showButtonName}
                     accessibilityLabel={t('contacts.address_books.share', 'Share address book')}
                   >
                     <Users
@@ -314,6 +318,7 @@ export function ContactsSettings() {
                     style={styles.iconBtn}
                     disabled={!!book.isDefault}
                     accessibilityRole="button"
+                    onLongPress={showButtonName}
                     accessibilityLabel={book.isDefault
                       ? t('settings.contacts.default_book', 'Default address book')
                       : t('contacts.address_books.set_default', 'Set as default')}
@@ -331,6 +336,7 @@ export function ContactsSettings() {
                     hitSlop={6}
                     style={styles.iconBtn}
                     accessibilityRole="button"
+                    onLongPress={showButtonName}
                     accessibilityLabel={t('contacts.address_books.rename', 'Rename address book')}
                   >
                     <Pencil size={15} color={c.textSecondary} />
@@ -343,6 +349,7 @@ export function ContactsSettings() {
                     hitSlop={6}
                     style={styles.iconBtn}
                     accessibilityRole="button"
+                    onLongPress={showButtonName}
                     accessibilityLabel={t('contacts.address_books.delete', 'Delete address book')}
                   >
                     <Trash2 size={15} color={c.error} />
@@ -372,6 +379,7 @@ export function ContactsSettings() {
               hitSlop={6}
               style={styles.iconBtn}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('contacts.address_books.create', 'New address book')}
             >
               <Check size={16} color={c.primary} />
@@ -381,6 +389,7 @@ export function ContactsSettings() {
               hitSlop={6}
               style={styles.iconBtn}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('common.cancel', 'Cancel')}
             >
               <X size={16} color={c.textMuted} />

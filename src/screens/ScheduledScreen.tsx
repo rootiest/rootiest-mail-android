@@ -35,6 +35,7 @@ import { servedLoginOf } from '../lib/draft-login';
 import { useAuthStore } from '../stores/auth-store';
 import { ScheduledMessageView } from '../components/compose/ScheduledMessageView';
 import type { Email } from '../api/types';
+import { showButtonName } from '../lib/button-name';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Scheduled'>;
 
@@ -400,6 +401,7 @@ export default function ScheduledScreen({ navigation }: Props) {
           disabled={busy}
           hitSlop={8}
           accessibilityRole="button"
+          onLongPress={showButtonName}
           accessibilityLabel={t('scheduled.actions', 'Actions')}
         >
           {busy ? (
@@ -444,6 +446,7 @@ export default function ScheduledScreen({ navigation }: Props) {
           style={styles.headerBtn}
           hitSlop={8}
           accessibilityRole="button"
+          onLongPress={showButtonName}
           accessibilityLabel={t('common.back', 'Back')}
         >
           <ArrowLeft size={22} color={c.text} />

@@ -22,6 +22,7 @@ import { accountColorChoices, automaticAccountColor } from '../../lib/account-co
 import { initialsColor } from '../../lib/avatar-utils';
 import AccountAvatar from '../AccountAvatar';
 import type { RootStackParamList } from '../../navigation/types';
+import { showButtonName } from '../../lib/button-name';
 
 function formatFileSize(bytes: number): string {
   if (!bytes) return '0 B';
@@ -203,6 +204,7 @@ export function AccountSettings() {
                   <Pressable
                     onPress={() => setColorPickerFor((open) => (open === a.id ? null : a.id))}
                     accessibilityRole="button"
+                    onLongPress={showButtonName}
                     accessibilityLabel={t('settings.account.accounts.color', 'Account color')}
                     accessibilityState={{ expanded: colorPickerFor === a.id }}
                     hitSlop={6}
@@ -254,6 +256,7 @@ export function AccountSettings() {
                       onPress={() => move(a.id, -1)}
                       disabled={index === 0}
                       accessibilityRole="button"
+                      onLongPress={showButtonName}
                       accessibilityLabel={t('settings.account.accounts.move_up', 'Move up')}
                     >
                       <ArrowUp size={14} color={index === 0 ? c.border : c.mutedForeground} />
@@ -263,6 +266,7 @@ export function AccountSettings() {
                       onPress={() => move(a.id, 1)}
                       disabled={index === accounts.length - 1}
                       accessibilityRole="button"
+                      onLongPress={showButtonName}
                       accessibilityLabel={t('settings.account.accounts.move_down', 'Move down')}
                     >
                       <ArrowDown size={14} color={index === accounts.length - 1 ? c.border : c.mutedForeground} />
@@ -272,6 +276,7 @@ export function AccountSettings() {
                       onPress={() => setDefaultAccount(a.id)}
                       disabled={isDefault}
                       accessibilityRole="button"
+                      onLongPress={showButtonName}
                       accessibilityLabel={t('settings.account.accounts.set_default', 'Set as default')}
                     >
                       <Star size={14} color={isDefault ? c.warning : c.mutedForeground} fill={isDefault ? c.warning : 'transparent'} />
@@ -281,6 +286,7 @@ export function AccountSettings() {
                       onPress={() => confirmRemove(a.id, a.email || a.username)}
                       disabled={busyId !== null}
                       accessibilityRole="button"
+                      onLongPress={showButtonName}
                       accessibilityLabel={t('common.remove', 'Remove')}
                     >
                       <Trash2 size={14} color={c.error} />

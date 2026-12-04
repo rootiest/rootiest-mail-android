@@ -11,6 +11,7 @@ import { fetchRawEmail, shareEmailEml } from '../lib/email-export';
 import { spacing, typography, componentSizes, radius, type ThemePalette } from '../theme/tokens';
 import { useColors } from '../theme/colors';
 import { useLocaleStore } from '../stores/locale-store';
+import { showButtonName } from '../lib/button-name';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EmailSource'>;
 
@@ -72,6 +73,7 @@ export default function EmailSourceScreen({ route, navigation }: Props) {
           style={styles.headerBtn}
           hitSlop={8}
           accessibilityRole="button"
+          onLongPress={showButtonName}
           accessibilityLabel={t('common.back', 'Back')}
         >
           <ArrowLeft size={22} color={c.text} />
@@ -84,6 +86,7 @@ export default function EmailSourceScreen({ route, navigation }: Props) {
           style={styles.headerBtn}
           hitSlop={8}
           disabled={!raw}
+          onLongPress={showButtonName}
           accessibilityLabel={t('email_viewer.copy_source', 'Copy to clipboard')}
         >
           {copied ? <Check size={20} color={c.success} /> : <Copy size={20} color={raw ? c.text : c.textMuted} />}
@@ -94,6 +97,7 @@ export default function EmailSourceScreen({ route, navigation }: Props) {
           hitSlop={8}
           disabled={!raw}
           accessibilityRole="button"
+          onLongPress={showButtonName}
           accessibilityLabel={t('email_viewer.attachment_actions.share', 'Share')}
         >
           <Share2 size={20} color={raw ? c.text : c.textMuted} />

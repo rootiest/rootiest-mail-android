@@ -101,6 +101,7 @@ import { usePendingFilesLink, type FilesLink } from '../navigation/pending-files
 import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
 import { OrgAnnouncementBanner } from '../components/OrgAnnouncementBanner';
 import { withLongPressHaptic } from '../lib/haptics';
+import { showButtonName } from '../lib/button-name';
 
 // A file row carries the display name alongside the rest of the node.
 interface FileRow extends FileNode {
@@ -1016,6 +1017,7 @@ export default function FilesScreen() {
               hitSlop={8}
               style={styles.headerBtn}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('email_list.batch_actions.clear_selection', 'Clear selection')}
             >
               <X size={22} color={c.text} />
@@ -1029,6 +1031,7 @@ export default function FilesScreen() {
                   onPress={() => void restoreRows(selectedRows)}
                   hitSlop={8}
                   style={styles.headerBtn}
+                  onLongPress={showButtonName}
                   accessibilityLabel={t('files.restore', 'Restore')}
                 >
                   <RotateCcw size={20} color={c.text} />
@@ -1038,6 +1041,7 @@ export default function FilesScreen() {
                   onPress={() => void downloadSelection(selectedRows)}
                   hitSlop={8}
                   style={styles.headerBtn}
+                  onLongPress={showButtonName}
                   accessibilityLabel={t('files.download', 'Download')}
                   disabled={batchBusy != null}
                 >
@@ -1052,6 +1056,7 @@ export default function FilesScreen() {
                 onPress={() => requestDelete(selectedRows)}
                 hitSlop={8}
                 style={styles.headerBtn}
+                onLongPress={showButtonName}
                 accessibilityLabel={inTrash ? t('files.delete_forever', 'Delete permanently') : t('files.delete', 'Delete')}
               >
                 <Trash2 size={20} color={c.error} />
@@ -1075,6 +1080,7 @@ export default function FilesScreen() {
                 hitSlop={8}
                 style={styles.headerBtn}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={t('common.back', 'Back')}
               >
                 <ChevronLeft size={22} color={c.text} />
@@ -1094,6 +1100,7 @@ export default function FilesScreen() {
               }}
               hitSlop={8}
               style={[styles.headerBtn, searchOpen && styles.headerBtnActive]}
+              onLongPress={showButtonName}
               accessibilityLabel={t('files.search_placeholder', 'Search files...')}
             >
               <Search size={20} color={c.text} />
@@ -1103,6 +1110,7 @@ export default function FilesScreen() {
                 onPress={() => setNewFolderOpen(true)}
                 hitSlop={8}
                 style={styles.headerBtn}
+                onLongPress={showButtonName}
                 accessibilityLabel={t('files.new_folder', 'New Folder')}
               >
                 <FolderPlus size={20} color={c.text} />
@@ -1113,6 +1121,7 @@ export default function FilesScreen() {
                 onPress={() => void startUpload()}
                 hitSlop={8}
                 style={styles.headerBtn}
+                onLongPress={showButtonName}
                 accessibilityLabel={t('files.upload', 'Upload')}
                 disabled={uploading}
               >
@@ -1127,6 +1136,7 @@ export default function FilesScreen() {
               onPress={toggleView}
               hitSlop={8}
               style={styles.headerBtn}
+              onLongPress={showButtonName}
               accessibilityLabel={viewMode === 'list' ? t('files.grid_view', 'Grid view') : t('files.list_view', 'List view')}
             >
               <ToggleIcon size={20} color={c.text} />
@@ -1137,6 +1147,7 @@ export default function FilesScreen() {
                 hitSlop={8}
                 style={styles.headerBtn}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={trashLabel}
               >
                 <Trash2 size={20} color={c.text} />
@@ -1208,7 +1219,7 @@ export default function FilesScreen() {
               </View>
             </View>
             <Text style={styles.progressPercent}>{Math.round(uploadProgress.percent * 100)}%</Text>
-            <Pressable onPress={cancelUpload} hitSlop={8} accessibilityLabel={t('files.cancel', 'Cancel')}>
+            <Pressable onPress={cancelUpload} hitSlop={8} onLongPress={showButtonName} accessibilityLabel={t('files.cancel', 'Cancel')}>
               <X size={18} color={c.text} />
             </Pressable>
           </View>
@@ -1309,6 +1320,7 @@ export default function FilesScreen() {
             hitSlop={8}
             style={styles.rowMore}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('files.context_menu', 'Actions')}
           >
             <MoreVertical size={18} color={c.textMuted} />
@@ -1447,6 +1459,7 @@ export default function FilesScreen() {
               hitSlop={8}
               style={styles.rowMore}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('files.context_menu', 'Actions')}
             >
               <MoreVertical size={18} color={c.textMuted} />
@@ -1477,6 +1490,7 @@ export default function FilesScreen() {
               hitSlop={8}
               style={styles.rowMore}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('files.context_menu', 'Actions')}
             >
               <MoreVertical size={18} color={c.textMuted} />

@@ -26,6 +26,7 @@ import { SafeAreaModal } from '../SafeAreaModal';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { previewTitle } from '../../lib/preview-title';
 import { Watermark } from '../Watermark';
+import { showButtonName } from '../../lib/button-name';
 
 export interface PreviewItem {
   kind: PreviewKind;
@@ -409,6 +410,7 @@ export function AttachmentPreviewModal({
               style={styles.headerBtn}
               hitSlop={8}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('email_viewer.preview.open_external', 'Open in app')}
             >
               <ExternalLink size={20} color={c.text} />
@@ -421,6 +423,7 @@ export function AttachmentPreviewModal({
               hitSlop={8}
               disabled={!item}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('files.download', 'Download')}
             >
               <Download size={20} color={item ? c.text : c.textMuted} />
@@ -432,6 +435,7 @@ export function AttachmentPreviewModal({
             hitSlop={8}
             disabled={!item}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('email_viewer.attachment_actions.share', 'Share')}
           >
             <Share2 size={20} color={item ? c.text : c.textMuted} />

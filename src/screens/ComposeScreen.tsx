@@ -152,6 +152,7 @@ import ToggleSwitch from '../components/ToggleSwitch';
 import { AttachmentPreviewModal } from '../components/email/AttachmentPreviewModal';
 import { useFilePreview } from '../components/email/use-file-preview';
 import { withLongPressHaptic } from '../lib/haptics';
+import { showButtonName } from '../lib/button-name';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Compose'>;
 
@@ -333,6 +334,7 @@ function ToolbarButton({
       hitSlop={4}
       disabled={disabled}
       accessibilityRole="button"
+      onLongPress={showButtonName}
       accessibilityLabel={label}
       accessibilityState={{ selected: !!active, disabled: !!disabled }}
       style={[styles.formatBtn, active && styles.formatBtnActive, disabled && styles.formatBtnDisabled]}
@@ -3355,6 +3357,7 @@ export default function ComposeScreen({ route, navigation }: Props) {
             style={styles.ccToggle}
             hitSlop={10}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('compose_send.picker_button', 'Add from contacts')}
             testID="composer-recipient-picker"
           >
@@ -3411,6 +3414,7 @@ export default function ComposeScreen({ route, navigation }: Props) {
             hitSlop={8}
             disabled={savingDraft}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('email_composer.discard', 'Discard')}
           >
             <Trash2 size={20} color={c.text} />
@@ -3420,6 +3424,7 @@ export default function ComposeScreen({ route, navigation }: Props) {
             style={styles.headerBtn}
             hitSlop={8}
             accessibilityRole="button"
+            onLongPress={showButtonName}
             accessibilityLabel={t('email_composer.attach', 'Attach')}
           >
             <Paperclip size={20} color={c.text} />
@@ -3432,6 +3437,7 @@ export default function ComposeScreen({ route, navigation }: Props) {
               hitSlop={8}
               disabled={!canSend}
               accessibilityRole="button"
+              onLongPress={showButtonName}
               accessibilityLabel={t('email_composer.schedule_send', 'Schedule send')}
             >
               <Clock size={20} color={canSend ? c.text : c.textMuted} />
@@ -3487,6 +3493,7 @@ export default function ComposeScreen({ route, navigation }: Props) {
                 hitSlop={8}
                 style={styles.fromOptionsBtn}
                 accessibilityRole="button"
+                onLongPress={showButtonName}
                 accessibilityLabel={t('email_composer.from_options', 'Sender options')}
               >
                 <Tag size={16} color={subAddressTag || shownFromOverride ? c.primary : c.textMuted} />
