@@ -196,10 +196,17 @@ export function createHarness(options: { tuning?: Partial<Tuning>; accounts?: 'p
     },
     teardown: (authority, teardownOptions) => teardownAuthority(deps, REGISTRY_ID, ANDROID_ACCOUNT, authority, teardownOptions),
     state: (authority = CONTACTS_AUTHORITY) => parseJsonColumn<SyncState>(device.readSyncState(ANDROID_ACCOUNT, authority)),
-    contacts: () =>
-      device.rows('raw_contacts').map((row) => {
+    contacts: () => {
+      // One pass over the data table: a lookup per contact would read every
+      // data row once for each contact, quadratic in the contact count.
+      const nameRows = new Map<number, Row>();
+      for (const d of device.rows('data')) {
+        const rawContactId = Number(d.raw_contact_id);
+        if (d.mimetype === MimeType.STRUCTURED_NAME && !nameRows.has(rawContactId)) nameRows.set(rawContactId, d);
+      }
+      return device.rows('raw_contacts').map((row) => {
         const id = Number(row._id);
-        const nameRow = harness.nameDataRow(id);
+        const nameRow = nameRows.get(id);
         return {
           id,
           sourceId: (row.sourceid as string | null) ?? null,
@@ -208,7 +215,8 @@ export function createHarness(options: { tuning?: Partial<Tuning>; accounts?: 'p
           deleted: Number(row.deleted) === 1,
           row,
         };
-      }),
+      });
+    },
     contactNamed: (name) => harness.contacts().find((c) => c.name === name),
     nameDataRow: (rawContactId) =>
       device.rows('data').find((d) => Number(d.raw_contact_id) === rawContactId && d.mimetype === MimeType.STRUCTURED_NAME),
