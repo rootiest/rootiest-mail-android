@@ -86,6 +86,10 @@ export interface PublicKeyInfo {
   key?: string;
   /** Stalwart 1.0.2+ reads the key's options back (`authenticatedEncryption`). */
   hasKeyOptions?: boolean;
+  /** Fingerprints of the keys in it, upper-case hex (Stalwart 1.0.2+). */
+  fingerprints?: string[];
+  /** What the server flags on the key: `expiresSoon`, `unusable` and others (Stalwart 1.0.2+). */
+  warnings?: string[];
 }
 
 export interface PublicKeyInput {
@@ -453,6 +457,8 @@ function publicKeyFromResult(raw: Record<string, unknown>): PublicKeyInfo {
     ...(typeof raw.authenticatedEncryption === 'boolean' || typeof raw.strictKeyWrapEncoding === 'boolean'
       ? { hasKeyOptions: true }
       : {}),
+    ...(Array.isArray(raw.fingerprints) ? { fingerprints: raw.fingerprints.filter((f): f is string => typeof f === 'string') } : {}),
+    ...(Array.isArray(raw.warnings) ? { warnings: raw.warnings.filter((w): w is string => typeof w === 'string') } : {}),
   };
 }
 
@@ -500,6 +506,22 @@ export async function createPublicKey(input: PublicKeyInput): Promise<string> {
   const created = result.created?.[tmpId];
   if (!created?.id) throw new Error('Server did not return the created public key');
   return created.id;
+}
+
+/**
+ * Puts a new copy of a key in place of an existing one (`x:PublicKey/set`
+ * update of `key`): a renewed key, with its new expiry, or a new key for the
+ * same purpose. The id stays, so encryption at rest that selects it carries
+ * on with no change to the account settings. Stalwart reads the addresses
+ * and the expiry from the new key, and refuses one it can't use (expired,
+ * signing only).
+ */
+export async function updatePublicKeyText(id: string, key: string): Promise<void> {
+  const accountId = jmapClient.accountId;
+  const responses = await send([['x:PublicKey/set', { accountId, update: { [id]: { key } } }, '0']]);
+  const result = resultFor<{ notUpdated?: Record<string, { description?: string; type?: string }> }>(responses, '0');
+  const failure = result.notUpdated?.[id];
+  if (failure) throw new Error(failure.description || failure.type || 'Failed to update public key');
 }
 
 export async function removePublicKey(id: string): Promise<void> {
