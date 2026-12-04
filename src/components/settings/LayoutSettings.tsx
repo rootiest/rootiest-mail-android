@@ -12,12 +12,15 @@ import {
   type SwipeAction,
   type SwipeMode,
   type ReadingPane,
+  type MailTabHome,
   type QuickAction,
 } from '../../stores/settings-store';
+import { useAccountStore } from '../../stores/account-store';
 import { useEmailStore } from '../../stores/email-store';
 import { useKeywordsStore } from '../../stores/keywords-store';
 import { usePolicyFeature, useSettingLocked } from '../../stores/policy-store';
 import { bottomQuickActionsFor, swipeActionShown, withoutArchive } from '../../lib/swipe-actions';
+import { showUnifiedSection } from '../../lib/unified-section';
 import {
   ORDER_PRESETS, detectPreset, presetLevels, sanitizeSortLevels,
   type OrderPreset, type MessageListOrderScope,
@@ -104,6 +107,12 @@ export function LayoutSettings() {
   const showFolderTotalCount = useSettingsStore((s) => s.showFolderTotalCount);
   const compactSharedMailboxes = useSettingsStore((s) => s.compactSharedMailboxes);
   const unifiedCrossAccount = useSettingsStore((s) => s.unifiedCrossAccount);
+  const includeGroupInUnified = useSettingsStore((s) => s.includeGroupInUnified);
+  const mailTabHome = useSettingsStore((s) => s.mailTabHome);
+  const accountCount = useAccountStore((s) => s.accounts.length);
+  const hasSharedInbox = useEmailStore((s) => s.mailboxes.some((m) => m.isShared && m.role === 'inbox'));
+  // All inboxes is a choice only where the drawer lists it.
+  const showMailTabHome = showUnifiedSection({ accountCount, unifiedCrossAccount, includeGroupInUnified, hasSharedInbox });
   const enableCrossUnreadView = useSettingsStore((s) => s.enableCrossUnreadView);
   const enableCrossStarredView = useSettingsStore((s) => s.enableCrossStarredView);
   const enableCrossAllView = useSettingsStore((s) => s.enableCrossAllView);
@@ -231,6 +240,21 @@ export function LayoutSettings() {
         >
           <ToggleSwitch checked={unifiedCrossAccount} onChange={(v) => update('unifiedCrossAccount', v)} />
         </SettingItem>
+        {showMailTabHome && (
+          <SettingItem
+            label={t('settings.layout.mail_tab_home', 'Mail tab returns to')}
+            description={t('settings.layout.mail_tab_home_description', 'The list that opens when you tap Mail while it is already open.')}
+          >
+            <Select
+              value={mailTabHome}
+              onChange={(v) => update('mailTabHome', v as MailTabHome)}
+              options={[
+                { value: 'inbox', label: t('sidebar.mailboxes.inbox', 'Inbox') },
+                { value: 'all-inboxes', label: t('sidebar.unified_inbox', 'All inboxes') },
+              ]}
+            />
+          </SettingItem>
+        )}
         <SettingItem
           label={t('settings.appearance.cross_unread.label_mobile', 'All unread')}
           description={t('settings.appearance.cross_unread.description', 'Show an Unread entry in the Unified Mailbox listing unread mail across the selected folders.')}

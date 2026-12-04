@@ -1163,6 +1163,8 @@
     },
     "layout": {
       "description": "Dostosuj interakcje z listą wiadomości na urządzeniu mobilnym.",
+      "mail_tab_home": "Karta Poczta wraca do",
+      "mail_tab_home_description": "Lista otwierana po dotknięciu karty Poczta, gdy jest już otwarta.",
       "quick_actions": {
         "description": "Trzy przyciski między Poprz./Nast. na dole otwartej wiadomości. Domyślnie: Odpowiedz, Odpowiedz wszystkim i Przekaż dalej.",
         "label": "Szybkie akcje czytnika",

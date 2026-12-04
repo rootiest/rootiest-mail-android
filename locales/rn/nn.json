@@ -1473,6 +1473,8 @@
     },
     "layout": {
       "description": "Juster samhandlinga med e-postlista på mobil.",
+      "mail_tab_home": "E-post-fana går tilbake til",
+      "mail_tab_home_description": "Lista som blir opna når du trykkjer på E-post medan ho alt er open.",
       "quick_actions": {
         "description": "Dei tre knappane mellom Førre/Neste nedst i ein open e-post. Standard er Svar, Svar alle og Vidaresend.",
         "label": "Snøggknappar i lesaren",

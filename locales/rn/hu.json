@@ -1159,6 +1159,8 @@
     },
     "layout": {
       "description": "A levéllista mobilos kezelésének finomhangolása.",
+      "mail_tab_home": "A Levelek lap ide tér vissza",
+      "mail_tab_home_description": "Az a lista, amely akkor nyílik meg, ha a már megnyitott Levelek lapra koppint.",
       "quick_actions": {
         "description": "A megnyitott e-mail alján, az Előző/Következő között látható három gomb. Alapértelmezés: Válasz, Válasz mindenkinek és Továbbítás.",
         "label": "Olvasó gyorsműveletei",

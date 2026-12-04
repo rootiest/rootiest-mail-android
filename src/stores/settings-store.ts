@@ -48,6 +48,8 @@ export type SwipeMode = 'instant' | 'reveal';
 // The open message next to the list on a wide window (#93): 'auto' when the
 // window has room for both, 'off' keeps the phone's single pane at any width.
 export type ReadingPane = 'auto' | 'off';
+/** The list a tap on the open Mail tab returns to. */
+export type MailTabHome = 'inbox' | 'all-inboxes';
 export type SignaturePosition = 'above_quote' | 'below_quote';
 // With autoSelectReplyIdentity on: 'exact' = configured identities only,
 // 'domain' = also same-domain catch-all addresses (rewrites From), #1000.
@@ -316,6 +318,8 @@ export interface PersistedSettings {
   swipeMode: SwipeMode;
   // Mail list and reading pane side by side on a wide window (#93).
   readingPane: ReadingPane;
+  // Where a tap on the open Mail tab leads (navigation/mail-home). Device-local.
+  mailTabHome: MailTabHome;
 
   // Email reader's bottom quick-action bar (3 slots). Defaults to the reply
   // family; reply-family actions removed from here move to the top toolbar.
@@ -552,6 +556,7 @@ export const DEFAULT_PERSISTED: PersistedSettings = {
   swipeRightAction: 'read',
   swipeMode: 'instant',
   readingPane: 'auto',
+  mailTabHome: 'inbox',
 
   bottomQuickActions: ['reply', 'replyAll', 'forward'],
 
@@ -794,6 +799,7 @@ const VALIDATORS: Partial<Record<keyof PersistedSettings, (v: unknown) => boolea
   swipeRightAction: oneOf(SWIPE_ACTIONS),
   swipeMode: oneOf(['instant', 'reveal']),
   readingPane: oneOf(['auto', 'off']),
+  mailTabHome: oneOf(['inbox', 'all-inboxes']),
   archiveMode: oneOf(['single', 'year', 'month']),
   calendarDefaultView: oneOf(['month', 'week', 'day', 'agenda']),
   calendarFirstDayOfWeek: oneOf([0, 1, 6]),
@@ -876,6 +882,7 @@ export const SETTINGS_KEY_MAP: Partial<Record<keyof PersistedSettings, string>> 
 export const DEVICE_LOCAL_KEYS: ReadonlySet<keyof PersistedSettings> = new Set<keyof PersistedSettings>([
   'swipeMode',
   'readingPane',
+  'mailTabHome',
   'bottomQuickActions',
   'offlineCacheEnabled',
   'offlineCacheDays',

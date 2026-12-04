@@ -1162,6 +1162,8 @@
     },
     "layout": {
       "description": "調整行動裝置上的郵件清單操作方式。",
+      "mail_tab_home": "「郵件」分頁返回到",
+      "mail_tab_home_description": "「郵件」已開啟時再次點按所開啟的清單。",
       "quick_actions": {
         "description": "開啟郵件時，底部「上一封／下一封」之間顯示的三個按鈕。預設為回覆、全部回覆與轉寄。",
         "label": "閱讀畫面快速動作",

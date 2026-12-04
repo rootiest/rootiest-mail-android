@@ -1163,6 +1163,8 @@
     },
     "layout": {
       "description": "Stem de interacties van de e-maillijst af op mobiel.",
+      "mail_tab_home": "Tabblad E-mail keert terug naar",
+      "mail_tab_home_description": "De lijst die opent als je op E-mail tikt terwijl die al open is.",
       "quick_actions": {
         "description": "De drie knoppen tussen Vorige/Volgende onderaan een geopende e-mail. Standaard Beantwoorden, Allen beantwoorden en Doorsturen.",
         "label": "Snelle acties bij lezen",

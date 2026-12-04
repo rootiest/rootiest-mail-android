@@ -1169,6 +1169,8 @@
     },
     "layout": {
       "description": "Ajusta las interacciones de la lista de correo para el móvil.",
+      "mail_tab_home": "La pestaña Correo vuelve a",
+      "mail_tab_home_description": "La lista que se abre al tocar Correo cuando ya está abierto.",
       "quick_actions": {
         "description": "Los tres botones que aparecen entre Anterior/Siguiente en la parte inferior de un correo abierto. Por defecto: Responder, Responder a todos y Reenviar.",
         "label": "Acciones rápidas del lector",

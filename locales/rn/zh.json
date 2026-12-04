@@ -1162,6 +1162,8 @@
     },
     "layout": {
       "description": "针对移动端调整邮件列表的交互方式。",
+      "mail_tab_home": "“邮件”标签页返回到",
+      "mail_tab_home_description": "“邮件”已打开时再次点按它所打开的列表。",
       "quick_actions": {
         "description": "打开邮件时底部“上一封/下一封”之间显示的三个按钮。默认为回复、全部回复和转发。",
         "label": "阅读视图快捷操作",

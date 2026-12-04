@@ -1163,6 +1163,8 @@
     },
     "layout": {
       "description": "Ajustați interacțiunile listei de e-mailuri pentru mobil.",
+      "mail_tab_home": "Fila E-mail revine la",
+      "mail_tab_home_description": "Lista care se deschide când atingeți E-mail, iar fila este deja deschisă.",
       "quick_actions": {
         "description": "Cele trei butoane afișate între Anterior/Următorul în partea de jos a unui e-mail deschis. Implicit: Răspunde, Răspunde tuturor și Redirecționează.",
         "label": "Acțiuni rapide în cititor",

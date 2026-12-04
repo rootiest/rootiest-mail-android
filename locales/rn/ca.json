@@ -1163,6 +1163,8 @@
     },
     "layout": {
       "description": "Ajusteu les interaccions de la llista de correu per al mòbil.",
+      "mail_tab_home": "La pestanya Correu torna a",
+      "mail_tab_home_description": "La llista que s'obre quan toqueu Correu mentre ja és oberta.",
       "quick_actions": {
         "description": "Els tres botons que es mostren entre Anterior/Següent a la part inferior d'un correu obert. Per defecte: Respon, Respon a tots i Reenvia.",
         "label": "Accions ràpides del lector",

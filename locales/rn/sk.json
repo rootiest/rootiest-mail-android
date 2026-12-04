@@ -1162,6 +1162,8 @@
     },
     "layout": {
       "description": "Prispôsobte si ovládanie zoznamu e-mailov na mobile.",
+      "mail_tab_home": "Karta Pošta sa vracia na",
+      "mail_tab_home_description": "Zoznam, ktorý sa otvorí po klepnutí na Poštu, keď už je otvorená.",
       "quick_actions": {
         "description": "Tri tlačidlá medzi Predchádzajúci/Ďalší v dolnej časti otvoreného e-mailu. Predvolene Odpovedať, Odpovedať všetkým a Preposlať.",
         "label": "Rýchle akcie čítačky",

@@ -5,6 +5,7 @@ import { ExtendingFab } from '../components/ExtendingFab';
 import { haptic } from '../lib/haptics';
 import { setOpenOrigin } from '../lib/open-from-row';
 import { useTabReselect } from '../lib/use-tab-reselect';
+import { goMailHome } from '../navigation/mail-home';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import {
   Search, SquarePen, Filter, Square, SquareCheck, Minus, X,
@@ -1053,10 +1054,13 @@ export default function EmailListScreen({
     setSelectedIds(new Set());
   }, []);
 
-  // A tap on the Mail tab while it is open: out of a selection, back to the
-  // top of the list. The folder stays as it is.
+  // A tap on the Mail tab while it is open: out of a selection, then to the
+  // home list, or back to the top of it. A unified view over this list
+  // answers the tap itself.
   useTabReselect(() => {
+    if (covered) return;
     clearSelection();
+    if (goMailHome()) return;
     listRef.current?.scrollToOffset({ offset: 0, animated: true });
   });
 

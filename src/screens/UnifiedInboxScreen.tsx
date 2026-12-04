@@ -57,6 +57,7 @@ import { spacing, typography, componentSizes, radius, type ThemePalette } from '
 import { useColors } from '../theme/colors';
 import { haptic, withLongPressHaptic } from '../lib/haptics';
 import { useTabReselect } from '../lib/use-tab-reselect';
+import { goMailHome } from '../navigation/mail-home';
 import { peekOpenOrigin, setOpenOrigin } from '../lib/open-from-row';
 import { useShouldAnimate } from '../theme/dynamic';
 import { showButtonName } from '../lib/button-name';
@@ -456,9 +457,10 @@ export default function UnifiedInboxScreen({ navigation, role = 'inbox', view, w
     });
   };
   const clearSelection = React.useCallback(() => setSelected(new Set()), []);
-  // A tap on the Mail tab while it is open: out of a selection, back to the top of the list.
+  // A tap on the Mail tab while it is open: out of a selection, then to the home list, or back to the top of it.
   useTabReselect(() => {
     clearSelection();
+    if (goMailHome()) return;
     listRef.current?.scrollToOffset({ offset: 0, animated: true });
   });
   // Back first leaves the selection, then the search, as in the folder list;
