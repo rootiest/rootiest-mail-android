@@ -1826,7 +1826,10 @@
       "cache_desc": "Khi một danh sách có vẻ cũ hoặc sai.",
       "cache_title": "Dữ liệu đệm",
       "row_desc": "Làm mới dữ liệu đệm, ghi nhật ký gỡ lỗi",
-      "title": "Khắc phục sự cố"
+      "title": "Khắc phục sự cố",
+      "help_title": "Trợ giúp",
+      "help_link": "Hướng dẫn trợ giúp",
+      "help_desc": "Các bước thiết lập và giải đáp sự cố thường gặp"
     },
     "vacation": {
       "date_range": {

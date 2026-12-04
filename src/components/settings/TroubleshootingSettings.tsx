@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import { View, Text, StyleSheet, Alert, Linking } from 'react-native';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
 import Button from '../Button';
 import { spacing, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { ALL_DEBUG_CATEGORIES, useSettingsStore, type DebugCategory } from '../../stores/settings-store';
 import { useLocaleStore } from '../../stores/locale-store';
-import { useSettingLocked } from '../../stores/policy-store';
+import { usePolicyStore, useSettingLocked } from '../../stores/policy-store';
+import { helpLinks } from '../../lib/org-policy';
 import { clearCachedData } from '../../lib/clear-cached-data';
 
 /** Settings → Storage & backup → Troubleshooting (webmail: the Debug page). */
@@ -19,6 +20,8 @@ export function TroubleshootingSettings() {
   const debugCategories = useSettingsStore((s) => s.debugCategories);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const [refreshing, setRefreshing] = useState(false);
+  // the operator's help pages (the webmail's helpUrl, also under About), first, for when something goes wrong
+  const helpUrl = usePolicyStore((s) => helpLinks(s.links).find((l) => l.id === 'help')?.href);
 
   const handleRefreshCache = async () => {
     setRefreshing(true);
@@ -36,6 +39,17 @@ export function TroubleshootingSettings() {
 
   return (
     <View style={styles.container}>
+      {helpUrl && (
+        <SettingsSection title={t('settings.troubleshooting.help_title', 'Help')}>
+          <SettingItem
+            label={t('settings.troubleshooting.help_link', 'Help guide')}
+            description={t('settings.troubleshooting.help_desc', 'Setup steps and answers to common problems')}
+            onPress={() => void Linking.openURL(helpUrl)}
+            link="external"
+            noBorder
+          />
+        </SettingsSection>
+      )}
       <SettingsSection
         title={t('settings.troubleshooting.cache_title', 'Cached data')}
         description={t('settings.troubleshooting.cache_desc', 'When a list looks stale or wrong.')}

@@ -1594,7 +1594,10 @@
       "cache_desc": "Wenn eine Liste veraltet oder falsch aussieht.",
       "cache_title": "Zwischengespeicherte Daten",
       "row_desc": "Daten neu laden, Debug-Protokoll",
-      "title": "Fehlerbehebung"
+      "title": "Fehlerbehebung",
+      "help_title": "Hilfe",
+      "help_link": "Hilfe-Anleitung",
+      "help_desc": "Einrichtungsschritte und Antworten auf häufige Probleme"
     },
     "composer": {
       "autosave": {

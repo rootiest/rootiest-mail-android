@@ -1198,7 +1198,10 @@
       "cache_desc": "Kui loend tundub aegunud või vale.",
       "cache_title": "Vahemälu andmed",
       "row_desc": "Vahemälu värskendamine, silumislogimine",
-      "title": "Tõrkeotsing"
+      "title": "Tõrkeotsing",
+      "help_title": "Abi",
+      "help_link": "Abijuhend",
+      "help_desc": "Seadistamise sammud ja vastused levinud probleemidele"
     },
     "vacation": {
       "date_range": {

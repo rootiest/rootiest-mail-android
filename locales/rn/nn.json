@@ -1826,7 +1826,10 @@
       "cache_desc": "Når ei liste ser utdatert eller feil ut.",
       "cache_title": "Mellomlagra data",
       "row_desc": "Oppdater mellomlagra data, feilsøkingslogg",
-      "title": "Feilsøking"
+      "title": "Feilsøking",
+      "help_title": "Hjelp",
+      "help_link": "Hjelperettleiing",
+      "help_desc": "Oppsettsteg og svar på vanlege problem"
     },
     "vacation": {
       "date_range": {

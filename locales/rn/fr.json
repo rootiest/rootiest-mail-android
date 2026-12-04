@@ -1660,7 +1660,10 @@
       "cache_desc": "Quand une liste semble obsolète ou incorrecte.",
       "cache_title": "Données en cache",
       "row_desc": "Actualiser les données en cache, journal de débogage",
-      "title": "Dépannage"
+      "title": "Dépannage",
+      "help_title": "Aide",
+      "help_link": "Guide d'aide",
+      "help_desc": "Étapes de configuration et réponses aux problèmes courants"
     }
   },
   "sharing": {

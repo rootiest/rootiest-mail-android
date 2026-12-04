@@ -1652,7 +1652,10 @@
       "cache_desc": "Ha egy lista elavultnak vagy hibásnak tűnik.",
       "cache_title": "Gyorsítótárazott adatok",
       "row_desc": "Gyorsítótár frissítése, hibakeresési naplózás",
-      "title": "Hibaelhárítás"
+      "title": "Hibaelhárítás",
+      "help_title": "Súgó",
+      "help_link": "Súgó útmutató",
+      "help_desc": "Beállítási lépések és válaszok a gyakori problémákra"
     }
   },
   "sharing": {

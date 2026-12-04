@@ -2029,7 +2029,10 @@
       "cache_desc": "When a list looks stale or wrong.",
       "cache_title": "Cached data",
       "row_desc": "Refresh cached data, debug logging",
-      "title": "Troubleshooting"
+      "title": "Troubleshooting",
+      "help_title": "Help",
+      "help_link": "Help guide",
+      "help_desc": "Setup steps and answers to common problems"
     },
     "vacation": {
       "date_range": {

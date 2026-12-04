@@ -1656,7 +1656,10 @@
       "cache_desc": "Když seznam vypadá zastarale nebo chybně.",
       "cache_title": "Data v mezipaměti",
       "row_desc": "Obnovení mezipaměti, ladicí protokol",
-      "title": "Řešení problémů"
+      "title": "Řešení problémů",
+      "help_title": "Nápověda",
+      "help_link": "Průvodce nápovědou",
+      "help_desc": "Postup nastavení a odpovědi na časté problémy"
     }
   },
   "sharing": {

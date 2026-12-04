@@ -1655,7 +1655,10 @@
       "cache_desc": "Keď zoznam vyzerá zastaraný alebo nesprávny.",
       "cache_title": "Údaje vo vyrovnávacej pamäti",
       "row_desc": "Obnovenie údajov vo vyrovnávacej pamäti, protokolovanie ladenia",
-      "title": "Riešenie problémov"
+      "title": "Riešenie problémov",
+      "help_title": "Pomocník",
+      "help_link": "Príručka pomocníka",
+      "help_desc": "Postup nastavenia a odpovede na časté problémy"
     }
   },
   "sharing": {

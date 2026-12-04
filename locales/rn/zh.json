@@ -1655,7 +1655,10 @@
       "cache_desc": "列表看起来过时或有误时使用。",
       "cache_title": "缓存数据",
       "row_desc": "刷新缓存数据、调试日志",
-      "title": "故障排除"
+      "title": "故障排除",
+      "help_title": "帮助",
+      "help_link": "帮助指南",
+      "help_desc": "设置步骤和常见问题解答"
     }
   },
   "sharing": {

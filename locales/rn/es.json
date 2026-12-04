@@ -1662,7 +1662,10 @@
       "cache_desc": "Cuando una lista parece desactualizada o incorrecta.",
       "cache_title": "Datos en caché",
       "row_desc": "Actualizar datos en caché, registro de depuración",
-      "title": "Solución de problemas"
+      "title": "Solución de problemas",
+      "help_title": "Ayuda",
+      "help_link": "Guía de ayuda",
+      "help_desc": "Pasos de configuración y respuestas a problemas habituales"
     }
   },
   "sharing": {

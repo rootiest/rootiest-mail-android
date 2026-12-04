@@ -1656,7 +1656,10 @@
       "cache_desc": "Când o listă pare învechită sau greșită.",
       "cache_title": "Date din cache",
       "row_desc": "Reîmprospătarea datelor din cache, jurnal de depanare",
-      "title": "Depanare"
+      "title": "Depanare",
+      "help_title": "Ajutor",
+      "help_link": "Ghid de ajutor",
+      "help_desc": "Pașii de configurare și răspunsuri la probleme frecvente"
     }
   },
   "sharing": {

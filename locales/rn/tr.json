@@ -1657,7 +1657,10 @@
       "cache_desc": "Bir liste eski veya hatalı göründüğünde.",
       "cache_title": "Önbelleğe alınmış veriler",
       "row_desc": "Önbelleği yenileme, hata ayıklama günlüğü",
-      "title": "Sorun giderme"
+      "title": "Sorun giderme",
+      "help_title": "Yardım",
+      "help_link": "Yardım kılavuzu",
+      "help_desc": "Kurulum adımları ve sık karşılaşılan sorunların yanıtları"
     }
   },
   "sharing": {

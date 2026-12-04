@@ -1656,7 +1656,10 @@
       "cache_desc": "Quan una llista sembla desactualitzada o incorrecta.",
       "cache_title": "Dades a la memòria cau",
       "row_desc": "Actualitza les dades de la memòria cau, registre de depuració",
-      "title": "Resolució de problemes"
+      "title": "Resolució de problemes",
+      "help_title": "Ajuda",
+      "help_link": "Guia d'ajuda",
+      "help_desc": "Passos de configuració i respostes a problemes habituals"
     }
   },
   "sharing": {
