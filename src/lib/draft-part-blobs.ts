@@ -91,6 +91,25 @@ export function rebaseDraftPartBlobs(
 }
 
 /**
+ * An entry's content is sent as `to` from now on, in place of `from` (an
+ * attachment of an encrypted draft, encrypted and uploaded again,
+ * rootiest/rootiest-wks#18): every entry sent as `from` moves, or the entry
+ * that holds `from` itself.
+ */
+export function repointDraftPart(state: DraftPartBlobState, from: string, to: string): DraftPartBlobState {
+  const live = new Map(state.live);
+  let moved = false;
+  for (const [held, sent] of live) {
+    if (sent === from) {
+      live.set(held, to);
+      moved = true;
+    }
+  }
+  if (!moved) live.set(from, to);
+  return { live };
+}
+
+/**
  * The composer's dirty snapshot with its body replaced. Opening a draft whose
  * inline images get hydrated rewrites the editor body (normalised DOM HTML,
  * data URLs for `cid:` images); that rewrite is not an edit, so the baseline

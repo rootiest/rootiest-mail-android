@@ -240,6 +240,9 @@ export interface PersistedSettings {
   autoEncrypt: boolean;
   // Sign every message by itself while the From address has a key of its own.
   autoSign: boolean;
+  // Save every draft and attachment encrypted to the member's own key, not
+  // only those of encrypted mail (rootiest/rootiest-wks#18).
+  encryptAllDrafts: boolean;
   // Mobile-only, device-local: how your own encryption keys unlock
   // (lib/crypto/keyring KeyUnlockMode): their passphrase typed once per app
   // session, a passphrase kept behind a fingerprint or face, or one kept
@@ -514,6 +517,7 @@ export const DEFAULT_PERSISTED: PersistedSettings = {
   requestReadReceiptDefault: false,
   autoEncrypt: true,
   autoSign: false,
+  encryptAllDrafts: false,
   keyUnlock: 'biometric',
   emptySubjectWarningEnabled: true,
   placeholderWarningEnabled: true,

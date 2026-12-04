@@ -11,6 +11,7 @@ import { PublishKeySheet } from './PublishKeySheet';
 import { SetupEncryptionSheet } from './SetupEncryptionSheet';
 import { ReplaceKeySheet } from './ReplaceKeySheet';
 import { StoredMailSection } from './StoredMailSection';
+import { DraftsSection } from './DraftsSection';
 import { isStalwartSupported } from '../../api/account-security';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
@@ -417,6 +418,7 @@ export function EncryptionSettings() {
       </SettingsSection>
 
       {hasRecoveryKey && isStalwartSupported() && <StoredMailSection keyStamp={memberKeyStamp} />}
+      {own.some((k) => k.kind === 'pgp') && <DraftsSection />}
 
       <SettingsSection
         title={t('encryption.others_title', 'Other people\'s keys')}
