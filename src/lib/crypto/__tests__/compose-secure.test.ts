@@ -94,12 +94,19 @@ describe('prepareSecureSend', () => {
     let uploaded: Uint8Array | null = null;
     // The Bcc recipient needs a key too: give them the friend's for the test.
     const contacts = [{ id: 'c2', emails: { e: { address: 'bcc@example.org' } }, cryptoKeys: contactWithKey(friend.publicKey).cryptoKeys } as unknown as ContactCard];
-    await prepareSecureSend(outgoing(['bcc@example.org']), { mode: 'pgp', sign: false, encrypt: true }, {
+    // A fixed Message-ID: a random one ends in "...bcc@example.org" now and
+    // then, which a loose match would take for the Bcc address.
+    const msg = { ...outgoing(['bcc@example.org']), messageId: 'fixed-id@example.org' };
+    await prepareSecureSend(msg, { mode: 'pgp', sign: false, encrypt: true }, {
       contacts,
       fetchBlob: async () => new Uint8Array([1]),
       upload: async (bytes) => { uploaded = bytes; return 'x'; },
     });
-    expect(new TextDecoder().decode(uploaded!)).not.toMatch(/bcc@example.org/i);
+    const text = new TextDecoder().decode(uploaded!);
+    expect(text).toMatch(/^Message-ID: <fixed-id@example\.org>$/m);
+    expect(text).not.toMatch(/^Bcc:/im);
+    // The whole address, not the tail of a longer one.
+    expect(text).not.toMatch(/(?<![\w.+-])bcc@example\.org(?![\w-])/i);
   }, 60_000);
 
   it('quotes a Reply-To name with a comma so it stays one address', async () => {
