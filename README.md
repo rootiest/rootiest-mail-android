@@ -10,7 +10,7 @@ also works with any other JMAP server Bulwark Mobile supports.
 
 This app is based on [Bulwark Mobile](https://github.com/bulwarkmail/native) by the Bulwark project authors. It was forked
 from Bulwark Mobile 0.1.96 on 2026-11-26 and has been modified since. Bulwark's authors haven't endorsed or reviewed it,
-so please report problems with this app to Rootiest, not to Bulwark.
+so please report problems with this app to Rootiest Solutions, not to Bulwark.
 
 What it changes from Bulwark Mobile:
 
