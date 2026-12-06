@@ -12,6 +12,8 @@ export interface ServerBackup {
   backup: string;
   fingerprints: string[];
   updated: string;
+  /** The key is managed (rootiest-wks #21): restore it with a RootiestID sign-in, not a typed phrase. */
+  managed: boolean;
 }
 
 /** The service refused or failed; `code` is its error code (docs/api.md) or `http_<status>`. */
@@ -60,7 +62,7 @@ export async function fetchServerBackup(): Promise<ServerBackup | null> {
   const { status, doc } = await call('GET');
   if (status === 404) return null;
   if (status !== 200 || typeof doc?.backup !== 'string') fail(status, doc);
-  return { backup: doc.backup as string, fingerprints: (doc.fingerprints as string[]) ?? [], updated: String(doc.updated ?? '') };
+  return { backup: doc.backup as string, fingerprints: (doc.fingerprints as string[]) ?? [], updated: String(doc.updated ?? ''), managed: doc.managed === true };
 }
 
 /** Store (or replace) the member's backup on the server. */

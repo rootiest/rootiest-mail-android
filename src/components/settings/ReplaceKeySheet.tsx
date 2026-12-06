@@ -14,6 +14,8 @@ import { biometricPrompt, keyUnlockMode } from '../../lib/crypto/unlock-mode';
 import { fetchServerBackup, serverBackupAvailable, storeServerBackup } from '../../api/key-backup-server';
 import { keepStoredMailKeyCurrent } from '../../lib/crypto/stored-mail';
 import { NewPhrasePanel } from './NewPhrasePanel';
+import { releaseManagedPhrase } from '../../lib/crypto/managed-key';
+import { releaseErrorText } from '../../lib/crypto/release-error-text';
 
 type Step = 'current' | 'phrase' | 'working' | 'done';
 
@@ -34,9 +36,14 @@ interface Outcome {
  * the new key alone published, the server copy of the backup updated if
  * there is one, stored mail encrypted with the new key if it was with the
  * old one (lib/crypto/stored-mail.ts), and a new backup offered as a file.
+ *
+ * A managed key (rootiest/rootiest-wks#21) is replaced after one RootiestID
+ * sign-in instead of the two phrase steps: the new key is protected with the
+ * same managed phrase, and no file is offered (only that phrase opens it).
  */
-export function ReplaceKeySheet({ visible, onClose, errorText, onServerBackup }: {
+export function ReplaceKeySheet({ visible, managed = false, onClose, errorText, onServerBackup }: {
   visible: boolean;
+  managed?: boolean;
   onClose: () => void;
   errorText: (err: unknown) => string;
   onServerBackup: (updated: string) => void;
@@ -67,7 +74,22 @@ export function ReplaceKeySheet({ visible, onClose, errorText, onServerBackup }:
 
   const describe = (err: unknown) => err instanceof KeyBackupPhraseError
     ? t('encryption.replace_wrong_phrase', 'That is not your current recovery phrase. Check each word.')
-    : errorText(err);
+    : releaseErrorText(err, t) ?? errorText(err);
+
+  const replaceManaged = async () => {
+    setBusy(true);
+    setError(null);
+    let phrase: string;
+    try {
+      phrase = (await releaseManagedPhrase()).phrase;
+    } catch (err) {
+      setError(describe(err));
+      return;
+    } finally {
+      setBusy(false);
+    }
+    await replace(phrase, phrase);
+  };
 
   const checkOld = async () => {
     setBusy(true);
@@ -84,11 +106,11 @@ export function ReplaceKeySheet({ visible, onClose, errorText, onServerBackup }:
     }
   };
 
-  const replace = async () => {
+  const replace = async (from = oldPhrase, to = newPhrase) => {
     setStep('working');
     setError(null);
     try {
-      const { current } = await replaceMemberKey({ oldPhrase, newPhrase, mode: keyUnlockMode(), prompt: biometricPrompt() });
+      const { current } = await replaceMemberKey({ oldPhrase: from, newPhrase: to, managed, mode: keyUnlockMode(), prompt: biometricPrompt() });
       setOldPhrase('');
       setNewPhrase('');
       // Only the new key is published; the revoked one stays on this device.
@@ -120,7 +142,7 @@ export function ReplaceKeySheet({ visible, onClose, errorText, onServerBackup }:
       setStep('done');
     } catch (err) {
       setError(describe(err));
-      setStep('phrase');
+      setStep(managed ? 'current' : 'phrase');
     }
   };
 
@@ -140,7 +162,20 @@ export function ReplaceKeySheet({ visible, onClose, errorText, onServerBackup }:
 
   let body: React.ReactNode;
   let footer: React.ReactNode;
-  if (step === 'current') {
+  if (step === 'current' && managed) {
+    body = (
+      <>
+        <Text style={styles.text}>{t('encryption.replace_message', 'Do this if your key may have been seen by someone else. A new key is made and published, and the old one is revoked: it stays here to read old mail, but nobody can encrypt to it any more. Other mail apps need your new backup.')}</Text>
+        <Text style={styles.note}>{t('encryption.replace_new_phrase_managed', 'Sign in to RootiestID first. Rootiest Solutions manages your new key too.')}</Text>
+      </>
+    );
+    footer = (
+      <>
+        <Button size="sm" variant="outline" disabled={busy} onPress={onClose}>{t('common.cancel', 'Cancel')}</Button>
+        <Button size="sm" variant="destructive" loading={busy} disabled={busy} onPress={() => void replaceManaged()}>{t('encryption.sign_in', 'Sign in to RootiestID')}</Button>
+      </>
+    );
+  } else if (step === 'current') {
     body = (
       <>
         <Text style={styles.text}>{t('encryption.replace_message', 'Do this if your key may have been seen by someone else. A new key is made and published, and the old one is revoked: it stays here to read old mail, but nobody can encrypt to it any more. Other mail apps need your new backup.')}</Text>
@@ -179,7 +214,7 @@ export function ReplaceKeySheet({ visible, onClose, errorText, onServerBackup }:
     footer = (
       <>
         <Button size="sm" variant="outline" onPress={onClose}>{t('common.cancel', 'Cancel')}</Button>
-        <Button size="sm" variant="destructive" disabled={!saved} onPress={() => void replace()}>{t('encryption.replace_confirm', 'Replace')}</Button>
+        <Button size="sm" variant="destructive" disabled={!saved} onPress={() => void replace(oldPhrase, newPhrase)}>{t('encryption.replace_confirm', 'Replace')}</Button>
       </>
     );
   } else if (step === 'working') {
@@ -216,10 +251,16 @@ export function ReplaceKeySheet({ visible, onClose, errorText, onServerBackup }:
         {outcome?.storedMail === 'failed' && (
           <Text style={[styles.note, { color: c.error }]}>{t('encryption.stored_replace_failed', 'The server still encrypts your stored mail with the old key ({error}). Update it under Stored mail.', { error: outcome.storedMailError ?? '' })}</Text>
         )}
-        <Text style={styles.text}>{t('encryption.replace_done_backup', 'Download a new backup and import it in your other mail apps: the old one does not have the new key.')}</Text>
-        <View style={styles.buttons}>
-          <Button size="sm" variant="outline" loading={busy} disabled={busy} onPress={() => void download()}>{t('encryption.backup_download', 'Download backup')}</Button>
-        </View>
+        {managed ? (
+          <Text style={styles.text}>{t('encryption.replace_done_backup_managed', 'Your other devices get the new key when you sign in to RootiestID there.')}</Text>
+        ) : (
+          <>
+            <Text style={styles.text}>{t('encryption.replace_done_backup', 'Download a new backup and import it in your other mail apps: the old one does not have the new key.')}</Text>
+            <View style={styles.buttons}>
+              <Button size="sm" variant="outline" loading={busy} disabled={busy} onPress={() => void download()}>{t('encryption.backup_download', 'Download backup')}</Button>
+            </View>
+          </>
+        )}
       </>
     );
     footer = <Button size="sm" disabled={busy} onPress={onClose}>{t('encryption.setup_finish', 'Done')}</Button>;

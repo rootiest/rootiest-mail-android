@@ -343,10 +343,12 @@ export async function setUpMemberKey(opts: {
   mode: KeyUnlockMode;
   prompt?: string;
   date?: Date;
+  /** The phrase is the managed phrase (rootiest-wks #21). */
+  managed?: boolean;
 }): Promise<PgpKeyRecord> {
   const phrase = normalizePhrase(opts.phrase);
   const armored = await createMemberKey({ name: opts.name, emails: opts.emails, passphrase: phrase, date: opts.date });
-  const record = { ...(await importPgpKey(armored, phrase, 'setup')), recovery: true };
+  const record: PgpKeyRecord = { ...(await importPgpKey(armored, phrase, 'setup')), recovery: true, ...(opts.managed ? { managed: true } : {}) };
   upsert(record);
   await rememberPassphrase(record, phrase, opts.mode, opts.prompt);
   return record;
@@ -408,11 +410,13 @@ export async function replaceMemberKey(opts: {
   mode: KeyUnlockMode;
   prompt?: string;
   date?: Date;
+  /** A managed key keeps the managed phrase: the member never sees it. */
+  managed?: boolean;
 }): Promise<{ previous: PgpKeyRecord; current: PgpKeyRecord }> {
   const oldPhrase = normalizePhrase(opts.oldPhrase);
   const newPhrase = normalizePhrase(opts.newPhrase);
   if (!isValidPhrase(newPhrase)) throw new Error('The new recovery phrase is not valid');
-  if (oldPhrase === newPhrase) throw new Error('The new recovery phrase must differ from the old one');
+  if (oldPhrase === newPhrase && !opts.managed) throw new Error('The new recovery phrase must differ from the old one');
   if (replacing) throw new Error('A key is already being replaced');
   replacing = true;
   try {
@@ -444,7 +448,7 @@ export async function replaceMemberKey(opts: {
     const name = /^(.*?)\s*<[^>]+>\s*$/.exec(old.userIDs[0] ?? '')?.[1]?.trim() ?? '';
     const newArmored = await createMemberKey({ name, emails: old.emails, passphrase: newPhrase, date: opts.date });
     const newKey = await unlockPrivateKey(newArmored, newPhrase);
-    const current: PgpKeyRecord = { ...pgpRecord(await inspectKey(newArmored), true, 'setup'), recovery: true };
+    const current: PgpKeyRecord = { ...pgpRecord(await inspectKey(newArmored), true, 'setup'), recovery: true, ...(opts.managed ? { managed: true } : {}) };
 
     // 3. Every recovery key under the new phrase; the current one revoked.
     const moved = [];
@@ -506,12 +510,12 @@ export async function memberBackup(): Promise<string> {
  * marked as a recovery key, and the phrase kept as `mode` says. Throws
  * KeyBackupFormatError or KeyBackupPhraseError before anything is stored.
  */
-export async function restoreBackup(text: string, phrase: string, mode: KeyUnlockMode, prompt?: string): Promise<PgpKeyRecord[]> {
+export async function restoreBackup(text: string, phrase: string, mode: KeyUnlockMode, prompt?: string, opts: { managed?: boolean } = {}): Promise<PgpKeyRecord[]> {
   const normalized = normalizePhrase(phrase);
   const keys = await readBackup(text, normalized);
   const restored: PgpKeyRecord[] = [];
   for (const key of keys) {
-    const record = { ...(await importPgpKey(key.armored, normalized, 'backup')), recovery: true };
+    const record: PgpKeyRecord = { ...(await importPgpKey(key.armored, normalized, 'backup')), recovery: true, ...(opts.managed ? { managed: true } : {}) };
     upsert(record);
     await rememberPassphrase(record, normalized, mode, prompt);
     restored.push(record);
@@ -568,6 +572,97 @@ export async function renewDueRecoveryKeys(now = new Date()): Promise<PgpKeyReco
   }
   if (renewed.length) notify();
   return renewed;
+}
+
+// ── managed keys (rootiest-wks #21) ──────────────────────────────────
+
+/**
+ * Move every recovery key to `newPhrase` (switching between keeping your
+ * own key and a managed one): the same keys, nothing revoked, each
+ * protected with the new phrase on the device, and marked managed or not
+ * (`managed`). `oldPhrase` must open every one (KeyBackupPhraseError
+ * otherwise, before anything is stored). The new phrase is kept as `mode`
+ * says, the old one nowhere. Storing the new backup is the caller's.
+ */
+export async function changeRecoveryPhrase(opts: {
+  oldPhrase: string;
+  newPhrase: string;
+  managed: boolean;
+  mode: KeyUnlockMode;
+  prompt?: string;
+}): Promise<PgpKeyRecord[]> {
+  const oldPhrase = normalizePhrase(opts.oldPhrase);
+  const newPhrase = normalizePhrase(opts.newPhrase);
+  if (!isValidPhrase(newPhrase)) throw new Error('The new recovery phrase is not valid');
+  if (replacing) throw new Error('A key is already being replaced');
+  replacing = true;
+  try {
+    const opened: { record: PgpKeyRecord; stored: string; key: OpenPgp.PrivateKey }[] = [];
+    for (const record of recoveryKeys()) {
+      const stored = await getSecret(pgpSecretId(record.id));
+      if (!stored) throw new Error('The private key is missing from the secure storage');
+      try {
+        opened.push({ record, stored, key: await unlockPrivateKey(stored, oldPhrase) });
+      } catch (err) {
+        if (err instanceof PgpWrongPassphraseError) throw new KeyBackupPhraseError();
+        throw err;
+      }
+    }
+    if (!opened.length) throw new Error('There is no key to protect');
+
+    const openpgp = await (await import('./openpgp-module')).loadOpenPgp();
+    const moved = [];
+    for (const o of opened) {
+      const armored = (await openpgp.encryptKey({ privateKey: o.key, passphrase: newPhrase })).armor();
+      const { managed: _was, ...rest } = o.record;
+      const record: PgpKeyRecord = { ...rest, ...(opts.managed ? { managed: true } : {}) };
+      moved.push({ record, armored, key: o.key, stored: o.stored });
+    }
+
+    // Should the secure storage fail halfway, put back what was there.
+    const written: typeof moved = [];
+    try {
+      for (const m of moved) {
+        await setSecret(pgpSecretId(m.record.id), m.armored);
+        written.push(m);
+      }
+    } catch (err) {
+      for (const m of written) await setSecret(pgpSecretId(m.record.id), m.stored).catch(() => undefined);
+      throw err;
+    }
+    for (const m of moved) {
+      upsert(m.record);
+      unlockedPgp.set(m.record.id, m.key);
+      sessionPassphrases.set(passphraseId(m.record), newPhrase);
+    }
+    notify();
+    for (const m of moved) {
+      if (opts.mode === 'passphrase') await forgetPassphrase(m.record).catch(() => undefined);
+      else await rememberPassphrase(m.record, newPhrase, opts.mode, opts.prompt);
+    }
+    return moved.map((m) => m.record);
+  } finally {
+    replacing = false;
+  }
+}
+
+/**
+ * Unlock every recovery key with `phrase` (the managed phrase, from a
+ * sign-in) for this session, and keep it as `mode` says. Resolves with how
+ * many opened; a key the phrase doesn't open is left locked.
+ */
+export async function unlockRecoveryKeys(phrase: string, mode: KeyUnlockMode, prompt?: string): Promise<number> {
+  let opened = 0;
+  for (const record of recoveryKeys()) {
+    try {
+      if (!isUnlocked(record)) await unlock(record, phrase);
+      await rememberPassphrase(record, normalizePhrase(phrase), mode, prompt);
+      opened++;
+    } catch {
+      // not under this phrase
+    }
+  }
+  return opened;
 }
 
 // ── lookups ──────────────────────────────────────────────────────────

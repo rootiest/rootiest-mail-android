@@ -12,6 +12,9 @@ import { SetupEncryptionSheet } from './SetupEncryptionSheet';
 import { ReplaceKeySheet } from './ReplaceKeySheet';
 import { StoredMailSection } from './StoredMailSection';
 import { DraftsSection } from './DraftsSection';
+import { KeyModeSection } from './KeyModeSection';
+import { restoreManagedBackup } from '../../lib/crypto/managed-key';
+import { releaseErrorText } from '../../lib/crypto/release-error-text';
 import { isStalwartSupported } from '../../api/account-security';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
@@ -46,6 +49,8 @@ async function pickFileBytes(types: string[]): Promise<{ bytes: Uint8Array; name
 }
 
 function errorText(err: unknown, t: Translate): string {
+  const release = releaseErrorText(err, t);
+  if (release) return release;
   if (err instanceof KeyBackupPhraseError) return t('encryption.backup_wrong_phrase', 'That recovery phrase doesn\'t open this backup. Check each word.');
   if (err instanceof KeyBackupFormatError) return t('encryption.backup_not_a_backup', 'This file is not a key backup.');
   if (err instanceof KeyBackupServerError) {
@@ -82,11 +87,13 @@ export function EncryptionSettings() {
 
   const own = React.useMemo(() => keys.filter((k) => k.hasPrivate), [keys]);
   const hasRecoveryKey = React.useMemo(() => keys.some((k) => k.kind === 'pgp' && k.hasPrivate && k.recovery), [keys]);
+  // Managed keys (rootiest-wks #21): the member's keys here are under the managed phrase.
+  const managedHere = React.useMemo(() => keys.some((k) => k.kind === 'pgp' && k.hasPrivate && k.recovery && k.managed), [keys]);
   const hasOwnPgp = React.useMemo(() => own.some((k) => k.kind === 'pgp'), [own]);
   // The member's current key and its expiry: stored-mail encryption reads again when they change.
   const memberKeyStamp = React.useMemo(() => keys
     .filter((k): k is PgpKeyRecord => k.kind === 'pgp' && k.hasPrivate && !!k.recovery)
-    .map((k) => `${k.id}:${k.expiration ?? ''}:${k.revoked ? 'r' : ''}`).join('|'), [keys]);
+    .map((k) => `${k.id}:${k.expiration ?? ''}:${k.revoked ? 'r' : ''}:${k.managed ? 'm' : ''}`).join('|'), [keys]);
   const others = React.useMemo(() => keys.filter((k) => !k.hasPrivate), [keys]);
   const autoEncrypt = useSettingsStore((s) => s.autoEncrypt);
   const autoSign = useSettingsStore((s) => s.autoSign);
@@ -109,6 +116,8 @@ export function EncryptionSettings() {
   const [selfTestRunning, setSelfTestRunning] = React.useState(false);
   const [setupOpen, setSetupOpen] = React.useState(false);
   const [pendingBackup, setPendingBackup] = React.useState<string | null>(null);
+  // Why the phrase is asked after a managed restore didn't open the backup.
+  const [backupNotice, setBackupNotice] = React.useState<string | null>(null);
   const serverAvailable = React.useMemo(() => serverBackupAvailable(), []);
   // The server copy: unknown until asked, then when it was last saved, or none.
   const [serverCopy, setServerCopy] = React.useState<{ updated: string } | null | 'unknown'>('unknown');
@@ -249,6 +258,19 @@ export function EncryptionSettings() {
     }
     setSecret('');
     setSecretError(null);
+    setBackupNotice(null);
+    if (found.managed) {
+      // A managed key: one RootiestID sign-in gives the phrase. A backup it doesn't open is still under the
+      // member's own phrase (a switch that didn't finish): ask for that.
+      try {
+        await restoreManagedBackup(found.backup, unlockMode, biometricPrompt());
+        toast.success(t('encryption.backup_restored', 'Your keys are restored from the backup'));
+        return;
+      } catch (err) {
+        if (!(err instanceof KeyBackupPhraseError)) throw err;
+        setBackupNotice(t('encryption.restore_managed_phrase_failed', 'The backup on the server is still locked with your recovery phrase. Enter it to restore your key.'));
+      }
+    }
     setPendingBackup(found.backup);
   });
 
@@ -360,7 +382,7 @@ export function EncryptionSettings() {
         )}
         {own.length === 0 && <Text style={styles.empty}>{t('encryption.no_own_keys', 'No keys yet.')}</Text>}
         {own.map((k) => keyRow(k, true))}
-        {hasRecoveryKey && (
+        {hasRecoveryKey && !managedHere && (
           <SettingItem label={t('encryption.backup_title', 'Key backup')} description={t('encryption.backup_description', 'A file with your keys that opens with your recovery phrase: on a new device, in the webmail or in another mail app. Save a new one after your keys change.')}>
             <Button size="sm" variant="outline" disabled={busy} onPress={downloadBackup}>{t('encryption.backup_download', 'Download backup')}</Button>
           </SettingItem>
@@ -368,7 +390,11 @@ export function EncryptionSettings() {
         {hasRecoveryKey && serverAvailable && (
           <SettingItem
             label={t('encryption.backup_server_title', 'Backup on the server')}
-            description={serverCopy === 'unknown'
+            description={managedHere
+              ? (serverCopy && serverCopy !== 'unknown'
+                ? t('encryption.backup_server_kept_managed', 'Kept on the Rootiest server while Rootiest Solutions manages your key. Sign in to RootiestID to get it back on a new device. Saved {date}.', { date: shortDate(serverCopy.updated) })
+                : t('encryption.backup_server_missing_managed', 'Not on the server yet. Save it, so you can get your key back on a new device.'))
+              : serverCopy === 'unknown'
               ? t('encryption.backup_server_unknown', 'Your backup can be kept on the Rootiest server, locked with your recovery phrase.')
               : serverCopy
               ? t('encryption.backup_server_kept', 'Kept on the Rootiest server, locked with your recovery phrase. Saved {date}.', { date: shortDate(serverCopy.updated) })
@@ -378,7 +404,7 @@ export function EncryptionSettings() {
               <Button size="sm" variant="outline" disabled={busy} onPress={saveServerCopy}>
                 {serverCopy && serverCopy !== 'unknown' ? t('encryption.backup_server_update', 'Update') : t('encryption.backup_server_save', 'Save to server')}
               </Button>
-              {serverCopy !== null && (
+              {serverCopy !== null && !managedHere && (
                 <Button size="sm" variant="destructiveOutline" disabled={busy} onPress={() => setConfirmServerDelete(true)}>{t('encryption.backup_server_remove', 'Remove')}</Button>
               )}
             </View>
@@ -399,6 +425,19 @@ export function EncryptionSettings() {
         )}
       </SettingsSection>
 
+      {hasRecoveryKey && serverAvailable && (
+        <KeyModeSection
+          managedHere={managedHere}
+          keyStamp={memberKeyStamp}
+          errorText={(err) => errorText(err, t)}
+          onServerBackup={() => {
+            fetchServerBackup()
+              .then((found) => setServerCopy(found ? { updated: found.updated } : null))
+              .catch(() => setServerCopy('unknown'));
+          }}
+        />
+      )}
+
       <SettingsSection title={t('encryption.writing_title', 'When you write')}>
         <SettingItem
           label={t('encryption.sign_unencrypted', 'Also sign mail that isn\'t encrypted')}
@@ -415,7 +454,7 @@ export function EncryptionSettings() {
         </SettingItem>
       </SettingsSection>
 
-      {hasRecoveryKey && isStalwartSupported() && <StoredMailSection keyStamp={memberKeyStamp} />}
+      {hasRecoveryKey && isStalwartSupported() && <StoredMailSection keyStamp={memberKeyStamp} managed={managedHere} />}
       {own.some((k) => k.kind === 'pgp') && <DraftsSection />}
 
       <SettingsSection
@@ -467,17 +506,18 @@ export function EncryptionSettings() {
       <Dialog
         visible={!!pendingBackup}
         title={t('encryption.backup_restore', 'Restore from a backup')}
-        message={[t('encryption.backup_phrase_message', 'Enter the twelve words of your recovery phrase. Spaces, commas or numbers between them are fine.'), secretError].filter(Boolean).join('\n\n')}
+        message={[backupNotice, t('encryption.backup_phrase_message', 'Enter the twelve words of your recovery phrase. Spaces, commas or numbers between them are fine.'), secretError].filter(Boolean).join('\n\n')}
         confirmText={t('encryption.backup_restore_confirm', 'Restore')}
         confirmDisabled={busy}
         input={{ value: secret, onChangeText: setSecret, placeholder: t('encryption.backup_phrase', 'Recovery phrase'), props: { autoCapitalize: 'none', autoCorrect: false, secureTextEntry: false, multiline: true } }}
         onConfirm={() => void submitBackupPhrase()}
-        onCancel={() => { setPendingBackup(null); setSecret(''); }}
+        onCancel={() => { setPendingBackup(null); setBackupNotice(null); setSecret(''); }}
       />
 
       <SetupEncryptionSheet visible={setupOpen} onClose={() => setSetupOpen(false)} />
 
       <ReplaceKeySheet
+        managed={managedHere}
         visible={replaceOpen}
         onClose={() => setReplaceOpen(false)}
         errorText={(err) => errorText(err, t)}

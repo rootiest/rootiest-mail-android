@@ -34,8 +34,13 @@ export function storedMailCosts(t: Translate): string[] {
  * on a server with Stalwart's account settings. Warns when the server's
  * copy of the key is behind or has expired, which stores new mail
  * unencrypted, and offers to update it.
+ *
+ * Not offered for a managed key (rootiest/rootiest-wks#21): Rootiest
+ * Solutions could unlock it, so it would protect little at the same costs.
+ * If it is on anyway (from before the switch), the section says so and
+ * offers to stop.
  */
-export function StoredMailSection({ keyStamp }: { keyStamp: string }) {
+export function StoredMailSection({ keyStamp, managed = false }: { keyStamp: string; managed?: boolean }) {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
@@ -96,6 +101,35 @@ export function StoredMailSection({ keyStamp }: { keyStamp: string }) {
     : state === 'expired'
     ? t('encryption.stored_expired', 'Your key has expired, so new mail is stored unencrypted. Unlock your key to renew it, and the server gets the renewed key.')
     : null;
+
+  if (managed) {
+    const stillOn = on && state !== 'other';
+    return (
+      <SettingsSection title={t('encryption.stored_title', 'Stored mail')}>
+        <SettingItem
+          label={t('encryption.stored_toggle', 'Also encrypt my stored mail')}
+          description={stillOn
+            ? t('encryption.stored_managed_on', 'Your stored mail is still encrypted with your key. That isn\'t offered with a key Rootiest Solutions manages. You can stop it; mail stored meanwhile stays encrypted.')
+            : t('encryption.stored_managed', 'Not offered with a key Rootiest Solutions manages: Rootiest Solutions could unlock it, so encrypting stored mail would protect little and cost search, previews and other mail apps.')}
+          noBorder={!error}
+        >
+          {stillOn && (
+            <Button size="sm" variant="outline" loading={busy} disabled={busy} onPress={() => setAsking('off')}>{t('encryption.stored_off_confirm', 'Stop encrypting')}</Button>
+          )}
+        </SettingItem>
+        {error && <Text style={[styles.status, { color: c.error }]}>{error}</Text>}
+        <Dialog
+          visible={asking === 'off'}
+          variant="destructive"
+          title={t('encryption.stored_off_title', 'Stop encrypting stored mail?')}
+          message={t('encryption.stored_off_message', 'New mail is stored as it arrives again. Mail stored while this was on stays encrypted and opens only with your key.')}
+          confirmText={t('encryption.stored_off_confirm', 'Stop encrypting')}
+          onConfirm={() => { setAsking(null); void turnOff(); }}
+          onCancel={() => setAsking(null)}
+        />
+      </SettingsSection>
+    );
+  }
 
   return (
     <SettingsSection title={t('encryption.stored_title', 'Stored mail')}>
