@@ -7,7 +7,8 @@ import { unlockWithoutTyping } from '../../lib/crypto/unlock-mode';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
-import { useCryptoKeysStore, type CryptoKeyRecord } from '../../stores/crypto-keys-store';
+import type { CryptoKeyRecord } from '../../stores/crypto-keys-store';
+import { useVisibleCryptoKeys } from '../../lib/crypto/key-account';
 import type { OfferedPgpKey, SecureStatus } from '../../lib/crypto/secure-message';
 import { offeredKeyRow, secureBannerRows, type BannerTone as Tone } from '../../lib/crypto/banner-rows';
 import { savePgpKeyFor } from '../../lib/crypto/keyring';
@@ -21,7 +22,7 @@ export function SecureMessageBanner({ status, loading, offeredKey }: { status: S
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
-  const keys = useCryptoKeysStore((s) => s.keys);
+  const keys = useVisibleCryptoKeys();
   const [unlockRecord, setUnlockRecord] = React.useState<CryptoKeyRecord | null>(null);
   const [saving, setSaving] = React.useState(false);
 

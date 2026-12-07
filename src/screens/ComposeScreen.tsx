@@ -106,7 +106,8 @@ import { unlockWithoutTyping } from '../lib/crypto/unlock-mode';
 import { prepareSecureSend, resolveRecipientKeys, SecureSendError, type SecureChoice } from '../lib/crypto/compose-secure';
 import { discoverPgpKeys } from '../lib/crypto/key-discovery';
 import type { SecureMode } from '../lib/crypto/secure-send';
-import { useCryptoKeysStore, type CryptoKeyRecord } from '../stores/crypto-keys-store';
+import type { CryptoKeyRecord } from '../stores/crypto-keys-store';
+import { useVisibleCryptoKeys } from '../lib/crypto/key-account';
 import { fetchBlobBytes } from '../lib/email-export';
 import { DraftSealer, type SealedPart, type SealerIo } from '../lib/crypto/draft-sealer';
 import { draftDecryptionKeys, draftKeyRecord, encryptAllDrafts, ownEncryptionKeyIds, sealerKeys } from '../lib/crypto/draft-keys';
@@ -1695,7 +1696,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
 
   // Which of OpenPGP / S/MIME the From address has a key for, and who of the
   // recipients has none (read while the options sheet is open).
-  const cryptoKeys = useCryptoKeysStore((s) => s.keys);
+  const cryptoKeys = useVisibleCryptoKeys();
   const smimeAllowed = usePolicyFeature('smimeEnabled');
   const secureFromEmail = primaryIdentity ? senderAddress(primaryIdentity).from.email : '';
   const secureAvailable = React.useMemo(

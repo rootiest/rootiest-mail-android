@@ -83,6 +83,7 @@ import { getEmails } from './src/api/email';
 import { signOutWidgets, startWidgetSync } from './src/widgets/sync';
 import { startSettingsSync } from './src/stores/settings-sync-store';
 import { startMemberKeyMaintenance } from './src/lib/crypto/member-key-maintenance';
+import { startKeyAccountClaims } from './src/lib/crypto/key-account';
 import { draftContextFromEmail } from './src/lib/draft-context';
 import {
   acceptSignInLink,
@@ -488,6 +489,10 @@ export default function App() {
     if (isAuthenticated) return startMemberKeyMaintenance();
     return undefined;
   }, [isAuthenticated]);
+
+  // A member's own key belongs to one account; keys from before that was recorded are assigned by their address
+  // (lib/crypto/key-account.ts).
+  React.useEffect(() => startKeyAccountClaims(), []);
 
   // Signed in without a live JMAP session (no network at start, a session
   // discovery the server refused): try again when the network comes back

@@ -9,7 +9,8 @@ import {
 import { base64Decode } from '../../lib/crypto/mime';
 import { keyUnlockMode, unlockWithoutTyping } from '../../lib/crypto/unlock-mode';
 import { usePolicyFeature } from '../../stores/policy-store';
-import { useCryptoKeysStore, type PgpKeyRecord, type SmimeCertRecord } from '../../stores/crypto-keys-store';
+import type { PgpKeyRecord, SmimeCertRecord } from '../../stores/crypto-keys-store';
+import { visibleKeys } from '../../lib/crypto/key-account';
 
 /** The key store as the reader sees it (src/lib/crypto/keyring.ts). */
 export function keyringAccess(): SecureKeyAccess {
@@ -105,7 +106,7 @@ export function useSecureMessage(email: Email, jmapAccountId?: string): SecureMe
         // or face: ask for it now. Unlocking reads the message again.
         const lockedIds = result?.status.lockedKeyIds;
         if (lockedIds?.length && keyUnlockMode() === 'biometric') {
-          const locked = useCryptoKeysStore.getState().keys.find((k) => k.kind === result!.status.kind && k.hasPrivate && lockedIds.includes(k.id));
+          const locked = visibleKeys().find((k) => k.kind === result!.status.kind && k.hasPrivate && lockedIds.includes(k.id));
           if (locked) void unlockWithoutTyping(locked, { auto: true });
         }
         cache.set(cacheKey, result);
