@@ -312,6 +312,41 @@ describe('shareToDeepLink', () => {
       kind: 'compose', to: [{ email: 'alice+news@partner.example' }], cc: [], subject: undefined,
     });
   });
+
+  it('adds the recipients the sending app named', () => {
+    // A "send feedback" button: recipients and a subject, no text
+    expect(shareToDeepLink({ to: ['support@app.example'], subject: 'Feedback' })).toEqual({
+      kind: 'compose', to: [{ email: 'support@app.example' }], cc: [], subject: 'Feedback', body: undefined,
+    });
+    expect(shareToDeepLink({
+      text: 'Version 1.2',
+      to: ['App Support <support@app.example>', '"Dev, Team" <dev@app.example>'],
+      cc: ['lead@app.example'],
+      bcc: ['log@app.example'],
+    })).toEqual({
+      kind: 'compose',
+      to: [{ name: 'App Support', email: 'support@app.example' }, { name: 'Dev, Team', email: 'dev@app.example' }],
+      cc: [{ email: 'lead@app.example' }],
+      bcc: [{ email: 'log@app.example' }],
+      subject: undefined,
+      body: 'Version 1.2',
+    });
+  });
+
+  it('merges named recipients with a shared address without repeating one', () => {
+    expect(shareToDeepLink({ text: 'a@b.co', to: ['A@B.co', 'c@d.co'] })).toEqual({
+      kind: 'compose', to: [{ email: 'a@b.co' }, { email: 'c@d.co' }], cc: [], subject: undefined,
+    });
+    expect(shareToDeepLink({ text: 'mailto:a@b.co?subject=x', to: ['c@d.co'] })).toMatchObject({
+      kind: 'compose', to: [{ email: 'a@b.co' }, { email: 'c@d.co' }], subject: 'x',
+    });
+  });
+
+  it('drops recipients that are not addresses', () => {
+    expect(shareToDeepLink({ text: 'hi', to: ['', 'not an address', '<>'] })).toEqual({
+      kind: 'compose', to: [], cc: [], subject: undefined, body: 'hi',
+    });
+  });
 });
 
 describe('sign-in links', () => {

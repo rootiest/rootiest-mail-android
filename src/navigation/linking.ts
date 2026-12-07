@@ -442,6 +442,11 @@ export async function handleDeepLink(link: DeepLink, nav: DeepLinkNavigator): Pr
 export interface SharePayload {
   text?: string;
   subject?: string;
+  // Recipients from EXTRA_EMAIL / EXTRA_CC / EXTRA_BCC, as the sending app
+  // wrote them: bare addresses or `Name <address>`.
+  to?: string[];
+  cc?: string[];
+  bcc?: string[];
   // content:// URIs of shared files, with their MIME types, display names
   // and sizes (-1 when unknown) as reported by the providing app.
   uris?: string[];
@@ -452,9 +457,26 @@ export interface SharePayload {
 
 /**
  * Turn a share payload into a compose link: a shared `mailto:` or address
- * becomes the recipient, everything else lands in the body.
+ * becomes the recipient, everything else lands in the body. Recipients the
+ * sending app named (a "send feedback" button's EXTRA_EMAIL) are added too.
  */
 export function shareToDeepLink(share: SharePayload): DeepLink {
+  const link = shareTextToDeepLink(share);
+  if (link.kind !== 'compose') return link;
+  const to = shareAddresses(share.to);
+  const cc = shareAddresses(share.cc);
+  const bcc = shareAddresses(share.bcc);
+  if (!to.length && !cc.length && !bcc.length) return link;
+  const merged = {
+    ...link,
+    to: mergeAddresses(link.to, to),
+    cc: mergeAddresses(link.cc, cc),
+  };
+  const allBcc = mergeAddresses(link.bcc ?? [], bcc);
+  return allBcc.length ? { ...merged, bcc: allBcc } : merged;
+}
+
+function shareTextToDeepLink(share: SharePayload): DeepLink {
   const text = share.text?.trim() ?? '';
   if (/^mailto:/i.test(text)) {
     const link = parseDeepLink(text);
@@ -471,4 +493,33 @@ export function shareToDeepLink(share: SharePayload): DeepLink {
     subject: share.subject,
     body: text || undefined,
   };
+}
+
+// `Name <address>`, `"Name" <address>` or a bare address; anything without an
+// `@` is dropped.
+function shareAddresses(list: string[] | undefined): EmailAddress[] {
+  const out: EmailAddress[] = [];
+  for (const raw of list ?? []) {
+    const value = raw.trim();
+    const angled = /^(.*?)\s*<([^<>\s]+@[^<>\s]+)>$/.exec(value);
+    if (angled) {
+      const name = angled[1].trim().replace(/^"(.*)"$/, '$1').trim();
+      out.push(name ? { name, email: angled[2] } : { email: angled[2] });
+    } else if (/^[^\s<>@]+@[^\s<>@]+$/.test(value)) {
+      out.push({ email: value });
+    }
+  }
+  return out;
+}
+
+function mergeAddresses(first: EmailAddress[], second: EmailAddress[]): EmailAddress[] {
+  const seen = new Set(first.map((a) => a.email.toLowerCase()));
+  const out = [...first];
+  for (const address of second) {
+    const key = address.email.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(address);
+  }
+  return out;
 }
