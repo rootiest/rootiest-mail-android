@@ -88,7 +88,7 @@ last=$(git describe --tags --abbrev=0 --match 'v*-r*' 2>/dev/null || true)
 # Play's release notes: only the pull requests people notice in the app (feat, fix and perf, but not those scoped to
 # build, ci, deps or release, which change the tooling), without the commit type or the PR number, product names spelled
 # properly and each line starting with a capital
-play_names=('rootiest mail:Rootiest Mail' rootiestid:RootiestID rootiest:Rootiest bulwark:Bulwark 'google play:Google Play'
+play_names=('rootiest mail:Rootiest Mail' 'rootiest solutions:Rootiest Solutions' rootiestid:RootiestID rootiest:Rootiest bulwark:Bulwark 'google play:Google Play'
   'google push:Google push' firebase:Firebase android:Android gitea:Gitea obtainium:Obtainium unifiedpush:UnifiedPush
   readme:README fcm:FCM 'material you:Material You')
 play_names_sed=()
