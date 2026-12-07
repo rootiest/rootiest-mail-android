@@ -6,7 +6,11 @@
      Rootiest Notes does.
 
      dev.rootiest.mail:// is the app's own RootiestID sign-in callback (src/lib/rootiest.ts). Upstream's schemes stay
-     for the webmail hand-off and pairing; this one is ours alone, so Bulwark Mobile installed alongside can't take it. -->
+     for the webmail hand-off and pairing; this one is ours alone, so Bulwark Mobile installed alongside can't take it.
+
+     message/rfc822 (2026-12-06): "send feedback" buttons and other apps that start an email share it as a
+     message/rfc822 intent, with the recipients in EXTRA_EMAIL. Upstream's share filters leave that type out, so the app
+     wasn't offered for them. ShareIntentStore passes the recipients on to the composer. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity
@@ -17,6 +21,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dev.rootiest.mail" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="message/rfc822" />
             </intent-filter>
         </activity>
     </application>

@@ -31,11 +31,15 @@ What it changes from Bulwark Mobile:
   [ntfy](https://ntfy.sh). Settings › Notifications switches between them.
 - **Updates:** it has no built-in updater. Releases are published here for [Obtainium](https://obtainium.imranr.dev) and
   on Google Play's closed testing track.
+- **Email from other apps:** it's offered when an app starts an email as a share of type `message/rfc822`, as many
+  "Send feedback" buttons do. The recipients that app names (`EXTRA_EMAIL`, `EXTRA_CC`, `EXTRA_BCC`) fill in the
+  composer, for every share, where Bulwark Mobile drops them.
 - **Source and support:** Settings › About links to this repository and to Bulwark Mobile, and **Report a problem**
   opens a request on [support.rootiest.dev](https://support.rootiest.dev) with the app version filled in.
 
 The git history has every change, with dates. All of them are in the `rootiest` build flavor (below), so Bulwark
-Mobile's own builds are unchanged.
+Mobile's own builds are unchanged, except one fix that applies to every flavor: shared recipients reach the composer
+(`ShareIntentStore.kt` and `shareToDeepLink` in `src/navigation/linking.ts`).
 
 ## Installing
 

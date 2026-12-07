@@ -40,12 +40,23 @@ object ShareIntentStore {
         // app opens or describes anything (see isForeignContentUri).
         uris.retainAll { isForeignContentUri(it.toString()) }
         val type = intent.type
+        // "Send feedback" buttons and the like share a `message/rfc822` (or
+        // text) intent that names the recipients in EXTRA_EMAIL/CC/BCC, often
+        // with only a subject and no text.
+        val to = addressExtra(intent, Intent.EXTRA_EMAIL)
+        val cc = addressExtra(intent, Intent.EXTRA_CC)
+        val bcc = addressExtra(intent, Intent.EXTRA_BCC)
 
-        if (text.isNullOrBlank() && uris.isEmpty()) return null
+        if (text.isNullOrBlank() && uris.isEmpty() && to.isEmpty() && cc.isEmpty() && bcc.isEmpty() &&
+            subject.isNullOrBlank()
+        ) return null
         val files = uris.mapIndexed { i, uri -> describe(resolver, uri, type, i) }
         val payload = SharePayload(
             text = text,
             subject = subject,
+            to = to,
+            cc = cc,
+            bcc = bcc,
             uris = uris.map { it.toString() },
             mimeTypes = files.map { it.mimeType },
             names = files.map { it.name },
@@ -56,6 +67,9 @@ object ShareIntentStore {
         intent.removeExtra(Intent.EXTRA_TEXT)
         intent.removeExtra(Intent.EXTRA_SUBJECT)
         intent.removeExtra(Intent.EXTRA_STREAM)
+        intent.removeExtra(Intent.EXTRA_EMAIL)
+        intent.removeExtra(Intent.EXTRA_CC)
+        intent.removeExtra(Intent.EXTRA_BCC)
         intent.action = Intent.ACTION_MAIN
         return payload
     }
@@ -134,9 +148,12 @@ object ShareIntentStore {
     }
 
     // EXTRA_EMAIL/CC/BCC are documented as String[], but some apps put a
-    // single String.
+    // single String. At most 100 addresses of 512 characters each.
     private fun addressExtra(intent: Intent, key: String): List<String> =
-        intent.getStringArrayExtra(key)?.filterNotNull() ?: listOfNotNull(intent.getStringExtra(key))
+        (intent.getStringArrayExtra(key)?.filterNotNull() ?: listOfNotNull(intent.getStringExtra(key)))
+            .map { it.trim().take(512) }
+            .filter { it.isNotEmpty() }
+            .take(100)
 
     private class SharedFile(val name: String, val mimeType: String, val size: Double)
 
@@ -197,6 +214,9 @@ object ShareIntentStore {
     data class SharePayload(
         val text: String?,
         val subject: String?,
+        val to: List<String>,
+        val cc: List<String>,
+        val bcc: List<String>,
         val uris: List<String>,
         val mimeTypes: List<String>,
         val names: List<String>,
@@ -205,6 +225,9 @@ object ShareIntentStore {
         fun toMap(): WritableMap = Arguments.createMap().apply {
             if (text != null) putString("text", text)
             if (subject != null) putString("subject", subject)
+            if (to.isNotEmpty()) putArray("to", Arguments.fromList(to))
+            if (cc.isNotEmpty()) putArray("cc", Arguments.fromList(cc))
+            if (bcc.isNotEmpty()) putArray("bcc", Arguments.fromList(bcc))
             putArray("uris", Arguments.fromList(uris))
             putArray("mimeTypes", Arguments.fromList(mimeTypes))
             putArray("names", Arguments.fromList(names))
