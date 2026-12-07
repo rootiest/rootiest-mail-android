@@ -19,7 +19,8 @@ import { isStalwartSupported } from '../../api/account-security';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
-import { useCryptoKeysStore, isRecordCurrent, type CryptoKeyRecord, type PgpKeyRecord } from '../../stores/crypto-keys-store';
+import { isRecordCurrent, type CryptoKeyRecord, type PgpKeyRecord } from '../../stores/crypto-keys-store';
+import { useVisibleCryptoKeys } from '../../lib/crypto/key-account';
 import { toast } from '../../stores/toast-store';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
@@ -82,7 +83,7 @@ export function EncryptionSettings() {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
-  const keys = useCryptoKeysStore((s) => s.keys);
+  const keys = useVisibleCryptoKeys();
   useUnlockTick();
 
   const own = React.useMemo(() => keys.filter((k) => k.hasPrivate), [keys]);

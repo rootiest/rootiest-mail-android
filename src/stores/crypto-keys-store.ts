@@ -46,6 +46,12 @@ export interface PgpKeyRecord {
    * unlock is a sign-in, not a typed phrase.
    */
   managed?: boolean;
+  /**
+   * The account a recovery key belongs to (its id in the account store,
+   * lib/crypto/key-account.ts): only that account sees and uses it. Absent
+   * on other keys, which every account shares.
+   */
+  account?: string;
 }
 
 export interface SmimeCertRecord {
@@ -86,6 +92,12 @@ export function upsertRecord(keys: CryptoKeyRecord[], record: CryptoKeyRecord): 
   if (i < 0) return [...keys, record];
   const prev = keys[i];
   const merged = { ...record, hasPrivate: record.hasPrivate || prev.hasPrivate, source: prev.hasPrivate ? prev.source : record.source } as CryptoKeyRecord;
+  // A public copy (a WKD lookup, a key in a message) of a member's own key keeps what makes it theirs.
+  if (merged.kind === 'pgp' && prev.kind === 'pgp' && prev.hasPrivate && !record.hasPrivate) {
+    for (const flag of ['recovery', 'revoked', 'managed', 'account'] as const) {
+      if (prev[flag] !== undefined && merged[flag] === undefined) (merged as unknown as Record<string, unknown>)[flag] = prev[flag];
+    }
+  }
   const next = keys.slice();
   next[i] = merged;
   return next;

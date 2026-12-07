@@ -16,6 +16,7 @@ import { base64Decode, base64Encode } from './mime';
 import { createMemberKey, renewalDue, renewMemberKey } from './member-key';
 import { buildBackup, isMarkedBackup, readBackup, KeyBackupFormatError, KeyBackupPhraseError } from './key-backup';
 import { isValidPhrase, normalizePhrase } from './recovery-phrase';
+import { currentKeyAccount, visibleKeys } from './key-account';
 
 const pgpSecretId = (id: string) => `pgp.${id}`;
 const smimeSecretId = (id: string) => `smime.${id}`;
@@ -63,8 +64,10 @@ export function lockAll(): void {
   notify();
 }
 
+/** The unlocked private keys the active account may use (another account's recovery key stays out). */
 export function unlockedPgpKeys(): OpenPgp.PrivateKey[] {
-  return [...unlockedPgp.values()];
+  const visible = new Set(records().filter((k) => k.kind === 'pgp').map((k) => k.id));
+  return [...unlockedPgp.entries()].filter(([id]) => visible.has(id)).map(([, key]) => key);
 }
 
 export function unlockedPgpKey(id: string): OpenPgp.PrivateKey | undefined {
@@ -75,12 +78,16 @@ export function unlockedSmimeKey(id: string): { pkcs8: Uint8Array } | undefined 
   return unlockedSmime.get(id);
 }
 
+/** The keys the active account sees (lib/crypto/key-account.ts): everything here reads through this. */
 function records(): CryptoKeyRecord[] {
-  return useCryptoKeysStore.getState().keys;
+  return visibleKeys(useCryptoKeysStore.getState().keys);
 }
 
+/** Save a record into the whole list (another account's keys stay); a new recovery key belongs to the active account. */
 function upsert(record: CryptoKeyRecord): void {
-  useCryptoKeysStore.setState({ keys: upsertRecord(records(), record) });
+  const account = currentKeyAccount();
+  const tagged = record.kind === 'pgp' && record.recovery && !record.account && account ? { ...record, account } : record;
+  useCryptoKeysStore.setState({ keys: upsertRecord(useCryptoKeysStore.getState().keys, tagged) });
 }
 
 /** Does this private key need a passphrase to unlock? (A key without one unlocks silently.) */
