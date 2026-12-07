@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const browser = vi.hoisted(() => ({ openAuthSessionAsync: vi.fn(), maybeCompleteAuthSession: vi.fn() }));
 vi.mock('expo-web-browser', () => browser);
 
+import { Linking } from 'react-native';
 import { authorizeUrl, signInToRootiestId, SignInError } from '../key-release-sign-in';
 import { generateCodeChallenge } from '../../totp-login';
 
@@ -44,7 +45,8 @@ describe('signing in', () => {
     const proof = await signInToRootiestId(CONFIG);
     const [url, redirect, options] = browser.openAuthSessionAsync.mock.calls[0];
     expect(redirect).toBe('dev.rootiest.mail://key-release/callback');
-    expect(options).toEqual({ preferEphemeralSession: true });
+    // In the app's task, so a passkey prompt from another app returns to the browser, not the app.
+    expect(options).toEqual({ preferEphemeralSession: true, createTask: false });
     const q = new URL(url).searchParams;
     expect(proof.code).toBe('the-code');
     expect(proof.redirectUri).toBe(redirect);
@@ -69,5 +71,44 @@ describe('signing in', () => {
     await reason(signInToRootiestId(CONFIG), 'failed');
     browser.openAuthSessionAsync.mockRejectedValue(new Error('no browser'));
     await reason(signInToRootiestId(CONFIG), 'failed');
+  });
+});
+
+describe('a callback the browser helper missed', () => {
+  // expo-web-browser on Android can report "dismiss" while the callback link is on its way.
+  const listeners: Array<(e: { url: string }) => void> = [];
+  beforeEach(() => {
+    listeners.length = 0;
+    (Linking as unknown as { addEventListener: unknown }).addEventListener = vi.fn((_: string, fn: (e: { url: string }) => void) => {
+      listeners.push(fn);
+      return { remove: () => listeners.splice(listeners.indexOf(fn), 1) };
+    });
+  });
+
+  it('still counts when the link arrives after "dismiss"', async () => {
+    browser.openAuthSessionAsync.mockImplementation(async (url: string, redirect: string) => {
+      const state = new URL(url).searchParams.get('state')!;
+      setTimeout(() => { for (const l of [...listeners]) l({ url: `${redirect}?state=${state}&code=late-code` }); }, 10);
+      return { type: 'dismiss' };
+    });
+    expect((await signInToRootiestId(CONFIG)).code).toBe('late-code');
+    expect(listeners).toEqual([]);
+  });
+
+  it('ignores other links, and a real dismiss is "cancelled" after the grace period', async () => {
+    vi.useFakeTimers();
+    try {
+      browser.openAuthSessionAsync.mockImplementation(async () => {
+        for (const l of [...listeners]) l({ url: 'dev.rootiest.mail://auth/callback?code=other' });
+        return { type: 'dismiss' };
+      });
+      const outcome = signInToRootiestId(CONFIG).catch((err: unknown) => err);
+      await vi.advanceTimersByTimeAsync(3000);
+      const err = await outcome;
+      expect(err instanceof SignInError && err.reason).toBe('cancelled');
+      expect(listeners).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
