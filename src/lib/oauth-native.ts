@@ -235,10 +235,12 @@ export async function loginWithPkce(
   if (opts?.addAccount) params.set('prompt', addAccountPrompt(metadata));
   const authUrl = `${metadata.authorization_endpoint}${metadata.authorization_endpoint.includes('?') ? '&' : '?'}${params.toString()}`;
 
+  // Rootiest: createTask false keeps the tab in the app's task, so a passkey prompt from a password manager returns to
+  // it; in a task of its own, the app came back instead and expo-web-browser closed the tab as "dismissed".
   const result = await WebBrowser.openAuthSessionAsync(
     authUrl,
     redirectUri,
-    opts?.addAccount ? { preferEphemeralSession: true } : undefined,
+    opts?.addAccount ? { preferEphemeralSession: true, createTask: false } : { createTask: false },
   );
   if (result.type === 'cancel' || result.type === 'dismiss') throw new HandoffCancelledError();
   if (result.type !== 'success' || !result.url) throw new HandoffError(`Sign-in failed: ${result.type}`);

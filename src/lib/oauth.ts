@@ -411,10 +411,11 @@ export async function runWebmailHandoff(
   // provider cookies out of the session so the signed-in account can't
   // silently come back as the "new" one. Android's Custom Tabs have no such
   // mode.
+  // Rootiest: in the app's task, so a passkey prompt returns to the tab (see oauth-native.ts).
   const result = await WebBrowser.openAuthSessionAsync(
     handoffUrl,
     HANDOFF_REDIRECT_URI,
-    opts?.addAccount ? { preferEphemeralSession: true } : undefined,
+    opts?.addAccount ? { preferEphemeralSession: true, createTask: false } : { createTask: false },
   );
 
   if (result.type === 'cancel' || result.type === 'dismiss') {
