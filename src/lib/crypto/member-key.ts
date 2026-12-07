@@ -4,6 +4,7 @@
 // openpgp's defaults give the rest of the profile (features MDC only; the
 // secret parts protected with iterated and salted S2K, SHA-256, AES-256).
 
+import { protectForGnupg } from './gnupg-safe-protect';
 import { loadOpenPgp } from './openpgp-module';
 
 /** A key's lifetime: three years and a day, on the key and its subkey. */
@@ -35,11 +36,10 @@ export async function createMemberKey(req: MemberKeyRequest): Promise<string> {
     curve: 'curve25519Legacy',
     userIDs: emails.map((email) => (name ? { name, email } : { email })),
     keyExpirationTime: KEY_LIFETIME_SECONDS,
-    passphrase: req.passphrase,
     date: req.date,
-    format: 'armored',
+    format: 'object',
   });
-  return privateKey;
+  return (await protectForGnupg(privateKey, req.passphrase)).armor();
 }
 
 /** Is a key with this expiry due for renewal (less than 180 days left)? A key with no expiry never is. */
@@ -67,10 +67,9 @@ export async function renewMemberKey(unlocked: import('openpgp').PrivateKey, pas
   const { privateKey } = await openpgp.reformatKey({
     privateKey: unlocked,
     userIDs,
-    passphrase,
     keyExpirationTime: age + KEY_LIFETIME_SECONDS,
     date: now,
-    format: 'armored',
+    format: 'object',
   });
-  return privateKey;
+  return (await protectForGnupg(privateKey, passphrase)).armor();
 }
