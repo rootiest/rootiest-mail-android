@@ -3,6 +3,8 @@
 # heavy-build Gitea runner (hestia's were removed 2026-10-09). GitHub's ubuntu image carries
 # the SDK with its licences accepted.
 # It runs on the branches the Gitea push mirror copies to GitHub.
+# A push that changes only docs skips both jobs, and a release bump (only rootiestRevision) skips the type check and the
+# unit tests but still builds: scripts/ci-changes.sh decides. A manual run always does everything.
 name: CI
 
 on:
@@ -10,8 +12,36 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
+  changes:
     if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.classify.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The push's own range; a new branch has no "before", so it is compared with where it left main.
+      - name: What changed
+        id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=""
+          if [ "$EVENT" = push ]; then
+            base=$BEFORE
+            if [ -z "${base//0/}" ]; then base=$(git merge-base origin/main HEAD 2>/dev/null || true); fi
+          fi
+          run=$(scripts/ci-changes.sh "$base" HEAD)
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "CI for this push: $run (base ${base:-none})"
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.run == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -36,7 +66,8 @@ jobs:
         run: python3 scripts/brand.py --check
 
   build:
-    if: github.server_url == 'https://github.com'
+    needs: changes
+    if: needs.changes.outputs.run != 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
