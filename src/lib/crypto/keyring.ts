@@ -14,6 +14,7 @@ import { setSecret, getSecret, deleteSecret, setBiometricSecret, getBiometricSec
 import { inspectKey, keyNamesOnly, unlockPrivateKey, privateKeyNeedsPassphrase, PgpWrongPassphraseError, type PgpKeyInfo } from './pgp';
 import { base64Decode, base64Encode } from './mime';
 import { createMemberKey, renewalDue, renewMemberKey } from './member-key';
+import { protectForGnupg } from './gnupg-safe-protect';
 import { buildBackup, isMarkedBackup, readBackup, KeyBackupFormatError, KeyBackupPhraseError } from './key-backup';
 import { isValidPhrase, normalizePhrase } from './recovery-phrase';
 import { currentKeyAccount, visibleKeys } from './key-account';
@@ -462,7 +463,7 @@ export async function replaceMemberKey(opts: {
     for (const o of opened) {
       const isOld = o.record.id === old.id;
       const key = isOld ? revoked : o.key;
-      const armored = (await openpgp.encryptKey({ privateKey: key, passphrase: newPhrase })).armor();
+      const armored = (await protectForGnupg(key, newPhrase)).armor();
       const record: PgpKeyRecord = isOld ? { ...o.record, revoked: true, publicKeyArmored: revoked.toPublic().armor() } : o.record;
       moved.push({ record, armored, key, stored: o.stored });
     }
@@ -617,10 +618,9 @@ export async function changeRecoveryPhrase(opts: {
     }
     if (!opened.length) throw new Error('There is no key to protect');
 
-    const openpgp = await (await import('./openpgp-module')).loadOpenPgp();
     const moved = [];
     for (const o of opened) {
-      const armored = (await openpgp.encryptKey({ privateKey: o.key, passphrase: newPhrase })).armor();
+      const armored = (await protectForGnupg(o.key, newPhrase)).armor();
       const { managed: _was, ...rest } = o.record;
       const record: PgpKeyRecord = { ...rest, ...(opts.managed ? { managed: true } : {}) };
       moved.push({ record, armored, key: o.key, stored: o.stored });
