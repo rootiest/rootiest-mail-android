@@ -35,6 +35,14 @@ export const ROOTIEST_SERVER_URL = 'https://mail.rootiest.dev';
 /** Rootiest's key service: the server copy of members' key backups (rootiest-wks docs/api.md). */
 export const ROOTIEST_KEY_BACKUP_URL = 'https://wks.rootiest.dev/api/v1/key-backup';
 
+/**
+ * Managed keys (rootiest-wks docs/api.md, "Managed keys"): the key service hands out the phrase that protects a
+ * managed key's backup after a fresh RootiestID sign-in with its own client (from `status`), which redirects back
+ * here. The service redeems the code with its client secret; the app never does.
+ */
+export const ROOTIEST_KEY_RELEASE_URL = 'https://wks.rootiest.dev/api/v1/key-release';
+export const ROOTIEST_KEY_RELEASE_REDIRECT_URI = 'dev.rootiest.mail://key-release/callback';
+
 // RootiestID sign-in in the app: PKCE in the browser against RootiestID with the app's own public client
 // ("Rootiest Mail App"). Its id is in Stalwart's acceptedAudiences, so Stalwart takes the access token as it
 // takes the webmail's, and the app renews it with RootiestID. Shows in RootiestID as its own app, revocable alone.

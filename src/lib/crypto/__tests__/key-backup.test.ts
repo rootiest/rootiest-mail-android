@@ -12,7 +12,7 @@ import * as openpgp from 'openpgp';
 import { completeWord, isValidPhrase, newRecoveryPhrase, normalizePhrase, phraseWords, readPhrase } from '../recovery-phrase';
 import { createMemberKey, KEY_LIFETIME_SECONDS, renewalDue, renewMemberKey } from '../member-key';
 import { BACKUP_COMMENT, backupFileName, buildBackup, KeyBackupFormatError, KeyBackupPhraseError, readBackup } from '../key-backup';
-import { checkRecoveryPhrase, lockAll, isUnlocked, memberBackup, ownKeyFor, recoveryKeys, renewDueRecoveryKeys, replaceMemberKey, restoreBackup, setUpMemberKey, unlockedPgpKey } from '../keyring';
+import { changeRecoveryPhrase, checkRecoveryPhrase, lockAll, isUnlocked, memberBackup, ownKeyFor, recoveryKeys, renewDueRecoveryKeys, replaceMemberKey, restoreBackup, setUpMemberKey, unlockedPgpKey, unlockRecoveryKeys } from '../keyring';
 import { useCryptoKeysStore } from '../../../stores/crypto-keys-store';
 import { useNodeCrypto } from './helpers';
 
@@ -377,5 +377,92 @@ describe('revoke and replace', () => {
     await expect(replaceMemberKey({ oldPhrase: phrase, newPhrase: phrase, mode: 'device' })).rejects.toThrow(/differ/);
     await expect(replaceMemberKey({ oldPhrase: phrase, newPhrase: 'not a phrase', mode: 'device' })).rejects.toThrow(/not valid/);
     expect(secure.plain).toEqual(plainBefore);
+  });
+});
+
+describe('managed keys (rootiest-wks #21)', () => {
+  // The managed phrase of rootiest-wks's test vector (docs/key-backup.md, "The managed phrase").
+  const MANAGED = 'claw drama code topple matrix trophy medal combine sudden device custom caught';
+
+  async function opens(id: string, phrase: string): Promise<boolean> {
+    const stored = [...secure.plain.entries()].filter(([k]) => k.startsWith(`bulwark_crypto_pgp.${id}.`) && !k.endsWith('.n'))
+      .sort(([a], [b]) => Number(a.split('.').pop()) - Number(b.split('.').pop()))
+      .map(([, v]) => v).join('');
+    const key = await openpgp.readPrivateKey({ armoredKey: stored });
+    return openpgp.decryptKey({ privateKey: key, passphrase: phrase }).then(() => true, () => false);
+  }
+  const savedPhrases = () => [...secure.plain.entries(), ...secure.bio.entries()].filter(([k]) => k.includes('pass.') && !k.endsWith('.n')).map(([, v]) => v);
+
+  it('the managed phrase is a recovery phrase like any other', () => {
+    expect(isValidPhrase(MANAGED)).toBe(true);
+    expect(normalizePhrase(MANAGED)).toBe(MANAGED);
+  });
+
+  it('sets up and restores a managed key with the managed phrase', async () => {
+    const record = await setUpMemberKey({ name: 'Sam', emails: ['sam@rootiest.org'], phrase: MANAGED, managed: true, mode: 'passphrase' });
+    expect(record).toMatchObject({ recovery: true, managed: true });
+    const backup = await memberBackup();
+    expect((await readBackup(backup, MANAGED)).map((k) => k.fingerprint)).toEqual([record.id]);
+
+    secure.plain.clear();
+    lockAll();
+    useCryptoKeysStore.setState({ keys: [] });
+    const [restored] = await restoreBackup(backup, MANAGED, 'passphrase', undefined, { managed: true });
+    expect(restored).toMatchObject({ id: record.id, managed: true });
+    expect(isUnlocked(restored)).toBe(true);
+  });
+
+  it('switches every key to the managed phrase and back, nothing revoked', async () => {
+    const own = newRecoveryPhrase();
+    const a = await setUpMemberKey({ name: 'Sam', emails: ['sam@rootiest.org'], phrase: own, mode: 'device', date: new Date('2026-01-01T00:00:00Z') });
+    const next = newRecoveryPhrase();
+    const { current: b } = await replaceMemberKey({ oldPhrase: own, newPhrase: next, mode: 'device', date: new Date('2026-02-01T00:00:00Z') });
+
+    const toManaged = await changeRecoveryPhrase({ oldPhrase: next, newPhrase: MANAGED, managed: true, mode: 'device' });
+    expect(toManaged.map((r) => [r.id, r.managed])).toEqual([[b.id, true], [a.id, true]]);
+    for (const id of [a.id, b.id]) {
+      expect(await opens(id, MANAGED)).toBe(true);
+      expect(await opens(id, next)).toBe(false);
+    }
+    expect(savedPhrases()).toEqual([MANAGED, MANAGED]);
+    expect(recoveryKeys().map((k) => [k.id, !!k.revoked])).toEqual([[b.id, false], [a.id, true]]);
+    expect((await readBackup(await memberBackup(), MANAGED)).length).toBe(2);
+
+    const mine = newRecoveryPhrase();
+    const toOwn = await changeRecoveryPhrase({ oldPhrase: MANAGED, newPhrase: mine, managed: false, mode: 'passphrase' });
+    expect(toOwn.every((r) => r.managed === undefined)).toBe(true);
+    for (const id of [a.id, b.id]) expect(await opens(id, mine)).toBe(true);
+    // With "Type the passphrase", no phrase is kept, the managed one least of all.
+    expect(savedPhrases()).toEqual([]);
+  });
+
+  it('changes nothing when the old phrase doesn\'t open the keys', async () => {
+    const own = newRecoveryPhrase();
+    const record = await setUpMemberKey({ name: 'Sam', emails: ['sam@rootiest.org'], phrase: own, mode: 'device' });
+    const before = new Map(secure.plain);
+    await expect(changeRecoveryPhrase({ oldPhrase: newRecoveryPhrase(), newPhrase: MANAGED, managed: true, mode: 'device' })).rejects.toBeInstanceOf(KeyBackupPhraseError);
+    expect(secure.plain).toEqual(before);
+    expect(recoveryKeys()[0].managed).toBeUndefined();
+    expect(await opens(record.id, own)).toBe(true);
+  });
+
+  it('replaces a managed key under the same managed phrase', async () => {
+    const old = await setUpMemberKey({ name: 'Sam', emails: ['sam@rootiest.org'], phrase: MANAGED, managed: true, mode: 'device' });
+    await expect(replaceMemberKey({ oldPhrase: MANAGED, newPhrase: MANAGED, mode: 'device' })).rejects.toThrow(/differ/);
+    const { previous, current } = await replaceMemberKey({ oldPhrase: MANAGED, newPhrase: MANAGED, managed: true, mode: 'device' });
+    expect(previous).toMatchObject({ id: old.id, revoked: true, managed: true });
+    expect(current).toMatchObject({ managed: true });
+    expect(await opens(current.id, MANAGED)).toBe(true);
+  });
+
+  it('unlocks every key with the phrase from one sign-in', async () => {
+    const a = await setUpMemberKey({ name: 'Sam', emails: ['sam@rootiest.org'], phrase: MANAGED, managed: true, mode: 'passphrase' });
+    const { current: b } = await replaceMemberKey({ oldPhrase: MANAGED, newPhrase: MANAGED, managed: true, mode: 'passphrase' });
+    lockAll();
+    expect(await unlockRecoveryKeys(newRecoveryPhrase(), 'passphrase')).toBe(0);
+    expect(isUnlocked(a) || isUnlocked(b)).toBe(false);
+    expect(await unlockRecoveryKeys(MANAGED, 'device')).toBe(2);
+    expect(isUnlocked(a) && isUnlocked(b)).toBe(true);
+    expect(savedPhrases()).toEqual([MANAGED, MANAGED]);
   });
 });

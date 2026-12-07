@@ -17,10 +17,13 @@ import type { PgpKeyRecord } from '../../stores/crypto-keys-store';
 import { memberBackup, setUpMemberKey } from '../../lib/crypto/keyring';
 import { biometricPrompt, keyUnlockMode } from '../../lib/crypto/unlock-mode';
 import { serverBackupAvailable, storeServerBackup } from '../../api/key-backup-server';
+import type { ReleaseStatus } from '../../api/key-release-server';
+import { managedKeysPossible, releaseStatus, startManagedSetup, turnOffManaged } from '../../lib/crypto/managed-key';
+import { releaseErrorText } from '../../lib/crypto/release-error-text';
 import { UnderstandDialog } from './UnderstandDialog';
 import { NewPhrasePanel } from './NewPhrasePanel';
 
-type Step = 'intro' | 'addresses' | 'phrase' | 'creating' | 'backup' | 'publish' | 'automatic' | 'done';
+type Step = 'intro' | 'addresses' | 'mode' | 'phrase' | 'creating' | 'backup' | 'publish' | 'automatic' | 'done';
 
 /**
  * Set up encryption (rootiest/rootiest-wks#8): make the member's own key on
@@ -31,6 +34,13 @@ type Step = 'intro' | 'addresses' | 'phrase' | 'creating' | 'backup' | 'publish'
  * Then the key is published for the member's addresses, automatic
  * encryption is explained with its costs and switched on, and the member is
  * told how to use the key in another mail app (rootiest/rootiest-wks#9).
+ *
+ * Managed keys (rootiest/rootiest-wks#21): when the key service offers them,
+ * the member chooses after the addresses how the key is kept, "You keep your
+ * key" first and selected. Managed: one RootiestID sign-in turns managed mode
+ * on and gives the phrase the key is made with, with no phrase screens, and
+ * the server copy of the backup is not optional (no file: the member
+ * couldn't open it).
  */
 export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const c = useColors();
@@ -57,6 +67,9 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
   const [confirmOff, setConfirmOff] = React.useState(false);
   const [uploadFailed, setUploadFailed] = React.useState(false);
   const serverAvailable = React.useMemo(() => visible && serverBackupAvailable(), [visible]);
+  const [release, setRelease] = React.useState<ReleaseStatus | null>(null);
+  const [managed, setManaged] = React.useState(false);
+  const [signingIn, setSigningIn] = React.useState(false);
 
   React.useEffect(() => {
     if (!visible) return;
@@ -68,7 +81,12 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
     setError(null);
     setOnServer(true);
     setUploadFailed(false);
+    setManaged(false);
+    setSigningIn(false);
     let live = true;
+    if (managedKeysPossible()) {
+      releaseStatus(true).then((status) => { if (live) setRelease(status); }).catch(() => { /* not offered */ });
+    }
     void (async () => {
       try {
         const [{ getIdentities }, { jmapClient }] = await Promise.all([import('../../api/identity'), import('../../api/jmap-client')]);
@@ -91,21 +109,65 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
   const picked = (emails ?? []).filter((e) => chosen[e]);
 
   const toPhrase = () => {
+    setManaged(false);
     setPhrase(newRecoveryPhrase());
     setSaved(false);
     setStep('phrase');
   };
 
-  const create = async () => {
+  const afterAddresses = () => {
+    setError(null);
+    if (release?.available) setStep('mode');
+    else toPhrase();
+  };
+
+  const create = async (opts: { phrase: string; managed: boolean; back: Step }) => {
     setStep('creating');
     setError(null);
     try {
-      setRecord(await setUpMemberKey({ name, emails: picked, phrase, mode: keyUnlockMode(), prompt: biometricPrompt() }));
+      setRecord(await setUpMemberKey({ name, emails: picked, phrase: opts.phrase, managed: opts.managed, mode: keyUnlockMode(), prompt: biometricPrompt() }));
       setPublished(null);
       setStep('backup');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      setStep('phrase');
+      setStep(opts.back);
+    }
+  };
+
+  const describe = (err: unknown) => releaseErrorText(err, t) ?? (err instanceof Error ? err.message : String(err));
+
+  // "Let Rootiest Solutions manage your key": one sign-in turns managed mode on and gives the phrase.
+  const startManaged = async () => {
+    setSigningIn(true);
+    setError(null);
+    let managedPhrase: string;
+    try {
+      managedPhrase = await startManagedSetup();
+    } catch (err) {
+      setError(describe(err));
+      return;
+    } finally {
+      setSigningIn(false);
+    }
+    setManaged(true);
+    setPhrase(managedPhrase);
+    await create({ phrase: managedPhrase, managed: true, back: 'mode' });
+  };
+
+  // "You keep your key", when managed mode was turned on by an earlier set up that wasn't finished:
+  // turn it off first (one sign-in), so a new device asks for the phrase, not a sign-in.
+  const startOwn = async () => {
+    if (!release?.managed) { toPhrase(); return; }
+    setSigningIn(true);
+    setError(null);
+    try {
+      await turnOffManaged();
+      setRelease({ ...release, managed: false, since: null });
+      toPhrase();
+    } catch (err) {
+      setError(describe(err));
+    } finally {
+      setSigningIn(false);
     }
   };
 
@@ -156,7 +218,7 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
   };
 
   // Closing mid-way before the key exists leaves nothing behind; while it is being made, wait.
-  const close = () => { if (step !== 'creating' && !busy) onClose(); };
+  const close = () => { if (step !== 'creating' && !busy && !signingIn) onClose(); };
 
   let body: React.ReactNode;
   let footer: React.ReactNode;
@@ -165,7 +227,9 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
       <>
         <Text style={styles.text}>{t('encryption.setup_intro_1', 'Encryption keeps your mail private. When someone writes to you with encryption, only you can read the message: not us, and not anyone it passes through on the way.')}</Text>
         <Text style={styles.text}>{t('encryption.setup_intro_2', 'This makes your own key on this device. It works with people whose mail app supports encryption; mail to and from everyone else stays as it is today.')}</Text>
-        <Text style={styles.text}>{t('encryption.setup_intro_3', 'You\'ll get a recovery phrase of twelve words. It\'s the only way to get your key back if you lose this device, so you\'ll need somewhere safe to keep it.')}</Text>
+        <Text style={styles.text}>{release?.available
+          ? t('encryption.setup_intro_3_managed', 'Then you choose how your key is kept: with a recovery phrase that only you have, or managed by Rootiest Solutions and unlocked by signing in to RootiestID.')
+          : t('encryption.setup_intro_3', 'You\'ll get a recovery phrase of twelve words. It\'s the only way to get your key back if you lose this device, so you\'ll need somewhere safe to keep it.')}</Text>
       </>
     );
     footer = (
@@ -189,7 +253,37 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
     footer = (
       <>
         <Button size="sm" variant="outline" onPress={() => setStep('intro')}>{t('encryption.setup_back', 'Back')}</Button>
-        <Button size="sm" disabled={picked.length === 0} onPress={toPhrase}>{t('encryption.setup_next', 'Next')}</Button>
+        <Button size="sm" disabled={picked.length === 0} onPress={afterAddresses}>{t('encryption.setup_next', 'Next')}</Button>
+      </>
+    );
+  } else if (step === 'mode') {
+    const option = (value: boolean, label: string, description: string) => (
+      <Pressable
+        accessibilityRole="radio"
+        accessibilityState={{ checked: managed === value, disabled: signingIn }}
+        disabled={signingIn}
+        onPress={() => { setManaged(value); setError(null); }}
+        style={[styles.option, managed === value && styles.optionChosen]}
+      >
+        <Text style={styles.optionLabel}>{`${managed === value ? '●' : '○'}  ${label}`}</Text>
+        <Text style={styles.note}>{description}</Text>
+      </Pressable>
+    );
+    body = (
+      <>
+        <Text style={styles.rowLabel} accessibilityRole="header">{t('encryption.mode_title', 'How do you want to keep your key?')}</Text>
+        {option(false, t('encryption.mode_own', 'You keep your key'), t('encryption.mode_own_text', 'Only you can unlock it. You save a recovery phrase, and it\'s the only way back if you lose your devices. Not even Rootiest Solutions can read your encrypted mail.'))}
+        {option(true, t('encryption.mode_managed', 'Let Rootiest Solutions manage your key'), t('encryption.mode_managed_text', 'You unlock it by signing in to RootiestID again, on any device, with nothing to write down. In exchange, Rootiest Solutions could read your encrypted mail, and so could anyone who took over our server.'))}
+        {managed && <Text style={styles.note}>{t('encryption.mode_managed_next', 'Next you sign in to RootiestID in the browser. It asks for your passkey even if you\'re signed in already.')}</Text>}
+        {!managed && release?.managed && <Text style={styles.note}>{t('encryption.mode_unmanage_text', 'You started letting Rootiest Solutions manage a key before. Sign in to RootiestID to turn that off, then you get your recovery phrase.')}</Text>}
+      </>
+    );
+    footer = (
+      <>
+        <Button size="sm" variant="outline" disabled={signingIn} onPress={() => { setError(null); setStep('addresses'); }}>{t('encryption.setup_back', 'Back')}</Button>
+        {managed || release?.managed
+          ? <Button size="sm" loading={signingIn} disabled={signingIn} onPress={() => void (managed ? startManaged() : startOwn())}>{t('encryption.sign_in', 'Sign in to RootiestID')}</Button>
+          : <Button size="sm" onPress={toPhrase}>{t('encryption.setup_next', 'Next')}</Button>}
       </>
     );
   } else if (step === 'phrase') {
@@ -204,18 +298,29 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
     );
     footer = (
       <>
-        <Button size="sm" variant="outline" onPress={() => setStep('addresses')}>{t('encryption.setup_back', 'Back')}</Button>
-        <Button size="sm" disabled={!saved} onPress={() => void create()}>{t('encryption.setup_create', 'Make my key')}</Button>
+        <Button size="sm" variant="outline" onPress={() => setStep(release?.available ? 'mode' : 'addresses')}>{t('encryption.setup_back', 'Back')}</Button>
+        <Button size="sm" disabled={!saved} onPress={() => void create({ phrase, managed: false, back: 'phrase' })}>{t('encryption.setup_create', 'Make my key')}</Button>
       </>
     );
   } else if (step === 'creating') {
     body = (
       <View style={styles.center}>
         <ActivityIndicator color={c.primary} />
-        <Text style={styles.text}>{t('encryption.setup_creating', 'Making your key…')}</Text>
+        <Text style={styles.text}>{managed ? t('encryption.setup_managed_creating', 'Signed in. Making your key…') : t('encryption.setup_creating', 'Making your key…')}</Text>
       </View>
     );
     footer = null;
+  } else if (step === 'backup' && managed) {
+    // The server copy is the key, and the file would open only with the managed phrase.
+    body = <Text style={styles.text}>{t('encryption.setup_backup_managed_text', 'Your key is ready. Its backup is kept on the Rootiest server, so you can get your key back on any device by signing in to RootiestID.')}</Text>;
+    footer = uploadFailed ? (
+      <>
+        <Button size="sm" variant="outline" disabled={busy} onPress={() => setConfirmOff(true)}>{t('encryption.backup_server_skip', 'Finish without it')}</Button>
+        <Button size="sm" loading={busy} disabled={busy} onPress={() => void finish()}>{t('encryption.backup_server_retry', 'Try again')}</Button>
+      </>
+    ) : (
+      <Button size="sm" loading={busy} disabled={busy} onPress={() => void finish()}>{t('encryption.setup_next', 'Next')}</Button>
+    );
   } else if (step === 'backup') {
     body = (
       <>
@@ -294,7 +399,9 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
       <>
         <Text style={styles.text}>{t('encryption.setup_done_text', 'You\'re all set. Your key works in this app now.')}</Text>
         <Text style={styles.rowLabel}>{t('encryption.setup_other_apps_title', 'Using another mail app?')}</Text>
-        <Text style={styles.note}>{t('encryption.setup_other_apps_text', 'Import your backup file there (in Thunderbird: Account Settings › End-To-End Encryption › Add Key › Import). When it asks for a passphrase, enter your recovery phrase. In the Rootiest webmail, use Restore from the server.')}</Text>
+        <Text style={styles.note}>{managed
+          ? t('encryption.setup_other_apps_text_managed', 'In the Rootiest webmail, use Restore from the server and sign in to RootiestID. Other mail apps can\'t use a key Rootiest Solutions manages; to use your key there, switch to keeping it yourself under How your key is kept.')
+          : t('encryption.setup_other_apps_text', 'Import your backup file there (in Thunderbird: Account Settings › End-To-End Encryption › Add Key › Import). When it asks for a passphrase, enter your recovery phrase. In the Rootiest webmail, use Restore from the server.')}</Text>
       </>
     );
     footer = <Button size="sm" onPress={done}>{t('encryption.setup_finish', 'Done')}</Button>;
@@ -318,7 +425,11 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
         visible={confirmOff}
         title={t('encryption.backup_server_off_title', 'Go without a server backup?')}
         confirmText={t('encryption.backup_server_off_confirm', 'No server backup')}
-        onConfirm={() => { setConfirmOff(false); setOnServer(false); setUploadFailed(false); setError(null); }}
+        onConfirm={() => {
+          setConfirmOff(false); setOnServer(false); setUploadFailed(false); setError(null);
+          // Managed: no toggle to leave off, so going without moves straight on.
+          if (managed) setStep('publish');
+        }}
         onCancel={() => setConfirmOff(false)}
       />
     </Modal>
@@ -340,6 +451,9 @@ function makeStyles(c: ThemePalette) {
     rowLabel: { ...typography.body, color: c.text, flex: 1 },
     buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     center: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg },
+    option: { gap: spacing.xs, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: c.border },
+    optionChosen: { borderColor: c.primary },
+    optionLabel: { ...typography.body, color: c.text, fontWeight: '600' },
     footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.md },
   });
 }

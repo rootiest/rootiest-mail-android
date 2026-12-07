@@ -40,6 +40,12 @@ export interface PgpKeyRecord {
    * mail, never used to sign or encrypt.
    */
   revoked?: boolean;
+  /**
+   * Protected with the managed phrase, which rootiest-wks hands out after a
+   * RootiestID sign-in (rootiest-wks #21, lib/crypto/managed-key.ts): its
+   * unlock is a sign-in, not a typed phrase.
+   */
+  managed?: boolean;
 }
 
 export interface SmimeCertRecord {

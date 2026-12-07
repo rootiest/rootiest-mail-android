@@ -39,9 +39,14 @@ describe('serverBackupAvailable', () => {
 });
 
 describe('the key backup calls', () => {
+  it('says when the key is managed (restored with a sign-in)', async () => {
+    fetchMock.mockResolvedValue(answer(200, { backup: 'ARMOR', fingerprints: [], updated: 'now', managed: true }));
+    expect((await fetchServerBackup())?.managed).toBe(true);
+  });
+
   it('reads the backup with a fresh token', async () => {
     fetchMock.mockResolvedValue(answer(200, { backup: 'ARMOR', fingerprints: ['ABC'], updated: '2026-12-03T00:00:00Z' }));
-    expect(await fetchServerBackup()).toEqual({ backup: 'ARMOR', fingerprints: ['ABC'], updated: '2026-12-03T00:00:00Z' });
+    expect(await fetchServerBackup()).toEqual({ backup: 'ARMOR', fingerprints: ['ABC'], updated: '2026-12-03T00:00:00Z', managed: false });
     expect(client.ensureFreshToken).toHaveBeenCalled();
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(ROOTIEST_KEY_BACKUP_URL);
