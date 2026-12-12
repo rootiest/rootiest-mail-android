@@ -681,6 +681,12 @@ export function ownKeyFor(kind: CryptoKeyRecord['kind'], email: string): CryptoK
   return mine[0];
 }
 
+/** What your own S/MIME certificates for this address can do (#88). */
+export function ownSmimeUses(email: string): { signer: boolean; opener: boolean } {
+  const mine = keysForEmail(records(), email).filter((k): k is SmimeCertRecord => k.kind === 'smime' && k.hasPrivate && isRecordCurrent(k));
+  return { signer: mine.some((k) => k.canSign), opener: mine.some((k) => k.canEncrypt) };
+}
+
 export function ownKeys(kind?: CryptoKeyRecord['kind']): CryptoKeyRecord[] {
   return records().filter((k) => k.hasPrivate && (!kind || k.kind === kind));
 }

@@ -34,6 +34,7 @@ import { removePublishedKeys, shareBackup } from '../../lib/crypto/encryption-se
 import { deleteServerBackup, fetchServerBackup, serverBackupAvailable, storeServerBackup, KeyBackupServerError } from '../../api/key-backup-server';
 import { UnderstandDialog } from './UnderstandDialog';
 import { biometricPrompt, keyUnlockMode, rememberTypedPassphrase, unlockWithoutTyping } from '../../lib/crypto/unlock-mode';
+import { signWithOf } from '../../lib/crypto/secure-format';
 import { canUseBiometricSecrets } from '../../lib/crypto/secret-store';
 import { formatFingerprint, keyLabel, shortDate, shortFingerprint } from '../../lib/crypto/key-labels';
 import { lookupKey, type KeyLookupResult } from '../../lib/crypto/keyserver';
@@ -98,6 +99,7 @@ export function EncryptionSettings() {
   const others = React.useMemo(() => keys.filter((k) => !k.hasPrivate), [keys]);
   const autoEncrypt = useSettingsStore((s) => s.autoEncrypt);
   const autoSign = useSettingsStore((s) => s.autoSign);
+  const signWith = useSettingsStore((s) => s.signWith);
   useSettingsStore((s) => s.keyUnlock);
   const unlockMode = keyUnlockMode();
   const biometricAvailable = canUseBiometricSecrets();
@@ -445,6 +447,19 @@ export function EncryptionSettings() {
           description={t('encryption.sign_unencrypted_description', 'Encrypted mail is always signed. This signs your other mail too, from an address you have a key for. Some mail apps show such a signature as a strange attachment.')}
         >
           <ToggleSwitch checked={autoSign} onChange={(v) => updateSetting('autoSign', v)} />
+        </SettingItem>
+        <SettingItem
+          label={t('encryption.sign_with', 'Sign with')}
+          description={t('encryption.sign_with_description', 'With both an S/MIME certificate and a PGP key, which one signs mail that isn\'t encrypted. Outlook, Apple Mail and Gmail show S/MIME signatures; PGP ones need a mail app that supports PGP. Encrypted mail uses PGP when every recipient has a PGP key, and S/MIME when every recipient has a certificate.')}
+        >
+          <Select
+            value={signWith}
+            onChange={(v) => updateSetting('signWith', signWithOf(v))}
+            options={[
+              { value: 'smime', label: t('encryption.sign_with_smime', 'S/MIME') },
+              { value: 'pgp', label: t('encryption.sign_with_pgp', 'PGP') },
+            ]}
+          />
         </SettingItem>
         <SettingItem
           label={t('encryption.auto_encrypt', 'Encrypt automatically')}
