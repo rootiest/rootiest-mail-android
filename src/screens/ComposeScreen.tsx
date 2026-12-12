@@ -101,7 +101,8 @@ import { addPickedRecipients } from '../lib/compose-recipient-picker';
 import type { DirectoryEntry } from '../lib/contact-directory';
 import Dialog from '../components/Dialog';
 import { UnlockKeyDialog } from '../components/crypto/UnlockKeyDialog';
-import { ownKeyFor, isUnlocked } from '../lib/crypto/keyring';
+import { ownKeyFor, ownSmimeUses, isUnlocked } from '../lib/crypto/keyring';
+import { chooseFormat, coversAll } from '../lib/crypto/secure-format';
 import { unlockWithoutTyping } from '../lib/crypto/unlock-mode';
 import { prepareSecureSend, resolveRecipientKeys, SecureSendError, type SecureChoice } from '../lib/crypto/compose-secure';
 import { discoverPgpKeys } from '../lib/crypto/key-discovery';
@@ -726,6 +727,10 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   // until the user sets it by hand.
   const signChosenRef = React.useRef(false);
   const autoSign = useSettingsStore((s) => s.autoSign);
+  // OpenPGP or S/MIME follows lib/crypto/secure-format until the format is
+  // chosen by hand in Options (#88).
+  const modeChosenRef = React.useRef(false);
+  const signWith = useSettingsStore((s) => s.signWith);
   const [unlockRecord, setUnlockRecord] = React.useState<CryptoKeyRecord | null>(null);
   const unlockResolveRef = React.useRef<((ok: boolean) => void) | null>(null);
   const composerOptions = React.useMemo<ComposerOptions>(
@@ -741,7 +746,10 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     if (next.requestDsn !== undefined) setRequestDsn(next.requestDsn);
     if (next.requireTls !== undefined) setRequireTls(next.requireTls);
     if (next.priority !== undefined) setPriority(next.priority);
-    if (next.secureMode !== undefined) setSecureMode(next.secureMode);
+    if (next.secureMode !== undefined) {
+      setSecureMode(next.secureMode);
+      modeChosenRef.current = true;
+    }
     if (next.sign !== undefined) {
       setSecureSign(next.sign);
       signChosenRef.current = true;
@@ -1704,11 +1712,12 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [cryptoKeys, secureFromEmail, smimeAllowed],
   );
-  React.useEffect(() => {
-    if (!secureAvailable[secureMode] && secureAvailable[secureMode === 'pgp' ? 'smime' : 'pgp']) {
-      setSecureMode(secureMode === 'pgp' ? 'smime' : 'pgp');
-    }
-  }, [secureAvailable, secureMode]);
+  // What the From address's own certificates can do: sign, open mail.
+  const smimeOwn = React.useMemo(
+    () => (secureAvailable.smime ? ownSmimeUses(secureFromEmail) : { signer: false, opener: false }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cryptoKeys, secureFromEmail, secureAvailable],
+  );
   // Sign what is encrypted, always, and unencrypted mail only with "Also
   // sign mail that isn't encrypted" (autoSign), while the From address has
   // a key in the chosen mode, unless signing was set by hand
@@ -1747,12 +1756,44 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     return new Set(emails.filter((e) => !without.has(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [secureAvailable, secureMode, secureRecipientEmails, cryptoKeys]);
-  // Encrypt automatically while every recipient has a key, and stop again
-  // (only if it was turned on this way) when one without a key is added.
+  // Who has a key in each format the From address can send with (#88).
+  const recipientCoverage = React.useMemo(() => {
+    const emails = [...new Set(secureRecipientEmails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
+    const contacts = useContactsStore.getState().contacts;
+    const keyedIn = (kind: SecureMode) => {
+      const without = new Set(resolveRecipientKeys(kind, emails, contacts).missing);
+      return emails.filter((e) => !without.has(e));
+    };
+    return {
+      emails,
+      pgp: secureAvailable.pgp ? keyedIn('pgp') : [],
+      smime: smimeOwn.opener ? keyedIn('smime') : [],
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secureRecipientEmails, secureAvailable, smimeOwn, cryptoKeys]);
+  // OpenPGP or S/MIME by the webmail's rules (lib/crypto/secure-format),
+  // until chosen by hand; only ever a format the From address has a key for.
+  React.useEffect(() => {
+    let next: SecureMode = modeChosenRef.current ? secureMode : chooseFormat({
+      encrypt: secureEncrypt,
+      encryptChosen: encryptChosenRef.current,
+      sign: secureSign,
+      signWith,
+      recipients: recipientCoverage.emails,
+      storedEncrypted: encryptAllDrafts(),
+      pgp: { ownKey: secureAvailable.pgp, keyed: recipientCoverage.pgp },
+      smime: { signer: smimeOwn.signer, opener: smimeOwn.opener, certified: recipientCoverage.smime },
+    });
+    if (!secureAvailable[next]) next = next === 'pgp' ? 'smime' : 'pgp';
+    if (next !== secureMode && secureAvailable[next]) setSecureMode(next);
+  }, [secureAvailable, secureMode, secureEncrypt, secureSign, signWith, recipientCoverage, smimeOwn]);
+  // Encrypt automatically while every recipient has a key in a format the
+  // From address can use (#88), and stop again (only if it was turned on
+  // this way) when one without a key is added.
   React.useEffect(() => {
     if (!autoEncrypt || encryptChosenRef.current) return;
-    const emails = [...new Set(secureRecipientEmails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
-    const allKeyed = emails.length > 0 && emails.every((e) => keyedRecipients.has(e));
+    const emails = recipientCoverage.emails;
+    const allKeyed = coversAll(emails, recipientCoverage.pgp) || coversAll(emails, recipientCoverage.smime);
     if (allKeyed && !secureEncrypt) {
       autoEncryptedRef.current = true;
       setSecureEncrypt(true);
@@ -1760,7 +1801,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       autoEncryptedRef.current = false;
       setSecureEncrypt(false);
     }
-  }, [autoEncrypt, keyedRecipients, secureRecipientEmails, secureEncrypt]);
+  }, [autoEncrypt, recipientCoverage, secureEncrypt]);
   const chipHasKey = React.useCallback(
     (r: { email?: string; group?: unknown }) => !r.group && !!r.email && keyedRecipients.has(r.email.trim().toLowerCase()),
     [keyedRecipients],

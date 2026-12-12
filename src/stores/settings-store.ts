@@ -242,6 +242,9 @@ export interface PersistedSettings {
   autoEncrypt: boolean;
   // Sign every message by itself while the From address has a key of its own.
   autoSign: boolean;
+  // Which format signs mail that isn't encrypted, with keys for both (#88,
+  // lib/crypto/secure-format).
+  signWith: 'smime' | 'pgp';
   // Save every draft and attachment encrypted to the member's own key, not
   // only those of encrypted mail (rootiest/rootiest-wks#18).
   encryptAllDrafts: boolean;
@@ -521,6 +524,7 @@ export const DEFAULT_PERSISTED: PersistedSettings = {
   requestReadReceiptDefault: false,
   autoEncrypt: true,
   autoSign: false,
+  signWith: 'smime',
   encryptAllDrafts: false,
   keyUnlock: 'biometric',
   emptySubjectWarningEnabled: true,
