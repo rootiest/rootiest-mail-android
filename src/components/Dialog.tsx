@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Modal, TextInput, type TextInputProps, type ViewStyle } from 'react-native';
+import { View, Text, Modal, TextInput, ActivityIndicator, type TextInputProps, type ViewStyle } from 'react-native';
 import { AlertTriangle } from './icons';
 import Button from './Button';
 import { spacing, radius } from '../theme/tokens';
@@ -28,6 +28,9 @@ interface DialogProps {
   // Turns the confirm dialog into a prompt (webmail prompt-dialog.tsx).
   input?: DialogInput;
   confirmDisabled?: boolean;
+  // While set, the buttons give way to a spinner and this text, the field
+  // is locked, and Back does nothing: the action has started.
+  busyText?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -49,6 +52,7 @@ export default function Dialog({
   cancelText,
   input,
   confirmDisabled,
+  busyText,
   onConfirm,
   onCancel,
 }: DialogProps) {
@@ -63,10 +67,12 @@ export default function Dialog({
   // On screen: the Back gesture can shrink the card (predictive back).
   const [shown, setShown] = React.useState(false);
   React.useEffect(() => { if (!visible) setShown(false); }, [visible]);
+  const busy = !!busyText;
+  const close = busy ? () => {} : onCancel;
   return (
-    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} transparent animationType="fade" onRequestClose={onCancel} onShow={() => setShown(true)}>
+    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} transparent animationType="fade" onRequestClose={close} onShow={() => setShown(true)}>
       <View style={[styles.backdrop, { paddingBottom: spacing.xxl + bottomInset }]}>
-        <PredictiveBackView active={shown && visible} style={styles.dialog}>
+        <PredictiveBackView active={shown && visible && !busy} style={styles.dialog}>
           <View style={styles.content}>
             {variant === 'destructive' && (
               <View style={styles.iconBadge}>
@@ -82,13 +88,20 @@ export default function Dialog({
                 placeholder={input.placeholder}
                 placeholderTextColor={c.mutedForeground}
                 autoFocus
-                onSubmitEditing={confirmDisabled ? undefined : onConfirm}
+                onSubmitEditing={confirmDisabled || busy ? undefined : onConfirm}
                 accessibilityLabel={input.placeholder ?? title}
                 style={styles.input}
                 {...input.props}
+                editable={!busy && input.props?.editable !== false}
               />
             ) : null}
           </View>
+          {busy ? (
+            <View style={styles.busyRow} accessibilityLiveRegion="polite" accessibilityRole="progressbar" accessibilityLabel={busyText ?? undefined}>
+              <ActivityIndicator color={c.primary} />
+              <Text style={styles.busyText}>{busyText}</Text>
+            </View>
+          ) : (
           <View style={styles.footer}>
             <Button variant="outline" size="lg" style={PILL} onPress={onCancel}>
               {cancelLabel}
@@ -103,6 +116,7 @@ export default function Dialog({
               {confirmLabel}
             </Button>
           </View>
+          )}
         </PredictiveBackView>
       </View>
     </Modal>

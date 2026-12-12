@@ -43,7 +43,7 @@ describe('the wiring', () => {
 
   it('is used by the drawers, dialogs and alerts', () => {
     expect(read('src/components/SideDrawer.tsx')).toContain('usePredictiveBack(shown && visible, anchor)');
-    expect(read('src/components/Dialog.tsx')).toContain('<PredictiveBackView active={shown && visible} style={styles.dialog}>');
+    expect(read('src/components/Dialog.tsx')).toContain('<PredictiveBackView active={shown && visible && !busy} style={styles.dialog}>');
     expect(read('src/components/AlertHost.tsx')).toContain('<PredictiveBackView active={active} style={CARD_FRAME}>');
   });
 });

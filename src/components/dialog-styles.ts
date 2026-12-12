@@ -79,6 +79,22 @@ export function makeDialogStyles(c: ThemePalette) {
       paddingTop: spacing.sm,
       paddingBottom: spacing.xxl,
     },
+    // In place of the buttons while the dialog's action runs (Dialog busyText).
+    busyRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingHorizontal: spacing.xxl,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.xxl,
+      minHeight: 48,
+    },
+    busyText: {
+      ...typography.body,
+      flex: 1,
+      fontSize: 15,
+      color: c.text,
+    },
     footerStacked: {
       flexDirection: 'column',
       alignItems: 'stretch',
