@@ -117,6 +117,7 @@ import { useRefusedActiveAccount } from '../lib/refused-accounts';
 import { isRootiest } from '../lib/rootiest';
 import { ROOTIEST_LOGO_DARK, ROOTIEST_LOGO_LIGHT } from '../lib/rootiest-logo';
 import { showButtonName } from '../lib/button-name';
+import { useHeaderBesideWindowControls, useHeaderLeading, useInsetsBelowWindowControls } from '../lib/window-controls';
 
 // The server refuses keywords per message (a read-only shared folder;
 // Stalwart 1.0: over 128 bytes, or more than 100 on one message), and the
@@ -565,6 +566,9 @@ export default function EmailListScreen({
   sidebarDocked = false,
   covered = false,
 }: EmailListScreenProps) {
+  const besideControls = useHeaderBesideWindowControls();
+  const headerLeading = useHeaderLeading();
+  const insetsBelowControls = useInsetsBelowWindowControls();
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   // The navigator's safe-area provider knows the insets on the first render;
@@ -1401,7 +1405,7 @@ export default function EmailListScreen({
   const filterWindowKnown = filterWindow.width === windowWidth && filterWindow.now > 0;
   const filterFrame = filterSheetFrame(
     filterWindowKnown ? filterWindow.now : windowHeight,
-    insets.top,
+    insetsBelowControls.top,
     insets.bottom,
     keyboardHeight,
     spacing.lg,
@@ -1570,7 +1574,7 @@ export default function EmailListScreen({
   const toolbarFit = fitToolbarActions(selectionActions.map((a) => a.key), {
     width: selectionBarWidth,
     // Padding (sm each side), the close button and the count (min 24 + xs each side).
-    reserved: spacing.sm * 2 + componentSizes.buttonLg + 24 + spacing.xs * 2,
+    reserved: spacing.sm * 2 + headerLeading + componentSizes.buttonLg + 24 + spacing.xs * 2,
     button: componentSizes.buttonLg,
     overflowOrder: ['spam', 'tag', 'star', 'unread', 'read', 'move', 'restore', 'archive', 'delete'],
   });
@@ -1676,7 +1680,7 @@ export default function EmailListScreen({
         // kept the "1 email selected" label for screen readers.
         <View
           key="selection-header"
-          style={[styles.header, styles.selectionHeader]}
+          style={besideControls([styles.header, styles.selectionHeader])}
           onLayout={(e) => setSelectionBarWidth(e.nativeEvent.layout.width)}
         >
           <Pressable
@@ -1727,7 +1731,7 @@ export default function EmailListScreen({
           ) : null}
         </View>
       ) : (
-        <View key="header" style={[styles.header, sidebarDocked && styles.headerWithoutMenu]}>
+        <View key="header" style={besideControls([styles.header, sidebarDocked && styles.headerWithoutMenu])}>
           {!sidebarDocked && (
             <HeaderMenuButton
               onPress={() => setDrawerOpen(true)}

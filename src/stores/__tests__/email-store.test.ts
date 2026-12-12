@@ -269,6 +269,21 @@ describe('email-store', () => {
         expect(state.mailboxes.map((m) => [m.id, m.name])).toEqual([['a', 'Inbox (renamed)'], ['n', 'New']]);
       });
 
+      it('takes the folders the changes request brought without another request', async () => {
+        mockGetMailboxChanges.mockResolvedValueOnce({
+          ...page('sbq', 'sca', false, { created: ['n'], updated: ['a'] }),
+          fetched: [folder('n', 'New'), folder('a', 'Inbox (renamed)')],
+        });
+
+        await useEmailStore.getState().fetchMailboxes();
+
+        expect(mockGetMailboxesByIds).not.toHaveBeenCalled();
+        expect(mockGetMailboxesWithState).not.toHaveBeenCalled();
+        const state = useEmailStore.getState();
+        expect(state.mailboxState).toBe('sca');
+        expect(state.mailboxes.map((m) => [m.id, m.name])).toEqual([['a', 'Inbox (renamed)'], ['x', 'Old project'], ['n', 'New']]);
+      });
+
       it('stores each page before asking for the next one', async () => {
         const seen: Array<string | undefined> = [];
         mockGetMailboxChanges
@@ -774,6 +789,9 @@ describe('email-store', () => {
         removed: [],
         added: [],
       });
+      (emailApi.getEmailChanges as ReturnType<typeof vi.fn>).mockResolvedValue({
+        oldState: 'em-1', newState: 'em-2', hasMoreChanges: false, created: [], updated: [], destroyed: [],
+      });
 
       await useEmailStore.getState().refreshEmails();
 
@@ -811,6 +829,9 @@ describe('email-store', () => {
         total: 2,
         removed: [],
         added: [],
+      });
+      (emailApi.getEmailChanges as ReturnType<typeof vi.fn>).mockResolvedValue({
+        oldState: 'em-1', newState: 'em-2', hasMoreChanges: false, created: [], updated: [], destroyed: [],
       });
 
       await useEmailStore.getState().refreshEmails();
@@ -1391,16 +1412,24 @@ describe('email-store', () => {
       expect(useEmailStore.getState().emailStates).toEqual({ 'mb-1': 'em-5' });
     });
 
-    it('forgets the list state when Email/changes cannot calculate changes', async () => {
+    it('re-reads the list when Email/changes cannot calculate changes', async () => {
       openInbox();
       mockGetEmailQueryChanges.mockResolvedValue({
         oldQueryState: 'q-1', newQueryState: 'q-2', total: 3, removed: [], added: [],
       });
+      // The list's state is too old (a long spell offline): e2 was read on
+      // another device meanwhile, which only a re-read shows.
       mockGetEmailChanges.mockResolvedValue(null);
+      mockQueryEmails.mockResolvedValue({ ids: ['e1', 'e2', 'e3'], total: 3, queryState: 'q-3' });
+      mockGetEmailsWithState.mockResolvedValue({ list: [row('e1'), row('e2', { $seen: true }), row('e3')], state: 'em-9' });
 
       await useEmailStore.getState().refreshEmails();
 
-      expect(useEmailStore.getState().emailStates).toEqual({});
+      expect(mockQueryEmails).toHaveBeenCalledWith('mb-1', expect.anything());
+      const state = useEmailStore.getState();
+      expect(state.emails[1].keywords).toEqual({ $seen: true });
+      expect(state.emailStates).toEqual({ 'mb-1': 'em-9' });
+      expect(state.queryState).toBe('q-3');
     });
 
     // PF7: the delta was Email/queryChanges, then Email/changes, then

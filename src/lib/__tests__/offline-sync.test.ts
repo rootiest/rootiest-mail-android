@@ -10,6 +10,8 @@ const { client } = vi.hoisted(() => ({
     // The local account (username@host) the client serves.
     served: 'usera@mail.example.org' as string | null,
     fetchGate: Promise.resolve() as Promise<unknown>,
+    maxObjectsInGet: 500,
+    bodyChars: 0,
   },
 }));
 
@@ -19,18 +21,31 @@ vi.mock('../../api/jmap-client', () => ({
     get username() { return client.served ? client.served.split('@')[0] : null; },
     get serverUrl() { return client.served ? 'https://mail.example.org' : null; },
     getSharedMailAccounts: () => [],
-    getMaxObjectsInGet: () => 500,
+    getMaxObjectsInGet: () => client.maxObjectsInGet,
   },
 }));
 
 const queryEmailsByFilter = vi.fn(async (..._args: unknown[]) => ['m1', 'm2']);
 const getFullEmails = vi.fn(async (ids: string[]) => {
   await client.fetchGate;
-  return ids.map((id) => ({ id, receivedAt: '2026-09-20T10:00:00Z', mailboxIds: { a: true }, keywords: {} }));
+  // m1 is the newest message, m2 the one before it, and so on.
+  return ids.map((id) => ({
+    id,
+    receivedAt: new Date(Date.UTC(2026, 8, 30) - Number(id.slice(1)) * 3600_000).toISOString(),
+    mailboxIds: { a: true },
+    keywords: {},
+    preview: 'x'.repeat(client.bodyChars),
+  }));
 });
+const serverFlags = new Map<string, { keywords: Record<string, boolean>; mailboxIds: Record<string, boolean> }>();
+const getEmailFlags = vi.fn(async (ids: string[]) => ({
+  list: ids.map((id) => ({ id, ...(serverFlags.get(id) ?? { keywords: {}, mailboxIds: { a: true } }) })),
+  notFound: [] as string[],
+}));
 vi.mock('../../api/email', () => ({
   queryEmailsByFilter: (...args: unknown[]) => queryEmailsByFilter(...args),
   getFullEmails: (ids: string[]) => getFullEmails(ids),
+  getEmailFlags: (ids: string[]) => getEmailFlags(ids),
 }));
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -44,9 +59,12 @@ const entryKeys = async (account: string) =>
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  serverFlags.clear();
   await AsyncStorage.clear();
   client.served = A;
   client.fetchGate = Promise.resolve();
+  client.maxObjectsInGet = 500;
+  client.bodyChars = 0;
   await useOfflineCacheStore.getState().setAccount(null);
   await useOfflineCacheStore.getState().setAccount(A);
 });
@@ -77,6 +95,55 @@ describe('runOfflineSync', () => {
     expect(useOfflineCacheStore.getState().totalCount()).toBe(0);
     // B's progress is B's own: nothing from A's run shows up there.
     expect(useOfflineCacheStore.getState().sync.phase).toBe('idle');
+  });
+
+  it('runs a sync asked for while another one is under way, once that one has stopped', async () => {
+    let open!: () => void;
+    client.fetchGate = new Promise<void>((resolve) => { open = resolve; });
+
+    const first = runOfflineSync({ days: 30 });
+    await vi.waitFor(() => expect(getFullEmails).toHaveBeenCalled());
+    // The window changes in Settings while the first sync downloads.
+    queryEmailsByFilter.mockResolvedValueOnce(['m1', 'm2', 'm3']);
+    const second = runOfflineSync({ days: 7 });
+    open();
+    await Promise.all([first, second]);
+
+    expect(queryEmailsByFilter).toHaveBeenCalledTimes(2);
+    expect(useOfflineCacheStore.getState().totalCount()).toBe(3);
+    expect(useOfflineCacheStore.getState().sync.phase).toBe('done');
+  });
+
+  it('brings the keywords and folders of mail cached earlier up to date', async () => {
+    await runOfflineSync({ days: 30 });
+    // Read and moved to another folder on another device since.
+    serverFlags.set('m1', { keywords: { $seen: true }, mailboxIds: { b: true } });
+
+    await runOfflineSync({ days: 30 });
+
+    expect(getFullEmails).toHaveBeenCalledTimes(1);
+    const m1 = await useOfflineCacheStore.getState().get('m1');
+    expect(m1?.keywords).toEqual({ $seen: true });
+    expect(m1?.mailboxIds).toEqual({ b: true });
+    const m2 = await useOfflineCacheStore.getState().get('m2');
+    expect(m2?.mailboxIds).toEqual({ a: true });
+  });
+
+  it('stops downloading once older mail would only be evicted again for the size cap', async () => {
+    // Two 400 KB messages fit into 1 MB; one per request.
+    const ids = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'];
+    queryEmailsByFilter.mockResolvedValueOnce(ids).mockResolvedValueOnce(ids);
+    client.maxObjectsInGet = 1;
+    client.bodyChars = 400 * 1024;
+
+    await runOfflineSync({ days: 30, maxMB: 1 });
+    expect(Object.keys(useOfflineCacheStore.getState().index.entries).sort()).toEqual(['m1', 'm2']);
+    expect(useOfflineCacheStore.getState().sync.phase).toBe('done');
+
+    getFullEmails.mockClear();
+    await runOfflineSync({ days: 30, maxMB: 1 });
+    expect(getFullEmails.mock.calls.flat(2).length).toBeLessThanOrEqual(1);
+    expect(Object.keys(useOfflineCacheStore.getState().index.entries).sort()).toEqual(['m1', 'm2']);
   });
 
   it('does not start while the client still serves the account being left', async () => {

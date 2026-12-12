@@ -5,7 +5,7 @@
 // OfflineCacheBanner and the Settings screen can show live updates.
 
 import { jmapClient } from '../api/jmap-client';
-import { queryEmailsByFilter, getFullEmails } from '../api/email';
+import { queryEmailsByFilter, getFullEmails, getEmailFlags } from '../api/email';
 import { useOfflineCacheStore, cacheKey } from '../stores/offline-cache-store';
 import type { Email } from '../api/types';
 import { generateAccountId } from './account-utils';
@@ -55,14 +55,48 @@ interface SyncTarget {
   ids: string[];
 }
 
-export async function runOfflineSync(defaults: RunOptions): Promise<void> {
-  const cache = useOfflineCacheStore.getState();
-  // If a sync is in flight, request its abort and wait for the next caller
-  // to start fresh. We don't queue — the most recent intent wins.
-  if (cache.sync.phase === 'scanning' || cache.sync.phase === 'fetching') {
-    cache.requestAbort();
-    return;
+// The run under way, and the request that came in while it ran.
+let running: Promise<void> | null = null;
+let next: { opts: RunOptions; done: Promise<void> } | null = null;
+
+/**
+ * Fill the offline cache. A call while a sync runs stops that one at its
+ * next chunk and starts afresh with the newest options once it has stopped:
+ * the most recent intent wins.
+ */
+export function runOfflineSync(defaults: RunOptions): Promise<void> {
+  if (!running) {
+    running = syncOnce(defaults)
+      .catch((err) => {
+        console.warn('[offline-sync] sync failed:', err);
+        const phase = useOfflineCacheStore.getState().sync.phase;
+        if (phase === 'scanning' || phase === 'fetching') {
+          useOfflineCacheStore.getState().setSyncState({
+            phase: 'error',
+            message: err instanceof Error ? err.message : 'Sync failed',
+            finishedAt: Date.now(),
+          });
+        }
+      })
+      .finally(() => { running = null; });
+    return running;
   }
+  useOfflineCacheStore.getState().requestAbort();
+  if (next) {
+    next.opts = defaults;
+    return next.done;
+  }
+  const queued: { opts: RunOptions; done: Promise<void> } = { opts: defaults, done: Promise.resolve() };
+  queued.done = running.then(() => {
+    next = null;
+    return runOfflineSync(queued.opts);
+  });
+  next = queued;
+  return queued.done;
+}
+
+async function syncOnce(defaults: RunOptions): Promise<void> {
+  const cache = useOfflineCacheStore.getState();
   if (!cache.hydrated) await cache.hydrate();
   const account = useOfflineCacheStore.getState().activeAccountId;
   if (!account || !onAccount(account)) return;
@@ -137,6 +171,25 @@ export async function runOfflineSync(defaults: RunOptions): Promise<void> {
   const skipped = total - toFetchCount;
   cache.setSyncState({ completed: skipped });
 
+  // A cached body never changes, but its keywords and folders do: bring the
+  // copies already held up to date with what other clients did meanwhile.
+  for (const tgt of targets) {
+    const held = tgt.ids.filter((id) => cache.has(id, tgt.accountId));
+    if (held.length === 0) continue;
+    let flags: Awaited<ReturnType<typeof getEmailFlags>>;
+    try {
+      flags = await getEmailFlags(held, tgt.accountId);
+    } catch (err) {
+      console.warn('[offline-sync] flag refresh failed:', err);
+      continue;
+    }
+    if (!onAccount(account)) return;
+    for (const f of flags.list) {
+      await cache.patch(f.id, { allKeywords: f.keywords ?? {}, mailboxIds: f.mailboxIds ?? {} }, tgt.accountId);
+    }
+  }
+  if (!onAccount(account)) return;
+
   if (toFetchCount === 0) {
     if (opts.maxMB) await cache.evictToFit(opts.maxMB * 1024 * 1024);
     cache.setSyncState({
@@ -196,6 +249,18 @@ export async function runOfflineSync(defaults: RunOptions): Promise<void> {
       completed += chunk.length - emails.length;
 
       cache.setSyncState({ completed, fetched, bytes });
+
+      // Over the size cap the oldest mail goes. When that is mail just
+      // fetched, the rest of this account's ids are older still and would
+      // only be downloaded to be thrown away, on every sync.
+      if (opts.maxMB) {
+        await cache.evictToFit(opts.maxMB * 1024 * 1024);
+        if (!onAccount(account)) return;
+        if (emails.some((email) => !cache.has(email.id, tgt.accountId))) {
+          completed += tgt.ids.length - (i + chunk.length);
+          break;
+        }
+      }
     }
   }
 

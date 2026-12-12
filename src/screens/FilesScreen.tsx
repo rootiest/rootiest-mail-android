@@ -102,6 +102,7 @@ import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
 import { OrgAnnouncementBanner } from '../components/OrgAnnouncementBanner';
 import { withLongPressHaptic } from '../lib/haptics';
 import { showButtonName } from '../lib/button-name';
+import { useHeaderBesideWindowControls } from '../lib/window-controls';
 
 // A file row carries the display name alongside the rest of the node.
 interface FileRow extends FileNode {
@@ -231,6 +232,7 @@ interface UploadProgress {
 }
 
 export default function FilesScreen() {
+  const besideControls = useHeaderBesideWindowControls();
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
@@ -1010,7 +1012,7 @@ export default function FilesScreen() {
     if (selectionMode) {
       const selectedRows = visibleFiles.filter((r) => selection.has(r.id));
       return (
-        <View style={[styles.header, headerInsets]}>
+        <View style={besideControls([styles.header, headerInsets])}>
           <View style={styles.headerRow}>
             <Pressable
               onPress={clearSelection}
@@ -1071,7 +1073,7 @@ export default function FilesScreen() {
     const headerButtons = 2 + (canCreateHere ? 2 : 0) + (path.length === 0 && !inTrash ? 1 : 0);
     const titleOwnRow = isSplit && previewTarget != null && filesTitleOnOwnRow(headerWidth, headerButtons, canBack);
     return (
-      <View style={[styles.header, headerInsets]} onLayout={(e) => setHeaderWidth(e.nativeEvent.layout.width)}>
+      <View style={besideControls([styles.header, headerInsets])} onLayout={(e) => setHeaderWidth(e.nativeEvent.layout.width)}>
         <View style={styles.headerRow}>
           <View style={styles.headerLeft}>
             {canBack ? (
