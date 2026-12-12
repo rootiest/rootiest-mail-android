@@ -392,6 +392,14 @@ describe('JMAPClient hardening', () => {
     expect(client.accountId).toBe('acc-1');
   });
 
+  it('reports a web page in place of the session as a connection problem (#172)', async () => {
+    mockFetch([{ status: 200, text: '<!DOCTYPE html><html><body>Sign in</body></html>', headers: { 'Content-Type': 'text/html' } }]);
+    const client = new JMAPClient();
+    const err = await client.connect('https://mail.example.com', 'user', 'pass').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(NetworkError);
+    expect((err as Error).message).toContain('something other than JMAP');
+  });
+
   it('fails session discovery on any other 400 without replaying it', async () => {
     const fetch = mockFetch([{ status: 400, json: { type: 'urn:ietf:params:jmap:error:notRequest' } }]);
     const client = new JMAPClient();
@@ -423,6 +431,39 @@ describe('JMAPClient hardening', () => {
     global.fetch = fetch as unknown as typeof globalThis.fetch;
 
     await Promise.all(Array.from({ length: 7 }, () => client.request([['Mailbox/get', { accountId: 'acc-1' }, '0']])));
+
+    expect(fetch).toHaveBeenCalledTimes(7);
+    expect(most).toBe(2);
+  });
+
+  it('keeps the limit for requests still waiting when the session is dropped for a reload (#172)', async () => {
+    const limited = {
+      ...SESSION,
+      capabilities: {
+        ...SESSION.capabilities,
+        'urn:ietf:params:jmap:core': { maxObjectsInSet: 50, maxSizeUpload: 1024, maxConcurrentRequests: 2 },
+      },
+    };
+    mockFetch([{ status: 200, json: limited }]);
+    const client = new JMAPClient();
+    await client.connect('https://mail.example.com', 'user', 'pass');
+
+    let inFlight = 0;
+    let most = 0;
+    const fetch = vi.fn(async () => {
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      inFlight -= 1;
+      return makeResponse({ status: 200, json: { methodResponses: [['Mailbox/get', { list: [] }, '0']] } });
+    });
+    global.fetch = fetch as unknown as typeof globalThis.fetch;
+
+    const requests = Array.from({ length: 7 }, () =>
+      client.request([['Mailbox/get', { accountId: 'acc-1' }, '0']]).catch(() => undefined));
+    // A session retry takes the session away while five of them wait.
+    void client.loadAccount('user@mail.example.com').catch(() => undefined);
+    await Promise.all(requests);
 
     expect(fetch).toHaveBeenCalledTimes(7);
     expect(most).toBe(2);

@@ -108,9 +108,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // First, while the test's clock and stores still hold: a hook left mounted
-  // would render again on the resets below and look its events up again in
-  // the next test.
+  // First: a hook left mounted would render again on the store resets below,
+  // with the real clock, and look its booking up in the next test.
   unmountAllHooks();
   vi.useRealTimers();
   useCalendarStore.setState(initialCalendar, true);

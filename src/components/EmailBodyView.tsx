@@ -41,7 +41,9 @@ interface EmailBodyViewProps {
   // The body is a native WebView, which on Android swallows horizontal touches
   // before the surrounding pager can see them. We detect a clear horizontal
   // swipe inside the page and report it here so the pager can change messages.
-  onSwipe?: (direction: 'prev' | 'next') => void;
+  // `durationMs` is how long the flick took, so the host can tell it from a
+  // drag of its own scroll view that moved the page under the finger (#185).
+  onSwipe?: (direction: 'prev' | 'next', durationMs?: number) => void;
   // Pinch-zoom state from inside the page: `pinching` while two fingers are
   // down, `zoomed` while the content is scaled in. The hosts use it to freeze
   // the surrounding vertical scroll / horizontal pager so a zoom gesture can't
@@ -262,31 +264,36 @@ const HEIGHT_REPORTER = `
     window.addEventListener('load', scheduleReports);
     pageCall(document, 'addEventListener', ['DOMContentLoaded', reportWhenReady]);
   }
-  try {
-    var ro = new ResizeObserver(report);
-    var root = pagePart(document, 'documentElement');
-    if (root) ro.observe(root);
-    if (pageBody()) ro.observe(pageBody());
-  } catch (e) {}
-  try {
-    var mo = new MutationObserver(function (records) {
-      for (var i = 0; i < records.length; i++) {
-        // Ignore the style mutations fitToWidth() applies to the wrapper itself,
-        // otherwise scaling would re-trigger a measure and loop indefinitely.
-        var rec = records[i];
-        if (rec.target === wrapperEl && rec.type === 'attributes') continue;
-        report();
-        return;
-      }
-    });
-    if (pageBody()) mo.observe(pageBody(), { childList: true, subtree: true, attributes: true, characterData: true });
-  } catch (e) {}
-  try {
-    Array.prototype.forEach.call(pageCall(document, 'querySelectorAll', ['img']), function (img) {
-      if (!img.complete) img.addEventListener('load', report);
-      img.addEventListener('error', report);
-    });
-  } catch (e) {}
+  // The view injects this script again after load: the observers and image
+  // listeners go on once per document (each extra set measured the whole
+  // page again on every change), as soon as there is a body to watch.
+  if (pageBody() && pageOnce(document, 'heightObservers')) {
+    try {
+      var ro = new ResizeObserver(report);
+      var root = pagePart(document, 'documentElement');
+      if (root) ro.observe(root);
+      ro.observe(pageBody());
+    } catch (e) {}
+    try {
+      var mo = new MutationObserver(function (records) {
+        for (var i = 0; i < records.length; i++) {
+          // Ignore the style mutations fitToWidth() applies to the wrapper itself,
+          // otherwise scaling would re-trigger a measure and loop indefinitely.
+          var rec = records[i];
+          if (rec.target === wrapperEl && rec.type === 'attributes') continue;
+          report();
+          return;
+        }
+      });
+      mo.observe(pageBody(), { childList: true, subtree: true, attributes: true, characterData: true });
+    } catch (e) {}
+    try {
+      Array.prototype.forEach.call(pageCall(document, 'querySelectorAll', ['img']), function (img) {
+        if (!img.complete) img.addEventListener('load', report);
+        img.addEventListener('error', report);
+      });
+    } catch (e) {}
+  }
   // Hooks for the pinch-zoom handler script.
   window.__rnApplyZoom = function () { var w = ensureWrapper(); if (w) applyTransform(w); };
   window.__rnReport = report;
@@ -321,7 +328,7 @@ const SWIPE_DETECTOR = `
     var dx = t.clientX - x0, dy = t.clientY - y0, dt = Date.now() - t0;
     if (dt < 700 && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.8) {
       if (window.ReactNativeWebView) {
-        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'swipe', dir: dx < 0 ? 'next' : 'prev' }));
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'swipe', dir: dx < 0 ? 'next' : 'prev', ms: dt }));
       }
     }
   }, { passive: true, capture: true }]);
@@ -698,7 +705,7 @@ export default function EmailBodyView({
       try {
         const msg = JSON.parse(data);
         if (msg.type === 'swipe' && (msg.dir === 'prev' || msg.dir === 'next')) {
-          onSwipe?.(msg.dir);
+          onSwipe?.(msg.dir, typeof msg.ms === 'number' ? msg.ms : undefined);
         } else if (msg.type === 'zoom') {
           zoomedRef.current = !!msg.pinching || (typeof msg.scale === 'number' && msg.scale > 1.01);
           onZoomChange?.({

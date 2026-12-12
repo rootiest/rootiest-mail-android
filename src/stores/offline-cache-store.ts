@@ -108,10 +108,12 @@ interface OfflineCacheState {
   // Apply a change to a cached email (no-op when not cached). Used to keep the
   // cached body consistent with an optimistic/queued mutation so a re-open
   // while offline reflects the new keywords / mailboxIds. `keywords` is a
-  // patch (only the keywords it names change); `mailboxIds` replaces the map.
+  // patch (only the keywords it names change); `allKeywords` and `mailboxIds`
+  // replace the map (the server's copy, read by the sync). Unchanged copies
+  // are not written again.
   patch: (
     id: string,
-    changes: { keywords?: KeywordPatch; mailboxIds?: Record<string, boolean> },
+    changes: { keywords?: KeywordPatch; allKeywords?: Record<string, boolean>; mailboxIds?: Record<string, boolean> },
     jmapAccountId?: string,
   ) => Promise<void>;
   remove: (ids: string[], jmapAccountId?: string) => Promise<void>;
@@ -139,10 +141,44 @@ interface OfflineCacheState {
   consumeAbort: () => boolean;
 }
 
+// The index is one row holding every entry, so a sync writing it after each
+// message rewrote a blob of up to a few hundred KB thousands of times. One
+// write per account is under way at a time; the index changed meanwhile is
+// written once after it, the newest version only.
+interface IndexWrite {
+  next: CacheIndex | null;
+  done: Promise<void>;
+}
+const indexWrites = new Map<string, IndexWrite>();
+
 function persistIndex(accountId: string, index: CacheIndex): void {
-  void AsyncStorage.setItem(indexKey(accountId), JSON.stringify(index)).catch((err) => {
-    console.warn('[offline-cache] persist index failed', err);
-  });
+  const underWay = indexWrites.get(accountId);
+  if (underWay) {
+    underWay.next = index;
+    return;
+  }
+  const write: IndexWrite = { next: index, done: Promise.resolve() };
+  write.done = (async () => {
+    while (write.next) {
+      const current = write.next;
+      write.next = null;
+      try {
+        await AsyncStorage.setItem(indexKey(accountId), JSON.stringify(current));
+      } catch (err) {
+        console.warn('[offline-cache] persist index failed', err);
+      }
+    }
+    indexWrites.delete(accountId);
+  })();
+  indexWrites.set(accountId, write);
+}
+
+/** Wait for the index writes of an account under way, and drop the queued one. */
+async function settleIndexWrites(accountId: string): Promise<void> {
+  const write = indexWrites.get(accountId);
+  if (!write) return;
+  write.next = null;
+  await write.done;
 }
 
 async function loadIndex(accountId: string): Promise<CacheIndex> {
@@ -158,6 +194,12 @@ async function loadIndex(accountId: string): Promise<CacheIndex> {
     console.warn('[offline-cache] hydrate failed', err);
   }
   return { entries: {} };
+}
+
+function sameSet(a: Record<string, boolean> | undefined, b: Record<string, boolean> | undefined): boolean {
+  const ak = Object.keys(a ?? {}).filter((k) => a![k]);
+  const bk = Object.keys(b ?? {}).filter((k) => b![k]);
+  return ak.length === bk.length && ak.every((k) => !!b?.[k]);
 }
 
 function positiveInt(value: unknown): number | undefined {
@@ -335,8 +377,10 @@ export const useOfflineCacheStore = create<OfflineCacheState>((set, get) => ({
       const updated: Email = {
         ...email,
         ...(changes.mailboxIds ? { mailboxIds: changes.mailboxIds } : {}),
+        ...(changes.allKeywords ? { keywords: changes.allKeywords } : {}),
         ...(changes.keywords ? { keywords: applyKeywordPatch(email.keywords, changes.keywords) } : {}),
       };
+      if (sameSet(updated.keywords, email.keywords) && sameSet(updated.mailboxIds, email.mailboxIds)) return;
       if (epoch !== bucketEpoch || get().activeAccountId !== accountId) return;
       await AsyncStorage.setItem(entryKey(accountId, key), JSON.stringify(updated));
     } catch (err) {
@@ -412,6 +456,8 @@ export const useOfflineCacheStore = create<OfflineCacheState>((set, get) => ({
     }
     // The stored index as well: the loaded one may not have been read yet,
     // or may not have been written yet.
+    // A write still under way would bring the index back after its removal.
+    await settleIndexWrites(accountId);
     for (const key of Object.keys((await loadIndex(accountId)).entries)) keys.add(key);
     await Promise.all(
       [...keys].map((key) => AsyncStorage.removeItem(entryKey(accountId, key)).catch(() => undefined)),

@@ -158,14 +158,13 @@ export interface HookResult<T> {
   renders: () => number;
 }
 
-/** Unmount functions of the hooks still mounted, for unmountAllHooks. */
+/** Unmount functions of the hooks still mounted. */
 const mountedHooks = new Set<() => void>();
 
 /**
- * Unmount every hook renderHook mounted and the test left mounted. Call it
- * in afterEach, before the test's clocks and stores are reset: a hook left
- * mounted keeps its store subscriptions and renders again (and reruns its
- * effects) on the next test's store and clock changes.
+ * Unmount every hook renderHook mounted. Call it in afterEach: a hook left
+ * mounted stays subscribed to its stores and renders again, effects and all,
+ * when the next test resets them.
  */
 export function unmountAllHooks(): void {
   for (const unmount of [...mountedHooks]) unmount();

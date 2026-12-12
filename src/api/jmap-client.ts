@@ -35,10 +35,10 @@ export const BLOB_TIMEOUT_MS = 300_000;
 
 // Base back-off per attempt when the server refuses a request for being one
 // too many in parallel (maxConcurrentRequests, #780).
-const CONCURRENT_REQUEST_RETRY_DELAYS_MS = [200, 400, 800];
+export const CONCURRENT_REQUEST_RETRY_DELAYS_MS = [200, 400, 800];
 
 /** The wait before replay `attempt` of a refused request: its base plus up to as much jitter. */
-function concurrentRequestBackOff(attempt: number): Promise<void> {
+export function concurrentRequestBackOff(attempt: number): Promise<void> {
   const base = CONCURRENT_REQUEST_RETRY_DELAYS_MS[attempt];
   return new Promise((r) => setTimeout(r, base + Math.random() * base));
 }
@@ -192,7 +192,14 @@ export class JMAPClient {
   // API requests and session fetches in flight, kept within the server's
   // maxConcurrentRequests (#172). A refusal that still comes - another
   // process of the app, a request of the webmail - is replayed.
-  private requestSlots = new RequestSlots(() => this.coreCapability?.maxConcurrentRequests);
+  // The limit outlives the session: requests still waiting when it is
+  // dropped (a session check or reload under way) would otherwise all go out
+  // at once and get refused.
+  private requestSlots = new RequestSlots(() => {
+    if (this.session) this.concurrencyLimit = this.coreCapability?.maxConcurrentRequests;
+    return this.concurrencyLimit;
+  });
+  private concurrencyLimit: number | undefined;
   private rateLimitedUntil = 0;
   private authFailureListeners = new Set<(err: AuthenticationError) => void>();
   private rateLimitListeners = new Set<(retryAfterMs: number) => void>();
@@ -1170,7 +1177,7 @@ export class JMAPClient {
       throw new Error(`Session discovery failed: ${response.status} ${response.statusText}`);
     }
 
-    let session = (await response.json()) as JMAPSession;
+    let session = await readSessionDocument(response);
 
     // Stalwart 307-redirects /.well-known/jmap to /jmap/session and answers
     // the header-less redirected request with a 200 empty session.
@@ -1185,7 +1192,7 @@ export class JMAPClient {
       if (!response.ok) {
         throw new Error(`Session discovery failed: ${response.status} ${response.statusText}`);
       }
-      session = (await response.json()) as JMAPSession;
+      session = await readSessionDocument(response);
     }
 
     if (!fetchSessionDescribes(session)) {
@@ -1631,6 +1638,21 @@ export function rewriteSessionUrl(
   }
   if (origin === serverOrigin) return url;
   return serverOrigin + url.slice(origin.length);
+}
+
+/**
+ * The session document of a 200. A body that isn't JSON is a sign-in page or
+ * proxy in front of the server (a VPN-only server reached without the VPN),
+ * which is a connection problem, not "JSON Parse error".
+ */
+async function readSessionDocument(response: Response): Promise<JMAPSession> {
+  try {
+    return (await response.json()) as JMAPSession;
+  } catch {
+    throw new NetworkError(
+      'Session discovery failed: the server answered with something other than JMAP, such as a sign-in page of a proxy or VPN',
+    );
+  }
 }
 
 async function readBodyText(response: Response): Promise<string> {
