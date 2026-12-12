@@ -6,6 +6,7 @@
 import * as asn1js from 'asn1js';
 import * as pkijs from 'pkijs';
 import { cbcDecrypt, toArrayBuffer, webCrypto } from '../provider';
+import { pkcs12HashOf, pkcs12MacKey } from './iterated-hash';
 
 // ── PKCS#12 legacy PBE OIDs ──────────────────────────────────────────
 const PBE_SHA1_3DES_3KEY = '1.2.840.113549.1.12.1.3';
@@ -81,6 +82,18 @@ function expand3DesKey(key: Uint8Array): Uint8Array {
 }
 
 class AppCryptoEngine extends pkijs.CryptoEngine {
+  // The .p12 integrity check, as pkijs does it but with the fast iterated
+  // hash (iterated-hash.ts): pkijs' own key derivation can block the JS
+  // thread for a long time on a file made with many rounds.
+  override async verifyDataStampedWithPassword(parameters: pkijs.CryptoEngineVerifyDataStampedWithPasswordParams): Promise<boolean> {
+    const algorithm = pkcs12HashOf(parameters.hashAlgorithm);
+    const bits = { 'SHA-1': 160, 'SHA-256': 256, 'SHA-384': 384, 'SHA-512': 512 }[algorithm];
+    const hmac = { name: 'HMAC', length: bits, hash: { name: algorithm } };
+    const raw = await pkcs12MacKey(algorithm, bits, parameters.password, parameters.salt, parameters.iterationCount);
+    const key = await this.importKey('raw', new Uint8Array(raw), hmac, false, ['verify']);
+    return this.verify(hmac, key, new Uint8Array(parameters.signatureToVerify), new Uint8Array(parameters.contentToVerify));
+  }
+
   // pkijs only decrypts PBES2; many .p12 files (Windows, OpenSSL 1.x, macOS)
   // protect their bags with the PKCS#12 SHA-1 + 3DES scheme.
   override async decryptEncryptedContentInfo(parameters: pkijs.CryptoEngineDecryptParams): Promise<ArrayBuffer> {
