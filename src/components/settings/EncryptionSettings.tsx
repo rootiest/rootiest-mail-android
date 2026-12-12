@@ -80,6 +80,9 @@ function useUnlockTick(): number {
  * sections (repos/plugins/bulwark-gpg/src/index.js SettingsSection,
  * repos/plugins/smime/src/ui.js SettingsSection).
  */
+// Lets the dialog draw its spinner before work that holds the JS thread.
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+
 export function EncryptionSettings() {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
@@ -111,6 +114,8 @@ export function EncryptionSettings() {
   const [pasteMode, setPasteMode] = React.useState<'private' | 'public' | null>(null);
   const [pendingPrivate, setPendingPrivate] = React.useState<string | null>(null);
   const [pendingP12, setPendingP12] = React.useState<Uint8Array | null>(null);
+  // What a password dialog is doing once its button is pressed (Dialog busyText).
+  const [secretWork, setSecretWork] = React.useState<string | null>(null);
   const [secret, setSecret] = React.useState('');
   const [secretError, setSecretError] = React.useState<string | null>(null);
   const [lookupOpen, setLookupOpen] = React.useState(false);
@@ -196,7 +201,11 @@ export function EncryptionSettings() {
   const submitSecret = async () => {
     setBusy(true);
     setSecretError(null);
+    setSecretWork(pendingP12
+      ? t('encryption.p12_opening', 'Opening the certificate. This can take a while…')
+      : t('encryption.passphrase_checking', 'Checking the passphrase…'));
     try {
+      await nextFrame();
       let record: CryptoKeyRecord;
       if (pendingPrivate) {
         [record] = await importKeyFile(pendingPrivate, secret, unlockMode, biometricPrompt());
@@ -211,6 +220,7 @@ export function EncryptionSettings() {
     } catch (err) {
       setSecretError(errorText(err, t));
     } finally {
+      setSecretWork(null);
       setBusy(false);
     }
   };
@@ -281,7 +291,9 @@ export function EncryptionSettings() {
     if (!pendingBackup) return;
     setBusy(true);
     setSecretError(null);
+    setSecretWork(t('encryption.backup_restoring', 'Restoring your keys…'));
     try {
+      await nextFrame();
       await importKeyFile(pendingBackup, secret, unlockMode, biometricPrompt());
       setPendingBackup(null);
       setSecret('');
@@ -289,6 +301,7 @@ export function EncryptionSettings() {
     } catch (err) {
       setSecretError(errorText(err, t));
     } finally {
+      setSecretWork(null);
       setBusy(false);
     }
   };
@@ -514,6 +527,7 @@ export function EncryptionSettings() {
         ].filter(Boolean).join('\n\n')}
         confirmText={t('encryption.import', 'Import')}
         confirmDisabled={busy}
+        busyText={secretWork}
         input={{ value: secret, onChangeText: setSecret, placeholder: pendingP12 ? t('encryption.password', 'Password') : t('encryption.passphrase', 'Passphrase'), props: { secureTextEntry: true, autoCapitalize: 'none', autoCorrect: false } }}
         onConfirm={() => void submitSecret()}
         onCancel={() => { setPendingPrivate(null); setPendingP12(null); setSecret(''); }}
@@ -525,6 +539,7 @@ export function EncryptionSettings() {
         message={[backupNotice, t('encryption.backup_phrase_message', 'Enter the twelve words of your recovery phrase. Spaces, commas or numbers between them are fine.'), secretError].filter(Boolean).join('\n\n')}
         confirmText={t('encryption.backup_restore_confirm', 'Restore')}
         confirmDisabled={busy}
+        busyText={secretWork}
         input={{ value: secret, onChangeText: setSecret, placeholder: t('encryption.backup_phrase', 'Recovery phrase'), props: { autoCapitalize: 'none', autoCorrect: false, secureTextEntry: false, multiline: true } }}
         onConfirm={() => void submitBackupPhrase()}
         onCancel={() => { setPendingBackup(null); setBackupNotice(null); setSecret(''); }}

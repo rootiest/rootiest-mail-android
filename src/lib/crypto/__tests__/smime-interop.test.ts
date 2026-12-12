@@ -93,6 +93,18 @@ describe.skipIf(!HAVE)('opening .p12 files', () => {
     expect(opened.pkcs8.byteLength).toBeGreaterThan(1000);
   }, 30_000);
 
+  it('reads a P-384 export with a SHA-256 MAC and 600,000 rounds (scripts/smime-cert.sh in rootiest-infra)', async () => {
+    const key = openssl(['genpkey', '-algorithm', 'EC', '-pkeyopt', 'ec_paramgen_curve:P-384', '-out', 'key.pem'], {}, 'key.pem');
+    const certPem = openssl(['req', '-new', '-x509', '-key', 'key.pem', '-days', '30', '-subj', '/CN=one@example.org', '-addext',
+      'subjectAltName=email:one@example.org,email:two@example.net', '-out', 'cert.pem'], { 'key.pem': key }, 'cert.pem');
+    const files384 = { 'key.pem': key, 'cert.pem': certPem };
+    const p12 = openssl(['pkcs12', '-export', '-inkey', 'key.pem', '-in', 'cert.pem', '-keypbe', 'AES-256-CBC', '-certpbe', 'AES-256-CBC',
+      '-macalg', 'sha256', '-iter', '600000', '-passout', 'pass:fixture', '-out', 'out.p12'], files384, 'out.p12');
+    const opened = await openPkcs12(p12, 'fixture');
+    expect(opened.info.emailAddresses).toEqual(['one@example.org', 'two@example.net']);
+    await expect(openPkcs12(p12, 'wrong')).rejects.toBeInstanceOf(Pkcs12PasswordError);
+  }, 60_000);
+
   it('refuses a wrong password', async () => {
     const p12 = openssl(['pkcs12', '-export', '-in', 'cert.pem', '-inkey', 'key.pem', '-out', 'out.p12', '-passout', 'pass:fixture'], files(), 'out.p12');
     await expect(openPkcs12(p12, 'wrong')).rejects.toBeInstanceOf(Pkcs12PasswordError);
