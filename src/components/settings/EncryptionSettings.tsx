@@ -13,6 +13,8 @@ import { ReplaceKeySheet } from './ReplaceKeySheet';
 import { StoredMailSection } from './StoredMailSection';
 import { DraftsSection } from './DraftsSection';
 import { KeyModeSection } from './KeyModeSection';
+import { CalendarEncryptionSection } from './CalendarEncryptionSection';
+import { calendarSettingShown } from '../../lib/crypto/calendar/calendar-encryption';
 import { restoreManagedBackup } from '../../lib/crypto/managed-key';
 import { releaseErrorText } from '../../lib/crypto/release-error-text';
 import { isStalwartSupported } from '../../api/account-security';
@@ -483,6 +485,7 @@ export function EncryptionSettings() {
         </SettingItem>
       </SettingsSection>
 
+      {calendarSettingShown(own.filter((k): k is PgpKeyRecord => k.kind === 'pgp')) && <CalendarEncryptionSection />}
       {hasRecoveryKey && isStalwartSupported() && <StoredMailSection keyStamp={memberKeyStamp} managed={managedHere} />}
       {own.some((k) => k.kind === 'pgp') && <DraftsSection />}
 
