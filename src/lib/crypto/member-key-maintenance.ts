@@ -2,8 +2,9 @@
 // "Renewal"): when keys are unlocked and one has less than 180 days left, it
 // is renewed for three more years, published again for its addresses, put in
 // place of the server's copy if stored mail is encrypted with it
-// (lib/crypto/stored-mail.ts), and the server copy of the backup refreshed
-// if the member keeps one. Runs at
+// (lib/crypto/stored-mail.ts), the calendar key encrypted to it
+// (lib/crypto/calendar), and the server copy of the backup refreshed if the
+// member keeps one. Runs at
 // most once an hour; a key that can't be renewed now (locked, phrase not
 // known this session) is tried on a later unlock.
 
@@ -34,6 +35,8 @@ export async function maintainMemberKeys(now = new Date()): Promise<number> {
       // The settings show the server's copy as behind until it is updated.
       console.warn('[member-key] the key for stored mail was not updated', err instanceof Error ? err.message : err);
     }
+    const { keepCalendarKeyCurrentNow } = await import('./calendar/calendar-encryption');
+    await keepCalendarKeyCurrentNow();
     if (server.serverBackupAvailable() && (await server.fetchServerBackup())) {
       await server.storeServerBackup(await memberBackup());
     }

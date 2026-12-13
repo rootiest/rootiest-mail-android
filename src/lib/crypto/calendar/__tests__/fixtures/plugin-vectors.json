@@ -1,0 +1,667 @@
+{
+  "comment": "Made by scripts/calendar-interop.mjs --write with the code of rootiest-encryption-plugin (src/rootiest/calendar-key.ts, src/calendar/). Test data only.",
+  "key": {
+    "private": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nxVgEax7ubBYJKwYBBAHaRw8BAQdAuorpyaaEitH4Hm5AaOtBGMXqs4WXenIs\nSvqieUAsOEAAAP9akbppp1sL5lzDSRXs2obglTNybSLr35W2hVFajtj2xRLY\nzR5TYW0gRXhhbXBsZSA8c2FtQG1haWwuZXhhbXBsZT7CwBMEExYKAIUFgmse\n7mwDCwkHCRCQAPXDj8YqDUUUAAAAAAAcACBzYWx0QG5vdGF0aW9ucy5vcGVu\ncGdwanMub3JnPdMzgMQ5VBv3sjZBYgR7tQKrFyqDKCLrgpK39+ALUD8FFQoI\nDgwEFgACAQIZAQKbAwIeARYhBGk8PyqhoKUKWsxxtZAA9cOPxioNAAAxmgD8\nCMxIWn6MVAz/0KFcR/n5QiZRnMWi+yhK1KsB0/mq5SkBAMFtePlMmGugf/27\niBPyB+RHosK2+maBGXI7Kz3xr0oEx10Eax7ubBIKKwYBBAGXVQEFAQEHQOS5\nY/M7dCIpeMBprdmLGWm4HDBNGonwNcUtLWEqqup2AwEIBwAA/1WXdhHkOLjL\nwfHUsq6PNi5hv7ZOC+ENYwB8OheopVOoEH/CvgQYFgoAcAWCax7ubAkQkAD1\nw4/GKg1FFAAAAAAAHAAgc2FsdEBub3RhdGlvbnMub3BlbnBncGpzLm9yZxBv\njyOf1lB+N9Ekdup7g6KDeUvP0ADpbAyuCZ/bumHQApsMFiEEaTw/KqGgpQpa\nzHG1kAD1w4/GKg0AAAXKAQCrZhuXDzsM0h6EvJ9mivqPDNMhBYcGIemvrz2H\nIgJKhQEArMgMIW+BRdBEPn9VN1kjQHWsSbBvEPqrIu5GY+GF2ww=\n=Ng7b\n-----END PGP PRIVATE KEY BLOCK-----\n",
+    "public": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nxjMEax7ubBYJKwYBBAHaRw8BAQdAuorpyaaEitH4Hm5AaOtBGMXqs4WXenIs\nSvqieUAsOEDNHlNhbSBFeGFtcGxlIDxzYW1AbWFpbC5leGFtcGxlPsLAEwQT\nFgoAhQWCax7ubAMLCQcJEJAA9cOPxioNRRQAAAAAABwAIHNhbHRAbm90YXRp\nb25zLm9wZW5wZ3Bqcy5vcmc90zOAxDlUG/eyNkFiBHu1AqsXKoMoIuuCkrf3\n4AtQPwUVCggODAQWAAIBAhkBApsDAh4BFiEEaTw/KqGgpQpazHG1kAD1w4/G\nKg0AADGaAPwIzEhafoxUDP/QoVxH+flCJlGcxaL7KErUqwHT+arlKQEAwW14\n+UyYa6B//buIE/IH5Eeiwrb6ZoEZcjsrPfGvSgTOOARrHu5sEgorBgEEAZdV\nAQUBAQdA5Llj8zt0Iil4wGmt2YsZabgcME0aifA1xS0tYSqq6nYDAQgHwr4E\nGBYKAHAFgmse7mwJEJAA9cOPxioNRRQAAAAAABwAIHNhbHRAbm90YXRpb25z\nLm9wZW5wZ3Bqcy5vcmcQb48jn9ZQfjfRJHbqe4Oig3lLz9AA6WwMrgmf27ph\n0AKbDBYhBGk8PyqhoKUKWsxxtZAA9cOPxioNAAAFygEAq2Yblw87DNIehLyf\nZor6jwzTIQWHBiHpr689hyICSoUBAKzIDCFvgUXQRD5/VTdZI0B1rEmwbxD6\nqyLuRmPhhdsM\n=INvP\n-----END PGP PUBLIC KEY BLOCK-----\n"
+  },
+  "calendarKey": {
+    "payload": {
+      "rawAes": "qNo2i7826lh+oSfBa2jt1U8CAryeKTxTUbbRu5L/K1A=",
+      "rawHmac": "0FHHYKlZ6NgzmEtghCBkbi1V/IMsyBP4wYCjfjnMxrSmUpS5J82MV1plgbavEDdDkW8RzyzYvdoz0wGVjeK9mw=="
+    },
+    "message": "-----BEGIN PGP MESSAGE-----\n\nwV4D+RBGmOi2MOgSAQdAHWpelNLU2IpfYUrnT+/NM3E7ZhFMNtw3cT2zkMB1\nYCQw1Ihbw3sWAW0HHjEAvuJLz4786Sg0GSrvRFPRf0bbGqInzcLwZv0VEbVY\nzUwFolJp0sAPAbHejmdDMhrQ+Z5V5qmURAlNTVup2T80DGHOFMnfUj6TUM9c\nqY7JGaSEWTu5r33Sr019JXUvAdxe1P+M1+vyPPtYc9KMs3JrI4k648OEN0BO\nZEGxx0MCapYwzeLds4bHTeGvnR+39c02JF++ouKDwQVJqt2F1cO+sGFRx2tg\ni6DJmdXedKbgPai42OdCXMP+a9cYiGvDJdB91GhAg5NkzlfTDLmsrrnMEnHh\njPJrnWNKg4WoQEkW6pCT50gyPj3bdJmomQXl+Jl2WUobZKYd\n=ta7c\n-----END PGP MESSAGE-----\n"
+  },
+  "events": {
+    "input": {
+      "uid": "interop-1",
+      "title": "Dentist",
+      "description": "Bring the form",
+      "start": "2027-03-17T09:30:00",
+      "duration": "PT1H",
+      "timeZone": "Europe/Paris",
+      "showWithoutTime": false,
+      "calendarIds": {
+        "c1": true
+      },
+      "keywords": {
+        "work": true
+      },
+      "locations": {
+        "l1": {
+          "@type": "Location",
+          "name": "Rue de Rivoli 1"
+        }
+      },
+      "participants": {
+        "p": {
+          "@type": "Participant",
+          "email": "dr@example.org",
+          "name": "Dr Example"
+        }
+      }
+    },
+    "withReminder": {
+      "uid": "interop-1",
+      "title": "Train",
+      "description": "Bring the form",
+      "start": "2027-03-17T09:30:00",
+      "duration": "PT1H",
+      "timeZone": "Europe/Paris",
+      "showWithoutTime": false,
+      "calendarIds": {
+        "c1": true
+      },
+      "keywords": {
+        "work": true
+      },
+      "locations": {
+        "l1": {
+          "@type": "Location",
+          "name": "Rue de Rivoli 1"
+        }
+      },
+      "participants": {
+        "p": {
+          "@type": "Participant",
+          "email": "dr@example.org",
+          "name": "Dr Example"
+        }
+      },
+      "alerts": {
+        "a": {
+          "@type": "Alert",
+          "trigger": {
+            "@type": "OffsetTrigger",
+            "offset": "-PT15M",
+            "relativeTo": "start"
+          }
+        }
+      }
+    },
+    "encrypted": {
+      "uid": "interop-1",
+      "title": "Encrypted",
+      "description": "SsENM/Xm0GF8AE/3ShJTP81LmEAHjF20if++AjW8ceGXyCqBnyycT9VMNiKvghmXDNGldWH7hDpJwAIiJXaWtMfiLVsk3fcxF8B7VE+5MWKHWjhNCOhC4Ni0ngDLpo4dCQldJlytQnytYsr5iuFkJBgRNk6L6wAf38KTG8ctAN68s9Wvj/FrDpov847ZM40PPJRoxKDhDi9D6fsylNA0G15meEwPGW6cDuYu4UU7y5Ad7cRzWg2d2sga/vmQXCeI9+Otogy3YvQBLlavaMGmsC31NYwj0LEf7BaPzylgIcrs/xugtSNY8odsHQKBeWB560WVDcZuOJBR+PDzvOWHzUKSHVsp2eWqXlHhJ4v2gSQIXl1bYDURFAyhvABOS5eu2b7HtnY74sQy80HWvh2AxnLr13+K7js835InvCbmRse00/PDQM7N/6+s5xyvos6iOs0zjU650aRh3QP6kNN1MHYUsMdDLix/Eyua1iHqI8Qi/3YkgFv2Zlwl/7w5F5tn23e4fthEQvbN1z8XaZkQqfOotPdZhh9T3TDxRV+xKoljfNjIA8IUgiyyFaVJcYFVnI7zHVgI6AfQApf1dQw5BeYR1IEWQJkvwYYd13+z5da1le6YumGBypOirSeqvJsfc/cMvCEeatFX+6rGjMu4iuwKB9ApTrDPCjfFSpGnD79DroIIpv/v",
+      "start": "2027-03-01T00:00:00",
+      "duration": "PT1H",
+      "timeZone": null,
+      "showWithoutTime": false,
+      "calendarIds": {
+        "c1": true
+      },
+      "keywords": {
+        "encrypted": true
+      },
+      "locations": null,
+      "participants": null,
+      "utcStart": null,
+      "utcEnd": null,
+      "categories": null,
+      "locale": null,
+      "replyTo": null,
+      "organizerCalendarAddress": null,
+      "virtualLocations": null,
+      "links": null,
+      "relatedTo": null
+    },
+    "encryptedWithReminder": {
+      "uid": "interop-1",
+      "title": "Train",
+      "description": "q+fhlFpRqzr9Li+Z3i9roMPUVT8Uw6k/2IC6sUr8Tt6nz5KNVqOR/032BY2uLeqm9F0+TaMqAL7t7hoytEDhT3gxdTxusIFRkUNjZy8dDwIYQVk006cOxo+bfXAtl2j8y/LV9Mi+HG2Py1tjiUu/Nt45z+DNoLjggyzWuo0HIWZaLH3qBZgVaZkEMll1o3xOM/rP9MHv9fJhWiH5Vp5TF97c9ONmVLXdWbZEKphnr7FWN9M6ASQeu9HB9MaeAywjFYqQ3AU8mR7sY35ogSQYAOSwGgForPd3AO8eibC1WRBJfnGbb18gyubq/zebql9yPB2McdyT3HHaZS3zRbG08TCMfCcojUQzgJjorw4S5w7q2aNCilEsFX3GkgAgul76hy7FI1Y/3nOTEw5Q5ByCqP6NHlYTuKBdC5NZ8vxZVseBi6QMioXnLKhRdNXPcO38GSKwrb+g+ZTJ4wF1QKC/wuOMZXJUBOq69msWX88Pz26WDZ7voAZJfFbm5h1XxoO2vjrTko1Lyyca7/bw+8I1CO63sLU/8H1s5ybsUpI5BXh7SpK7Be9cYl561cEfvLVJW366VVv4lQmsag6as3pCnkpSnx0U92hiGW700H6OKaZlgfinl1zIcDCqnwfZp/cbkGNmPDALQ9YPxIIO7Zk07tFsmf6SxUD+KupbvtEk32BuZCmWKw==",
+      "start": "2027-03-17T09:30:00",
+      "duration": "PT1H",
+      "timeZone": "Europe/Paris",
+      "showWithoutTime": false,
+      "calendarIds": {
+        "c1": true
+      },
+      "keywords": {
+        "encrypted": true
+      },
+      "locations": null,
+      "participants": null,
+      "alerts": {
+        "a": {
+          "@type": "Alert",
+          "trigger": {
+            "@type": "OffsetTrigger",
+            "offset": "-PT15M",
+            "relativeTo": "start"
+          }
+        }
+      },
+      "categories": null,
+      "locale": null,
+      "replyTo": null,
+      "organizerCalendarAddress": null,
+      "virtualLocations": null,
+      "links": null,
+      "relatedTo": null
+    }
+  },
+  "repetitions": [
+    {
+      "name": "daily, no end",
+      "event": {
+        "start": "2027-01-01T10:00:00",
+        "recurrenceRules": [
+          {
+            "frequency": "daily",
+            "interval": 1,
+            "count": null,
+            "until": null
+          }
+        ]
+      },
+      "dates": [
+        "2027-01-01T10:00:00",
+        "2027-01-02T10:00:00",
+        "2027-01-03T10:00:00",
+        "2027-01-04T10:00:00",
+        "2027-01-05T10:00:00",
+        "2027-01-06T10:00:00",
+        "2027-01-07T10:00:00",
+        "2027-01-08T10:00:00",
+        "2027-01-09T10:00:00",
+        "2027-01-10T10:00:00",
+        "2027-01-11T10:00:00",
+        "2027-01-12T10:00:00",
+        "2027-01-13T10:00:00",
+        "2027-01-14T10:00:00",
+        "2027-01-15T10:00:00",
+        "2027-01-16T10:00:00",
+        "2027-01-17T10:00:00",
+        "2027-01-18T10:00:00",
+        "2027-01-19T10:00:00",
+        "2027-01-20T10:00:00",
+        "2027-01-21T10:00:00",
+        "2027-01-22T10:00:00",
+        "2027-01-23T10:00:00",
+        "2027-01-24T10:00:00",
+        "2027-01-25T10:00:00",
+        "2027-01-26T10:00:00",
+        "2027-01-27T10:00:00",
+        "2027-01-28T10:00:00",
+        "2027-01-29T10:00:00",
+        "2027-01-30T10:00:00",
+        "2027-01-31T10:00:00",
+        "2027-02-01T10:00:00",
+        "2027-02-02T10:00:00",
+        "2027-02-03T10:00:00",
+        "2027-02-04T10:00:00",
+        "2027-02-05T10:00:00",
+        "2027-02-06T10:00:00",
+        "2027-02-07T10:00:00",
+        "2027-02-08T10:00:00",
+        "2027-02-09T10:00:00",
+        "2027-02-10T10:00:00",
+        "2027-02-11T10:00:00",
+        "2027-02-12T10:00:00",
+        "2027-02-13T10:00:00",
+        "2027-02-14T10:00:00",
+        "2027-02-15T10:00:00",
+        "2027-02-16T10:00:00",
+        "2027-02-17T10:00:00",
+        "2027-02-18T10:00:00",
+        "2027-02-19T10:00:00",
+        "2027-02-20T10:00:00",
+        "2027-02-21T10:00:00",
+        "2027-02-22T10:00:00",
+        "2027-02-23T10:00:00",
+        "2027-02-24T10:00:00",
+        "2027-02-25T10:00:00",
+        "2027-02-26T10:00:00",
+        "2027-02-27T10:00:00",
+        "2027-02-28T10:00:00",
+        "2027-03-01T10:00:00",
+        "2027-03-02T10:00:00",
+        "2027-03-03T10:00:00",
+        "2027-03-04T10:00:00",
+        "2027-03-05T10:00:00",
+        "2027-03-06T10:00:00",
+        "2027-03-07T10:00:00",
+        "2027-03-08T10:00:00",
+        "2027-03-09T10:00:00",
+        "2027-03-10T10:00:00",
+        "2027-03-11T10:00:00",
+        "2027-03-12T10:00:00",
+        "2027-03-13T10:00:00",
+        "2027-03-14T10:00:00",
+        "2027-03-15T10:00:00",
+        "2027-03-16T10:00:00",
+        "2027-03-17T10:00:00",
+        "2027-03-18T10:00:00",
+        "2027-03-19T10:00:00",
+        "2027-03-20T10:00:00",
+        "2027-03-21T10:00:00",
+        "2027-03-22T10:00:00",
+        "2027-03-23T10:00:00",
+        "2027-03-24T10:00:00",
+        "2027-03-25T10:00:00",
+        "2027-03-26T10:00:00",
+        "2027-03-27T10:00:00",
+        "2027-03-28T10:00:00",
+        "2027-03-29T10:00:00",
+        "2027-03-30T10:00:00",
+        "2027-03-31T10:00:00",
+        "2027-04-01T10:00:00",
+        "2027-04-02T10:00:00",
+        "2027-04-03T10:00:00",
+        "2027-04-04T10:00:00",
+        "2027-04-05T10:00:00",
+        "2027-04-06T10:00:00",
+        "2027-04-07T10:00:00",
+        "2027-04-08T10:00:00",
+        "2027-04-09T10:00:00",
+        "2027-04-10T10:00:00",
+        "2027-04-11T10:00:00",
+        "2027-04-12T10:00:00",
+        "2027-04-13T10:00:00",
+        "2027-04-14T10:00:00",
+        "2027-04-15T10:00:00",
+        "2027-04-16T10:00:00",
+        "2027-04-17T10:00:00",
+        "2027-04-18T10:00:00",
+        "2027-04-19T10:00:00",
+        "2027-04-20T10:00:00",
+        "2027-04-21T10:00:00",
+        "2027-04-22T10:00:00",
+        "2027-04-23T10:00:00",
+        "2027-04-24T10:00:00",
+        "2027-04-25T10:00:00",
+        "2027-04-26T10:00:00",
+        "2027-04-27T10:00:00",
+        "2027-04-28T10:00:00",
+        "2027-04-29T10:00:00",
+        "2027-04-30T10:00:00",
+        "2027-05-01T10:00:00",
+        "2027-05-02T10:00:00",
+        "2027-05-03T10:00:00",
+        "2027-05-04T10:00:00",
+        "2027-05-05T10:00:00",
+        "2027-05-06T10:00:00",
+        "2027-05-07T10:00:00",
+        "2027-05-08T10:00:00",
+        "2027-05-09T10:00:00",
+        "2027-05-10T10:00:00",
+        "2027-05-11T10:00:00",
+        "2027-05-12T10:00:00",
+        "2027-05-13T10:00:00",
+        "2027-05-14T10:00:00",
+        "2027-05-15T10:00:00",
+        "2027-05-16T10:00:00",
+        "2027-05-17T10:00:00",
+        "2027-05-18T10:00:00",
+        "2027-05-19T10:00:00",
+        "2027-05-20T10:00:00",
+        "2027-05-21T10:00:00",
+        "2027-05-22T10:00:00",
+        "2027-05-23T10:00:00",
+        "2027-05-24T10:00:00",
+        "2027-05-25T10:00:00",
+        "2027-05-26T10:00:00",
+        "2027-05-27T10:00:00",
+        "2027-05-28T10:00:00",
+        "2027-05-29T10:00:00",
+        "2027-05-30T10:00:00",
+        "2027-05-31T10:00:00",
+        "2027-06-01T10:00:00",
+        "2027-06-02T10:00:00",
+        "2027-06-03T10:00:00",
+        "2027-06-04T10:00:00",
+        "2027-06-05T10:00:00",
+        "2027-06-06T10:00:00",
+        "2027-06-07T10:00:00",
+        "2027-06-08T10:00:00",
+        "2027-06-09T10:00:00",
+        "2027-06-10T10:00:00",
+        "2027-06-11T10:00:00",
+        "2027-06-12T10:00:00",
+        "2027-06-13T10:00:00",
+        "2027-06-14T10:00:00",
+        "2027-06-15T10:00:00",
+        "2027-06-16T10:00:00",
+        "2027-06-17T10:00:00",
+        "2027-06-18T10:00:00",
+        "2027-06-19T10:00:00",
+        "2027-06-20T10:00:00",
+        "2027-06-21T10:00:00",
+        "2027-06-22T10:00:00",
+        "2027-06-23T10:00:00",
+        "2027-06-24T10:00:00",
+        "2027-06-25T10:00:00",
+        "2027-06-26T10:00:00",
+        "2027-06-27T10:00:00",
+        "2027-06-28T10:00:00",
+        "2027-06-29T10:00:00",
+        "2027-06-30T10:00:00",
+        "2027-07-01T10:00:00",
+        "2027-07-02T10:00:00",
+        "2027-07-03T10:00:00",
+        "2027-07-04T10:00:00",
+        "2027-07-05T10:00:00",
+        "2027-07-06T10:00:00",
+        "2027-07-07T10:00:00",
+        "2027-07-08T10:00:00",
+        "2027-07-09T10:00:00",
+        "2027-07-10T10:00:00",
+        "2027-07-11T10:00:00",
+        "2027-07-12T10:00:00",
+        "2027-07-13T10:00:00",
+        "2027-07-14T10:00:00",
+        "2027-07-15T10:00:00",
+        "2027-07-16T10:00:00",
+        "2027-07-17T10:00:00",
+        "2027-07-18T10:00:00",
+        "2027-07-19T10:00:00",
+        "2027-07-20T10:00:00",
+        "2027-07-21T10:00:00",
+        "2027-07-22T10:00:00",
+        "2027-07-23T10:00:00",
+        "2027-07-24T10:00:00",
+        "2027-07-25T10:00:00",
+        "2027-07-26T10:00:00",
+        "2027-07-27T10:00:00",
+        "2027-07-28T10:00:00",
+        "2027-07-29T10:00:00",
+        "2027-07-30T10:00:00",
+        "2027-07-31T10:00:00",
+        "2027-08-01T10:00:00",
+        "2027-08-02T10:00:00",
+        "2027-08-03T10:00:00",
+        "2027-08-04T10:00:00",
+        "2027-08-05T10:00:00",
+        "2027-08-06T10:00:00",
+        "2027-08-07T10:00:00",
+        "2027-08-08T10:00:00",
+        "2027-08-09T10:00:00",
+        "2027-08-10T10:00:00",
+        "2027-08-11T10:00:00",
+        "2027-08-12T10:00:00",
+        "2027-08-13T10:00:00",
+        "2027-08-14T10:00:00",
+        "2027-08-15T10:00:00",
+        "2027-08-16T10:00:00",
+        "2027-08-17T10:00:00",
+        "2027-08-18T10:00:00",
+        "2027-08-19T10:00:00",
+        "2027-08-20T10:00:00",
+        "2027-08-21T10:00:00",
+        "2027-08-22T10:00:00",
+        "2027-08-23T10:00:00",
+        "2027-08-24T10:00:00",
+        "2027-08-25T10:00:00",
+        "2027-08-26T10:00:00",
+        "2027-08-27T10:00:00",
+        "2027-08-28T10:00:00",
+        "2027-08-29T10:00:00",
+        "2027-08-30T10:00:00",
+        "2027-08-31T10:00:00",
+        "2027-09-01T10:00:00",
+        "2027-09-02T10:00:00",
+        "2027-09-03T10:00:00",
+        "2027-09-04T10:00:00",
+        "2027-09-05T10:00:00",
+        "2027-09-06T10:00:00",
+        "2027-09-07T10:00:00",
+        "2027-09-08T10:00:00",
+        "2027-09-09T10:00:00",
+        "2027-09-10T10:00:00",
+        "2027-09-11T10:00:00",
+        "2027-09-12T10:00:00",
+        "2027-09-13T10:00:00",
+        "2027-09-14T10:00:00",
+        "2027-09-15T10:00:00",
+        "2027-09-16T10:00:00",
+        "2027-09-17T10:00:00",
+        "2027-09-18T10:00:00",
+        "2027-09-19T10:00:00",
+        "2027-09-20T10:00:00",
+        "2027-09-21T10:00:00",
+        "2027-09-22T10:00:00",
+        "2027-09-23T10:00:00",
+        "2027-09-24T10:00:00",
+        "2027-09-25T10:00:00",
+        "2027-09-26T10:00:00",
+        "2027-09-27T10:00:00",
+        "2027-09-28T10:00:00",
+        "2027-09-29T10:00:00",
+        "2027-09-30T10:00:00",
+        "2027-10-01T10:00:00",
+        "2027-10-02T10:00:00",
+        "2027-10-03T10:00:00",
+        "2027-10-04T10:00:00",
+        "2027-10-05T10:00:00",
+        "2027-10-06T10:00:00",
+        "2027-10-07T10:00:00",
+        "2027-10-08T10:00:00",
+        "2027-10-09T10:00:00",
+        "2027-10-10T10:00:00",
+        "2027-10-11T10:00:00",
+        "2027-10-12T10:00:00",
+        "2027-10-13T10:00:00",
+        "2027-10-14T10:00:00",
+        "2027-10-15T10:00:00",
+        "2027-10-16T10:00:00",
+        "2027-10-17T10:00:00",
+        "2027-10-18T10:00:00",
+        "2027-10-19T10:00:00",
+        "2027-10-20T10:00:00",
+        "2027-10-21T10:00:00",
+        "2027-10-22T10:00:00",
+        "2027-10-23T10:00:00",
+        "2027-10-24T10:00:00",
+        "2027-10-25T10:00:00",
+        "2027-10-26T10:00:00",
+        "2027-10-27T10:00:00",
+        "2027-10-28T10:00:00",
+        "2027-10-29T10:00:00",
+        "2027-10-30T10:00:00",
+        "2027-10-31T10:00:00",
+        "2027-11-01T10:00:00",
+        "2027-11-02T10:00:00",
+        "2027-11-03T10:00:00",
+        "2027-11-04T10:00:00",
+        "2027-11-05T10:00:00",
+        "2027-11-06T10:00:00",
+        "2027-11-07T10:00:00",
+        "2027-11-08T10:00:00",
+        "2027-11-09T10:00:00",
+        "2027-11-10T10:00:00",
+        "2027-11-11T10:00:00",
+        "2027-11-12T10:00:00",
+        "2027-11-13T10:00:00",
+        "2027-11-14T10:00:00",
+        "2027-11-15T10:00:00",
+        "2027-11-16T10:00:00",
+        "2027-11-17T10:00:00",
+        "2027-11-18T10:00:00",
+        "2027-11-19T10:00:00",
+        "2027-11-20T10:00:00",
+        "2027-11-21T10:00:00",
+        "2027-11-22T10:00:00",
+        "2027-11-23T10:00:00",
+        "2027-11-24T10:00:00",
+        "2027-11-25T10:00:00",
+        "2027-11-26T10:00:00",
+        "2027-11-27T10:00:00",
+        "2027-11-28T10:00:00",
+        "2027-11-29T10:00:00",
+        "2027-11-30T10:00:00",
+        "2027-12-01T10:00:00",
+        "2027-12-02T10:00:00",
+        "2027-12-03T10:00:00",
+        "2027-12-04T10:00:00",
+        "2027-12-05T10:00:00",
+        "2027-12-06T10:00:00",
+        "2027-12-07T10:00:00",
+        "2027-12-08T10:00:00",
+        "2027-12-09T10:00:00",
+        "2027-12-10T10:00:00",
+        "2027-12-11T10:00:00",
+        "2027-12-12T10:00:00",
+        "2027-12-13T10:00:00",
+        "2027-12-14T10:00:00",
+        "2027-12-15T10:00:00",
+        "2027-12-16T10:00:00",
+        "2027-12-17T10:00:00",
+        "2027-12-18T10:00:00",
+        "2027-12-19T10:00:00",
+        "2027-12-20T10:00:00",
+        "2027-12-21T10:00:00",
+        "2027-12-22T10:00:00",
+        "2027-12-23T10:00:00",
+        "2027-12-24T10:00:00",
+        "2027-12-25T10:00:00",
+        "2027-12-26T10:00:00",
+        "2027-12-27T10:00:00",
+        "2027-12-28T10:00:00",
+        "2027-12-29T10:00:00",
+        "2027-12-30T10:00:00",
+        "2027-12-31T10:00:00",
+        "2028-01-01T10:00:00"
+      ]
+    },
+    {
+      "name": "weekly on Monday and Thursday, 10 times",
+      "event": {
+        "start": "2027-01-04T08:00:00",
+        "recurrenceRules": [
+          {
+            "frequency": "weekly",
+            "interval": 1,
+            "byDay": [
+              {
+                "day": "mo"
+              },
+              {
+                "day": "th"
+              }
+            ],
+            "count": 10,
+            "until": null
+          }
+        ]
+      },
+      "dates": [
+        "2027-01-04T08:00:00",
+        "2027-01-07T08:00:00",
+        "2027-01-11T08:00:00",
+        "2027-01-14T08:00:00",
+        "2027-01-18T08:00:00",
+        "2027-01-21T08:00:00",
+        "2027-01-25T08:00:00",
+        "2027-01-28T08:00:00",
+        "2027-02-01T08:00:00",
+        "2027-02-04T08:00:00"
+      ]
+    },
+    {
+      "name": "every two weeks until a date",
+      "event": {
+        "start": "2027-02-02T18:30:00",
+        "recurrenceRules": [
+          {
+            "frequency": "weekly",
+            "interval": 2,
+            "count": null,
+            "until": "2027-06-30"
+          }
+        ]
+      },
+      "dates": [
+        "2027-02-02T18:30:00",
+        "2027-02-16T18:30:00",
+        "2027-03-02T18:30:00",
+        "2027-03-16T18:30:00",
+        "2027-03-30T18:30:00",
+        "2027-04-13T18:30:00",
+        "2027-04-27T18:30:00",
+        "2027-05-11T18:30:00",
+        "2027-05-25T18:30:00",
+        "2027-06-08T18:30:00",
+        "2027-06-22T18:30:00"
+      ]
+    },
+    {
+      "name": "monthly on the 31st",
+      "event": {
+        "start": "2027-01-31T12:00:00",
+        "recurrenceRules": [
+          {
+            "frequency": "monthly",
+            "interval": 1,
+            "count": 12,
+            "until": null
+          }
+        ]
+      },
+      "dates": [
+        "2027-01-31T12:00:00",
+        "2027-03-31T12:00:00",
+        "2027-05-31T12:00:00",
+        "2027-07-31T12:00:00",
+        "2027-08-31T12:00:00",
+        "2027-10-31T12:00:00",
+        "2027-12-31T12:00:00",
+        "2028-01-31T12:00:00",
+        "2028-03-31T12:00:00",
+        "2028-05-31T12:00:00",
+        "2028-07-31T12:00:00",
+        "2028-08-31T12:00:00"
+      ]
+    },
+    {
+      "name": "monthly on the last Friday",
+      "event": {
+        "start": "2027-01-29T09:00:00",
+        "recurrenceRules": [
+          {
+            "frequency": "monthly",
+            "interval": 1,
+            "byDay": [
+              {
+                "day": "fr",
+                "nthOfPeriod": -1
+              }
+            ],
+            "count": 8,
+            "until": null
+          }
+        ]
+      },
+      "dates": [
+        "2027-01-29T09:00:00",
+        "2027-02-26T09:00:00",
+        "2027-03-26T09:00:00",
+        "2027-04-30T09:00:00",
+        "2027-05-28T09:00:00",
+        "2027-06-25T09:00:00",
+        "2027-07-30T09:00:00",
+        "2027-08-27T09:00:00"
+      ]
+    },
+    {
+      "name": "yearly, all day, from 29 February",
+      "event": {
+        "start": "2028-02-29",
+        "showWithoutTime": true,
+        "recurrenceRules": [
+          {
+            "frequency": "yearly",
+            "interval": 1,
+            "count": 5,
+            "until": null
+          }
+        ]
+      },
+      "dates": [
+        "2028-02-29",
+        "2032-02-29",
+        "2036-02-29",
+        "2040-02-29",
+        "2044-02-29"
+      ]
+    }
+  ]
+}

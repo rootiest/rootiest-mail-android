@@ -36,6 +36,12 @@ export const ROOTIEST_SERVER_URL = 'https://mail.rootiest.dev';
 export const ROOTIEST_KEY_BACKUP_URL = 'https://wks.rootiest.dev/api/v1/key-backup';
 
 /**
+ * Rootiest's key service: the member's calendar key (rootiest-wks docs/api.md, "The calendar key API"), the key
+ * encrypted calendar events open with, encrypted to the member's own OpenPGP keys.
+ */
+export const ROOTIEST_CALENDAR_KEY_URL = 'https://wks.rootiest.dev/api/v1/calendar-key';
+
+/**
  * Managed keys (rootiest-wks docs/api.md, "Managed keys"): the key service hands out the phrase that protects a
  * managed key's backup after a fresh RootiestID sign-in with its own client (from `status`), which redirects back
  * here. The service redeems the code with its client secret; the app never does.

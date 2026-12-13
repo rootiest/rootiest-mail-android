@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
 vi.mock('../../stores/calendar-store', () => ({
   useCalendarStore: { getState: () => h.store },
   loadEventsInRange: h.loadEventsInRange,
+  openCalendarEvents: async (events: unknown[]) => events,
   mapServerEventToStoreEvent: (event: Record<string, unknown>, _cals: unknown, accountId?: string) =>
     accountId ? { ...event, id: `${accountId}:${event.id}`, originalId: event.id, accountId } : event,
 }));
