@@ -11,6 +11,7 @@ import { keyUnlockMode, unlockWithoutTyping } from '../../lib/crypto/unlock-mode
 import { usePolicyFeature } from '../../stores/policy-store';
 import type { PgpKeyRecord, SmimeCertRecord } from '../../stores/crypto-keys-store';
 import { visibleKeys } from '../../lib/crypto/key-account';
+import { smimeTrustInput } from '../../lib/crypto/smime-trusted';
 
 /** The key store as the reader sees it (src/lib/crypto/keyring.ts). */
 export function keyringAccess(): SecureKeyAccess {
@@ -20,6 +21,7 @@ export function keyringAccess(): SecureKeyAccess {
     pgpPublicKeys: allPgpPublicKeys,
     smimeKeys: () => (ownKeys('smime') as SmimeCertRecord[]).map((k) => ({ id: k.id, certificate: base64Decode(k.certificate), pkcs8: unlockedSmimeKey(k.id)?.pkcs8 })),
     rememberCertificate: rememberSignerCertificate,
+    smimeTrust: () => smimeTrustInput(),
   };
 }
 

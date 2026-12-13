@@ -42,6 +42,11 @@ import { formatFingerprint, keyLabel, shortDate, shortFingerprint } from '../../
 import { lookupKey, type KeyLookupResult } from '../../lib/crypto/keyserver';
 import { PgpWrongPassphraseError } from '../../lib/crypto/pgp';
 import type { SelfTestResult } from '../../lib/crypto/self-test';
+import {
+  addTrustedIssuers, readIssuerFile, removeTrusted, trustedList, IssuerRefusedError, type IssuerCandidate, type TrustedView,
+} from '../../lib/crypto/smime-trusted';
+import { commonName } from '../../lib/crypto/banner-rows';
+import { useSmimeTrustStore } from '../../stores/smime-trust-store';
 
 type Translate = (key: string, fallback: string, vars?: Record<string, string | number>) => string;
 
@@ -57,6 +62,11 @@ function errorText(err: unknown, t: Translate): string {
   if (release) return release;
   if (err instanceof KeyBackupPhraseError) return t('encryption.backup_wrong_phrase', 'That recovery phrase doesn\'t open this backup. Check each word.');
   if (err instanceof KeyBackupFormatError) return t('encryption.backup_not_a_backup', 'This file is not a key backup.');
+  if (err instanceof IssuerRefusedError) {
+    if (err.reason === 'notCa') return t('encryption.issuers_not_ca', 'This certificate can\'t issue certificates. To trust one person\'s certificate, open a message they signed and choose "Trust this certificate", or import it under Other people\'s keys.');
+    if (err.reason === 'nameConstraints') return t('encryption.issuers_name_constraints', 'This certificate authority limits which addresses it may vouch for with a kind of name constraint the app can\'t check, so it can\'t be a trusted issuer.');
+    return t('encryption.not_a_key', 'This is not a key or certificate the app can read.');
+  }
   if (err instanceof KeyBackupServerError) {
     if (err.status === 401) return t('encryption.backup_server_signin', 'The key service did not accept your sign-in. Sign in again, then retry.');
     if (err.status === 429) return t('encryption.backup_server_busy', 'Too many backup requests. Try again later.');
@@ -133,6 +143,18 @@ export function EncryptionSettings() {
   const [serverCopy, setServerCopy] = React.useState<{ updated: string } | null | 'unknown'>('unknown');
   const [confirmServerDelete, setConfirmServerDelete] = React.useState(false);
   const [replaceOpen, setReplaceOpen] = React.useState(false);
+  // Trusted S/MIME issuers and signer certificates: the stored ones, described with the built-in ones.
+  const trustedRecords = useSmimeTrustStore((s) => s.trusted);
+  const [trusted, setTrusted] = React.useState<TrustedView[]>([]);
+  const [pendingIssuers, setPendingIssuers] = React.useState<IssuerCandidate[] | null>(null);
+
+  React.useEffect(() => {
+    let live = true;
+    trustedList(trustedRecords)
+      .then((list) => { if (live) setTrusted(list); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [trustedRecords]);
 
   React.useEffect(() => {
     if (!serverAvailable || !hasRecoveryKey) return;
@@ -199,6 +221,32 @@ export function EncryptionSettings() {
     const record = await importCertificate(file.bytes);
     toast.success(t('encryption.imported', 'Imported {key}', { key: keyLabel(record) }));
   });
+
+  const pickIssuer = () => run(async () => {
+    const file = await pickFileBytes(['application/x-x509-ca-cert', 'application/pkix-cert', 'application/x-pem-file', '*/*']);
+    if (!file) return;
+    setPendingIssuers(await readIssuerFile(file.bytes));
+  });
+
+  const confirmIssuers = () => {
+    const candidates = pendingIssuers;
+    setPendingIssuers(null);
+    if (!candidates) return;
+    addTrustedIssuers(candidates);
+    toast.success(t('encryption.issuers_added', 'Trusted issuer added: {name}', { name: candidates.map((c) => commonName(c.view.subject)).join(', ') }));
+  };
+
+  // Subject, validity, fingerprint and name constraints of a trusted issuer or certificate.
+  const trustedDetails = (v: TrustedView) => [
+    v.builtIn ? t('encryption.issuers_built_in', 'Built into the app') : v.kind === 'signer' ? t('encryption.issuers_single', 'Single certificate') : null,
+    v.subject,
+    Date.parse(v.notAfter) < Date.now()
+      ? t('encryption.expired', 'Expired {date}', { date: shortDate(v.notAfter) })
+      : t('encryption.issuers_valid', 'Valid {from} to {until}', { from: shortDate(v.notBefore), until: shortDate(v.notAfter) }),
+    `SHA-256 ${v.fingerprint.toUpperCase()}`,
+    v.permitted.length ? t('encryption.issuers_permitted', 'Only for: {names}', { names: v.permitted.join(', ') }) : null,
+    v.excluded.length ? t('encryption.issuers_excluded', 'Not for: {names}', { names: v.excluded.join(', ') }) : null,
+  ].filter(Boolean).join('\n');
 
   const submitSecret = async () => {
     setBusy(true);
@@ -504,6 +552,27 @@ export function EncryptionSettings() {
       </SettingsSection>
 
       <SettingsSection
+        title={t('encryption.issuers_title', 'Trusted issuers')}
+        description={t('encryption.issuers_description', 'Mail signed under one of these issuers, or with a certificate you trust, shows as verified. Add the certificate authority your contacts\' certificates come from. Revocation is not checked.')}
+      >
+        {trusted.length === 0 && <Text style={styles.empty}>{t('encryption.issuers_empty', 'No trusted issuers')}</Text>}
+        {trusted.map((v) => (
+          <SettingItem
+            key={`${v.kind}:${v.fingerprint}`}
+            label={v.kind === 'signer' && v.emails?.length ? v.emails.join(', ') : commonName(v.subject)}
+            description={trustedDetails(v)}
+          >
+            {!v.builtIn && (
+              <Button size="sm" variant="destructiveOutline" disabled={busy} onPress={() => removeTrusted(v)}>{t('encryption.issuers_remove', 'Remove')}</Button>
+            )}
+          </SettingItem>
+        ))}
+        <View style={styles.buttons}>
+          <Button size="sm" variant="outline" disabled={busy} onPress={pickIssuer}>{t('encryption.issuers_import', 'Import issuer')}</Button>
+        </View>
+      </SettingsSection>
+
+      <SettingsSection
         title={t('encryption.check_title', 'Check encryption support')}
         description={t('encryption.check_description', 'Runs every algorithm PGP and S/MIME use on this device.')}
       >
@@ -546,6 +615,18 @@ export function EncryptionSettings() {
         input={{ value: secret, onChangeText: setSecret, placeholder: t('encryption.backup_phrase', 'Recovery phrase'), props: { autoCapitalize: 'none', autoCorrect: false, secureTextEntry: false, multiline: true } }}
         onConfirm={() => void submitBackupPhrase()}
         onCancel={() => { setPendingBackup(null); setBackupNotice(null); setSecret(''); }}
+      />
+
+      <Dialog
+        visible={!!pendingIssuers}
+        title={t('encryption.issuers_confirm_title', 'Trust this issuer?')}
+        message={[
+          t('encryption.issuers_confirm_message', 'S/MIME mail signed under it will show as verified. Compare the fingerprint with the one the issuer publishes first.'),
+          ...(pendingIssuers ?? []).map((c) => `${commonName(c.view.subject)}\n${trustedDetails(c.view)}`),
+        ].join('\n\n')}
+        confirmText={t('encryption.banner.trust_confirm', 'Trust')}
+        onConfirm={confirmIssuers}
+        onCancel={() => setPendingIssuers(null)}
       />
 
       <SetupEncryptionSheet visible={setupOpen} onClose={() => setSetupOpen(false)} />

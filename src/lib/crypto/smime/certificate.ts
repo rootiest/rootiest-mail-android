@@ -5,8 +5,12 @@ import * as asn1js from 'asn1js';
 import * as pkijs from 'pkijs';
 import { base64Decode, base64Encode } from '../mime';
 import { webCrypto } from '../provider';
+import { readNameConstraints, type NameConstraints } from './name-constraints';
 
 const OID_EMAIL_PROTECTION = '1.3.6.1.5.5.7.3.4';
+const OID_ANY_EXTENDED_KEY_USAGE = '2.5.29.37.0';
+const OID_BASIC_CONSTRAINTS = '2.5.29.19';
+const OID_NAME_CONSTRAINTS = '2.5.29.30';
 const OID_SAN = '2.5.29.17';
 
 export interface CertificateInfo {
@@ -37,6 +41,19 @@ export function parseCertificateDer(der: Uint8Array | ArrayBuffer): pkijs.Certif
   return new pkijs.Certificate({ schema: asn1.result });
 }
 
+/** Every certificate in PEM text, as DER (a file may hold several). */
+export function pemCertificates(text: string): Uint8Array[] {
+  const out: Uint8Array[] = [];
+  for (const m of text.matchAll(/-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----([\s\S]*?)-----END (?:X509 |TRUSTED )?CERTIFICATE-----/g)) {
+    try {
+      out.push(base64Decode(m[1].replace(/\s+/g, '')));
+    } catch {
+      // not base64: skipped
+    }
+  }
+  return out;
+}
+
 /** A certificate file: PEM text or DER bytes. Returns the DER. */
 export function certificateDerFromFile(bytes: Uint8Array): Uint8Array {
   const head = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 64));
@@ -51,7 +68,7 @@ function oidToName(oid: string): string {
   return map[oid] ?? oid;
 }
 
-function rdnToString(rdn: pkijs.RelativeDistinguishedNames): string {
+export function rdnToString(rdn: pkijs.RelativeDistinguishedNames): string {
   return rdn.typesAndValues
     .map((tv) => `${oidToName(tv.type)}=${(tv.value.valueBlock as { value?: string }).value ?? ''}`)
     .join(', ');
@@ -138,11 +155,43 @@ export function classifyCapabilities(cert: pkijs.Certificate): { canSign: boolea
     canSign = ku.includes('digitalSignature') || ku.includes('contentCommitment');
     canEncrypt = ku.includes('keyEncipherment') || ku.includes('dataEncipherment') || ku.includes('keyAgreement');
   }
-  if (eku && eku.length > 0 && !eku.includes(OID_EMAIL_PROTECTION)) {
+  if (eku && eku.length > 0 && !eku.includes(OID_EMAIL_PROTECTION) && !eku.includes(OID_ANY_EXTENDED_KEY_USAGE)) {
     canSign = false;
     canEncrypt = false;
   }
   return { canSign, canEncrypt };
+}
+
+export interface IssuerCapabilities {
+  /** May vouch for others: a CA whose name constraints, if any, can be checked. */
+  canIssue: boolean;
+  /** The CA flag, with certificate signing allowed where key usage is present. */
+  isCa: boolean;
+  pathLength?: number;
+  /** Carries a name constraints extension. */
+  constrained: boolean;
+  /** Its name constraints, when they can be checked (name-constraints.ts). */
+  nameConstraints: NameConstraints | null;
+  /** Carries name constraints of a kind that can't be checked. */
+  uncheckable: boolean;
+}
+
+/**
+ * What a certificate may do as an issuer (plugin certificate-utils.js
+ * issuerCapabilities): a CA with constraints that can't be checked can't
+ * issue.
+ */
+export function issuerCapabilities(cert: pkijs.Certificate): IssuerCapabilities {
+  const bc = cert.extensions?.find((e) => e.extnID === OID_BASIC_CONSTRAINTS)?.parsedValue as pkijs.BasicConstraints | undefined;
+  const ku = extractKeyUsage(cert);
+  const constrained = !!cert.extensions?.some((e) => e.extnID === OID_NAME_CONSTRAINTS);
+  const isCa = bc?.cA === true && (!ku || ku.includes('keyCertSign'));
+  // pkijs keeps a number too large to read as an Integer object: no limit worth counting.
+  const pathLength = typeof bc?.pathLenConstraint === 'number' ? bc.pathLenConstraint : undefined;
+  const read = constrained ? readNameConstraints(cert) : null;
+  const nameConstraints = read && read.checkable ? read : null;
+  const uncheckable = constrained && !nameConstraints;
+  return { canIssue: isCa && !uncheckable, isCa, pathLength, constrained, nameConstraints, uncheckable };
 }
 
 export async function extractCertificateInfo(cert: pkijs.Certificate, der: Uint8Array): Promise<CertificateInfo> {
