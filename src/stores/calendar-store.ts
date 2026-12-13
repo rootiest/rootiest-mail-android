@@ -67,6 +67,7 @@ import { searchFilter } from '../lib/calendar-search';
 import { hasFloatingAllDayDates, occurrenceTickPatches, occurrenceToggleEntry, seriesCompletionUpdates } from '../lib/calendar-tasks';
 import { CALENDAR_AUTHORITY } from '../device-sync/types';
 import { calendarKeyServerAvailable } from '../api/calendar-key-server';
+import { useCryptoKeysStore } from './crypto-keys-store';
 import { isEncryptedEvent } from '../lib/crypto/calendar/event-crypto';
 import { isDecryptedEvent, onEncryptedEventsChanged } from '../lib/crypto/calendar/encrypted-ids';
 
@@ -542,7 +543,10 @@ export async function loadEventsInRange(
   // Encrypted events of the member's own calendars that start (on the
   // server) before the range: their real times are read once they open.
   const earlier: CalendarEvent[] = [];
-  const widenFrom = after && before && calendarKeyServerAvailable() ? monthStartUtc(after, -1) : null;
+  // Only for a member with a key of their own: nobody else has a calendar key.
+  const mayHaveEncrypted = calendarKeyServerAvailable()
+    && useCryptoKeysStore.getState().keys.some((k) => k.kind === 'pgp' && k.hasPrivate);
+  const widenFrom = after && before && mayHaveEncrypted ? monthStartUtc(after, -1) : null;
   for (const [accountId, ids] of groups) {
     // The client serves another account now: the rest would be read there.
     if (generation !== storeGeneration) throw new CalendarAccountChangedError();
