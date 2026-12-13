@@ -1,6 +1,6 @@
 // What the reader's banner says for each PGP / S/MIME outcome (#58).
 import { describe, expect, it } from 'vitest';
-import { offeredKeyRow, secureBannerRows } from '../banner-rows';
+import { canTrustSigner, commonName, offeredKeyRow, secureBannerRows } from '../banner-rows';
 
 const t = (_k: string, fallback: string, vars?: Record<string, string | number>) =>
   fallback.replace(/\{(\w+)\}/g, (_, name: string) => String(vars?.[name] ?? ''));
@@ -27,6 +27,40 @@ describe('secureBannerRows', () => {
     expect(secureBannerRows({ kind: 'pgp', encrypted: false, decrypted: false, signature: 'invalid', error: 'bad' }, t)[0].text).toBe('Invalid signature (OpenPGP): bad');
     expect(secureBannerRows({ kind: 'pgp', encrypted: false, decrypted: false, signature: 'unknown' }, t)[0].tone).toBe('warn');
     expect(secureBannerRows({ kind: 'pgp', encrypted: false, decrypted: false, signature: 'none' }, t)).toEqual([]);
+  });
+});
+
+describe('S/MIME trust rows', () => {
+  const base = { kind: 'smime' as const, encrypted: false, decrypted: false, signature: 'valid' as const, signerEmail: 's@example.org' };
+
+  it('say who vouches for a verified signer', () => {
+    expect(secureBannerRows({ ...base, signerVerified: true, trustedVia: 'issuer', trustAnchor: 'O=Rootiest, CN=Rootiest S/MIME Root', trustReasons: [] }, t)).toEqual([
+      { key: 'sig', tone: 'ok', text: 'Valid signature (S/MIME) from s@example.org' },
+      { key: 'trust', tone: 'ok', text: 'Issued under Rootiest S/MIME Root, a trusted issuer' },
+    ]);
+  });
+
+  it('warn about a signer not verified, with each reason', () => {
+    const rows = secureBannerRows({ ...base, signerVerified: false, trustReasons: ['issuer', 'constraints', 'limit', 'usage', 'digest', 'weakKey', 'from'] }, t);
+    expect(rows.map((r) => [r.key, r.tone])).toEqual([
+      ['sig', 'warn'], ['mismatch', 'warn'], ['trust', 'warn'], ['constraints', 'warn'], ['limit', 'warn'], ['usage', 'warn'], ['digest', 'warn'], ['weakKey', 'warn'],
+    ]);
+    expect(rows[0].text).toBe('Signature matches, signer not verified');
+    expect(rows[2].text).toBe('Issuer not verified: no trusted issuer vouches for this certificate');
+  });
+
+  it('offer to trust the certificate only when nobody vouching is all that is missing', () => {
+    const cert = { signerCertificate: new Uint8Array([1]), signerFingerprint: 'aa:bb' };
+    expect(canTrustSigner({ ...base, ...cert, signerVerified: false, trustReasons: ['self'] })).toBe(true);
+    expect(canTrustSigner({ ...base, ...cert, signerVerified: false, trustReasons: ['issuer', 'constraints'] })).toBe(false);
+    expect(canTrustSigner({ ...base, ...cert, signerVerified: false, trustReasons: ['issuer', 'from'] })).toBe(false);
+    expect(canTrustSigner({ ...base, ...cert, signerVerified: true, trustedVia: 'issuer', trustReasons: [] })).toBe(false);
+    expect(canTrustSigner({ ...base, signerVerified: false, trustReasons: ['self'] })).toBe(false);
+  });
+
+  it('name an issuer by its common name', () => {
+    expect(commonName('O=Rootiest, CN=Rootiest S/MIME Root')).toBe('Rootiest S/MIME Root');
+    expect(commonName('O=Corp')).toBe('O=Corp');
   });
 });
 

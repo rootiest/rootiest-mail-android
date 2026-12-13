@@ -12,6 +12,7 @@ import {
   extractPublicKeyBlock, inspectKey, keyNamesOnly, PgpArgon2UnsupportedError, type PgpSignatureSummary,
 } from './pgp';
 import type { SmimeKeyMaterial, SmimeSignatureStatus } from './smime/cms';
+import type { SmimeTrustInput, TrustReason } from './smime/trust';
 import { installWindows1252Decoder } from '../single-byte-text-decoder';
 
 export type SecureKind = 'pgp' | 'smime';
@@ -27,8 +28,22 @@ export interface SecureStatus {
   signerEmail?: string;
   /** The signer's address differs from From. */
   signerMismatch?: boolean;
-  /** S/MIME: self-signed signer certificate (not checked against a CA). */
+  /** S/MIME: self-signed signer certificate. */
   selfSigned?: boolean;
+  /**
+   * S/MIME, with a valid signature: a trusted issuer or a trusted
+   * certificate vouches for the signer and the certificate fits this mail
+   * (smime/trust.ts). False reads "signer not verified", with `trustReasons`.
+   */
+  signerVerified?: boolean;
+  trustedVia?: 'issuer' | 'signer';
+  /** The trusted issuer's subject. */
+  trustAnchor?: string;
+  trustReasons?: TrustReason[];
+  /** S/MIME: the signer's certificate (DER) and what it names, to trust it from the banner. */
+  signerCertificate?: Uint8Array;
+  signerFingerprint?: string;
+  signerEmails?: string[];
   /** Why the signature is invalid, or why decryption failed. */
   error?: string;
   /** Encrypted with an algorithm the app can't read (named). */
@@ -92,6 +107,8 @@ export interface SecureKeyAccess {
   smimeKeys(): SmimeKeyMaterial[];
   /** Keep the certificate of a valid signature, if it names `fromEmail`. */
   rememberCertificate?(der: Uint8Array, fromEmail: string): Promise<void>;
+  /** The S/MIME trusted issuers and trusted signer certificates (smime-trusted.ts); none without it. */
+  smimeTrust?(): SmimeTrustInput;
 }
 
 type PartLike = Pick<BodyPart, 'type'> & { subParts?: PartLike[] };
@@ -327,6 +344,15 @@ function applySmimeSignature(status: SecureStatus, sig: SmimeSignatureStatus): v
   status.signature = sig.signatureValid ? 'valid' : 'invalid';
   status.signerEmail = sig.signerEmail;
   status.selfSigned = sig.selfSigned;
+  if (sig.signatureValid) {
+    status.signerVerified = sig.signerVerified === true;
+    status.trustedVia = sig.trustedVia;
+    status.trustAnchor = sig.trustAnchor;
+    status.trustReasons = sig.trustReasons ?? [];
+    status.signerCertificate = sig.signerCertificate;
+    status.signerFingerprint = sig.signerFingerprint;
+    status.signerEmails = sig.signerEmails;
+  }
   if (sig.signerEmailMatch === false) status.signerMismatch = true;
   if (!sig.signatureValid && sig.signatureError) status.error = sig.signatureError;
 }
@@ -339,6 +365,8 @@ async function openSmime(raw: Uint8Array, fromEmail: string | undefined, keys: S
   if (!node) return null;
 
   const cms = await import('./smime/cms');
+  const { makeTrust } = await import('./smime/trust');
+  const trust = makeTrust(keys.smimeTrust?.() ?? {});
   const status: SecureStatus = { kind: 'smime', encrypted: false, decrypted: false, signature: 'none' };
   try {
     if (isDetached(node)) {
@@ -350,7 +378,7 @@ async function openSmime(raw: Uint8Array, fromEmail: string | undefined, keys: S
         return { status, body: null, attachments: [] };
       }
       const entity = binaryToBytes(signed.raw);
-      const sig = await cms.smimeVerifyDetached(decodeBody(sigPart), entity, fromEmail);
+      const sig = await cms.smimeVerifyDetached(decodeBody(sigPart), entity, fromEmail, trust);
       applySmimeSignature(status, sig);
       if (sig.signatureValid && sig.signerCertificate && fromEmail) await keys.rememberCertificate?.(sig.signerCertificate, fromEmail);
       return { status, ...(await renderPayload(entity, outerSubjectOf(raw))) };
@@ -358,7 +386,7 @@ async function openSmime(raw: Uint8Array, fromEmail: string | undefined, keys: S
 
     const der = decodeBody(node);
     if (cms.isSignedData(der)) {
-      const v = await cms.smimeVerifyOpaque(der, fromEmail);
+      const v = await cms.smimeVerifyOpaque(der, fromEmail, trust);
       applySmimeSignature(status, v.status);
       if (v.status.signatureValid && v.status.signerCertificate && fromEmail) await keys.rememberCertificate?.(v.status.signerCertificate, fromEmail);
       return { status, ...(await renderPayload(v.mimeBytes, outerSubjectOf(raw))) };
@@ -396,7 +424,7 @@ async function openSmime(raw: Uint8Array, fromEmail: string | undefined, keys: S
       ? decodeBody(parseEntity(bytesToBinary(decrypted)))
       : decrypted[0] === 0x30 ? decrypted : null;
     if (innerSigned && cms.isSignedData(innerSigned)) {
-      const v = await cms.smimeVerifyOpaque(innerSigned, fromEmail);
+      const v = await cms.smimeVerifyOpaque(innerSigned, fromEmail, trust);
       applySmimeSignature(status, v.status);
       if (v.status.signatureValid && v.status.signerCertificate && fromEmail) await keys.rememberCertificate?.(v.status.signerCertificate, fromEmail);
       payload = v.mimeBytes;
@@ -406,7 +434,7 @@ async function openSmime(raw: Uint8Array, fromEmail: string | undefined, keys: S
       const signed = full.children[0];
       if (sigPart && signed) {
         const entity = binaryToBytes(signed.raw);
-        const sig = await cms.smimeVerifyDetached(decodeBody(sigPart), entity, fromEmail);
+        const sig = await cms.smimeVerifyDetached(decodeBody(sigPart), entity, fromEmail, trust);
         applySmimeSignature(status, sig);
         payload = entity;
       }

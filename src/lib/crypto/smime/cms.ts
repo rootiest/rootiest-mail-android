@@ -14,7 +14,8 @@ import * as asn1js from 'asn1js';
 import * as pkijs from 'pkijs';
 import { cbcDecrypt, chacha20Poly1305Decrypt, concatBytes, rsaPkcs1Decrypt, toArrayBuffer, webCrypto } from '../provider';
 import { smimeEngine, UnsupportedAlgorithmError } from './engine';
-import { extractCertificateInfo, parseCertificateDer } from './certificate';
+import { extractCertificateInfo, parseCertificateDer, rdnToString } from './certificate';
+import { evaluateSigner, type SmimeTrust, type TrustReason } from './trust';
 
 export { UnsupportedAlgorithmError };
 
@@ -314,8 +315,21 @@ export interface SmimeSignatureStatus {
   certExpired?: boolean;
   signerFingerprint?: string;
   signerSubject?: string;
+  /** Every address the signer's certificate names, lower case. */
+  signerEmails?: string[];
   /** The signer's certificate, to remember as a recipient certificate. */
   signerCertificate?: Uint8Array;
+  /**
+   * A trusted issuer or a trusted certificate vouches for the signer, and the
+   * certificate fits this mail (trust.ts). Only with an intact signature.
+   */
+  signerVerified?: boolean;
+  /** Who vouches: a trusted issuer, or the certificate itself. */
+  trustedVia?: 'issuer' | 'signer';
+  /** The trusted issuer's subject, when one vouches. */
+  trustAnchor?: string;
+  /** Why the signer is not verified (trust.ts REASONS). */
+  trustReasons?: TrustReason[];
 }
 
 function extractSignedData(ci: pkijs.ContentInfo): pkijs.SignedData {
@@ -348,17 +362,25 @@ function extractSignerCertificate(sd: pkijs.SignedData): pkijs.Certificate | nul
   return null;
 }
 
-async function verifyStatus(sd: pkijs.SignedData, data: ArrayBuffer | undefined, fromEmail?: string): Promise<SmimeSignatureStatus> {
+async function verifyStatus(sd: pkijs.SignedData, data: ArrayBuffer | undefined, fromEmail?: string, trust?: SmimeTrust): Promise<SmimeSignatureStatus> {
   const signer = extractSignerCertificate(sd);
   if (!signer) return { signatureValid: false, cryptoValid: false, signatureError: 'Signer certificate not found in CMS structure' };
   let cryptoValid = false;
   let signatureError: string | undefined;
+  // pkijs looks the signer's certificate up again in the message, by a looser
+  // comparison than extractSignerCertificate, and takes the first match: it is
+  // handed the one certificate the verdict is about (plugin smime-verify.js).
+  const messageCertificates = sd.certificates;
+  sd.certificates = [signer];
   try {
-    // checkChain:false: the signature is checked cryptographically; trust in
-    // the issuer is shown separately (selfSigned) as the plugin does.
+    // checkChain:false: the signature is checked cryptographically; who
+    // vouches for the certificate is trust.ts's question, answered below.
     cryptoValid = await sd.verify({ signer: 0, checkChain: false, ...(data ? { data } : {}) }, smimeEngine()) as boolean;
   } catch (err) {
     signatureError = err instanceof Error ? err.message : 'Signature verification failed';
+  } finally {
+    // The path to a trusted issuer is built from all of them.
+    sd.certificates = messageCertificates;
   }
   const der = new Uint8Array(signer.toSchema(true).toBER(false));
   const info = await extractCertificateInfo(signer, der);
@@ -368,18 +390,30 @@ async function verifyStatus(sd: pkijs.SignedData, data: ArrayBuffer | undefined,
   if (!cryptoValid && !signatureError) signatureError = 'Signature does not match the message content';
   if (certExpired && !signatureError) signatureError = 'Signer certificate has expired';
   if (certNotYetValid && !signatureError) signatureError = 'Signer certificate is not yet valid';
-  const signerEmail = info.emailAddresses[0];
+  const addresses = [...new Set(info.emailAddresses.map((e) => e.toLowerCase()))];
+  const signerEmail = addresses[0];
+  const from = fromEmail?.trim().toLowerCase();
+  const intact = cryptoValid && !certExpired && !certNotYetValid;
+  const verdict = intact
+    ? await evaluateSigner({ signedData: sd, signerCert: signer, fingerprint: info.fingerprint, addresses, fromEmail: from, trust })
+    : { verified: false, via: undefined, anchor: undefined, reasons: [] };
   return {
-    signatureValid: cryptoValid && !certExpired && !certNotYetValid,
+    signatureValid: intact,
     signatureError,
     cryptoValid,
     signerEmail,
-    signerEmailMatch: fromEmail && signerEmail ? fromEmail.toLowerCase() === signerEmail.toLowerCase() : undefined,
+    signerEmails: addresses,
+    // Any address the certificate names counts, not only the first.
+    signerEmailMatch: from && signerEmail ? addresses.includes(from) : undefined,
     selfSigned: bytesEqual(new Uint8Array(signer.issuer.toSchema().toBER(false)), new Uint8Array(signer.subject.toSchema().toBER(false))),
     certExpired,
     signerFingerprint: info.fingerprint,
     signerSubject: info.subject,
     signerCertificate: der,
+    signerVerified: verdict.verified,
+    trustedVia: verdict.via,
+    trustAnchor: verdict.anchor ? rdnToString(verdict.anchor.subject) : undefined,
+    trustReasons: verdict.reasons,
   };
 }
 
@@ -393,9 +427,9 @@ export function isSignedData(cms: Uint8Array): boolean {
 }
 
 /** Verify opaque SignedData and return the content it wraps. */
-export async function smimeVerifyOpaque(cms: Uint8Array, fromEmail?: string): Promise<{ mimeBytes: Uint8Array; status: SmimeSignatureStatus }> {
+export async function smimeVerifyOpaque(cms: Uint8Array, fromEmail?: string, trust?: SmimeTrust): Promise<{ mimeBytes: Uint8Array; status: SmimeSignatureStatus }> {
   const sd = extractSignedData(parseContentInfo(cms));
-  return { mimeBytes: extractInnerContent(sd), status: await verifyStatus(sd, undefined, fromEmail) };
+  return { mimeBytes: extractInnerContent(sd), status: await verifyStatus(sd, undefined, fromEmail, trust) };
 }
 
 function lfToCrlf(bytes: Uint8Array): Uint8Array | null {
@@ -412,16 +446,16 @@ function lfToCrlf(bytes: Uint8Array): Uint8Array | null {
 }
 
 /** Verify a detached signature over the signed entity's exact bytes. */
-export async function smimeVerifyDetached(signatureDer: Uint8Array, entity: Uint8Array, fromEmail?: string): Promise<SmimeSignatureStatus> {
+export async function smimeVerifyDetached(signatureDer: Uint8Array, entity: Uint8Array, fromEmail?: string, trust?: SmimeTrust): Promise<SmimeSignatureStatus> {
   const sd = extractSignedData(parseContentInfo(signatureDer));
   // pkijs prefers embedded content over the data passed in, so a CMS with its
   // own content would vouch for that instead of the part shown.
   if (sd.encapContentInfo?.eContent) throw new Error('Detached signature carries its own content');
-  let status = await verifyStatus(sd, toArrayBuffer(entity), fromEmail);
+  let status = await verifyStatus(sd, toArrayBuffer(entity), fromEmail, trust);
   // A relay may have stripped the CRs: retry in canonical form.
   const canonical = lfToCrlf(entity);
   if (!status.cryptoValid && canonical) {
-    const retry = await verifyStatus(sd, toArrayBuffer(canonical), fromEmail);
+    const retry = await verifyStatus(sd, toArrayBuffer(canonical), fromEmail, trust);
     if (retry.cryptoValid) status = retry;
   }
   return status;
