@@ -47,6 +47,14 @@ function notify(): void {
   for (const l of listeners) l();
 }
 
+/**
+ * Tell the reader that what decides a message's verdict changed (trusted
+ * S/MIME issuers or certificates), so open messages verify again.
+ */
+export function keysChanged(): void {
+  notify();
+}
+
 /** Subscribe to lock/unlock changes (the reader re-tries a locked message). */
 export function onUnlockChange(listener: () => void): () => void {
   listeners.add(listener);
@@ -311,6 +319,8 @@ export async function importCertificate(bytes: Uint8Array, source: SmimeCertReco
   const info = await describeCertificate(der);
   const record = smimeRecord(info, der, [], false, source);
   upsert(record);
+  // A certificate imported by hand is trusted as its signer's (smime-trusted.ts).
+  notify();
   return record;
 }
 

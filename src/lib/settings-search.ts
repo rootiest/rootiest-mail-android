@@ -177,6 +177,7 @@ export const SETTINGS_SEARCH_PATHS: Record<SettingsTabId, string[]> = {
   encryption: [
     'encryption.own_title',
     'encryption.others_title',
+    'encryption.issuers_title',
     'encryption.find_key',
     'encryption.check_title',
   ],

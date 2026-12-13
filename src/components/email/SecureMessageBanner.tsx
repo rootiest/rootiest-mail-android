@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { Lock, ShieldCheck, ShieldAlert, Shield } from '../icons';
 import Button from '../Button';
+import Dialog from '../Dialog';
 import { UnlockKeyDialog } from '../crypto/UnlockKeyDialog';
 import { unlockWithoutTyping } from '../../lib/crypto/unlock-mode';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
@@ -10,13 +11,15 @@ import { useLocaleStore } from '../../stores/locale-store';
 import type { CryptoKeyRecord } from '../../stores/crypto-keys-store';
 import { useVisibleCryptoKeys } from '../../lib/crypto/key-account';
 import type { OfferedPgpKey, SecureStatus } from '../../lib/crypto/secure-message';
-import { offeredKeyRow, secureBannerRows, type BannerTone as Tone } from '../../lib/crypto/banner-rows';
+import { canTrustSigner, offeredKeyRow, secureBannerRows, type BannerTone as Tone } from '../../lib/crypto/banner-rows';
 import { savePgpKeyFor } from '../../lib/crypto/keyring';
+import { trustSignerCertificate } from '../../lib/crypto/smime-trusted';
 import { toast } from '../../stores/toast-store';
 
 /**
- * Status banner above a PGP / S/MIME message, with Unlock for a locked key
- * and Save for a public key the message carries for its sender.
+ * Status banner above a PGP / S/MIME message, with Unlock for a locked key,
+ * Save for a public key the message carries for its sender, and Trust for
+ * an S/MIME signer certificate nobody the member trusts vouches for.
  */
 export function SecureMessageBanner({ status, loading, offeredKey }: { status: SecureStatus | null; loading?: boolean; offeredKey?: OfferedPgpKey }) {
   const c = useColors();
@@ -25,6 +28,7 @@ export function SecureMessageBanner({ status, loading, offeredKey }: { status: S
   const keys = useVisibleCryptoKeys();
   const [unlockRecord, setUnlockRecord] = React.useState<CryptoKeyRecord | null>(null);
   const [saving, setSaving] = React.useState(false);
+  const [confirmTrust, setConfirmTrust] = React.useState(false);
 
   if (loading) {
     return (
@@ -41,7 +45,21 @@ export function SecureMessageBanner({ status, loading, offeredKey }: { status: S
     ? keys.find((k) => k.kind === status.kind && status.lockedKeyIds!.includes(k.id)) ?? null
     : null;
   const offer = offeredKeyRow(offeredKey, keys, t);
+  const trustable = canTrustSigner(status);
   if (rows.length === 0 && !offer) return null;
+  const trustSigner = async () => {
+    setConfirmTrust(false);
+    if (!status.signerCertificate) return;
+    setSaving(true);
+    try {
+      // The reader verifies the message again once it is trusted.
+      await trustSignerCertificate(status.signerCertificate);
+    } catch (err) {
+      toast.error(t('encryption.banner.trust_failed', 'Could not trust the certificate'), { message: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setSaving(false);
+    }
+  };
   const saveOffered = async () => {
     if (!offeredKey) return;
     setSaving(true);
@@ -62,6 +80,9 @@ export function SecureMessageBanner({ status, loading, offeredKey }: { status: S
           <View key={row.key} style={[styles.row, { borderColor: color(row.tone) }]}>
             <Icon size={16} color={color(row.tone)} />
             <Text style={[styles.text, { color: color(row.tone) }]}>{row.text}</Text>
+            {row.key === 'trust' && trustable && (
+              <Button size="sm" variant="outline" disabled={saving} onPress={() => setConfirmTrust(true)}>{t('encryption.banner.trust', 'Trust this certificate')}</Button>
+            )}
             {row.key === 'locked' && lockedRecord && (
               <Button size="sm" variant="outline" onPress={() => { void unlockWithoutTyping(lockedRecord).then((ok) => { if (!ok) setUnlockRecord(lockedRecord); }); }}>{t('encryption.unlock', 'Unlock')}</Button>
             )}
@@ -75,6 +96,17 @@ export function SecureMessageBanner({ status, loading, offeredKey }: { status: S
           <Button size="sm" variant="outline" disabled={saving} onPress={() => { void saveOffered(); }}>{offer.action}</Button>
         </View>
       )}
+      <Dialog
+        visible={confirmTrust}
+        title={t('encryption.banner.trust_title', 'Trust this certificate?')}
+        message={t('encryption.banner.trust_message', 'Messages signed with this certificate will show as verified when they come from {emails}. Compare the fingerprint with the sender first. SHA-256: {fingerprint}', {
+          emails: (status.signerEmails ?? []).join(', '),
+          fingerprint: status.signerFingerprint ?? '',
+        })}
+        confirmText={t('encryption.banner.trust_confirm', 'Trust')}
+        onConfirm={() => { void trustSigner(); }}
+        onCancel={() => setConfirmTrust(false)}
+      />
       <UnlockKeyDialog
         record={unlockRecord}
         reason={t('encryption.unlock_read_reason', 'The message is encrypted to this key.')}
