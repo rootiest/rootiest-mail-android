@@ -12,7 +12,7 @@ const client = vi.hoisted(() => ({
 vi.mock('../jmap-client', () => ({ jmapClient: client }));
 vi.mock('../../lib/rootiest', async (orig) => ({ ...(await orig<typeof import('../../lib/rootiest')>()), isRootiest: true }));
 
-import { calendarKeyServerAvailable, CalendarKeyServerError, fetchCalendarKey, storeCalendarKey } from '../calendar-key-server';
+import { calendarKeyServerAvailable, CalendarKeyServerError, fetchCalendarKey, fetchCalendarSettings, storeCalendarKey, storeCalendarSettings } from '../calendar-key-server';
 import { ROOTIEST_CALENDAR_KEY_URL } from '../../lib/rootiest';
 
 const fetchMock = vi.fn();
@@ -24,6 +24,26 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   client.serverUrl = 'https://mail.rootiest.dev';
   client.usesBearerAuth = true;
+});
+
+describe('the shared calendar switch', () => {
+  it('asks for it and sets it', async () => {
+    fetchMock.mockResolvedValue(answer(200, { encrypt: null, updated: null }));
+    expect(await fetchCalendarSettings()).toEqual({ encrypt: null });
+    expect(body()).toEqual({ action: 'settings' });
+    fetchMock.mockResolvedValue(answer(200, { encrypt: true, updated: 'now' }));
+    expect(await fetchCalendarSettings()).toEqual({ encrypt: true });
+    await storeCalendarSettings(false);
+    expect(body(2)).toEqual({ action: 'settings', encrypt: false });
+  });
+
+  it('refuses an answer that makes no sense, and passes errors on', async () => {
+    fetchMock.mockResolvedValue(answer(200, { encrypt: 'yes' }));
+    await expect(fetchCalendarSettings()).rejects.toMatchObject({ code: 'http_200' });
+    fetchMock.mockResolvedValue(answer(400, { error: 'bad_action' }));
+    await expect(fetchCalendarSettings()).rejects.toMatchObject({ status: 400, code: 'bad_action' });
+    await expect(storeCalendarSettings(true)).rejects.toBeInstanceOf(CalendarKeyServerError);
+  });
 });
 
 describe('the calendar key service', () => {

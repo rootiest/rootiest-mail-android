@@ -122,6 +122,7 @@ import * as Clipboard from 'expo-clipboard';
 import type { Calendar, CalendarEvent } from '../api/types';
 import { OrgAnnouncementBanner } from '../components/OrgAnnouncementBanner';
 import { showButtonName } from '../lib/button-name';
+import { syncCalendarChoice } from '../lib/crypto/calendar/calendar-encryption';
 
 type ViewMode = 'month' | 'week' | '3day' | 'day' | 'agenda';
 
@@ -430,6 +431,8 @@ export default function CalendarScreen() {
     // Reminders already sync from launch; opening the calendar may also ask
     // for notification permission.
     startCalendarNotificationSync({ askPermission: true });
+    // "Encrypt calendar events" as the member last set it, here or in the webmail.
+    void syncCalendarChoice();
   }, [hydrate, fetchCalendarsAction]);
 
   // Refresh iCal subscriptions whose interval elapsed: on mount and whenever

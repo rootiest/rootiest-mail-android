@@ -9,11 +9,23 @@ const h = vi.hoisted(() => ({
   available: true,
   unlocked: [] as unknown[],
   unlockListeners: [] as (() => void)[],
+  // The shared switch on the service.
+  switch: { encrypt: null as boolean | null, down: false, posts: [] as unknown[] },
 }));
 vi.mock('../../../../api/calendar-key-server', () => ({
   calendarKeyServerAvailable: () => h.available,
   fetchCalendarKey: vi.fn(),
   storeCalendarKey: vi.fn(),
+  fetchCalendarSettings: vi.fn(async () => {
+    if (h.switch.down) throw new Error('unreachable');
+    h.switch.posts.push({ action: 'settings' });
+    return { encrypt: h.switch.encrypt };
+  }),
+  storeCalendarSettings: vi.fn(async (encrypt: boolean) => {
+    if (h.switch.down) throw new Error('unreachable');
+    h.switch.posts.push({ action: 'settings', encrypt });
+    h.switch.encrypt = encrypt;
+  }),
 }));
 vi.mock('../../keyring', () => ({
   unlockedPgpKeys: () => h.unlocked,
@@ -35,7 +47,9 @@ import {
   prepareNewEvent,
   prepareUpdate,
   setCalendarKeyDepsForTests,
+  setEncryptCalendar,
   setReminderConfirmForTests,
+  syncCalendarChoice,
 } from '../calendar-encryption';
 import { decryptString, encryptCalendarEvent } from '../event-crypto';
 import { importCalendarKey, newCalendarKeyPayload, sealCalendarKey, type CalendarKeyDeps } from '../calendar-key';
@@ -95,6 +109,7 @@ beforeEach(() => {
   useAccountStore.setState({ activeAccountId: ACCOUNT });
   useCryptoKeysStore.setState({ keys: [memberKey()] });
   useSettingsStore.setState({ encryptCalendarEvents: false });
+  h.switch = { encrypt: null, down: false, posts: [] };
   setCalendarKeyDepsForTests(deps());
   setReminderConfirmForTests(async () => true);
 });
@@ -280,5 +295,41 @@ describe('an edit', () => {
     const prepared = (await prepareUpdate({ id: 'e6', existing, patch: { recurrenceRules: [{ frequency: 'daily', interval: 1, count: 3 }] } }))!;
     expect(prepared.copies).toHaveLength(2);
     expect(prepared.serverPatch.recurrenceRules).toBeNull();
+  });
+});
+
+describe('the switch shared with the webmail', () => {
+  it('is set on the service first, and not here when the service can\'t be told', async () => {
+    await setEncryptCalendar(true);
+    expect(h.switch.encrypt).toBe(true);
+    expect(useSettingsStore.getState().encryptCalendarEvents).toBe(true);
+    h.switch.down = true;
+    await expect(setEncryptCalendar(false)).rejects.toThrow();
+    expect(useSettingsStore.getState().encryptCalendarEvents).toBe(true);
+  });
+
+  it('follows the service, brings an earlier choice up once, and stands offline', async () => {
+    h.switch.encrypt = true;
+    expect(await syncCalendarChoice()).toBe(true);
+    expect(useSettingsStore.getState().encryptCalendarEvents).toBe(true);
+    h.switch.encrypt = false;
+    expect(await syncCalendarChoice()).toBe(false);
+    expect(useSettingsStore.getState().encryptCalendarEvents).toBe(false);
+    // Never set anywhere, on here: it goes up.
+    useSettingsStore.setState({ encryptCalendarEvents: true });
+    h.switch = { encrypt: null, down: false, posts: [] };
+    expect(await syncCalendarChoice()).toBe(true);
+    expect(h.switch.posts.at(-1)).toEqual({ action: 'settings', encrypt: true });
+    // Never set, off here: nothing is written.
+    useSettingsStore.setState({ encryptCalendarEvents: false });
+    h.switch = { encrypt: null, down: false, posts: [] };
+    expect(await syncCalendarChoice()).toBe(false);
+    expect(h.switch.posts).toEqual([{ action: 'settings' }]);
+    // Out of reach, or no service for this account: the setting here stands.
+    useSettingsStore.setState({ encryptCalendarEvents: true });
+    h.switch.down = true;
+    expect(await syncCalendarChoice()).toBe(true);
+    h.available = false;
+    expect(await syncCalendarChoice()).toBe(true);
   });
 });

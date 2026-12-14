@@ -109,6 +109,11 @@ export async function makeFakeRelay(opts: { available?: string[]; managed?: bool
             certificate: pem(c.der), serial: c.serial, issued: c.issued, notAfter: c.notAfter, addresses: c.addresses, managed: c.managed,
             ...(c.encryptedKey ? { encryptedKey: c.encryptedKey } : {}),
           })),
+          // Expired ones only with a key the service holds (rootiest-wks docs/api.md).
+          expired: relay.issued.filter((c) => !valid().includes(c) && c.encryptedKey).reverse().map((c) => ({
+            certificate: pem(c.der), serial: c.serial, issued: c.issued, notAfter: c.notAfter, addresses: c.addresses, managed: c.managed,
+            encryptedKey: c.encryptedKey,
+          })),
           chain: [pem(ca.der), pem(root.der)],
           managed: relay.managed,
           ...(relay.available ? { available: relay.available } : {}),

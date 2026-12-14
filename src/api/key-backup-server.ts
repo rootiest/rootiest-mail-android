@@ -14,6 +14,27 @@ export interface ServerBackup {
   updated: string;
   /** The key is managed (rootiest-wks #21): restore it with a RootiestID sign-in, not a typed phrase. */
   managed: boolean;
+  /** The member's S/MIME keys under the same phrase (rootiest-wks docs/key-backup.md, "S/MIME keys"). */
+  smime: SmimeBackupEntry[];
+}
+
+export interface SmimeBackupEntry {
+  certificate: string;
+  chain: string[];
+  /** PKCS #8, PBES2, under the recovery phrase. */
+  encryptedKey: string;
+}
+
+function smimeEntries(value: unknown): SmimeBackupEntry[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((e): e is Record<string, unknown> => !!e && typeof e === 'object'
+      && typeof (e as Record<string, unknown>).certificate === 'string' && typeof (e as Record<string, unknown>).encryptedKey === 'string')
+    .map((e) => ({
+      certificate: e.certificate as string,
+      chain: Array.isArray(e.chain) ? e.chain.filter((c): c is string => typeof c === 'string') : [],
+      encryptedKey: e.encryptedKey as string,
+    }));
 }
 
 /** The service refused or failed; `code` is its error code (docs/api.md) or `http_<status>`. */
@@ -62,14 +83,50 @@ export async function fetchServerBackup(): Promise<ServerBackup | null> {
   const { status, doc } = await call('GET');
   if (status === 404) return null;
   if (status !== 200 || typeof doc?.backup !== 'string') fail(status, doc);
-  return { backup: doc.backup as string, fingerprints: (doc.fingerprints as string[]) ?? [], updated: String(doc.updated ?? ''), managed: doc.managed === true };
+  return {
+    backup: doc.backup as string,
+    fingerprints: (doc.fingerprints as string[]) ?? [],
+    updated: String(doc.updated ?? ''),
+    managed: doc.managed === true,
+    smime: smimeEntries(doc.smime),
+  };
 }
 
-/** Store (or replace) the member's backup on the server. */
+/**
+ * Store (or replace) the member's backup on the server. The S/MIME keys
+ * kept on the device (lib/crypto/smime-key-backup.ts) go with it, beside
+ * those the server already has; with none kept, the server's stay as they are.
+ */
 export async function storeServerBackup(backup: string): Promise<{ fingerprints: string[]; updated: string }> {
-  const { status, doc } = await call('PUT', { backup });
+  const body: Record<string, unknown> = { backup };
+  let kept = false;
+  const smime = await import('../lib/crypto/smime-key-backup').catch(() => null);
+  try {
+    kept = !!smime && (await smime.hasKeptEntries());
+  } catch {
+    // The kept entries can't be read: the file goes alone, the server's S/MIME part stays.
+  }
+  if (kept) body.smime = await smime!.backupEntries((await fetchServerBackup())?.smime ?? []);
+  const { status, doc } = await call('PUT', body);
   if (status !== 200) fail(status, doc);
   return { fingerprints: (doc?.fingerprints as string[]) ?? [], updated: String(doc?.updated ?? '') };
+}
+
+/**
+ * New S/MIME entries were kept on the device: put them in the server copy,
+ * when the member keeps one. False when there is none or it couldn't be done.
+ */
+export async function refreshSmimeInBackup(): Promise<boolean> {
+  try {
+    const smime = await import('../lib/crypto/smime-key-backup');
+    if (!serverBackupAvailable() || !(await smime.hasKeptEntries())) return false;
+    const current = await fetchServerBackup();
+    if (!current) return false;
+    const { status } = await call('PUT', { backup: current.backup, smime: await smime.backupEntries(current.smime) });
+    return status === 200;
+  } catch {
+    return false;
+  }
 }
 
 /** Delete the member's backup from the server (fine when there is none). */

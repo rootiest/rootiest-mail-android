@@ -20,7 +20,7 @@
 
 import { Alert } from 'react-native';
 import type { CalendarEvent } from '../../../api/types';
-import { calendarKeyServerAvailable, fetchCalendarKey, storeCalendarKey } from '../../../api/calendar-key-server';
+import { calendarKeyServerAvailable, fetchCalendarKey, fetchCalendarSettings, storeCalendarKey, storeCalendarSettings } from '../../../api/calendar-key-server';
 import { useCryptoKeysStore, type PgpKeyRecord } from '../../../stores/crypto-keys-store';
 import { useSettingsStore } from '../../../stores/settings-store';
 import { t } from '../../../stores/locale-store';
@@ -73,6 +73,40 @@ export function calendarSettingShown(keys: PgpKeyRecord[] = ownPgpKeys()): boole
 /** Are new events encrypted now? */
 export function encryptingCalendar(): boolean {
   return useSettingsStore.getState().encryptCalendarEvents === true && calendarSettingShown();
+}
+
+/**
+ * Set "Encrypt calendar events": in rootiest-wks first, beside the calendar
+ * key, so the webmail follows, then the setting here (a copy, for offline
+ * and for each event). Throws when the service can't be told, and nothing
+ * changes.
+ */
+export async function setEncryptCalendar(on: boolean): Promise<boolean> {
+  await storeCalendarSettings(on);
+  useSettingsStore.getState().updateSetting('encryptCalendarEvents', on);
+  return on;
+}
+
+/**
+ * Bring the setting here in line with the member's switch on the service,
+ * and return it. When no client has set it yet, a choice made here before
+ * it was shared goes up once (only "on": off is the default). The service
+ * out of reach, the setting here stands.
+ */
+export async function syncCalendarChoice(): Promise<boolean> {
+  const local = useSettingsStore.getState().encryptCalendarEvents === true;
+  if (!calendarKeyServerAvailable()) return local;
+  try {
+    const { encrypt } = await fetchCalendarSettings();
+    if (encrypt === null) {
+      if (local) await storeCalendarSettings(true);
+      return local;
+    }
+    if (encrypt !== local) useSettingsStore.getState().updateSetting('encryptCalendarEvents', encrypt);
+    return encrypt;
+  } catch {
+    return local;
+  }
 }
 
 /** calendar-key.ts's view of the member's keys and the server, for the active account. */
