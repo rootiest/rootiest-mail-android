@@ -290,6 +290,21 @@ describe('a managed member', () => {
     await unlock(loaded.current!, relay.phrase);
     expect(isUnlocked(loaded.current!)).toBe(true);
   });
+
+  it('gets on a new device the expired ones too, to read old mail, never as the current one', async () => {
+    await useRelay({ managed: true });
+    await getManagedCertificate();
+    await getManagedCertificate();
+    // The first one ran out on the service.
+    relay.issued[0].notAfter = new Date(Date.now() - DAY).toISOString();
+    useCryptoKeysStore.setState({ keys: [] });
+    secure.clear();
+    const loaded = await loadCertificateSection();
+    expect(loaded.kind).toBe('ready');
+    if (loaded.kind !== 'ready') return;
+    expect(loaded.imported).toBe(2);
+    expect(loaded.current?.rootiest.serial).toBe(relay.issued[1].serial.toLowerCase());
+  });
 });
 
 describe('Change addresses', () => {

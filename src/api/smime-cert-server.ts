@@ -54,6 +54,8 @@ export interface HeldCertificate {
 export interface MemberCertificates {
   /** Valid ones only, newest first. */
   certificates: HeldCertificate[];
+  /** Expired ones whose key the service holds, newest first: kept to read old mail. */
+  expired?: HeldCertificate[];
   chain: string[];
   managed: boolean;
   /** Every address the member may certify; undefined when the service couldn't ask the mail server. */
@@ -148,11 +150,11 @@ export async function issueCertificate(request: IssueRequest): Promise<Issued> {
   };
 }
 
-/** The member's valid certificates, whether their keys are managed, and the addresses they may certify. */
+/** The member's valid certificates, the expired ones whose keys it holds, whether their keys are managed, and the addresses they may certify. */
 export async function fetchCertificates(): Promise<MemberCertificates> {
   const { status, doc } = await call({ action: 'get' });
   if (status !== 200 || !Array.isArray(doc?.certificates)) fail(status, doc);
-  const certificates = (doc!.certificates as unknown[])
+  const held = (list: unknown): HeldCertificate[] => (Array.isArray(list) ? list : [])
     .filter((c): c is Record<string, unknown> => !!c && typeof c === 'object' && typeof (c as Record<string, unknown>).certificate === 'string')
     .map((c) => ({
       certificate: str(c.certificate),
@@ -164,7 +166,9 @@ export async function fetchCertificates(): Promise<MemberCertificates> {
       ...(str(c.encryptedKey) ? { encryptedKey: str(c.encryptedKey) } : {}),
     }));
   return {
-    certificates,
+    certificates: held(doc!.certificates),
+    // A service from before rootiest-infra#342's last item has no `expired`.
+    expired: held(doc!.expired),
     chain: strings(doc!.chain),
     managed: doc!.managed === true,
     ...(Array.isArray(doc!.available) ? { available: strings(doc!.available) } : {}),

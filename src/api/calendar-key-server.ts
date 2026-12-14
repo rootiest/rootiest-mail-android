@@ -80,3 +80,20 @@ export async function storeCalendarKey(message: string, opts: { ifAbsent?: boole
   if (status !== 200) fail(status, doc);
   return { updated: String(doc?.updated ?? '') };
 }
+
+/**
+ * The member's "Encrypt calendar events" switch, kept beside the calendar
+ * key so the webmail and the app share it. null: no client has set it yet.
+ */
+export async function fetchCalendarSettings(): Promise<{ encrypt: boolean | null }> {
+  const { status, doc } = await call({ action: 'settings' });
+  const encrypt = doc?.encrypt;
+  if (status !== 200 || !(encrypt === null || typeof encrypt === 'boolean')) fail(status, doc);
+  return { encrypt: encrypt as boolean | null };
+}
+
+/** Set the shared switch. */
+export async function storeCalendarSettings(encrypt: boolean): Promise<void> {
+  const { status, doc } = await call({ action: 'settings', encrypt });
+  if (status !== 200) fail(status, doc);
+}

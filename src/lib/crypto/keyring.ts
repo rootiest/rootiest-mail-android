@@ -627,6 +627,8 @@ export async function replaceMemberKey(opts: {
   if (oldPhrase === newPhrase && !opts.managed) throw new Error('The new recovery phrase must differ from the old one');
   if (replacing) throw new Error('A key is already being replaced');
   replacing = true;
+  // S/MIME entries kept for the backup are locked with the old phrase; new ones are made with the new one.
+  await (await import('./smime-key-backup')).forgetKeptEntries().catch(() => undefined);
   try {
     const old = currentRecoveryKey();
     if (!old) throw new Error('There is no key to replace');
@@ -702,6 +704,15 @@ export async function replaceMemberKey(opts: {
   }
 }
 
+/** The recovery phrase, when it was typed or unlocked this session (normalized), else undefined. */
+export function recoveryPhraseInSession(): string | undefined {
+  for (const record of recoveryKeys()) {
+    const phrase = sessionPassphrases.get(passphraseId(record));
+    if (phrase) return normalizePhrase(phrase);
+  }
+  return undefined;
+}
+
 /** The key backup file for the member's keys, armored (see key-backup.ts). */
 export async function memberBackup(): Promise<string> {
   const armored: string[] = [];
@@ -727,6 +738,16 @@ export async function restoreBackup(text: string, phrase: string, mode: KeyUnloc
     upsert(record);
     await rememberPassphrase(record, normalized, mode, prompt);
     restored.push(record);
+  }
+  // The S/MIME keys of the server copy, under the same phrase (rootiest-wks docs/key-backup.md).
+  try {
+    const server = await import('../../api/key-backup-server');
+    if (server.serverBackupAvailable()) {
+      const found = await server.fetchServerBackup();
+      if (found?.smime.length) await (await import('./smime-key-backup')).restoreBackupEntries(found.smime, normalized);
+    }
+  } catch (err) {
+    console.warn('[keyring] S/MIME keys from the backup were not restored', err instanceof Error ? err.message : err);
   }
   return restored;
 }

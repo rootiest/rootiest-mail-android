@@ -10,6 +10,7 @@
 
 import { memberBackup, onUnlockChange, renewDueRecoveryKeys } from './keyring';
 import { publishMemberKey } from './encryption-setup';
+import type { SmimeCertRecord } from '../../stores/crypto-keys-store';
 
 const MIN_INTERVAL_MS = 60 * 60 * 1000;
 let running = false;
@@ -49,9 +50,38 @@ export async function maintainMemberKeys(now = new Date()): Promise<number> {
   }
 }
 
-/** Look for due keys whenever keys are unlocked, while signed in. Returns a stop function. */
+let syncingSmime = false;
+
+/**
+ * S/MIME keys into the server backup (lib/crypto/smime-key-backup.ts): with
+ * the recovery phrase known this session, make the entry of each own key
+ * that is unlocked and not kept yet, and store the new ones. Resolves with
+ * the number made.
+ */
+export async function keepSmimeBackupCurrent(): Promise<number> {
+  if (syncingSmime) return 0;
+  syncingSmime = true;
+  try {
+    const keyring = await import('./keyring');
+    const phrase = keyring.recoveryPhraseInSession();
+    if (!phrase) return 0;
+    const backup = await import('./smime-key-backup');
+    const records = keyring.ownKeys('smime').filter((r): r is SmimeCertRecord => r.kind === 'smime');
+    const made = await backup.keepEntries(records, (id) => keyring.unlockedSmimeKey(id)?.pkcs8, phrase);
+    if (made) await (await import('../../api/key-backup-server')).refreshSmimeInBackup();
+    return made;
+  } catch (err) {
+    console.warn('[member-key] S/MIME keys were not added to the backup', err instanceof Error ? err.message : err);
+    return 0;
+  } finally {
+    syncingSmime = false;
+  }
+}
+
+/** Look for due keys, and S/MIME keys for the backup, whenever keys are unlocked, while signed in. Returns a stop function. */
 export function startMemberKeyMaintenance(): () => void {
   return onUnlockChange(() => {
+    void keepSmimeBackupCurrent();
     if (Date.now() - lastRun < MIN_INTERVAL_MS) return;
     lastRun = Date.now();
     void maintainMemberKeys();

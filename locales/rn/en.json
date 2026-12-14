@@ -828,6 +828,7 @@
     "calendar_reminder_repeating": "It repeats: only the first event keeps its reminders. Add them to the other events one by one.",
     "calendar_reminder_title": "Keep the title and time readable?",
     "calendar_reminder_without": "Save without reminders",
+    "calendar_switch_failed": "The setting could not be saved. Check your connection and try again.",
     "calendar_title": "Calendar",
     "calendar_toggle": "Encrypt calendar events",
     "calendar_turned_off": "New calendar events are saved unencrypted again",

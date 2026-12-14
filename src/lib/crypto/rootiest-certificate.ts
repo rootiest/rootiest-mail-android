@@ -246,12 +246,14 @@ export async function getOwnCertificate(
 /**
  * The managed certificates of `found` (the service's `get`) this device
  * doesn't have yet, stored as they came: their keys stay under the managed
- * phrase. `issued` (a fresh issue) gives its SMIMEA outcome.
+ * phrase. Expired ones come too, so mail sent to them stays readable on a
+ * new device; they are never the current certificate. `issued` (a fresh
+ * issue) gives its SMIMEA outcome.
  */
 export async function importManagedCertificates(found: MemberCertificates, issued?: Issued): Promise<RootiestCertificate[]> {
   const have = new Set(rootiestRecords().map((r) => r.rootiest.serial));
   const added: RootiestCertificate[] = [];
-  for (const held of found.certificates) {
+  for (const held of [...found.certificates, ...(found.expired ?? [])]) {
     const serial = String(held.serial || '').toLowerCase();
     if (!held.encryptedKey || have.has(serial)) continue;
     const { certificate, chain } = await derOf(held.certificate, found.chain);

@@ -7,7 +7,7 @@ import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
 import { useSettingsStore } from '../../stores/settings-store';
 import { toast } from '../../stores/toast-store';
-import { calendarKeyOpen, onCalendarKeyChange } from '../../lib/crypto/calendar/calendar-encryption';
+import { calendarErrorText, calendarKeyOpen, onCalendarKeyChange, setEncryptCalendar, syncCalendarChoice } from '../../lib/crypto/calendar/calendar-encryption';
 
 type Translate = (key: string, fallback: string, vars?: Record<string, string | number>) => string;
 
@@ -25,28 +25,37 @@ export function calendarCosts(t: Translate): string[] {
  * webmail's Encryption plugin has it (its src/rootiest/ui/Calendar.tsx). Off
  * by default; turning it on lists what it costs first. The caller shows it
  * only where it is offered (calendarSettingShown): an account with the key
- * service and a key of its own, never a managed key. The choice syncs
- * between the member's devices with the other settings.
+ * service and a key of its own, never a managed key. The switch is kept in
+ * rootiest-wks, so the webmail and the app share it.
  */
 export function CalendarEncryptionSection() {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
   const on = useSettingsStore((s) => s.encryptCalendarEvents);
-  const updateSetting = useSettingsStore((s) => s.updateSetting);
+  const [busy, setBusy] = React.useState(false);
   const [asking, setAsking] = React.useState<'on' | 'off' | null>(null);
   const [open, setOpen] = React.useState(() => calendarKeyOpen());
 
   React.useEffect(() => {
     setOpen(calendarKeyOpen());
+    // The webmail may have changed the switch.
+    void syncCalendarChoice();
     return onCalendarKeyChange(() => setOpen(calendarKeyOpen()));
   }, []);
 
-  const change = (next: boolean) => {
+  const change = async (next: boolean) => {
     setAsking(null);
-    updateSetting('encryptCalendarEvents', next);
-    if (next) toast.success(t('encryption.calendar_turned_on', 'New calendar events are encrypted from now on'));
-    else toast.info(t('encryption.calendar_turned_off', 'New calendar events are saved unencrypted again'));
+    setBusy(true);
+    try {
+      await setEncryptCalendar(next);
+      if (next) toast.success(t('encryption.calendar_turned_on', 'New calendar events are encrypted from now on'));
+      else toast.info(t('encryption.calendar_turned_off', 'New calendar events are saved unencrypted again'));
+    } catch (err) {
+      toast.error(calendarErrorText(err) ?? t('encryption.calendar_switch_failed', 'The setting could not be saved. Check your connection and try again.'));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const costs = calendarCosts(t);
@@ -60,7 +69,7 @@ export function CalendarEncryptionSection() {
       >
         <ToggleSwitch
           checked={on}
-          disabled={asking !== null}
+          disabled={asking !== null || busy}
           onChange={(next) => setAsking(next ? 'on' : 'off')}
           accessibilityLabel={t('encryption.calendar_toggle', 'Encrypt calendar events')}
         />
@@ -84,7 +93,7 @@ export function CalendarEncryptionSection() {
           ...costs.map((cost) => `• ${cost}`),
         ].join('\n\n')}
         confirmText={t('encryption.calendar_confirm', 'Encrypt my events')}
-        onConfirm={() => change(true)}
+        onConfirm={() => void change(true)}
         onCancel={() => setAsking(null)}
       />
       <Dialog
@@ -93,7 +102,7 @@ export function CalendarEncryptionSection() {
         title={t('encryption.calendar_off_title', 'Stop encrypting calendar events?')}
         message={t('encryption.calendar_off_message', 'New events are saved unencrypted again. Events encrypted while this was on stay encrypted: they still open here with your key, and stay encrypted when you edit them.')}
         confirmText={t('encryption.calendar_off_confirm', 'Stop encrypting')}
-        onConfirm={() => change(false)}
+        onConfirm={() => void change(false)}
         onCancel={() => setAsking(null)}
       />
     </SettingsSection>
