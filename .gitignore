@@ -72,13 +72,5 @@ AGENTS/
 AGENTS.local.md
 #   ────────────────────────────────────────────────────────
 
-#   ──────────────── Added by agents-init ──────────────────
-#   agents-init --plugins
-docs/superpowers
-docs/plans
-docs/specs
-docs/devlogs
-#   ────────────────────────────────────────────────────────
-
 # Python bytecode from the scripts
 __pycache__/
