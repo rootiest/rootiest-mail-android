@@ -248,6 +248,10 @@ export interface PersistedSettings {
   // Save every draft and attachment encrypted to the member's own key, not
   // only those of encrypted mail (rootiest/rootiest-wks#18).
   encryptAllDrafts: boolean;
+  // "Encrypt calendar events" (#95, lib/crypto/calendar): new events are
+  // encrypted with the member's calendar key, as the webmail's Encryption
+  // plugin does. Off by default; never offered for a managed key.
+  encryptCalendarEvents: boolean;
   // Mobile-only, device-local: how your own encryption keys unlock
   // (lib/crypto/keyring KeyUnlockMode): their passphrase typed once per app
   // session, a passphrase kept behind a fingerprint or face, or one kept
@@ -526,6 +530,7 @@ export const DEFAULT_PERSISTED: PersistedSettings = {
   autoSign: false,
   signWith: 'smime',
   encryptAllDrafts: false,
+  encryptCalendarEvents: false,
   keyUnlock: 'biometric',
   emptySubjectWarningEnabled: true,
   placeholderWarningEnabled: true,

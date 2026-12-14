@@ -215,6 +215,9 @@ const CALENDAR_EVENT_PROPERTIES = [
   'locations', 'virtualLocations',
   'progress', 'due', 'priority', 'percentComplete',
   'links', 'created', 'updated', 'color',
+  // What an encrypted event's payload carries besides the above, and its
+  // `keywords.encrypted` mark (lib/crypto/calendar/event-crypto).
+  'keywords', 'categories', 'locale', 'relatedTo',
 ];
 
 /** The second get of getEvents: the overrides, by id. */

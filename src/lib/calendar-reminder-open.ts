@@ -4,6 +4,7 @@ import { getEvents } from '../api/calendar';
 import {
   loadEventsInRange,
   mapServerEventToStoreEvent,
+  openCalendarEvents,
   useCalendarStore,
 } from '../stores/calendar-store';
 import { useLocaleStore } from '../stores/locale-store';
@@ -59,7 +60,7 @@ export async function resolveReminderEvent(
     }
   }
   if (!target.serverId) return null;
-  const [event] = await getEvents([target.serverId], target.accountId);
+  const [event] = await openCalendarEvents(await getEvents([target.serverId], target.accountId));
   return event ? mapServerEventToStoreEvent(event, calendars, target.accountId) : null;
 }
 

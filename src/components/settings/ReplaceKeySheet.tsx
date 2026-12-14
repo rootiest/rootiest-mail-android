@@ -130,6 +130,9 @@ export function ReplaceKeySheet({ visible, managed = false, onClose, errorText, 
           backupError = errorText(err);
         }
       }
+      // The calendar key is encrypted to the new key, while the old one still opens it.
+      const { keepCalendarKeyCurrentNow } = await import('../../lib/crypto/calendar/calendar-encryption');
+      await keepCalendarKeyCurrentNow();
       let storedMail: Outcome['storedMail'] = 'unchanged';
       let storedMailError: string | undefined;
       try {

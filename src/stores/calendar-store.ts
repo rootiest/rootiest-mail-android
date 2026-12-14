@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createPersistStorage } from './persist-storage';
 import { t } from './locale-store';
 import type { Calendar, CalendarEvent, CalendarRights, Participant, StateChange } from '../api/types';
-import { getEventStartDate, normalizeAllDayDuration } from '../lib/calendar-utils';
+import { getEventEndDate, getEventStartDate, normalizeAllDayDuration } from '../lib/calendar-utils';
 import { getEffectiveTimeZone } from '../lib/calendar-timezone';
 import { withOwnAlertIds } from '../lib/calendar-alerts';
 import { hasAnsweredAttendees } from '../lib/calendar-participants';
@@ -66,6 +66,10 @@ import { sortCalendars, sortOrderUpdates } from '../lib/calendar-sort';
 import { searchFilter } from '../lib/calendar-search';
 import { hasFloatingAllDayDates, occurrenceTickPatches, occurrenceToggleEntry, seriesCompletionUpdates } from '../lib/calendar-tasks';
 import { CALENDAR_AUTHORITY } from '../device-sync/types';
+import { calendarKeyServerAvailable } from '../api/calendar-key-server';
+import { useCryptoKeysStore } from './crypto-keys-store';
+import { isEncryptedEvent } from '../lib/crypto/calendar/event-crypto';
+import { isDecryptedEvent, onEncryptedEventsChanged } from '../lib/crypto/calendar/encrypted-ids';
 
 // extendRange merges up to twice the requested range (at least half a year,
 // at most about three years); past that it starts over with the request.
@@ -80,6 +84,58 @@ function hasSchedulingParticipants(event?: Partial<CalendarEvent> | null): boole
 }
 
 const HIDDEN_CALENDARS_STORAGE_KEY = 'webmail:calendar:hidden:v1';
+
+/**
+ * Events with the encrypted ones opened (lib/crypto/calendar/calendar-
+ * encryption): decrypted with the member's calendar key, or left out when
+ * they can't be. Plain events pass through, and the encryption code is only
+ * loaded when there is an encrypted event. `notify`: tell the member when
+ * some were left out (the calendar's own loads).
+ */
+export async function openCalendarEvents(events: CalendarEvent[], notify = false): Promise<CalendarEvent[]> {
+  if (!events.some((e) => isEncryptedEvent(e as unknown as Record<string, unknown>))) return events;
+  const { openEvents } = await import('../lib/crypto/calendar/calendar-encryption');
+  return openEvents(events, { notify });
+}
+
+/**
+ * The first day of the month of `iso`, `offsetMonths` away, in UTC: an
+ * encrypted event's server start is the first of its month, so a range is
+ * searched from the month before for them, as the plugin's
+ * onBeforeFetchEvents widens it.
+ */
+function monthStartUtc(iso: string, offsetMonths: number): string | null {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + offsetMonths, 1)).toISOString();
+}
+
+/** Does the (decrypted) event overlap [after, before)? */
+function overlapsRange(event: CalendarEvent, after: string, before: string): boolean {
+  try {
+    const start = getEventStartDate(event).getTime();
+    const end = Math.max(getEventEndDate(event).getTime(), start + 1);
+    return end > new Date(after).getTime() && start < new Date(before).getTime();
+  } catch {
+    return false;
+  }
+}
+
+/** Saving encrypted events: the encryption code, loaded on the first save. */
+function calendarEncryption() {
+  return import('../lib/crypto/calendar/calendar-encryption');
+}
+
+/**
+ * The copies of a repeating encrypted event, in batches. A copy the server
+ * refuses is skipped, as the plugin does; the event itself is still saved.
+ */
+async function createCopies(copies: Partial<CalendarEvent>[], calendarId: string, accountId: string | undefined): Promise<void> {
+  for (let i = 0; i < copies.length; i += 50) {
+    const { refused } = await apiBatchCreateEvents(copies.slice(i, i + 50), calendarId, accountId);
+    for (const r of refused) console.warn('[calendar] a copy of the repeating event was refused', r.reason);
+  }
+}
 
 // Map a server CalendarEvent onto its store representation. For events from a
 // shared/group account the JMAP id is only unique within that account, so we
@@ -460,6 +516,7 @@ export async function loadEventsInRange(
   calendarIds: string[],
   after: string,
   before: string,
+  options: { notifyUnopened?: boolean } = {},
 ): Promise<CalendarEvent[]> {
   // Group the requested calendars by owning account: the primary account
   // (calendars without an accountId tag) plus one group per shared
@@ -483,6 +540,13 @@ export async function loadEventsInRange(
   const expand = !!after && !!before
     && await supportsSyntheticCalendarIds().catch(() => false);
   const raw: CalendarEvent[] = [];
+  // Encrypted events of the member's own calendars that start (on the
+  // server) before the range: their real times are read once they open.
+  const earlier: CalendarEvent[] = [];
+  // Only for a member with a key of their own: nobody else has a calendar key.
+  const mayHaveEncrypted = calendarKeyServerAvailable()
+    && useCryptoKeysStore.getState().keys.some((k) => k.kind === 'pgp' && k.hasPrivate);
+  const widenFrom = after && before && mayHaveEncrypted ? monthStartUtc(after, -1) : null;
   for (const [accountId, ids] of groups) {
     // The client serves another account now: the rest would be read there.
     if (generation !== storeGeneration) throw new CalendarAccountChangedError();
@@ -515,6 +579,12 @@ export async function loadEventsInRange(
         fetched = (await fetchEvents(eventIds, accountId)) ?? [];
       }
       raw.push(...fetched.map((e) => mapServerEventToStoreEvent(e, calendars, accountId)));
+      if (!accountId && widenFrom && widenFrom < after) {
+        const seen = new Set(fetched.map((e) => e.id));
+        const earlierIds = ((await queryEvents(ids, widenFrom, after, accountId)) ?? []).filter((id) => !seen.has(id));
+        const found = earlierIds.length > 0 ? (await fetchEvents(earlierIds, accountId)) ?? [] : [];
+        earlier.push(...found.filter((e) => isEncryptedEvent(e as unknown as Record<string, unknown>)));
+      }
     } catch (err) {
       // A failing shared account must not hide the user's own events;
       // remember an access rejection so it isn't re-probed every fetch.
@@ -524,10 +594,13 @@ export async function loadEventsInRange(
     }
   }
   if (generation !== storeGeneration) throw new CalendarAccountChangedError();
+  const opened = await openCalendarEvents(raw, options.notifyUnopened);
+  const openedEarlier = (await openCalendarEvents(earlier, options.notifyUnopened)).filter((e) => overlapsRange(e, after, before));
+  if (generation !== storeGeneration) throw new CalendarAccountChangedError();
   // Stalwart returns both Events and Tasks from CalendarEvent/query. Tasks
   // (also CalDAV ones without an `@type`) are surfaced by fetchTasks so
   // they don't pollute the grid.
-  const onlyEvents = raw.filter((e) => !isTaskLikeObject(e) && !!e.start);
+  const onlyEvents = [...opened, ...openedEarlier].filter((e) => !isTaskLikeObject(e) && !!e.start);
   return expandRecurringEvents(onlyEvents, after, before);
 }
 
@@ -558,7 +631,7 @@ export async function searchCalendarEvents(terms: string[]): Promise<CalendarEve
     try {
       const ids = await searchEventIds(filter, accountId);
       if (generation !== storeGeneration) throw new CalendarAccountChangedError();
-      const events = ids.length > 0 ? await fetchEvents(ids, accountId) : [];
+      const events = ids.length > 0 ? await openCalendarEvents(await fetchEvents(ids, accountId)) : [];
       found.push(...events
         .filter((e) => !isTaskLikeObject(e) && !!e.start)
         .map((e) => mapServerEventToStoreEvent(e, calendars, accountId)));
@@ -899,7 +972,7 @@ export const useCalendarStore = create<CalendarState>()(
     const generation = storeGeneration;
     set({ loading: true, error: null });
     try {
-      const events = await loadEventsInRange(get().calendars, calendarIds, after, before);
+      const events = await loadEventsInRange(get().calendars, calendarIds, after, before, { notifyUnopened: true });
       if (generation !== storeGeneration) return;
       set({ events, loadedRange: { after, before }, loading: false });
     } catch (err) {
@@ -1022,7 +1095,7 @@ export const useCalendarStore = create<CalendarState>()(
     try {
       const incoming: CalendarEvent[] = [];
       for (const piece of plan.pieces) {
-        incoming.push(...(await loadEventsInRange(calendars, calendarIds, piece.after, piece.before)));
+        incoming.push(...(await loadEventsInRange(calendars, calendarIds, piece.after, piece.before, { notifyUnopened: true })));
       }
       if (generation !== storeGeneration) return;
       // A jump elsewhere replaced the window meanwhile: these pieces no
@@ -1086,14 +1159,26 @@ export const useCalendarStore = create<CalendarState>()(
     const calendars = get().calendars;
     const cal = calendars.find((c) => c.id === calendarId);
     const accountId = cal?.accountId;
-    const schedule =
-      options?.sendSchedulingMessages ?? (hasSchedulingParticipants(event) ? true : undefined);
+    // "Encrypt calendar events": the server gets the encrypted event, and a
+    // repeating one is saved as copies, made first (lib/crypto/calendar).
+    const encryption = await calendarEncryption();
+    const prepared = await encryption.prepareNewEvent(event, accountId, getEffectiveTimeZone());
+    assertInScope(scope);
+    if (prepared?.copies.length) {
+      await createCopies(prepared.copies, cal?.originalId || calendarId, writeAccount(scope, accountId));
+      assertInScope(scope);
+    }
+    // An encrypted event names no participants on the server: nothing to send.
+    const schedule = prepared
+      ? false
+      : options?.sendSchedulingMessages ?? (hasSchedulingParticipants(event) ? true : undefined);
     const created = await apiCreateEvent(
-      event,
+      prepared?.serverEvent ?? event,
       cal?.originalId || calendarId,
       schedule,
       writeAccount(scope, accountId),
     );
+    if (prepared) encryption.noteCreatedEncrypted(created.id, prepared.serverEvent);
     // Made; the store shows another account by now. Throws so that a caller
     // with more to do stops here, and opens nothing of the previous account.
     assertInScope(scope);
@@ -1109,6 +1194,8 @@ export const useCalendarStore = create<CalendarState>()(
       // Keep the echo; the next refresh reconciles.
     }
     assertInScope(scope);
+    // Encrypted: the store keeps what was written, unencrypted, as the webmail does.
+    if (prepared) full = { ...full, ...prepared.localEvent, id: created.id } as CalendarEvent;
     // Map the same way fetchEvents does so the optimistic insert doesn't
     // collide with the user's own events and stays visible under the right
     // calendar filter.
@@ -1120,6 +1207,7 @@ export const useCalendarStore = create<CalendarState>()(
         : [mapped];
     set({ events: [...get().events, ...inserted] });
     requestDeviceSync(CALENDAR_AUTHORITY);
+    if (prepared?.copies.length) await get().refresh();
     return full;
   },
 
@@ -1159,6 +1247,8 @@ export const useCalendarStore = create<CalendarState>()(
       || hasServerOccurrencesOf(get().events, realId, accountId);
     // An occurrence's alerts that turn the calendar's defaults off.
     const stopsDefaultAlerts = patch.useDefaultAlerts === false && 'alerts' in patch;
+    // Copies of an event an edit made repeat, under encryption.
+    let copiesMade = false;
     // A first change to one occurrence that goes out to attendees of whom
     // some answered and keep their answers (see updateOccurrenceInTwoSteps).
     const twoSteps = !!storeEvent && schedule === true && createsOverride(storeEvent)
@@ -1200,7 +1290,30 @@ export const useCalendarStore = create<CalendarState>()(
         await updateBrowserOccurrence(target, patch as Partial<CalendarEvent>, schedule, scope);
       }
     } else {
-      await updateBaseEvent(realId, patch, schedule, account, scope);
+      // An encrypted event stays encrypted, and with "Encrypt calendar
+      // events" a single event is encrypted (lib/crypto/calendar).
+      const encryption = await calendarEncryption();
+      const existing = storeEvent
+        ?? (await openCalendarEvents((await fetchEvents([realId], account)) ?? []))[0];
+      assertInScope(scope);
+      const prepared = await encryption.prepareUpdate({
+        id,
+        existing,
+        patch,
+        accountId,
+        defaultTimeZone: getEffectiveTimeZone(),
+      });
+      if (prepared) {
+        if (prepared.copies.length) {
+          const calId = Object.keys(existing?.originalCalendarIds ?? existing?.calendarIds ?? {})[0];
+          if (calId) await createCopies(prepared.copies, calId, account);
+          assertInScope(scope);
+          copiesMade = prepared.copies.length > 0;
+        }
+        await updateBaseEvent(realId, prepared.serverPatch, false, account, scope);
+      } else {
+        await updateBaseEvent(realId, patch, schedule, account, scope);
+      }
     }
     // Saved; the store shows another account by now, whose events can carry
     // the same ids. Throws so that a caller with more steps sends no next one.
@@ -1214,7 +1327,7 @@ export const useCalendarStore = create<CalendarState>()(
     // above only updated the tapped one; server-expanded occurrences also
     // get new ids. Reload the visible range like webmail's
     // refetchAfterOccurrenceMutation.
-    if (touchesSeries) {
+    if (touchesSeries || copiesMade) {
       await get().refresh();
     }
   },
@@ -1268,7 +1381,7 @@ export const useCalendarStore = create<CalendarState>()(
     // lower than the attendees' copies, which 0.16 refuses.
     const realId = seriesIdOf(event);
     const generation = storeGeneration;
-    const fetched = (await fetchEvents([realId], event.accountId)) ?? [];
+    const fetched = await openCalendarEvents((await fetchEvents([realId], event.accountId)) ?? []);
     // Read from the account before a reset: not the next account's master.
     if (generation !== storeGeneration) throw new CalendarAccountChangedError();
     const master = fetched[0];
@@ -1738,7 +1851,9 @@ export const useCalendarStore = create<CalendarState>()(
       storage: createPersistStorage(),
       partialize: (state) => ({
         calendars: state.calendars,
-        events: state.events,
+        // Events decrypted here are never kept on the device unencrypted:
+        // they open again with the next load.
+        events: state.events.filter((e) => !isDecryptedEvent(e)),
         tasks: state.tasks,
         taskOnlyCalendarIds: state.taskOnlyCalendarIds,
         loadedRange: state.loadedRange,
@@ -1746,6 +1861,12 @@ export const useCalendarStore = create<CalendarState>()(
     },
   ),
 );
+
+// A key unlocked while encrypted events were left out, or every key locked
+// while some were open: load the calendar again.
+onEncryptedEventsChanged(() => {
+  void useCalendarStore.getState().refresh().catch(() => undefined);
+});
 
 // ─── Selectors ───────────────────────────────────────────
 export function selectVisibleCalendars(state: CalendarState): Calendar[] {
