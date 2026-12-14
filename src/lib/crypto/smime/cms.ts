@@ -8,7 +8,9 @@
 // through WebCrypto, RSAES-PKCS1-v1_5 through the native module, and the
 // content through WebCrypto (AES-CBC, AES-GCM) or the native module (3DES,
 // ChaCha20-Poly1305). That covers what the plugin reads, plus RSA-OAEP with
-// SHA-1 in EnvelopedData, which the plugin's pkijs path got wrong.
+// SHA-1 in EnvelopedData, which the plugin's pkijs path got wrong. ECDH
+// key agreement (an EC certificate, such as a Rootiest certificate) goes
+// through key-agree.ts, as the plugin's key-agree.js does it.
 
 import * as asn1js from 'asn1js';
 import * as pkijs from 'pkijs';
@@ -16,6 +18,7 @@ import { cbcDecrypt, chacha20Poly1305Decrypt, concatBytes, rsaPkcs1Decrypt, toAr
 import { smimeEngine, UnsupportedAlgorithmError } from './engine';
 import { extractCertificateInfo, parseCertificateDer, rdnToString } from './certificate';
 import { evaluateSigner, type SmimeTrust, type TrustReason } from './trust';
+import { keyAgreeInfo, keyAgreeRid, unwrapKeyAgree } from './key-agree';
 
 export { UnsupportedAlgorithmError };
 
@@ -140,10 +143,11 @@ function keyTransInfo(ri: pkijs.RecipientInfo): pkijs.KeyTransRecipientInfo | nu
   return ri.variant === 1 && ri.value instanceof pkijs.KeyTransRecipientInfo ? ri.value : null;
 }
 
-function matchesRecipient(ktri: pkijs.KeyTransRecipientInfo, certificate: Uint8Array): boolean {
+type RecipientId = pkijs.IssuerAndSerialNumber | asn1js.OctetString;
+
+function matchesRecipient(rid: RecipientId, certificate: Uint8Array): boolean {
   try {
     const cert = parseCertificateDer(certificate);
-    const rid = ktri.rid;
     if (rid instanceof pkijs.IssuerAndSerialNumber) {
       if (!bytesEqual(new Uint8Array(rid.serialNumber.valueBlock.valueHexView), new Uint8Array(cert.serialNumber.valueBlock.valueHexView))) return false;
       return bytesEqual(new Uint8Array(rid.issuer.toSchema().toBER(false)), new Uint8Array(cert.issuer.toSchema().toBER(false)));
@@ -161,14 +165,37 @@ function matchesRecipient(ktri: pkijs.KeyTransRecipientInfo, certificate: Uint8A
   return false;
 }
 
+/** One entry a message's content key is wrapped for: key transport (RSA) or key agreement (ECDH). */
+interface Recipient {
+  rid: RecipientId;
+  unwrap(pkcs8: Uint8Array, certificate: Uint8Array): Promise<Uint8Array>;
+}
+
+/** Every entry of an envelope the app can read the identifier of. */
+function recipientsOf(env: Envelope): Recipient[] {
+  const out: Recipient[] = [];
+  for (const ri of env.recipientInfos) {
+    const ktri = keyTransInfo(ri);
+    if (ktri) {
+      out.push({ rid: ktri.rid as RecipientId, unwrap: (pkcs8) => unwrapContentKey(ktri, pkcs8) });
+      continue;
+    }
+    const kari = keyAgreeInfo(ri);
+    if (!kari) continue;
+    for (const encryptedKey of kari.recipientEncryptedKeys.encryptedKeys) {
+      const rid = keyAgreeRid(encryptedKey);
+      if (rid) out.push({ rid, unwrap: (pkcs8, certificate) => unwrapKeyAgree(kari, encryptedKey, pkcs8, parseCertificateDer(certificate)) });
+    }
+  }
+  return out;
+}
+
 /** The ids of the keys an encrypted message is addressed to (for the unlock prompt). */
 export function matchingKeyIds(cms: Uint8Array, keys: Pick<SmimeKeyMaterial, 'id' | 'certificate'>[]): string[] {
   const env = parseEnvelope(cms);
   const ids: string[] = [];
-  for (const ri of env.recipientInfos) {
-    const ktri = keyTransInfo(ri);
-    if (!ktri) continue;
-    for (const k of keys) if (matchesRecipient(ktri, k.certificate) && !ids.includes(k.id)) ids.push(k.id);
+  for (const recipient of recipientsOf(env)) {
+    for (const k of keys) if (matchesRecipient(recipient.rid, k.certificate) && !ids.includes(k.id)) ids.push(k.id);
   }
   return ids;
 }
@@ -278,20 +305,18 @@ async function decryptContent(env: Envelope, cek: Uint8Array): Promise<Uint8Arra
  */
 export async function smimeDecrypt(cms: Uint8Array, keys: SmimeKeyMaterial[]): Promise<{ mimeBytes: Uint8Array; keyId: string }> {
   const env = parseEnvelope(cms);
-  const matches: Array<{ key: SmimeKeyMaterial; ktri: pkijs.KeyTransRecipientInfo }> = [];
-  for (const ri of env.recipientInfos) {
-    const ktri = keyTransInfo(ri);
-    if (!ktri) continue;
-    for (const key of keys) if (matchesRecipient(ktri, key.certificate)) matches.push({ key, ktri });
+  const matches: Array<{ key: SmimeKeyMaterial; recipient: Recipient }> = [];
+  for (const recipient of recipientsOf(env)) {
+    for (const key of keys) if (matchesRecipient(recipient.rid, key.certificate)) matches.push({ key, recipient });
   }
   if (matches.length === 0) throw new SmimeNoMatchingKeyError();
   assertSupportedContent(env.encryptedContentInfo, !!env.mac);
 
   let lastError: unknown;
-  for (const { key, ktri } of matches) {
+  for (const { key, recipient } of matches) {
     if (!key.pkcs8) continue;
     try {
-      const cek = await unwrapContentKey(ktri, key.pkcs8);
+      const cek = await recipient.unwrap(key.pkcs8, key.certificate);
       return { mimeBytes: await decryptContent(env, cek), keyId: key.id };
     } catch (err) {
       if (err instanceof UnsupportedAlgorithmError) throw err;
