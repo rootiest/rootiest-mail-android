@@ -2,7 +2,7 @@ import React from 'react';
 import Dialog from '../Dialog';
 import { useLocaleStore } from '../../stores/locale-store';
 import type { CryptoKeyRecord } from '../../stores/crypto-keys-store';
-import { isUnlocked, unlock } from '../../lib/crypto/keyring';
+import { isManagedCertificate, isUnlocked, unlock } from '../../lib/crypto/keyring';
 import { keyLabel } from '../../lib/crypto/key-labels';
 import { biometricPrompt, keyUnlockMode, rememberTypedPassphrase } from '../../lib/crypto/unlock-mode';
 import { unlockManagedKeys } from '../../lib/crypto/managed-key';
@@ -14,9 +14,9 @@ import { releaseErrorText } from '../../lib/crypto/release-error-text';
  * passphrase keeps the dialog open with the reason. The passphrase is then
  * kept for the next sessions when Settings > Encryption says so.
  *
- * A managed key (rootiest-wks #21) has no phrase to type: the dialog offers
- * a RootiestID sign-in instead, which unlocks every one of the member's
- * keys and keeps the phrase the same way.
+ * A managed key (rootiest-wks #21), or a managed Rootiest certificate, has
+ * no phrase to type: the dialog offers a RootiestID sign-in instead, which
+ * unlocks every one of the member's keys and keeps the phrase the same way.
  */
 export function UnlockKeyDialog({
   record, reason, onUnlocked, onCancel,
@@ -42,7 +42,8 @@ export function UnlockKeyDialog({
   if (!record) return null;
   const label = keyLabel(record);
   const mode = keyUnlockMode();
-  const managed = record.kind === 'pgp' && !!record.managed;
+  // A managed Rootiest certificate's key opens with the managed phrase too.
+  const managed = (record.kind === 'pgp' && !!record.managed) || isManagedCertificate(record);
 
   if (managed) {
     const signIn = async () => {

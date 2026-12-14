@@ -84,6 +84,7 @@ import { getEmails } from './src/api/email';
 import { signOutWidgets, startWidgetSync } from './src/widgets/sync';
 import { startSettingsSync } from './src/stores/settings-sync-store';
 import { startMemberKeyMaintenance } from './src/lib/crypto/member-key-maintenance';
+import { startCertificateMaintenance } from './src/lib/crypto/rootiest-certificate';
 import { startKeyAccountClaims } from './src/lib/crypto/key-account';
 import { draftContextFromEmail } from './src/lib/draft-context';
 import {
@@ -497,6 +498,12 @@ export default function App() {
   // (rootiest/rootiest-wks#9).
   React.useEffect(() => {
     if (isAuthenticated) return startMemberKeyMaintenance();
+    return undefined;
+  }, [isAuthenticated]);
+
+  // So is a Rootiest certificate, when the app starts and when its key is unlocked (rootiest/rootiest-infra#342).
+  React.useEffect(() => {
+    if (isAuthenticated) return startCertificateMaintenance();
     return undefined;
   }, [isAuthenticated]);
 

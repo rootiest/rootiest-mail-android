@@ -94,6 +94,16 @@ class AppCryptoEngine extends pkijs.CryptoEngine {
     return this.verify(hmac, key, new Uint8Array(parameters.signatureToVerify), new Uint8Array(parameters.contentToVerify));
   }
 
+  // Writing a .p12 (pkcs12.ts buildPkcs12) stamps it the same fast way.
+  override async stampDataWithPassword(parameters: pkijs.CryptoEngineStampDataWithPasswordParams): Promise<ArrayBuffer> {
+    const algorithm = pkcs12HashOf(parameters.hashAlgorithm);
+    const bits = { 'SHA-1': 160, 'SHA-256': 256, 'SHA-384': 384, 'SHA-512': 512 }[algorithm];
+    const hmac = { name: 'HMAC', length: bits, hash: { name: algorithm } };
+    const raw = await pkcs12MacKey(algorithm, bits, parameters.password, parameters.salt, parameters.iterationCount);
+    const key = await this.importKey('raw', new Uint8Array(raw), hmac, false, ['sign']);
+    return this.sign(hmac, key, new Uint8Array(parameters.contentToStamp));
+  }
+
   // pkijs only decrypts PBES2; many .p12 files (Windows, OpenSSL 1.x, macOS)
   // protect their bags with the PKCS#12 SHA-1 + 3DES scheme.
   override async decryptEncryptedContentInfo(parameters: pkijs.CryptoEngineDecryptParams): Promise<ArrayBuffer> {

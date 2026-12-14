@@ -20,8 +20,13 @@ export function currentKeyAccount(): string | null {
 
 const isRecovery = (record: CryptoKeyRecord): record is PgpKeyRecord => record.kind === 'pgp' && !!record.recovery;
 
-/** Does `account` see this record? A recovery key only for its own account; every other key for all. */
+/**
+ * Does `account` see this record? A recovery key only for its own account,
+ * and so a Rootiest certificate (it was issued for that account's
+ * addresses); every other key for all.
+ */
 export function visibleTo(record: CryptoKeyRecord, account: string | null): boolean {
+  if (record.kind === 'smime' && record.rootiest) return !record.account || record.account === account;
   if (!isRecovery(record)) return true;
   return (record.account ?? null) === account;
 }

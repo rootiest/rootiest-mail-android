@@ -42,6 +42,13 @@ export const ROOTIEST_KEY_BACKUP_URL = 'https://wks.rootiest.dev/api/v1/key-back
 export const ROOTIEST_CALENDAR_KEY_URL = 'https://wks.rootiest.dev/api/v1/calendar-key';
 
 /**
+ * Member certificates (rootiest-wks docs/api.md, "Member certificates"): S/MIME certificates from the Rootiest
+ * members CA for the member's own addresses, for a key made on the device or, for a managed member, one the
+ * service keeps under the managed phrase.
+ */
+export const ROOTIEST_SMIME_CERT_URL = 'https://wks.rootiest.dev/api/v1/smime-cert';
+
+/**
  * Managed keys (rootiest-wks docs/api.md, "Managed keys"): the key service hands out the phrase that protects a
  * managed key's backup after a fresh RootiestID sign-in with its own client (from `status`), which redirects back
  * here. The service redeems the code with its client secret; the app never does.

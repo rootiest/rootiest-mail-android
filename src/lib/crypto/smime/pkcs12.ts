@@ -1,7 +1,9 @@
 // PKCS#12 (.p12/.pfx) import for S/MIME (#58). Port of the parsing half of
 // repos/plugins/smime/src/pkcs12.js. The app keeps the .p12 itself in
 // SecureStore and opens it with its password once per session, so there is
-// no second at-rest wrapping here.
+// no second at-rest wrapping here. buildPkcs12 writes one for a key made on
+// the device (a Rootiest certificate's), so it is kept and unlocked exactly
+// as an imported one.
 
 import * as asn1js from 'asn1js';
 import * as pkijs from 'pkijs';
@@ -115,4 +117,58 @@ export async function openPkcs12(p12: Uint8Array, password: string): Promise<Pkc
 
 function toKey(name: pkijs.RelativeDistinguishedNames): string {
   return Array.from(new Uint8Array(name.toSchema().toBER(false))).join(',');
+}
+
+/**
+ * Rounds for a .p12 written here, PBKDF2 and the integrity check alike (the
+ * cheaper of the two is what a guesser would use). The integrity check runs
+ * in JS on every unlock (iterated-hash.ts), so this is kept to what opens in
+ * about a second on a phone. The .p12 itself never leaves the device's
+ * secure storage, as an imported one doesn't.
+ */
+export const PKCS12_ITERATIONS = 100_000;
+
+/**
+ * A .p12 holding `pkcs8` (PBES2: PBKDF2-HMAC-SHA256 and AES-256-CBC), the
+ * leaf certificate and its chain, with a SHA-256 integrity check, all under
+ * `password`. openPkcs12 reads it back, as OpenSSL 3 does.
+ */
+export async function buildPkcs12(
+  pkcs8: Uint8Array,
+  certificate: Uint8Array,
+  chain: Uint8Array[],
+  password: string,
+  iterations = PKCS12_ITERATIONS,
+): Promise<Uint8Array> {
+  const engine = smimeEngine();
+  const pass = passwordBuffer(password);
+  const keyInfo = new pkijs.PrivateKeyInfo({ schema: asn1js.fromBER(pkcs8.slice().buffer).result });
+  const shrouded = new pkijs.PKCS8ShroudedKeyBag({ parsedValue: keyInfo });
+  const certBag = (der: Uint8Array) => new pkijs.SafeBag({
+    bagId: '1.2.840.113549.1.12.10.1.3',
+    bagValue: new pkijs.CertBag({ parsedValue: new pkijs.Certificate({ schema: asn1js.fromBER(der.slice().buffer).result }) }),
+  });
+  const pfx = new pkijs.PFX({
+    parsedValue: {
+      integrityMode: 0,
+      authenticatedSafe: new pkijs.AuthenticatedSafe({
+        parsedValue: {
+          safeContents: [
+            { privacyMode: 0, value: new pkijs.SafeContents({ safeBags: [new pkijs.SafeBag({ bagId: '1.2.840.113549.1.12.10.1.2', bagValue: shrouded })] }) },
+            { privacyMode: 0, value: new pkijs.SafeContents({ safeBags: [certificate, ...chain].map(certBag) }) },
+          ],
+        },
+      }),
+    },
+  });
+  await shrouded.makeInternalValues({
+    password: pass,
+    contentEncryptionAlgorithm: { name: 'AES-CBC', length: 256 } as unknown as pkijs.ContentEncryptionAlgorithm,
+    hmacHashAlgorithm: 'SHA-256',
+    iterationCount: iterations,
+  }, engine);
+  // The key bag is encrypted already; the certificates are public.
+  await pfx.parsedValue!.authenticatedSafe!.makeInternalValues({ safeContents: [{}, {}] }, engine);
+  await pfx.makeInternalValues({ password: pass, iterations, pbkdf2HashAlgorithm: 'SHA-256', hmacHashAlgorithm: 'SHA-256' }, engine);
+  return new Uint8Array(pfx.toSchema().toBER(false));
 }

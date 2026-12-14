@@ -9,7 +9,10 @@
 // fingerprint or face, or with the device, as the private key itself is.
 
 import type * as OpenPgp from 'openpgp';
-import { useCryptoKeysStore, upsertRecord, keysForEmail, isRecordCurrent, type CryptoKeyRecord, type PgpKeyRecord, type SmimeCertRecord } from '../../stores/crypto-keys-store';
+import {
+  useCryptoKeysStore, upsertRecord, keysForEmail, isRecordCurrent,
+  type CryptoKeyRecord, type PgpKeyRecord, type RootiestCertificateMeta, type SmimeCertRecord,
+} from '../../stores/crypto-keys-store';
 import { setSecret, getSecret, deleteSecret, setBiometricSecret, getBiometricSecret, deleteBiometricSecret } from './secret-store';
 import { inspectKey, keyNamesOnly, unlockPrivateKey, privateKeyNeedsPassphrase, PgpWrongPassphraseError, type PgpKeyInfo } from './pgp';
 import { base64Decode, base64Encode } from './mime';
@@ -21,7 +24,26 @@ import { currentKeyAccount, visibleKeys } from './key-account';
 
 const pgpSecretId = (id: string) => `pgp.${id}`;
 const smimeSecretId = (id: string) => `smime.${id}`;
-const passphraseId = (record: Pick<CryptoKeyRecord, 'kind' | 'id'>) => `pass.${record.kind}.${record.id}`;
+
+type PassphraseOwner = Pick<CryptoKeyRecord, 'kind' | 'id'> & { rootiest?: RootiestCertificateMeta; account?: string };
+
+/**
+ * Where a key's passphrase is kept. The certificates of one Rootiest key (a
+ * renewal, another choice of addresses) share it, and so do a member's
+ * managed certificates (the managed phrase): a new certificate then unlocks
+ * as the old one did, without asking for a fingerprint to keep it again.
+ */
+const passphraseId = (record: PassphraseOwner) => {
+  if (record.kind === 'smime' && record.rootiest) {
+    return record.rootiest.managed ? `pass.smime.managed.${record.account ?? ''}` : `pass.smime.key.${record.rootiest.keyId}`;
+  }
+  return `pass.${record.kind}.${record.id}`;
+};
+
+/** A Rootiest certificate whose key the service keeps under the managed phrase. */
+export function isManagedCertificate(record: CryptoKeyRecord): record is SmimeCertRecord & { rootiest: RootiestCertificateMeta } {
+  return record.kind === 'smime' && !!record.rootiest?.managed;
+}
 
 /**
  * How your own keys unlock: their passphrase typed once per session, a
@@ -117,15 +139,82 @@ export async function unlock(record: CryptoKeyRecord, typed: string): Promise<vo
     if (!armored) throw new Error('The private key is missing from the secure storage');
     unlockedPgp.set(record.id, await unlockPrivateKey(armored, passphrase));
   } else {
-    const p12 = await getSecret(smimeSecretId(record.id));
-    if (!p12) throw new Error('The private key is missing from the secure storage');
-    const { openPkcs12 } = await import('./smime/pkcs12');
-    const opened = await openPkcs12(base64Decode(p12), passphrase);
-    unlockedSmime.set(record.id, { pkcs8: opened.pkcs8 });
+    unlockedSmime.set(record.id, { pkcs8: await openSmimeKey(record, passphrase) });
   }
   if (passphrase) sessionPassphrases.set(passphraseId(record), passphrase);
   declined.delete(passphraseId(record));
+  // The same passphrase opens the member's other Rootiest certificates, and the managed phrase their managed ones.
+  if (record.kind === 'smime' && record.rootiest) await unlockRootiestSiblings(record, passphrase);
+  if (record.kind === 'pgp' && record.managed && passphrase) await unlockManagedCertificates(passphrase);
   notify();
+}
+
+/** The PKCS#8 of an S/MIME key: its .p12 opened with its password, or a managed key opened with the managed phrase. */
+async function openSmimeKey(record: CryptoKeyRecord, passphrase: string): Promise<Uint8Array> {
+  const secret = await getSecret(smimeSecretId(record.id));
+  if (!secret) throw new Error('The private key is missing from the secure storage');
+  const { isEncryptedKeyPem, openEncryptedKey } = await import('./smime/encrypted-key');
+  if (isEncryptedKeyPem(secret)) {
+    // The twelve words, however they were typed or kept.
+    const tidy = normalizePhrase(passphrase);
+    try {
+      return await openEncryptedKey(secret, passphrase);
+    } catch (err) {
+      if (tidy === passphrase) throw err;
+      return openEncryptedKey(secret, tidy);
+    }
+  }
+  const { openPkcs12 } = await import('./smime/pkcs12');
+  return (await openPkcs12(base64Decode(secret), passphrase)).pkcs8;
+}
+
+/** The member's Rootiest certificates on this device (the active account's). */
+function rootiestCertificates(): Array<SmimeCertRecord & { rootiest: RootiestCertificateMeta }> {
+  return records().filter((k): k is SmimeCertRecord & { rootiest: RootiestCertificateMeta } => k.kind === 'smime' && !!k.rootiest && k.hasPrivate);
+}
+
+/** After `record` unlocked: its key's other certificates, and the other managed ones the phrase opens. */
+async function unlockRootiestSiblings(record: SmimeCertRecord, passphrase: string): Promise<void> {
+  const opened = unlockedSmime.get(record.id);
+  if (!opened || !record.rootiest) return;
+  for (const other of rootiestCertificates()) {
+    if (other.id === record.id || unlockedSmime.has(other.id)) continue;
+    if (!record.rootiest.managed && !other.rootiest.managed && other.rootiest.keyId === record.rootiest.keyId) {
+      unlockedSmime.set(other.id, { pkcs8: opened.pkcs8.slice() });
+    } else if (record.rootiest.managed && other.rootiest.managed && passphrase) {
+      try {
+        unlockedSmime.set(other.id, { pkcs8: await openSmimeKey(other, passphrase) });
+      } catch {
+        // not under this phrase
+      }
+    }
+  }
+}
+
+/** Open the managed certificates `phrase` (the managed phrase) opens. Resolves with how many are unlocked. */
+async function unlockManagedCertificates(phrase: string): Promise<number> {
+  let open = 0;
+  for (const record of rootiestCertificates().filter(isManagedCertificate)) {
+    if (unlockedSmime.has(record.id)) { open++; continue; }
+    try {
+      unlockedSmime.set(record.id, { pkcs8: await openSmimeKey(record, phrase) });
+      sessionPassphrases.set(passphraseId(record), phrase);
+      open++;
+    } catch {
+      // not under this phrase
+    }
+  }
+  return open;
+}
+
+/** The managed phrase, when a managed key was unlocked with it this session. */
+function managedPhraseThisSession(): string | null {
+  for (const record of records()) {
+    const managed = (record.kind === 'pgp' && record.managed && record.hasPrivate) || isManagedCertificate(record);
+    const phrase = managed ? sessionPassphrases.get(passphraseId(record)) : undefined;
+    if (phrase) return phrase;
+  }
+  return null;
 }
 
 /** Unlock a key without a passphrase when it has none. Returns whether it is unlocked now. */
@@ -190,6 +279,16 @@ export async function unlockWithSaved(
       await unlock(record, '');
       return true;
     }
+    // A managed certificate opens with the managed phrase a managed key was unlocked with this session.
+    const sessionPhrase = isManagedCertificate(record) ? managedPhraseThisSession() : null;
+    if (sessionPhrase) {
+      try {
+        await unlock(record, sessionPhrase);
+        return true;
+      } catch {
+        // not under this phrase: on as usual
+      }
+    }
     if (mode === 'passphrase' || (opts.auto && declined.has(id))) return false;
     let passphrase: string | null;
     try {
@@ -197,6 +296,12 @@ export async function unlockWithSaved(
     } catch {
       // the fingerprint or face check was cancelled or failed
       declined.add(id);
+      return false;
+    }
+    if (passphrase == null && isManagedCertificate(record)) {
+      // Kept with the member's managed OpenPGP key: unlocking that opens the certificates too.
+      const managedKey = recoveryKeys().find((k) => k.managed && !k.revoked);
+      if (managedKey && !isUnlocked(managedKey) && (await unlockWithSaved(managedKey, mode, opts))) return isUnlocked(record);
       return false;
     }
     if (passphrase == null) return false;
@@ -220,7 +325,11 @@ export async function unlockWithSaved(
  * can't be had are asked for again on their next unlock.
  */
 export async function changeUnlockMode(from: KeyUnlockMode, to: KeyUnlockMode, prompt?: string): Promise<void> {
+  const moved = new Set<string>();
   for (const record of ownKeys()) {
+    // Certificates of one key share their passphrase: moved once.
+    if (moved.has(passphraseId(record))) continue;
+    moved.add(passphraseId(record));
     let passphrase = sessionPassphrases.get(passphraseId(record)) ?? null;
     if (passphrase == null && from !== 'passphrase' && to !== 'passphrase') {
       passphrase = await readSaved(record, from, prompt).catch(() => null);
@@ -299,11 +408,19 @@ function smimeRecord(
   };
 }
 
-/** Import your own S/MIME key from a .p12/.pfx; it stays unlocked for this session. */
-export async function importPkcs12File(p12: Uint8Array, password: string): Promise<SmimeCertRecord> {
+/**
+ * Import your own S/MIME key from a .p12/.pfx; it stays unlocked for this
+ * session. `rootiest` marks a Rootiest certificate's .p12, made on the
+ * device (lib/crypto/rootiest-certificate.ts); it belongs to the active
+ * account.
+ */
+export async function importPkcs12File(p12: Uint8Array, password: string, opts: { rootiest?: RootiestCertificateMeta } = {}): Promise<SmimeCertRecord> {
   const { openPkcs12 } = await import('./smime/pkcs12');
   const opened = await openPkcs12(p12, password);
-  const record = smimeRecord(opened.info, opened.certificate, opened.chain, true, 'import');
+  const record: SmimeCertRecord = {
+    ...smimeRecord(opened.info, opened.certificate, opened.chain, true, 'import'),
+    ...(opts.rootiest ? { rootiest: opts.rootiest, account: currentKeyAccount() ?? undefined } : {}),
+  };
   await setSecret(smimeSecretId(record.id), base64Encode(p12, 1 << 30));
   unlockedSmime.set(record.id, { pkcs8: opened.pkcs8 });
   if (password) sessionPassphrases.set(passphraseId(record), password);
@@ -324,13 +441,72 @@ export async function importCertificate(bytes: Uint8Array, source: SmimeCertReco
   return record;
 }
 
+// ── Rootiest certificates (lib/crypto/rootiest-certificate.ts) ─────────
+
+/**
+ * Keep a managed member's Rootiest certificate: `encryptedKey` is its key as
+ * the service handed it out, PKCS #8 under the managed phrase, stored as it
+ * came. It is unlocked at once when a managed key was unlocked with the
+ * phrase this session; otherwise on the next unlock (a sign-in, or the
+ * phrase kept as "Unlock your keys" says).
+ */
+export async function storeManagedCertificate(
+  certificate: Uint8Array,
+  chain: Uint8Array[],
+  encryptedKey: string,
+  meta: RootiestCertificateMeta,
+): Promise<SmimeCertRecord> {
+  const { describeCertificate } = await import('./smime/certificate');
+  const record: SmimeCertRecord = {
+    ...smimeRecord(await describeCertificate(certificate), certificate, chain, true, 'import'),
+    rootiest: { ...meta, managed: true },
+    account: currentKeyAccount() ?? undefined,
+  };
+  await setSecret(smimeSecretId(record.id), encryptedKey);
+  upsert(record);
+  const phrase = managedPhraseThisSession();
+  if (phrase) {
+    try {
+      unlockedSmime.set(record.id, { pkcs8: await openSmimeKey(record, phrase) });
+      sessionPassphrases.set(passphraseId(record), phrase);
+    } catch {
+      // opens on the next unlock
+    }
+  }
+  notify();
+  return record;
+}
+
+/**
+ * Keep a new certificate for the key of `current`, a Rootiest certificate
+ * of the member's own key: a .p12 under the same passphrase, imported as
+ * any. `current` must be unlocked this session (its passphrase is known
+ * then); throws an error with code 'locked' otherwise. The old certificate
+ * stays, so mail encrypted to it still opens.
+ */
+export async function storeRenewedCertificate(
+  current: SmimeCertRecord,
+  certificate: Uint8Array,
+  chain: Uint8Array[],
+  meta: RootiestCertificateMeta,
+): Promise<SmimeCertRecord> {
+  const opened = unlockedSmime.get(current.id);
+  const passphrase = sessionPassphrases.get(passphraseId(current));
+  if (!opened || !passphrase) throw Object.assign(new Error('The key is locked'), { code: 'locked' });
+  const { buildPkcs12 } = await import('./smime/pkcs12');
+  const p12 = await buildPkcs12(opened.pkcs8, certificate, chain, passphrase);
+  return importPkcs12File(p12, passphrase, { rootiest: meta });
+}
+
 /** Delete a key; its private part goes from SecureStore too. */
 export async function deleteKey(record: CryptoKeyRecord): Promise<void> {
   if (record.hasPrivate) {
     await deleteSecret(record.kind === 'pgp' ? pgpSecretId(record.id) : smimeSecretId(record.id));
-    await forgetPassphrase(record);
+    // Another certificate of the same key still needs its passphrase.
+    const shared = ownKeys().some((k) => k.id !== record.id && passphraseId(k) === passphraseId(record));
+    if (!shared) await forgetPassphrase(record);
   }
-  sessionPassphrases.delete(passphraseId(record));
+  if (!ownKeys().some((k) => k.id !== record.id && passphraseId(k) === passphraseId(record))) sessionPassphrases.delete(passphraseId(record));
   if (record.kind === 'pgp') unlockedPgp.delete(record.id);
   else unlockedSmime.delete(record.id);
   useCryptoKeysStore.getState().remove(record.kind, record.id);
@@ -679,6 +855,13 @@ export async function unlockRecoveryKeys(phrase: string, mode: KeyUnlockMode, pr
       // not under this phrase
     }
   }
+  // Managed Rootiest certificates open with the same phrase. Kept for them
+  // only when there is no managed OpenPGP key here to keep it with.
+  if ((await unlockManagedCertificates(phrase)) > 0) {
+    const certificate = rootiestCertificates().find(isManagedCertificate);
+    if (certificate && !recoveryKeys().some((k) => k.managed)) await rememberPassphrase(certificate, normalizePhrase(phrase), mode, prompt);
+    notify();
+  }
   return opened;
 }
 
@@ -687,7 +870,11 @@ export async function unlockRecoveryKeys(phrase: string, mode: KeyUnlockMode, pr
 /** Your own key for signing from this address. */
 export function ownKeyFor(kind: CryptoKeyRecord['kind'], email: string): CryptoKeyRecord | undefined {
   const mine = keysForEmail(records(), email).filter((k) => k.kind === kind && k.hasPrivate && isRecordCurrent(k) && !(k.kind === 'pgp' && k.revoked));
-  if (kind === 'smime') return mine.find((k) => (k as SmimeCertRecord).canSign) ?? mine[0];
+  if (kind === 'smime') {
+    // Of two certificates (a renewed one and the one it replaces), the one that lasts longer.
+    const newest = (mine as SmimeCertRecord[]).slice().sort((a, b) => Date.parse(b.notAfter) - Date.parse(a.notAfter));
+    return newest.find((k) => k.canSign) ?? newest[0];
+  }
   return mine[0];
 }
 

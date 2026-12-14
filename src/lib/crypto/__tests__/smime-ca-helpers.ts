@@ -137,15 +137,19 @@ export async function makeCa(cn: string, {
  * A mail certificate issued by `issuer` (self-signed without one), for
  * `emails` in its alternative names and `subjectEmail` in its subject.
  * `eku` null leaves extended key usage out; `dnsNames` adds dNSName names.
+ * `publicKey` certifies a key made elsewhere (the returned pair then has
+ * no private key).
  */
 export async function makeLeaf(issuer: Made | null, {
   cn = 'Mail user', emails = [], subjectEmail, keyUsage: bits = ['digitalSignature', 'keyAgreement'], eku = [EMAIL_PROTECTION],
-  notBefore, notAfter, dnsNames = [],
+  notBefore, notAfter, dnsNames = [], publicKey,
 }: {
   cn?: string; emails?: string[]; subjectEmail?: string; keyUsage?: string[] | null; eku?: string[] | null;
-  notBefore?: Date; notAfter?: Date; dnsNames?: string[];
+  notBefore?: Date; notAfter?: Date; dnsNames?: string[]; publicKey?: CryptoKey;
 } = {}): Promise<Made> {
-  const keys = await globalThis.crypto.subtle.generateKey(EC, true, ['sign', 'verify']) as CryptoKeyPair;
+  const keys = publicKey
+    ? { publicKey, privateKey: undefined as unknown as CryptoKey }
+    : await globalThis.crypto.subtle.generateKey(EC, true, ['sign', 'verify']) as CryptoKeyPair;
   const extensions = [basicConstraints(false)];
   if (bits) extensions.push(keyUsage(bits));
   if (eku) extensions.push(new pkijs.Extension({ extnID: '2.5.29.37', extnValue: new pkijs.ExtKeyUsage({ keyPurposes: eku }).toSchema().toBER(false) }));
