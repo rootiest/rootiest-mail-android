@@ -28,6 +28,11 @@ describe('encryption check', () => {
     for (const r of list) expect(r.about.length).toBeGreaterThan(80);
   });
 
+  it('has only the OpenPGP and S/MIME rows with a managed key, as the webmail', () => {
+    expect(rows({ managed: true, storedMail: 'on', encryptAllDrafts: true, calendar: true }).map((r) => r.id)).toEqual(['openpgp', 'smime']);
+    expect(overallCheckTone(rows({ managed: true }), false)).toBe('ok');
+  });
+
   it('reads OpenPGP and S/MIME as the webmail does', () => {
     expect(row({}, 'openpgp')).toMatchObject({ tone: 'ok' });
     expect(row({ autoEncrypt: false }, 'openpgp')).toMatchObject({ tone: 'warn', status: expect.stringContaining('Turn on Encrypt automatically') });
@@ -46,12 +51,10 @@ describe('encryption check', () => {
     expect(row({ storedMail: 'expired' }, 'atRest').tone).toBe('warn');
     expect(row({ storedMail: null }, 'atRest').status).toBe('Checking…');
     expect(row({ storedMail: 'unavailable' }, 'atRest').status).toBe('Not offered for this account.');
-    expect(row({ storedMail: 'off', managed: true }, 'atRest').status).toMatch(/Rootiest Solutions manages/);
     expect(row({ encryptAllDrafts: true }, 'drafts').tone).toBe('ok');
     expect(row({}, 'drafts')).toMatchObject({ tone: 'muted', status: 'Off.' });
     expect(row({ calendar: true }, 'calendar').tone).toBe('ok');
     expect(row({ hasPgp: false }, 'calendar').status).toBe('Needs an OpenPGP key. Set one up under OpenPGP.');
-    expect(row({ managed: true, calendar: true }, 'calendar').tone).toBe('muted');
     expect(row({ calendar: 'unavailable' }, 'calendar').status).toBe('Not offered for this account.');
   });
 

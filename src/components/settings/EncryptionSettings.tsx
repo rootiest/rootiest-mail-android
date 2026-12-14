@@ -21,6 +21,7 @@ import type { CheckInput } from '../../lib/crypto/encryption-check';
 import type { StoredMailState } from '../../lib/crypto/stored-mail';
 import { calendarSettingShown } from '../../lib/crypto/calendar/calendar-encryption';
 import { restoreManagedBackup } from '../../lib/crypto/managed-key';
+import { usePendingEncryptionAction } from '../../lib/crypto/encryption-prompt';
 import { releaseErrorText } from '../../lib/crypto/release-error-text';
 import { isStalwartSupported } from '../../api/account-security';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
@@ -356,6 +357,16 @@ export function EncryptionSettings() {
     setPendingBackup(found.backup);
   });
 
+  // Opened from the "Set up encryption" or "Restore your key" card (EncryptionOnboardingPrompt).
+  const pendingAction = usePendingEncryptionAction((s) => s.action);
+  React.useEffect(() => {
+    if (!pendingAction) return;
+    const action = usePendingEncryptionAction.getState().consume();
+    if (action === 'setup') setSetupOpen(true);
+    else if (action === 'restore') void restoreFromServer();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request
+  }, [pendingAction]);
+
   const submitBackupPhrase = async () => {
     if (!pendingBackup) return;
     setBusy(true);
@@ -655,7 +666,7 @@ export function EncryptionSettings() {
       </View>
 
       {storedMailShown && <StoredMailSection keyStamp={memberKeyStamp} managed={managedHere} onState={setStoredMail} />}
-      {hasOwnPgp && <DraftsSection />}
+      {hasOwnPgp && <DraftsSection managed={managedHere} />}
       {calendarShown && <CalendarEncryptionSection />}
 
       {/* ── On this device: the app's own, which the webmail has no counterpart for ── */}
@@ -728,7 +739,7 @@ export function EncryptionSettings() {
         onCancel={() => setPendingIssuers(null)}
       />
 
-      <SetupEncryptionSheet visible={setupOpen} onClose={() => setSetupOpen(false)} />
+      <SetupEncryptionSheet visible={setupOpen} onClose={() => setSetupOpen(false)} onImport={() => { setSetupOpen(false); pickPgpFile('private'); }} />
 
       <ReplaceKeySheet
         managed={managedHere}
