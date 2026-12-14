@@ -3,7 +3,9 @@
 // (src/ui/components/settings/AccountState.tsx): one row each for OpenPGP,
 // S/MIME, encryption at rest, drafts and calendar events, each a short status
 // that follows the state over a fixed text of what it does, what it costs and
-// where to change it. Kept free of React so it can be unit-tested.
+// where to change it. With a managed key, which isn't offered stored mail,
+// drafts or calendar encryption, only OpenPGP and S/MIME have rows. Kept free
+// of React so it can be unit-tested.
 
 import type { StoredMailState } from './stored-mail';
 
@@ -40,7 +42,6 @@ export function encryptionCheckRows(input: CheckInput, t: Translate): CheckRow[]
   const none = t('encryption.check.none', 'Not set up. You need OpenPGP or S/MIME to sign and encrypt mail.');
   const on = t('encryption.check.on', 'On.');
   const off = t('encryption.check.off', 'Off.');
-  const managed = t('encryption.check.managed', 'Not offered with a key Rootiest Solutions manages: Rootiest Solutions could unlock it, so it would protect little.');
   const notOffered = t('encryption.check.not_offered', 'Not offered for this account.');
   const smimeReady = input.smimeValid > 0;
 
@@ -71,11 +72,9 @@ export function encryptionCheckRows(input: CheckInput, t: Translate): CheckRow[]
     ? { tone: 'warn', status: t('encryption.check.at_rest_expired', 'On, but your key has expired, so new mail is stored unencrypted. Unlock your key to renew it.') }
     : stored === 'unavailable'
     ? { tone: 'muted', status: notOffered }
-    : { tone: 'muted', status: input.managed ? managed : off };
+    : { tone: 'muted', status: off };
 
-  const calendar: Pick<CheckRow, 'tone' | 'status'> = input.managed
-    ? { tone: 'muted', status: managed }
-    : !input.hasPgp
+  const calendar: Pick<CheckRow, 'tone' | 'status'> = !input.hasPgp
     ? { tone: 'muted', status: t('encryption.check.calendar_no_key', 'Needs an OpenPGP key. Set one up under OpenPGP.') }
     : input.calendar === 'unavailable'
     ? { tone: 'muted', status: notOffered }
@@ -83,7 +82,7 @@ export function encryptionCheckRows(input: CheckInput, t: Translate): CheckRow[]
     ? { tone: 'ok', status: on }
     : { tone: 'muted', status: off };
 
-  return [
+  const rows: CheckRow[] = [
     {
       id: 'openpgp',
       label: t('encryption.check.openpgp', 'OpenPGP encryption'),
@@ -115,6 +114,7 @@ export function encryptionCheckRows(input: CheckInput, t: Translate): CheckRow[]
       about: t('encryption.check.calendar_about', 'Encrypts your calendar events with your OpenPGP key, so the server can\'t read them. Other calendar apps can\'t read them either, and an event with a reminder keeps its title and time readable so the reminder can be sent. Change it under Calendar, in When you write.'),
     },
   ];
+  return input.managed ? rows.filter((r) => r.id === 'openpgp' || r.id === 'smime') : rows;
 }
 
 /**

@@ -22,6 +22,7 @@ import {
   setupPushNotifications,
   wasPushPromptDismissed,
 } from '../lib/push-notifications';
+import { useFloatingPromptSlot } from '../lib/crypto/encryption-prompt';
 
 // Mirrors the webmail's push-notification-prompt: a short delay after login
 // so the inbox renders first, and never again for an account once dismissed.
@@ -81,6 +82,12 @@ export function PushOnboardingPrompt(): React.ReactElement | null {
       clearTimeout(timer);
     };
   }, [isAuthenticated, client, activeAccountId, emailNotificationsEnabled]);
+
+  // The encryption card waits while this one is up (EncryptionOnboardingPrompt).
+  React.useEffect(() => {
+    useFloatingPromptSlot.getState().setPushShowing(visible);
+    return () => useFloatingPromptSlot.getState().setPushShowing(false);
+  }, [visible]);
 
   React.useEffect(() => {
     if (!visible) return;

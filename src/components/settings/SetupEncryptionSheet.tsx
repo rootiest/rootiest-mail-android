@@ -22,6 +22,7 @@ import { managedKeysPossible, releaseStatus, startManagedSetup, turnOffManaged }
 import { releaseErrorText } from '../../lib/crypto/release-error-text';
 import { UnderstandDialog } from './UnderstandDialog';
 import { NewPhrasePanel } from './NewPhrasePanel';
+import { choiceText, keyChoices, type KeyChoice } from '../../lib/crypto/key-choice';
 
 type Step = 'intro' | 'addresses' | 'mode' | 'phrase' | 'creating' | 'backup' | 'publish' | 'automatic' | 'done';
 
@@ -35,14 +36,17 @@ type Step = 'intro' | 'addresses' | 'mode' | 'phrase' | 'creating' | 'backup' | 
  * encryption is explained with its costs and switched on, and the member is
  * told how to use the key in another mail app (rootiest/rootiest-wks#9).
  *
- * Managed keys (rootiest/rootiest-wks#21): when the key service offers them,
- * the member chooses after the addresses how the key is kept, "You keep your
- * key" first and selected. Managed: one RootiestID sign-in turns managed mode
- * on and gives the phrase the key is made with, with no phrase screens, and
- * the server copy of the backup is not optional (no file: the member
- * couldn't open it).
+ * How the key is kept is chosen first, from three ways listed in the order
+ * they are suggested, each with what it's good for and what it costs, as in
+ * the webmail: the member's own key with its locked copy on the Rootiest
+ * server (suggested and selected), a managed key (rootiest/rootiest-wks#21,
+ * when the key service offers them), or a key the member already has
+ * (Settings › Encryption's import, through `onImport`). Managed: one
+ * RootiestID sign-in turns managed mode on and gives the phrase the key is
+ * made with, with no phrase screens, and the server copy of the backup is
+ * not optional (no file: the member couldn't open it).
  */
-export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function SetupEncryptionSheet({ visible, onClose, onImport }: { visible: boolean; onClose: () => void; onImport?: () => void }) {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
@@ -69,6 +73,7 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
   const serverAvailable = React.useMemo(() => visible && serverBackupAvailable(), [visible]);
   const [release, setRelease] = React.useState<ReleaseStatus | null>(null);
   const [managed, setManaged] = React.useState(false);
+  const [choice, setChoice] = React.useState<KeyChoice>('server');
   const [signingIn, setSigningIn] = React.useState(false);
 
   React.useEffect(() => {
@@ -82,6 +87,7 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
     setOnServer(true);
     setUploadFailed(false);
     setManaged(false);
+    setChoice('server');
     setSigningIn(false);
     let live = true;
     if (managedKeysPossible()) {
@@ -115,10 +121,12 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
     setStep('phrase');
   };
 
+  // After the addresses: a managed key, and turning an unfinished managed set up off, each start with a sign-in.
+  const signInFirst = choice === 'managed' || !!release?.managed;
   const afterAddresses = () => {
     setError(null);
-    if (release?.available) setStep('mode');
-    else toPhrase();
+    if (choice === 'managed') void startManaged();
+    else void startOwn();
   };
 
   const create = async (opts: { phrase: string; managed: boolean; back: Step }) => {
@@ -151,7 +159,7 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
     }
     setManaged(true);
     setPhrase(managedPhrase);
-    await create({ phrase: managedPhrase, managed: true, back: 'mode' });
+    await create({ phrase: managedPhrase, managed: true, back: 'addresses' });
   };
 
   // "You keep your key", when managed mode was turned on by an earlier set up that wasn't finished:
@@ -227,15 +235,13 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
       <>
         <Text style={styles.text}>{t('encryption.setup_intro_1', 'Encryption keeps your mail private. When someone writes to you with encryption, only you can read the message: not us, and not anyone it passes through on the way.')}</Text>
         <Text style={styles.text}>{t('encryption.setup_intro_2', 'This makes your own key on this device. It works with people whose mail app supports encryption; mail to and from everyone else stays as it is today.')}</Text>
-        <Text style={styles.text}>{release?.available
-          ? t('encryption.setup_intro_3_managed', 'Then you choose how your key is kept: with a recovery phrase that only you have, or managed by Rootiest Solutions and unlocked by signing in to RootiestID.')
-          : t('encryption.setup_intro_3', 'You\'ll get a recovery phrase of twelve words. It\'s the only way to get your key back if you lose this device, so you\'ll need somewhere safe to keep it.')}</Text>
+        <Text style={styles.text}>{t('encryption.setup_intro_choose', 'First you choose how your key is kept. There are a few ways, listed from the one we suggest for most people.')}</Text>
       </>
     );
     footer = (
       <>
         <Button size="sm" variant="outline" onPress={onClose}>{t('common.cancel', 'Cancel')}</Button>
-        <Button size="sm" disabled={!emails || emails.length === 0} onPress={() => setStep('addresses')}>{t('encryption.setup_start', 'Start')}</Button>
+        <Button size="sm" disabled={!emails || emails.length === 0} onPress={() => { setError(null); setStep('mode'); }}>{t('encryption.setup_start', 'Start')}</Button>
       </>
     );
   } else if (step === 'addresses') {
@@ -248,42 +254,56 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
             <ToggleSwitch checked={!!chosen[email]} onChange={(v) => setChosen((s) => ({ ...s, [email]: v }))} accessibilityLabel={email} />
           </View>
         ))}
+        {choice === 'managed' && <Text style={styles.note}>{t('encryption.mode_managed_next', 'Next you sign in to RootiestID in the browser. It asks for your passkey even if you\'re signed in already.')}</Text>}
+        {choice !== 'managed' && release?.managed && <Text style={styles.note}>{t('encryption.mode_unmanage_text', 'You started letting Rootiest Solutions manage a key before. Sign in to RootiestID to turn that off, then you get your recovery phrase.')}</Text>}
       </>
     );
     footer = (
       <>
-        <Button size="sm" variant="outline" onPress={() => setStep('intro')}>{t('encryption.setup_back', 'Back')}</Button>
-        <Button size="sm" disabled={picked.length === 0} onPress={afterAddresses}>{t('encryption.setup_next', 'Next')}</Button>
+        <Button size="sm" variant="outline" disabled={signingIn} onPress={() => { setError(null); setStep('mode'); }}>{t('encryption.setup_back', 'Back')}</Button>
+        <Button size="sm" loading={signingIn} disabled={picked.length === 0 || signingIn} onPress={afterAddresses}>
+          {signInFirst ? t('encryption.sign_in', 'Sign in to RootiestID') : t('encryption.setup_next', 'Next')}
+        </Button>
       </>
     );
   } else if (step === 'mode') {
-    const option = (value: boolean, label: string, description: string) => (
-      <Pressable
-        accessibilityRole="radio"
-        accessibilityState={{ checked: managed === value, disabled: signingIn }}
-        disabled={signingIn}
-        onPress={() => { setManaged(value); setError(null); }}
-        style={[styles.option, managed === value && styles.optionChosen]}
-      >
-        <Text style={styles.optionLabel}>{`${managed === value ? '●' : '○'}  ${label}`}</Text>
-        <Text style={styles.note}>{description}</Text>
-      </Pressable>
-    );
+    const choices = keyChoices({ serverBackups: serverAvailable, managedOffered: !!release?.available, canImport: !!onImport });
+    const chosenNow: KeyChoice = choices.includes(choice) ? choice : choices[0];
     body = (
       <>
         <Text style={styles.rowLabel} accessibilityRole="header">{t('encryption.mode_title', 'How do you want to keep your key?')}</Text>
-        {option(false, t('encryption.mode_own', 'You keep your key'), t('encryption.mode_own_text', 'Only you can unlock it. You save a recovery phrase, and it\'s the only way back if you lose your devices. Not even Rootiest Solutions can read your encrypted mail.'))}
-        {option(true, t('encryption.mode_managed', 'Let Rootiest Solutions manage your key'), t('encryption.mode_managed_text', 'You unlock it by signing in to RootiestID again, on any device, with nothing to write down. In exchange, Rootiest Solutions could read your encrypted mail, and so could anyone who took over our server.'))}
-        {managed && <Text style={styles.note}>{t('encryption.mode_managed_next', 'Next you sign in to RootiestID in the browser. It asks for your passkey even if you\'re signed in already.')}</Text>}
-        {!managed && release?.managed && <Text style={styles.note}>{t('encryption.mode_unmanage_text', 'You started letting Rootiest Solutions manage a key before. Sign in to RootiestID to turn that off, then you get your recovery phrase.')}</Text>}
+        <Text style={styles.note}>{t('encryption.mode_intro', 'Each way has its trade-offs. We suggest the first for most people.')}</Text>
+        <View accessibilityRole="radiogroup" style={{ gap: spacing.sm }}>
+          {choices.map((value, i) => {
+            const text = choiceText(value, t);
+            const on = chosenNow === value;
+            return (
+              <Pressable
+                key={value}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                accessibilityLabel={text.label}
+                onPress={() => { setChoice(value); setError(null); }}
+                style={[styles.option, on && styles.optionChosen]}
+              >
+                <Text style={styles.optionLabel}>{`${on ? '●' : '○'}  ${text.label}`}</Text>
+                {i === 0 && <Text style={styles.suggested}>{t('encryption.mode_suggested', 'Suggested')}</Text>}
+                <Text style={styles.note}>{text.about}</Text>
+                <Text style={styles.note}><Text style={styles.strong}>{t('encryption.mode_pro', 'Good')}: </Text>{text.pro}</Text>
+                <Text style={styles.note}><Text style={styles.strong}>{t('encryption.mode_con', 'Keep in mind')}: </Text>{text.con}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {chosenNow === 'import' && <Text style={styles.note}>{t('encryption.mode_import_next', 'Next you pick the key file. If it\'s protected with a passphrase, you\'re asked for it.')}</Text>}
       </>
     );
     footer = (
       <>
-        <Button size="sm" variant="outline" disabled={signingIn} onPress={() => { setError(null); setStep('addresses'); }}>{t('encryption.setup_back', 'Back')}</Button>
-        {managed || release?.managed
-          ? <Button size="sm" loading={signingIn} disabled={signingIn} onPress={() => void (managed ? startManaged() : startOwn())}>{t('encryption.sign_in', 'Sign in to RootiestID')}</Button>
-          : <Button size="sm" onPress={toPhrase}>{t('encryption.setup_next', 'Next')}</Button>}
+        <Button size="sm" variant="outline" onPress={() => { setError(null); setStep('intro'); }}>{t('encryption.setup_back', 'Back')}</Button>
+        <Button size="sm" onPress={() => { if (chosenNow !== choice) setChoice(chosenNow); if (chosenNow === 'import') onImport?.(); else { setError(null); setStep('addresses'); } }}>
+          {chosenNow === 'import' ? t('encryption.mode_import_choose', 'Choose the key file') : t('encryption.setup_next', 'Next')}
+        </Button>
       </>
     );
   } else if (step === 'phrase') {
@@ -298,7 +318,7 @@ export function SetupEncryptionSheet({ visible, onClose }: { visible: boolean; o
     );
     footer = (
       <>
-        <Button size="sm" variant="outline" onPress={() => setStep(release?.available ? 'mode' : 'addresses')}>{t('encryption.setup_back', 'Back')}</Button>
+        <Button size="sm" variant="outline" onPress={() => setStep('addresses')}>{t('encryption.setup_back', 'Back')}</Button>
         <Button size="sm" disabled={!saved} onPress={() => void create({ phrase, managed: false, back: 'phrase' })}>{t('encryption.setup_create', 'Make my key')}</Button>
       </>
     );
@@ -454,6 +474,8 @@ function makeStyles(c: ThemePalette) {
     option: { gap: spacing.xs, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: c.border },
     optionChosen: { borderColor: c.primary },
     optionLabel: { ...typography.body, color: c.text, fontWeight: '600' },
+    suggested: { ...typography.caption, color: c.primary, fontWeight: '600' },
+    strong: { fontWeight: '600', color: c.text },
     footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.md },
   });
 }

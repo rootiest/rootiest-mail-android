@@ -2,6 +2,7 @@ import React from 'react';
 import { Text, StyleSheet } from 'react-native';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
 import Dialog from '../Dialog';
+import Button from '../Button';
 import { spacing, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
@@ -24,8 +25,12 @@ export function draftsCosts(t: Translate): string[] {
  * (rootiest/rootiest-wks#18), advanced and off by default: the drafts of
  * mail that goes out encrypted are encrypted anyway. Lists its costs before
  * it is turned on, like "Also encrypt my stored mail".
+ *
+ * Not offered for a managed key, as stored mail isn't (rootiest-wks #21):
+ * Rootiest Solutions could unlock it, so it would protect little at the
+ * same costs. If it is on anyway (from before), it says so and offers to stop.
  */
-export function DraftsSection() {
+export function DraftsSection({ managed = false }: { managed?: boolean } = {}) {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
@@ -39,6 +44,35 @@ export function DraftsSection() {
     if (next) toast.success(t('encryption.drafts_turned_on', 'Every draft is saved encrypted from now on'));
     else toast.info(t('encryption.drafts_turned_off', 'Only drafts of encrypted mail are saved encrypted again'));
   };
+
+  const offDialog = (
+    <Dialog
+      visible={asking === 'off'}
+      variant="destructive"
+      title={t('encryption.drafts_off_title', 'Stop encrypting all drafts?')}
+      message={t('encryption.drafts_off_message', 'Drafts of mail that goes out unencrypted are saved unencrypted again from their next save. Drafts of mail that goes out encrypted stay encrypted.')}
+      confirmText={t('encryption.drafts_off_confirm', 'Stop encrypting')}
+      onConfirm={() => change(false)}
+      onCancel={() => setAsking(null)}
+    />
+  );
+
+  if (managed) {
+    return (
+      <SettingsSection title={t('encryption.drafts_title', 'Drafts')}>
+        <SettingItem
+          label={t('encryption.drafts_toggle', 'Encrypt all drafts and attachments')}
+          description={on
+            ? t('encryption.drafts_managed_on', 'Every draft is still saved encrypted with your key. That isn\'t offered with a key Rootiest Solutions manages. You can stop it; drafts of mail that goes out encrypted stay encrypted.')
+            : t('encryption.drafts_managed', 'Not offered with a key Rootiest Solutions manages: Rootiest Solutions could unlock it, so encrypting every draft would protect little and cost search and other mail apps. Drafts of mail that goes out encrypted are still saved encrypted.')}
+          noBorder
+        >
+          {on && <Button size="sm" variant="outline" onPress={() => setAsking('off')}>{t('encryption.drafts_off_confirm', 'Stop encrypting')}</Button>}
+        </SettingItem>
+        {offDialog}
+      </SettingsSection>
+    );
+  }
 
   return (
     <SettingsSection title={t('encryption.drafts_title', 'Drafts')}>
@@ -66,15 +100,7 @@ export function DraftsSection() {
         onConfirm={() => change(true)}
         onCancel={() => setAsking(null)}
       />
-      <Dialog
-        visible={asking === 'off'}
-        variant="destructive"
-        title={t('encryption.drafts_off_title', 'Stop encrypting all drafts?')}
-        message={t('encryption.drafts_off_message', 'Drafts of mail that goes out unencrypted are saved unencrypted again from their next save. Drafts of mail that goes out encrypted stay encrypted.')}
-        confirmText={t('encryption.drafts_off_confirm', 'Stop encrypting')}
-        onConfirm={() => change(false)}
-        onCancel={() => setAsking(null)}
-      />
+      {offDialog}
     </SettingsSection>
   );
 }

@@ -77,6 +77,7 @@ import { useNetworkStore } from './src/stores/network-store';
 import { useUpdatesStore } from './src/stores/updates-store';
 import { UpdateBanner } from './src/components/UpdateBanner';
 import { PushOnboardingPrompt } from './src/components/PushOnboardingPrompt';
+import { EncryptionOnboardingPrompt } from './src/components/EncryptionOnboardingPrompt';
 import { ToastHost } from './src/components/ToastHost';
 import { UndoSnackbar } from './src/components/UndoSnackbar';
 import { AppIconBadge } from './src/components/AppIconBadge';
@@ -293,6 +294,7 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
     <View style={{ flex: 1, backgroundColor: c.background, paddingBottom: isSplit ? bottomInset : 0 }}>
       <UpdateBanner />
       <PushOnboardingPrompt />
+      <EncryptionOnboardingPrompt />
       <AppIconBadge />
       <SessionTimeoutGuard />
     <Tab.Navigator
