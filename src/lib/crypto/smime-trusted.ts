@@ -29,7 +29,7 @@ export function builtInIssuers(rootiest = isRootiest): Uint8Array[] {
 /**
  * What a verification trusts: the built-in issuers, the member's own, and as
  * single certificates the ones they trusted from a signed message and the
- * certificates they imported by hand under Other people's keys.
+ * certificates they imported by hand under Recipient certificates.
  */
 export function smimeTrustInput({ builtIn = isRootiest }: { builtIn?: boolean } = {}): SmimeTrustInput {
   const trusted = useSmimeTrustStore.getState().trusted;

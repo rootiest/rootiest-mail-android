@@ -7,7 +7,7 @@ import path from 'node:path';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setSecret, getSecret, deleteSecret } from '../secret-store';
 import {
-  importKeyFile, importPgpKey, importPkcs12File, importCertificate, deleteKey, exportPublic, unlock, lockAll, isUnlocked, needsPassphrase, ownKeyFor,
+  importKeyFile, importPgpKey, importPkcs12File, importCertificate, deleteKey, exportPublic, unlock, lockAll, lockKey, isUnlocked, needsPassphrase, ownKeyFor,
 } from '../keyring';
 import { useCryptoKeysStore } from '../../../stores/crypto-keys-store';
 import { PgpWrongPassphraseError } from '../pgp';
@@ -104,6 +104,19 @@ describe('PGP keys', () => {
     await deleteKey(record);
     expect(secure.size).toBe(0);
     expect(useCryptoKeysStore.getState().keys).toHaveLength(0);
+  }, 60_000);
+
+  it('locks one key and leaves the others unlocked', async () => {
+    const a = await makePgpKey('a@example.org');
+    const b = await makePgpKey('b@example.org');
+    const ra = await importPgpKey(a.privateKey, a.passphrase);
+    const rb = await importPgpKey(b.privateKey, b.passphrase);
+    expect(isUnlocked(ra) && isUnlocked(rb)).toBe(true);
+    lockKey(ra);
+    expect(isUnlocked(ra)).toBe(false);
+    expect(isUnlocked(rb)).toBe(true);
+    await unlock(ra, a.passphrase);
+    expect(isUnlocked(ra)).toBe(true);
   }, 60_000);
 
   it('a public import of a key we hold privately keeps the private flag', async () => {

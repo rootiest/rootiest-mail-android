@@ -126,7 +126,7 @@ export function KeyModeSection({ managedHere, keyStamp, errorText, onServerBacku
     } catch (err) {
       if (err instanceof KeyBackupServerError) {
         // The keys moved but the backup wasn't stored: they are managed here, and the backup is saved from Key backup.
-        setNotice(t('encryption.keymode_backup_failed', 'Your keys are switched, but the backup on the server couldn\'t be updated ({error}). Update it under Backup on the server.', { error: describe(err) }));
+        setNotice(t('encryption.keymode_backup_failed', 'Your keys are switched, but the backup on the server couldn\'t be updated ({error}). Update it under Key backup.', { error: describe(err) }));
         await load(true);
       } else {
         setError(describe(err));

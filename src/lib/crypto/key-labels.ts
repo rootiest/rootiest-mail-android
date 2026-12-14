@@ -22,6 +22,17 @@ export function keyLabel(record: CryptoKeyRecord): string {
   return email || cn || shortFingerprint(record.fingerprint);
 }
 
+/**
+ * A key's or certificate's name in the Settings › Encryption lists, as the
+ * webmail names them: its first address and "+N" for the rest (a member key
+ * or a Rootiest certificate can carry twenty), else the name it has.
+ */
+export function shortKeyName(record: CryptoKeyRecord): { name: string; more: number; addresses: string[] } {
+  const addresses = record.emails.filter(Boolean);
+  if (!addresses.length) return { name: keyLabel(record), more: 0, addresses };
+  return { name: addresses[0], more: addresses.length - 1, addresses };
+}
+
 /** ISO date to YYYY-MM-DD. */
 export function shortDate(iso: string | null | undefined): string {
   return iso ? iso.slice(0, 10) : '';
