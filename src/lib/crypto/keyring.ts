@@ -95,6 +95,20 @@ export function lockAll(): void {
   notify();
 }
 
+/**
+ * Forget one unlocked key (its Lock button in Settings > Encryption). The
+ * passphrase typed this session goes too, unless another key that is still
+ * unlocked shares it (the member's keys under one recovery phrase).
+ */
+export function lockKey(record: CryptoKeyRecord): void {
+  if (record.kind === 'pgp') unlockedPgp.delete(record.id);
+  else unlockedSmime.delete(record.id);
+  const id = passphraseId(record);
+  const shared = ownKeys().some((k) => k.id !== record.id && passphraseId(k) === id && isUnlocked(k));
+  if (!shared) sessionPassphrases.delete(id);
+  notify();
+}
+
 /** The unlocked private keys the active account may use (another account's recovery key stays out). */
 export function unlockedPgpKeys(): OpenPgp.PrivateKey[] {
   const visible = new Set(records().filter((k) => k.kind === 'pgp').map((k) => k.id));

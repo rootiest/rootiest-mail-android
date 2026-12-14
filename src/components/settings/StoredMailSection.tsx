@@ -40,7 +40,12 @@ export function storedMailCosts(t: Translate): string[] {
  * If it is on anyway (from before the switch), the section says so and
  * offers to stop.
  */
-export function StoredMailSection({ keyStamp, managed = false }: { keyStamp: string; managed?: boolean }) {
+export function StoredMailSection({ keyStamp, managed = false, onState }: {
+  keyStamp: string;
+  managed?: boolean;
+  /** What the server does now, for the encryption check; off when it can't be read, as the webmail's check has it. */
+  onState?: (state: StoredMailState) => void;
+}) {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
@@ -63,6 +68,11 @@ export function StoredMailSection({ keyStamp, managed = false }: { keyStamp: str
   }, [describe]);
 
   React.useEffect(() => { void load(); }, [load, keyStamp]);
+
+  React.useEffect(() => {
+    if (state) onState?.(state);
+    else if (error) onState?.('off');
+  }, [state, error, onState]);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);

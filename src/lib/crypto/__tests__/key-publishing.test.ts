@@ -5,9 +5,10 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as openpgp from 'openpgp';
 import { wkdUrls } from '../wkd';
 import {
-  clearSubmissionAddresses, ownAddressesOf, parseSubmissionAddress, publishTargets, publishedState, submissionAddressFor,
-  submissionAddressUrls,
+  clearSubmissionAddresses, ownAddressesOf, parseSubmissionAddress, publishNeedsAttention, publishSummary, publishTargets, publishedState,
+  submissionAddressFor, submissionAddressUrls,
 } from '../key-publishing';
+import { formatMessage } from '../../../i18n/format';
 import { useNodeCrypto } from './helpers';
 
 vi.mock('expo-secure-store', () => ({
@@ -101,5 +102,27 @@ describe('published state', () => {
     expect(await publishedState('zoe@example.org', mine.fingerprint.toUpperCase(), { fetchImpl: fakeFetch({ [url]: mine.bytes }).impl })).toBe('this');
     expect(await publishedState('zoe@example.org', mine.fingerprint, { fetchImpl: fakeFetch({ [url]: other.bytes }).impl })).toBe('other');
     expect(await publishedState('zoe@example.org', mine.fingerprint, { fetchImpl: fakeFetch({}).impl })).toBe('none');
+  });
+});
+
+describe('the one line for a key\'s addresses', () => {
+  const t = (_key: string, fallback: string, vars?: Record<string, string | number>) => formatMessage(fallback, vars, 'en');
+
+  it('counts the addresses that publish this key, as the webmail does', () => {
+    expect(publishSummary(['this', 'this', 'this'], t)).toBe('3 addresses published');
+    expect(publishSummary(['this'], t)).toBe('1 address published');
+    expect(publishSummary(['this', 'none', 'none', 'none'], t)).toBe('1 of 4 addresses published');
+    expect(publishSummary(['none', 'none'], t)).toBe('Not published.');
+    expect(publishSummary(['this', 'other', 'sent'], t)).toBe('1 of 3 addresses published · a different key for 1 · 1 sent');
+    expect(publishSummary(['this', 'checking'], t)).toBe('Checking…');
+  });
+
+  it('opens the addresses by themselves only when none publishes the key or one has a different key', () => {
+    expect(publishNeedsAttention(['none', 'none'])).toBe(true);
+    expect(publishNeedsAttention(['this', 'other'])).toBe(true);
+    expect(publishNeedsAttention(['this', 'none'])).toBe(false);
+    expect(publishNeedsAttention(['sent', 'none'])).toBe(false);
+    expect(publishNeedsAttention(['none', 'checking'])).toBe(false);
+    expect(publishNeedsAttention([])).toBe(false);
   });
 });

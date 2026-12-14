@@ -113,3 +113,37 @@ export async function publishedState(email: string, fingerprint: string, opts: W
   }
   return 'other';
 }
+
+/** An address's row in the publish sheet: what its key directory publishes, or what is under way. */
+export type PublishRowState = PublishedState | 'checking' | 'sending' | 'sent';
+
+type Translate = (key: string, fallback: string, vars?: Record<string, string | number>) => string;
+
+/** Done checking: every address has an answer (or a send under way finished). */
+const settled = (state: PublishRowState | undefined) => state === 'this' || state === 'other' || state === 'none' || state === 'sent';
+
+/**
+ * One line for a key's addresses, as the webmail's "Publish your key" has it:
+ * "3 addresses published", "1 of 4 addresses published" or "Not published.",
+ * with those that have a different key and those just sent.
+ */
+export function publishSummary(rows: Array<PublishRowState | undefined>, t: Translate): string {
+  if (!rows.every(settled)) return t('encryption.publish_state_checking', 'Checking…');
+  const count = (s: PublishRowState) => rows.filter((r) => r === s).length;
+  const published = count('this');
+  const total = rows.length;
+  const parts = [
+    published === 0 ? t('encryption.publish_state_none', 'Not published.')
+      : published === total ? t('encryption.publish_summary_all', '{count, plural, one {# address published} other {# addresses published}}', { count: total })
+        : t('encryption.publish_summary_some', '{published} of {total} addresses published', { published, total }),
+  ];
+  if (count('other')) parts.push(t('encryption.publish_summary_other', 'a different key for {count}', { count: count('other') }));
+  if (count('sent')) parts.push(t('encryption.publish_summary_sent', '{count} sent', { count: count('sent') }));
+  return parts.join(' · ');
+}
+
+/** Whether the addresses open by themselves once checked: none has the key published, or one has a different key. */
+export function publishNeedsAttention(rows: Array<PublishRowState | undefined>): boolean {
+  if (!rows.length || !rows.every(settled)) return false;
+  return rows.some((r) => r === 'other') || !rows.some((r) => r === 'this' || r === 'sent');
+}

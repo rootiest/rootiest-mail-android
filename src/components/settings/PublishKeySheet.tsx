@@ -10,16 +10,19 @@ import type { Identity } from '../../api/types';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
 import { keyLabel } from '../../lib/crypto/key-labels';
-import { publishTargets, publishedState, type PublishTarget, type PublishedState } from '../../lib/crypto/key-publishing';
-
-type RowState = PublishedState | 'checking' | 'sent' | 'sending';
+import {
+  publishNeedsAttention, publishSummary, publishTargets, publishedState, type PublishRowState as RowState, type PublishTarget,
+} from '../../lib/crypto/key-publishing';
 
 /**
  * Publish one of your PGP keys in your address's key directory (WKD) by
  * emailing it to the domain's key service from that address, or take it down
  * (lib/crypto/key-publishing.ts, api/key-submission.ts). Lists each address
  * of the key you send from whose domain takes submissions, with what the
- * directory publishes for it now.
+ * directory publishes for it now: one line for them all (how many publish
+ * this key), and the addresses on request, as the webmail's "Publish your
+ * key" has them. They open by themselves when none publishes the key or one
+ * publishes a different key.
  */
 export function PublishKeySheet({ record, onClose }: { record: PgpKeyRecord | null; onClose: () => void }) {
   const c = useColors();
@@ -30,6 +33,8 @@ export function PublishKeySheet({ record, onClose }: { record: PgpKeyRecord | nu
   const [identities, setIdentities] = React.useState<Identity[]>([]);
   const [states, setStates] = React.useState<Record<string, RowState>>({});
   const [error, setError] = React.useState<string | null>(null);
+  // The addresses shown or not; undefined until checked, then as the member leaves them.
+  const [open, setOpen] = React.useState<boolean | undefined>(undefined);
 
   const check = React.useCallback(async (rec: PgpKeyRecord, list: PublishTarget[]) => {
     setStates(Object.fromEntries(list.map((x) => [x.email, 'checking' as RowState])));
@@ -45,6 +50,7 @@ export function PublishKeySheet({ record, onClose }: { record: PgpKeyRecord | nu
     setTargets(null);
     setStates({});
     setError(null);
+    setOpen(undefined);
     void (async () => {
       try {
         const { getIdentities } = await import('../../api/identity');
@@ -60,6 +66,13 @@ export function PublishKeySheet({ record, onClose }: { record: PgpKeyRecord | nu
     })();
     return () => { live = false; };
   }, [record, check]);
+
+  const rowStates = (targets ?? []).map((x) => states[x.email]);
+  const attention = publishNeedsAttention(rowStates);
+  React.useEffect(() => {
+    if (open === undefined && attention) setOpen(true);
+  }, [open, attention]);
+  const shown = open === true;
 
   const send = async (target: PublishTarget, remove: boolean) => {
     if (!record) return;
@@ -118,7 +131,15 @@ export function PublishKeySheet({ record, onClose }: { record: PgpKeyRecord | nu
                 {error ?? t('encryption.publish_none', 'None of this key\'s addresses can be published from here. A key can be published for an address you send from, on a domain whose key directory takes submissions.')}
               </Text>
             )}
-            {targets?.map((target) => {
+            {!!targets?.length && (
+              <View style={styles.summaryRow}>
+                <Text style={[styles.status, styles.summary]} accessibilityLiveRegion="polite">{publishSummary(rowStates, t)}</Text>
+                <Button size="sm" variant="outline" onPress={() => setOpen(!shown)}>
+                  {shown ? t('encryption.rootiest_cert.hide_addresses', 'Hide addresses') : t('encryption.rootiest_cert.show_addresses', 'Show addresses')}
+                </Button>
+              </View>
+            )}
+            {shown && targets?.map((target) => {
               const state = states[target.email];
               const status = statusText(state);
               const busy = state === 'checking' || state === 'sending';
@@ -167,6 +188,8 @@ function makeStyles(c: ThemePalette) {
     row: { marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border, gap: spacing.xs },
     address: { ...typography.bodyMedium, color: c.text },
     status: { ...typography.caption },
+    summaryRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
+    summary: { flex: 1, minWidth: 140, color: c.text },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
     footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.lg },
   });

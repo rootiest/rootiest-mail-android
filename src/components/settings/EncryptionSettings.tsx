@@ -15,6 +15,10 @@ import { DraftsSection } from './DraftsSection';
 import { KeyModeSection } from './KeyModeSection';
 import { CalendarEncryptionSection } from './CalendarEncryptionSection';
 import { RootiestCertificateSection } from './RootiestCertificateSection';
+import { EncryptionCheckSection } from './EncryptionCheckSection';
+import { useSearchHighlight } from './search-highlight';
+import type { CheckInput } from '../../lib/crypto/encryption-check';
+import type { StoredMailState } from '../../lib/crypto/stored-mail';
 import { calendarSettingShown } from '../../lib/crypto/calendar/calendar-encryption';
 import { restoreManagedBackup } from '../../lib/crypto/managed-key';
 import { releaseErrorText } from '../../lib/crypto/release-error-text';
@@ -28,7 +32,7 @@ import { toast } from '../../stores/toast-store';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
 import {
-  importPgpKey, importPkcs12File, importCertificate, deleteKey, exportPublic, isUnlocked, lockAll, onUnlockChange, changeUnlockMode,
+  importPgpKey, importPkcs12File, importCertificate, deleteKey, exportPublic, isUnlocked, lockAll, lockKey, onUnlockChange, changeUnlockMode,
   importKeyFile, memberBackup,
   type KeyUnlockMode,
 } from '../../lib/crypto/keyring';
@@ -39,7 +43,7 @@ import { UnderstandDialog } from './UnderstandDialog';
 import { biometricPrompt, keyUnlockMode, rememberTypedPassphrase, unlockWithoutTyping } from '../../lib/crypto/unlock-mode';
 import { signWithOf } from '../../lib/crypto/secure-format';
 import { canUseBiometricSecrets } from '../../lib/crypto/secret-store';
-import { formatFingerprint, keyLabel, shortDate, shortFingerprint } from '../../lib/crypto/key-labels';
+import { formatFingerprint, keyLabel, shortDate, shortFingerprint, shortKeyName } from '../../lib/crypto/key-labels';
 import { lookupKey, type KeyLookupResult } from '../../lib/crypto/keyserver';
 import { PgpWrongPassphraseError } from '../../lib/crypto/pgp';
 import type { SelfTestResult } from '../../lib/crypto/self-test';
@@ -64,7 +68,7 @@ function errorText(err: unknown, t: Translate): string {
   if (err instanceof KeyBackupPhraseError) return t('encryption.backup_wrong_phrase', 'That recovery phrase doesn\'t open this backup. Check each word.');
   if (err instanceof KeyBackupFormatError) return t('encryption.backup_not_a_backup', 'This file is not a key backup.');
   if (err instanceof IssuerRefusedError) {
-    if (err.reason === 'notCa') return t('encryption.issuers_not_ca', 'This certificate can\'t issue certificates. To trust one person\'s certificate, open a message they signed and choose "Trust this certificate", or import it under Other people\'s keys.');
+    if (err.reason === 'notCa') return t('encryption.issuers_not_ca', 'This certificate can\'t issue certificates. To trust one person\'s certificate, open a message they signed and choose "Trust this certificate", or import it under Recipient certificates.');
     if (err.reason === 'nameConstraints') return t('encryption.issuers_name_constraints', 'This certificate authority limits which addresses it may vouch for with a kind of name constraint the app can\'t check, so it can\'t be a trusted issuer.');
     return t('encryption.not_a_key', 'This is not a key or certificate the app can read.');
   }
@@ -87,11 +91,13 @@ function useUnlockTick(): number {
 }
 
 /**
- * Settings → Encryption (#58): your PGP keys and S/MIME certificates, other
- * people's public keys and certificates, keyserver lookup, and a check of
- * the device's crypto. The webmail has this in its plugins' settings
- * sections (repos/plugins/bulwark-gpg/src/index.js SettingsSection,
- * repos/plugins/smime/src/ui.js SettingsSection).
+ * Settings → Encryption (#58): your OpenPGP keys and S/MIME certificates,
+ * other people's public keys and certificates, keyserver lookup, and a check
+ * of the device's crypto. It follows the webmail's Encryption settings
+ * (rootiest-encryption-plugin src/ui/settings.tsx, #95): the account
+ * encryption check, then the groups of its tabs in their order (OpenPGP,
+ * S/MIME, Contacts' keys, When you write), then what only the app has
+ * (how keys unlock on this device, the crypto check).
  */
 // Lets the dialog draw its spinner before work that holds the JS thread.
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
@@ -116,6 +122,8 @@ export function EncryptionSettings() {
   const autoEncrypt = useSettingsStore((s) => s.autoEncrypt);
   const autoSign = useSettingsStore((s) => s.autoSign);
   const signWith = useSettingsStore((s) => s.signWith);
+  const encryptAllDrafts = useSettingsStore((s) => s.encryptAllDrafts);
+  const encryptCalendarEvents = useSettingsStore((s) => s.encryptCalendarEvents);
   useSettingsStore((s) => s.keyUnlock);
   const unlockMode = keyUnlockMode();
   const biometricAvailable = canUseBiometricSecrets();
@@ -148,6 +156,16 @@ export function EncryptionSettings() {
   const trustedRecords = useSmimeTrustStore((s) => s.trusted);
   const [trusted, setTrusted] = React.useState<TrustedView[]>([]);
   const [pendingIssuers, setPendingIssuers] = React.useState<IssuerCandidate[] | null>(null);
+  // The server's stored-mail setting, as Stored mail reads it, for the encryption check: null until read.
+  const [storedMail, setStoredMail] = React.useState<StoredMailState | null>(null);
+  // Keys and certificates whose every address is shown (named by the first one otherwise).
+  const [shownAddresses, setShownAddresses] = React.useState<Set<string>>(() => new Set());
+  const toggleAddresses = (rowId: string) => setShownAddresses((prev) => {
+    const next = new Set(prev);
+    if (next.has(rowId)) next.delete(rowId);
+    else next.add(rowId);
+    return next;
+  });
 
   React.useEffect(() => {
     let live = true;
@@ -395,28 +413,55 @@ export function EncryptionSettings() {
     }
   };
 
+  // Keys and certificates by kind, for the OpenPGP, S/MIME and Contacts' keys groups.
+  const ownPgp = own.filter((k): k is PgpKeyRecord => k.kind === 'pgp');
+  const ownSmime = own.filter((k) => k.kind === 'smime');
+  const otherPgp = others.filter((k) => k.kind === 'pgp');
+  const otherSmime = others.filter((k) => k.kind === 'smime');
+  const calendarShown = calendarSettingShown(ownPgp);
+  const storedMailShown = hasRecoveryKey && isStalwartSupported();
+  const checkInput: CheckInput = {
+    hasPgp: hasOwnPgp,
+    autoEncrypt,
+    smimeCount: ownSmime.length,
+    smimeValid: ownSmime.filter((k) => isRecordCurrent(k)).length,
+    managed: managedHere,
+    storedMail: storedMailShown ? storedMail : hasRecoveryKey ? 'unavailable' : 'noKey',
+    encryptAllDrafts,
+    calendar: calendarShown ? encryptCalendarEvents : 'unavailable',
+  };
+
   const keyRow = (record: CryptoKeyRecord, mine: boolean) => {
-    const kindLabel = record.kind === 'pgp' ? 'PGP' : 'S/MIME';
     const expires = record.kind === 'pgp' ? record.expiration : record.notAfter;
     const current = isRecordCurrent(record);
+    const unlocked = mine && isUnlocked(record);
+    const short = shortKeyName(record);
+    const rowId = `${record.kind}:${record.id}`;
+    const addressesShown = short.more > 0 && shownAddresses.has(rowId);
     const details = [
-      `${kindLabel} · ${record.algorithm}`,
+      record.algorithm,
       shortFingerprint(record.fingerprint),
       expires ? (current ? t('encryption.expires', 'Expires {date}', { date: shortDate(expires) }) : t('encryption.expired', 'Expired {date}', { date: shortDate(expires) })) : null,
-      mine ? (isUnlocked(record) ? t('encryption.unlocked', 'Unlocked') : t('encryption.locked', 'Locked')) : null,
+      mine ? (unlocked ? t('encryption.unlocked', 'Unlocked') : t('encryption.locked', 'Locked')) : null,
       record.kind === 'pgp' && record.revoked ? t('encryption.replaced_key', 'Replaced: kept to read old mail') : null,
+      addressesShown ? short.addresses.join('\n') : null,
     ].filter(Boolean).join('\n');
     return (
-      <SettingItem key={`${record.kind}:${record.id}`} label={keyLabel(record)} description={details}>
+      <SettingItem key={rowId} label={short.more > 0 ? `${short.name} +${short.more}` : short.name} description={details}>
         <View style={styles.rowActions}>
-          {mine && !isUnlocked(record) && (
-            <Button size="sm" variant="outline" onPress={() => onUnlockPress(record)}>{t('encryption.unlock', 'Unlock')}</Button>
-          )}
+          {mine && (unlocked
+            ? <Button size="sm" variant="outline" onPress={() => lockKey(record)}>{t('encryption.lock', 'Lock')}</Button>
+            : <Button size="sm" variant="outline" onPress={() => onUnlockPress(record)}>{t('encryption.unlock', 'Unlock')}</Button>)}
           {mine && record.kind === 'pgp' && isRecordCurrent(record) && !record.revoked && (
             <Button size="sm" variant="outline" onPress={() => setPublishRecord(record)}>{t('encryption.publish', 'Publish')}</Button>
           )}
           {mine && record.kind === 'pgp' && record.recovery && !record.revoked && (
             <Button size="sm" variant="outline" onPress={() => setReplaceOpen(true)}>{t('encryption.replace_key', 'Replace key')}</Button>
+          )}
+          {short.more > 0 && (
+            <Button size="sm" variant="outline" onPress={() => toggleAddresses(rowId)}>
+              {addressesShown ? t('encryption.rootiest_cert.hide_addresses', 'Hide addresses') : t('encryption.rootiest_cert.show_addresses', 'Show addresses')}
+            </Button>
           )}
           <Button size="sm" variant="outline" onPress={() => share(record)}>
             {record.kind === 'pgp' ? t('encryption.share_key', 'Share public key') : t('encryption.share_cert', 'Share certificate')}
@@ -427,11 +472,18 @@ export function EncryptionSettings() {
     );
   };
 
+  // The webmail's tabs, in their order, as groups one under the other: a
+  // small screen scrolls, and settings search reaches every row only while
+  // all of them are on screen (a row in a closed tab couldn't be revealed).
   return (
     <View style={styles.container}>
+      <EncryptionCheckSection input={checkInput} />
+
+      {/* ── OpenPGP ── */}
+      <GroupHeader title={t('encryption.group_openpgp', 'OpenPGP')} />
       <SettingsSection
-        title={t('encryption.own_title', 'Your keys')}
-        description={t('encryption.own_keys_description', 'Sign and decrypt mail with OpenPGP or S/MIME. Private keys stay in this device\'s secure storage.')}
+        title={t('encryption.pgp_keys_title', 'Your OpenPGP keys')}
+        description={t('encryption.pgp_keys_description', 'Sign and decrypt mail with your OpenPGP key. Private keys stay in this device\'s secure storage.')}
       >
         {!hasOwnPgp && (
           <View style={styles.setupCard}>
@@ -447,49 +499,11 @@ export function EncryptionSettings() {
             </Pressable>
           </View>
         )}
-        {own.length === 0 && <Text style={styles.empty}>{t('encryption.no_own_keys', 'No keys yet.')}</Text>}
-        {own.map((k) => keyRow(k, true))}
-        {hasRecoveryKey && !managedHere && (
-          <SettingItem label={t('encryption.backup_title', 'Key backup')} description={t('encryption.backup_description', 'A file with your keys that opens with your recovery phrase: on a new device, in the webmail or in another mail app. Save a new one after your keys change.')}>
-            <Button size="sm" variant="outline" disabled={busy} onPress={downloadBackup}>{t('encryption.backup_download', 'Download backup')}</Button>
-          </SettingItem>
-        )}
-        {hasRecoveryKey && serverAvailable && (
-          <SettingItem
-            label={t('encryption.backup_server_title', 'Backup on the server')}
-            description={managedHere
-              ? (serverCopy && serverCopy !== 'unknown'
-                ? t('encryption.backup_server_kept_managed', 'Kept on the Rootiest server while Rootiest Solutions manages your key. Sign in to RootiestID to get it back on a new device. Saved {date}.', { date: shortDate(serverCopy.updated) })
-                : t('encryption.backup_server_missing_managed', 'Not on the server yet. Save it, so you can get your key back on a new device.'))
-              : serverCopy === 'unknown'
-              ? t('encryption.backup_server_unknown', 'Your backup can be kept on the Rootiest server, locked with your recovery phrase.')
-              : serverCopy
-              ? t('encryption.backup_server_kept', 'Kept on the Rootiest server, locked with your recovery phrase. Saved {date}.', { date: shortDate(serverCopy.updated) })
-              : t('encryption.backup_server_missing', 'Not on the server. Without a backup, a lost key cannot be recovered.')}
-          >
-            <View style={styles.rowActions}>
-              <Button size="sm" variant="outline" disabled={busy} onPress={saveServerCopy}>
-                {serverCopy && serverCopy !== 'unknown' ? t('encryption.backup_server_update', 'Update') : t('encryption.backup_server_save', 'Save to server')}
-              </Button>
-              {serverCopy !== null && !managedHere && (
-                <Button size="sm" variant="destructiveOutline" disabled={busy} onPress={() => setConfirmServerDelete(true)}>{t('encryption.backup_server_remove', 'Remove')}</Button>
-              )}
-            </View>
-          </SettingItem>
-        )}
+        {ownPgp.map((k) => keyRow(k, true))}
         <View style={styles.buttons}>
           {hasOwnPgp && <Button size="sm" variant="outline" disabled={busy} onPress={() => pickPgpFile('private')}>{t('encryption.import_key_or_backup', 'Import a key or backup')}</Button>}
           <Button size="sm" variant="outline" disabled={busy} onPress={() => setPasteMode('private')}>{t('encryption.paste_pgp', 'Paste PGP key')}</Button>
-          <Button size="sm" variant="outline" disabled={busy} onPress={pickP12}>{t('encryption.import_p12', 'Import S/MIME certificate (.p12)')}</Button>
         </View>
-        <SettingItem label={t('encryption.unlock_mode', 'Unlock your keys')} description={unlockModeDescription}>
-          <Select value={unlockMode} onChange={(v) => void changeMode(v)} options={unlockModeOptions} />
-        </SettingItem>
-        {own.some((k) => isUnlocked(k)) && (
-          <SettingItem label={t('encryption.lock_all', 'Lock all keys')} description={t('encryption.lock_all_keys_description', 'Lock every unlocked key until it is unlocked again.')} noBorder>
-            <Button size="sm" variant="outline" onPress={() => { lockAll(); toast.info(t('encryption.locked_all', 'Keys locked')); }}>{t('encryption.lock', 'Lock')}</Button>
-          </SettingItem>
-        )}
       </SettingsSection>
 
       {hasRecoveryKey && serverAvailable && (
@@ -505,54 +519,73 @@ export function EncryptionSettings() {
         />
       )}
 
-      <SettingsSection title={t('encryption.writing_title', 'When you write')}>
-        <SettingItem
-          label={t('encryption.sign_unencrypted', 'Also sign mail that isn\'t encrypted')}
-          description={t('encryption.sign_unencrypted_description', 'Encrypted mail is always signed. This signs your other mail too, from an address you have a key for. Some mail apps show such a signature as a strange attachment.')}
+      {hasRecoveryKey && (!managedHere || serverAvailable) && (
+        <SettingsSection
+          title={t('encryption.backup_title', 'Key backup')}
+          description={managedHere
+            ? t('encryption.backup_description_managed', 'Your keys are backed up on the Rootiest server. Sign in to RootiestID to get them back on a new device. The file opens only with a phrase Rootiest Solutions keeps, so it isn\'t offered for download.')
+            : t('encryption.backup_description', 'A file with your keys that opens with your recovery phrase: on a new device, in the webmail or in another mail app. Save a new one after your keys change.')}
         >
-          <ToggleSwitch checked={autoSign} onChange={(v) => updateSetting('autoSign', v)} />
-        </SettingItem>
-        <SettingItem
-          label={t('encryption.sign_with', 'Sign with')}
-          description={t('encryption.sign_with_description', 'With both an S/MIME certificate and a PGP key, which one signs mail that isn\'t encrypted. Outlook, Apple Mail and Gmail show S/MIME signatures; PGP ones need a mail app that supports PGP. Encrypted mail uses PGP when every recipient has a PGP key, and S/MIME when every recipient has a certificate.')}
-        >
-          <Select
-            value={signWith}
-            onChange={(v) => updateSetting('signWith', signWithOf(v))}
-            options={[
-              { value: 'smime', label: t('encryption.sign_with_smime', 'S/MIME') },
-              { value: 'pgp', label: t('encryption.sign_with_pgp', 'PGP') },
-            ]}
-          />
-        </SettingItem>
-        <SettingItem
-          label={t('encryption.auto_encrypt', 'Encrypt automatically')}
-          description={t('encryption.auto_encrypt_description', 'Turn on encryption by itself when every recipient has a key. Keys are looked up in each recipient\'s own key directory (WKD) as you add them, while you have a key of your own.')}
-          noBorder
-        >
-          <ToggleSwitch checked={autoEncrypt} onChange={(v) => updateSetting('autoEncrypt', v)} />
-        </SettingItem>
-      </SettingsSection>
+          {!managedHere && (
+            <View style={styles.buttons}>
+              <Button size="sm" variant="outline" disabled={busy} onPress={downloadBackup}>{t('encryption.backup_download', 'Download backup')}</Button>
+            </View>
+          )}
+          {serverAvailable && (
+            <SettingItem
+              label={t('encryption.backup_server_title', 'Backup on the server')}
+              description={managedHere
+                ? (serverCopy && serverCopy !== 'unknown'
+                  ? t('encryption.backup_server_kept_managed', 'Kept on the Rootiest server while Rootiest Solutions manages your key. Sign in to RootiestID to get it back on a new device. Saved {date}.', { date: shortDate(serverCopy.updated) })
+                  : t('encryption.backup_server_missing_managed', 'Not on the server yet. Save it, so you can get your key back on a new device.'))
+                : serverCopy === 'unknown'
+                ? t('encryption.backup_server_unknown', 'Your backup can be kept on the Rootiest server, locked with your recovery phrase.')
+                : serverCopy
+                ? t('encryption.backup_server_kept', 'Kept on the Rootiest server, locked with your recovery phrase. Saved {date}.', { date: shortDate(serverCopy.updated) })
+                : t('encryption.backup_server_missing', 'Not on the server. Without a backup, a lost key cannot be recovered.')}
+              noBorder
+            >
+              <View style={styles.rowActions}>
+                <Button size="sm" variant="outline" disabled={busy} onPress={saveServerCopy}>
+                  {serverCopy && serverCopy !== 'unknown' ? t('encryption.backup_server_update', 'Update') : t('encryption.backup_server_save', 'Save to server')}
+                </Button>
+                {serverCopy !== null && !managedHere && (
+                  <Button size="sm" variant="destructiveOutline" disabled={busy} onPress={() => setConfirmServerDelete(true)}>{t('encryption.backup_server_remove', 'Remove')}</Button>
+                )}
+              </View>
+            </SettingItem>
+          )}
+        </SettingsSection>
+      )}
 
-      {calendarSettingShown(own.filter((k): k is PgpKeyRecord => k.kind === 'pgp')) && <CalendarEncryptionSection />}
-      {hasRecoveryKey && isStalwartSupported() && <StoredMailSection keyStamp={memberKeyStamp} managed={managedHere} />}
-      {own.some((k) => k.kind === 'pgp') && <DraftsSection />}
+      {/* ── S/MIME ── */}
+      <GroupHeader
+        title={t('encryption.group_smime', 'S/MIME')}
+        description={t('encryption.smime_intro', 'S/MIME is the encryption Outlook, Apple Mail and Gmail have built in. Import your certificate here to sign and encrypt with it; mail to people with an OpenPGP key still uses OpenPGP. "Sign with", under "When you write", says which one signs mail that isn\'t encrypted.')}
+      />
+      {serverAvailable && <RootiestCertificateSection />}
 
       <SettingsSection
-        title={t('encryption.others_title', 'Other people\'s keys')}
-        description={t('encryption.others_description', 'Public keys and certificates to encrypt to and to check signatures with. Keys from signed mail and keys in your contacts are used too.')}
+        title={t('encryption.own_title', 'Your keys')}
+        description={t('encryption.smime_keys_description', 'Import a PKCS#12 (.p12/.pfx) file with your certificate and private key. The key stays in this device\'s secure storage.')}
       >
-        {others.length === 0 && <Text style={styles.empty}>{t('encryption.no_other_keys', 'None yet.')}</Text>}
-        {others.map((k) => keyRow(k, false))}
+        {ownSmime.length === 0 && <Text style={styles.empty}>{t('encryption.no_own_keys', 'No keys yet.')}</Text>}
+        {ownSmime.map((k) => keyRow(k, true))}
         <View style={styles.buttons}>
-          <Button size="sm" variant="outline" disabled={busy} onPress={() => pickPgpFile('public')}>{t('encryption.import_public_file', 'Import public key file')}</Button>
-          <Button size="sm" variant="outline" disabled={busy} onPress={() => setPasteMode('public')}>{t('encryption.paste_public', 'Paste public key')}</Button>
-          <Button size="sm" variant="outline" disabled={busy} onPress={pickCertificate}>{t('encryption.import_cert', 'Import certificate')}</Button>
-          <Button size="sm" variant="outline" disabled={busy} onPress={() => setLookupOpen(true)}>{t('encryption.find_key_any', 'Find a key')}</Button>
+          <Button size="sm" variant="outline" disabled={busy} onPress={pickP12}>{t('encryption.smime_import', 'Import key')}</Button>
         </View>
       </SettingsSection>
 
-      {serverAvailable && <RootiestCertificateSection />}
+      <SettingsSection
+        title={t('encryption.recipient_certs_title', 'Recipient certificates')}
+        description={t('encryption.recipient_certs_description', 'Public certificates (PEM/DER) of people you want to send encrypted mail to. Certificates from signed mail are saved automatically.')}
+      >
+        {otherSmime.length === 0 && <Text style={styles.empty}>{t('encryption.recipient_certs_empty', 'No recipient certificates')}</Text>}
+        {otherSmime.map((k) => keyRow(k, false))}
+        <View style={styles.buttons}>
+          <Button size="sm" variant="outline" disabled={busy} onPress={pickCertificate}>{t('encryption.import_cert', 'Import certificate')}</Button>
+        </View>
+      </SettingsSection>
 
       <SettingsSection
         title={t('encryption.issuers_title', 'Trusted issuers')}
@@ -574,6 +607,69 @@ export function EncryptionSettings() {
           <Button size="sm" variant="outline" disabled={busy} onPress={pickIssuer}>{t('encryption.issuers_import', 'Import issuer')}</Button>
         </View>
       </SettingsSection>
+
+      {/* ── Contacts' keys ── */}
+      <GroupHeader title={t('encryption.group_contacts', 'Contacts\' keys')} />
+      <SettingsSection
+        title={t('encryption.recipient_keys_title', 'Recipient public keys')}
+        description={t('encryption.recipient_keys_description', 'Public keys of contacts you send encrypted mail to. Keys from signed mail and keys in your contacts are used too.')}
+      >
+        {otherPgp.length === 0 && <Text style={styles.empty}>{t('encryption.no_other_keys', 'None yet.')}</Text>}
+        {otherPgp.map((k) => keyRow(k, false))}
+        <View style={styles.buttons}>
+          <Button size="sm" variant="outline" disabled={busy} onPress={() => pickPgpFile('public')}>{t('encryption.import_public_file', 'Import public key file')}</Button>
+          <Button size="sm" variant="outline" disabled={busy} onPress={() => setPasteMode('public')}>{t('encryption.paste_public', 'Paste public key')}</Button>
+          <Button size="sm" variant="outline" disabled={busy} onPress={() => setLookupOpen(true)}>{t('encryption.find_key_any', 'Find a key')}</Button>
+        </View>
+      </SettingsSection>
+
+      {/* ── When you write ── */}
+      <GroupHeader title={t('encryption.writing_title', 'When you write')} />
+      <View>
+        <SettingItem
+          label={t('encryption.sign_unencrypted', 'Also sign mail that isn\'t encrypted')}
+          description={t('encryption.sign_unencrypted_description', 'Encrypted mail is always signed. This signs your other mail too, from an address you have a key for. Some mail apps show such a signature as a strange attachment.')}
+        >
+          <ToggleSwitch checked={autoSign} onChange={(v) => updateSetting('autoSign', v)} />
+        </SettingItem>
+        <SettingItem
+          label={t('encryption.auto_encrypt', 'Encrypt automatically')}
+          description={t('encryption.auto_encrypt_description', 'Turn on encryption by itself when every recipient has a key. Keys are looked up in each recipient\'s own key directory (WKD) as you add them, while you have a key of your own.')}
+        >
+          <ToggleSwitch checked={autoEncrypt} onChange={(v) => updateSetting('autoEncrypt', v)} />
+        </SettingItem>
+        <SettingItem
+          label={t('encryption.sign_with', 'Sign with')}
+          description={t('encryption.sign_with_description', 'With both an S/MIME certificate and an OpenPGP key, which one signs mail that isn\'t encrypted. Outlook, Apple Mail and Gmail show S/MIME signatures; OpenPGP ones need a mail app that supports OpenPGP. Encrypted mail uses OpenPGP when every recipient has an OpenPGP key, and S/MIME when every recipient has a certificate.')}
+          noBorder
+        >
+          <Select
+            value={signWith}
+            onChange={(v) => updateSetting('signWith', signWithOf(v))}
+            options={[
+              { value: 'smime', label: t('encryption.sign_with_smime', 'S/MIME') },
+              { value: 'pgp', label: t('encryption.sign_with_pgp', 'OpenPGP') },
+            ]}
+          />
+        </SettingItem>
+      </View>
+
+      {storedMailShown && <StoredMailSection keyStamp={memberKeyStamp} managed={managedHere} onState={setStoredMail} />}
+      {hasOwnPgp && <DraftsSection />}
+      {calendarShown && <CalendarEncryptionSection />}
+
+      {/* ── On this device: the app's own, which the webmail has no counterpart for ── */}
+      <GroupHeader title={t('encryption.group_device', 'On this device')} />
+      <View>
+        <SettingItem label={t('encryption.unlock_mode', 'Unlock your keys')} description={unlockModeDescription} noBorder={!own.some((k) => isUnlocked(k))}>
+          <Select value={unlockMode} onChange={(v) => void changeMode(v)} options={unlockModeOptions} />
+        </SettingItem>
+        {own.some((k) => isUnlocked(k)) && (
+          <SettingItem label={t('encryption.lock_all', 'Lock all keys')} description={t('encryption.lock_all_keys_description', 'Lock every unlocked key until it is unlocked again.')} noBorder>
+            <Button size="sm" variant="outline" onPress={() => { lockAll(); toast.info(t('encryption.locked_all', 'Keys locked')); }}>{t('encryption.lock', 'Lock')}</Button>
+          </SettingItem>
+        )}
+      </View>
 
       <SettingsSection
         title={t('encryption.check_title', 'Check encryption support')}
@@ -671,6 +767,22 @@ export function EncryptionSettings() {
       <KeyLookupSheet visible={lookupOpen} onClose={() => setLookupOpen(false)} />
 
       <PublishKeySheet record={publishRecord} onClose={() => setPublishRecord(null)} />
+    </View>
+  );
+}
+
+/**
+ * The heading of a group of sections, one per tab of the webmail's
+ * Encryption settings. Settings search can reveal it like a row.
+ */
+function GroupHeader({ title, description }: { title: string; description?: string }) {
+  const c = useColors();
+  const styles = React.useMemo(() => makeStyles(c), [c]);
+  const highlight = useSearchHighlight(title);
+  return (
+    <View ref={highlight.ref} onLayout={highlight.onLayout} style={[styles.group, highlight.highlighted && styles.groupHighlight]}>
+      <Text style={styles.groupTitle} accessibilityRole="header">{title}</Text>
+      {description && <Text style={styles.groupDescription}>{description}</Text>}
     </View>
   );
 }
@@ -801,6 +913,10 @@ function KeyLookupSheet({ visible, onClose }: { visible: boolean; onClose: () =>
 function makeStyles(c: ThemePalette) {
   return StyleSheet.create({
     container: { gap: spacing.xxl },
+    group: { borderTopWidth: 1, borderTopColor: c.border, paddingTop: spacing.lg, marginBottom: -spacing.md, gap: spacing.xs },
+    groupHighlight: { backgroundColor: c.selection },
+    groupTitle: { ...typography.h2, color: c.text },
+    groupDescription: { ...typography.body, color: c.mutedForeground },
     empty: { ...typography.body, color: c.textMuted, paddingVertical: spacing.sm },
     buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.md },
     rowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'flex-end' },
