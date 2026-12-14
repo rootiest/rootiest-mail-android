@@ -71,10 +71,34 @@ export interface SmimeCertRecord {
   chain: string[];
   canSign: boolean;
   canEncrypt: boolean;
-  /** The .p12 is in SecureStore under `smime.<id>`. */
+  /** The .p12 is in SecureStore under `smime.<id>` (a managed Rootiest certificate's key: see `rootiest`). */
   hasPrivate: boolean;
   source: 'import' | 'message' | 'contact';
   addedAt: string;
+  /**
+   * A Rootiest certificate (lib/crypto/rootiest-certificate.ts, rootiest/
+   * rootiest-infra#342): from the Rootiest members CA, for the member's own
+   * addresses. Its key is a .p12 made on the device like an imported one,
+   * or, when `managed`, the key the service keeps, as it came (PKCS #8
+   * under the managed phrase).
+   */
+  rootiest?: RootiestCertificateMeta;
+  /** The account a Rootiest certificate belongs to (lib/crypto/key-account.ts): only that account sees it. */
+  account?: string;
+}
+
+export interface RootiestCertificateMeta {
+  /** The service's serial, lower-case hex. */
+  serial: string;
+  /** The key is the service's, under the managed phrase. */
+  managed: boolean;
+  /** SHA-256 of the public key, hex: renewed certificates of one key share it. */
+  keyId: string;
+  /** The service's SMIMEA outcome per address when it was issued (api/smime-cert-server.ts). */
+  smimea: Record<string, string>;
+  /** The addresses it holds, in the order chosen. */
+  addresses: string[];
+  issuedAt: string;
 }
 
 export type CryptoKeyRecord = PgpKeyRecord | SmimeCertRecord;
@@ -95,6 +119,11 @@ export function upsertRecord(keys: CryptoKeyRecord[], record: CryptoKeyRecord): 
   // A public copy (a WKD lookup, a key in a message) of a member's own key keeps what makes it theirs.
   if (merged.kind === 'pgp' && prev.kind === 'pgp' && prev.hasPrivate && !record.hasPrivate) {
     for (const flag of ['recovery', 'revoked', 'managed', 'account'] as const) {
+      if (prev[flag] !== undefined && merged[flag] === undefined) (merged as unknown as Record<string, unknown>)[flag] = prev[flag];
+    }
+  }
+  if (merged.kind === 'smime' && prev.kind === 'smime' && prev.hasPrivate && !record.hasPrivate) {
+    for (const flag of ['rootiest', 'account'] as const) {
       if (prev[flag] !== undefined && merged[flag] === undefined) (merged as unknown as Record<string, unknown>)[flag] = prev[flag];
     }
   }

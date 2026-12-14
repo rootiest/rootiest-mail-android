@@ -14,6 +14,7 @@ import { StoredMailSection } from './StoredMailSection';
 import { DraftsSection } from './DraftsSection';
 import { KeyModeSection } from './KeyModeSection';
 import { CalendarEncryptionSection } from './CalendarEncryptionSection';
+import { RootiestCertificateSection } from './RootiestCertificateSection';
 import { calendarSettingShown } from '../../lib/crypto/calendar/calendar-encryption';
 import { restoreManagedBackup } from '../../lib/crypto/managed-key';
 import { releaseErrorText } from '../../lib/crypto/release-error-text';
@@ -550,6 +551,8 @@ export function EncryptionSettings() {
           <Button size="sm" variant="outline" disabled={busy} onPress={() => setLookupOpen(true)}>{t('encryption.find_key_any', 'Find a key')}</Button>
         </View>
       </SettingsSection>
+
+      {serverAvailable && <RootiestCertificateSection />}
 
       <SettingsSection
         title={t('encryption.issuers_title', 'Trusted issuers')}
