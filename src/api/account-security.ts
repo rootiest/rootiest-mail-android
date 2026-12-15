@@ -514,11 +514,11 @@ export async function createPublicKey(input: PublicKeyInput): Promise<string> {
  * same purpose. The id stays, so encryption at rest that selects it carries
  * on with no change to the account settings. Stalwart reads the addresses
  * and the expiry from the new key, and refuses one it can't use (expired,
- * signing only).
+ * signing only). With `description` the key is renamed too.
  */
-export async function updatePublicKeyText(id: string, key: string): Promise<void> {
+export async function updatePublicKeyText(id: string, key: string, description?: string): Promise<void> {
   const accountId = jmapClient.accountId;
-  const responses = await send([['x:PublicKey/set', { accountId, update: { [id]: { key } } }, '0']]);
+  const responses = await send([['x:PublicKey/set', { accountId, update: { [id]: { key, ...(description ? { description } : {}) } } }, '0']]);
   const result = resultFor<{ notUpdated?: Record<string, { description?: string; type?: string }> }>(responses, '0');
   const failure = result.notUpdated?.[id];
   if (failure) throw new Error(failure.description || failure.type || 'Failed to update public key');

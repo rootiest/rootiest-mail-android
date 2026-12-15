@@ -24,6 +24,7 @@ import {
 } from '../../api/account-security';
 import type { PgpKeyRecord } from '../../stores/crypto-keys-store';
 import { currentRecoveryKey, recoveryKeys } from './keyring';
+import { inspectKey } from './pgp';
 
 /**
  * - `off`: mail is stored as it arrives.
@@ -121,6 +122,32 @@ async function uploadMemberKey(record: Pick<PgpKeyRecord, 'fingerprint' | 'publi
     return existing.id;
   }
   return createPublicKey({ description: KEY_DESCRIPTION, key: record.publicKeyArmored });
+}
+
+/** Key or certificate text without its line breaks and spacing, for comparing. */
+const bareText = (text: string | undefined): string => (text ?? '').replace(/\s+/g, '');
+
+/**
+ * Add a key or certificate by hand (Public keys, Add). One the account
+ * already has takes the new name and text where it is, because the server
+ * limits how many keys an account holds. A PGP key is matched by its
+ * fingerprint; its text stays when the one given expires sooner (the copy
+ * from before a renewal). A certificate is matched by its text.
+ */
+export async function addPublicKey(input: { description: string; key: string }): Promise<string> {
+  const [info, serverKeys] = await Promise.all([fetchCryptoInfo().catch(() => null), fetchPublicKeys()]);
+  // Not a PGP key (a certificate), or one that can't be read here: the server decides.
+  const pgp = await inspectKey(input.key).catch(() => null);
+  const fp = pgp ? normalizeFingerprint(pgp.fingerprint) : null;
+  const copies = serverKeys.filter((k) => bareText(k.key) === bareText(input.key)
+    || (!!fp && (k.fingerprints ?? []).some((f) => normalizeFingerprint(f) === fp)));
+  // With several copies, the one that encrypts stored mail.
+  const existing = copies.find((k) => k.id === info?.publicKeyId) ?? copies[0];
+  if (!existing) return createPublicKey(input);
+  const until = (iso: string | null | undefined) => (iso ? Date.parse(iso) : Infinity);
+  const older = !!pgp && until(existing.expiresAt) - until(pgp.expiration) > DAY;
+  await updatePublicKeyText(existing.id, older && existing.key ? existing.key : input.key, input.description);
+  return existing.id;
 }
 
 /** The account setting that encrypts with `publicKeyId`, in the form the server takes. */
