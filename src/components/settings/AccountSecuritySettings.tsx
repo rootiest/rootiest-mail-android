@@ -32,7 +32,6 @@ import {
   fetchCryptoInfo,
   fetchPrincipal,
   fetchPublicKeys,
-  createPublicKey,
   removePublicKey,
   serverOffersSecurityScope,
   encryptionDialect,
@@ -52,6 +51,7 @@ import {
   type EncryptionType,
   type PublicKeyInfo,
 } from '../../api/account-security';
+import { addPublicKey } from '../../lib/crypto/stored-mail';
 import { generateTotpEnrolment, type TotpEnrolment } from '../../lib/totp';
 import { MaskedAddressesSection } from './MaskedAddressesSection';
 import { fetchMailClientConfig, type MailClientConfig, type MailSocketSecurity } from '../../lib/mail-client-config';
@@ -788,7 +788,7 @@ function PublicKeysSection({
     if (!name.trim() || !keyText.trim()) return;
     setSaving(true);
     try {
-      await createPublicKey({ description: name.trim(), key: keyText.trim() });
+      await addPublicKey({ description: name.trim(), key: keyText.trim() });
       setName(''); setKeyText(''); setShowAdd(false);
       await onChanged();
     } catch (err) {

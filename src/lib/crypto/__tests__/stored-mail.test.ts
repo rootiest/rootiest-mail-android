@@ -61,9 +61,9 @@ vi.mock('../../../api/jmap-client', () => ({
               return [name, { created: { [tmp]: { id: created.id } } }, id];
             }
             if (args.update) {
-              const [keyId, patch] = Object.entries(args.update as Record<string, { key: string }>)[0];
+              const [keyId, patch] = Object.entries(args.update as Record<string, { key: string; description?: string }>)[0];
               const target = server.keys.find((k) => k.id === keyId)!;
-              Object.assign(target, { key: patch.key }, server.parse(patch.key));
+              Object.assign(target, patch, server.parse(patch.key));
               return [name, { updated: { [keyId]: null } }, id];
             }
             if (args.destroy) {
@@ -90,7 +90,16 @@ vi.mock('../keyring', () => ({
   recoveryKeys: () => member.all,
 }));
 
+vi.mock('../pgp', () => ({
+  inspectKey: async (armored: string) => {
+    if (!armored.startsWith('fp:')) throw new Error('Misformed armored text');
+    const { fingerprints, expiresAt } = server.parse(armored.trim());
+    return { fingerprint: fingerprints[0], expiration: expiresAt };
+  },
+}));
+
 import {
+  addPublicKey,
   encryptStoredMail,
   keepStoredMailKeyCurrent,
   readStoredMail,
@@ -225,5 +234,41 @@ describe('keeping the server copy current after a renewal or a replacement', () 
 
   it('never puts a revoked key on the server', async () => {
     expect(await keepStoredMailKeyCurrent({ ...(member.current as object), revoked: true } as never)).toBe('unchanged');
+  });
+});
+
+describe('addPublicKey', () => {
+  beforeEach(() => {
+    server.atRest = { '@type': 'Disabled' };
+    server.keys = [];
+    server.nextId = 1;
+  });
+
+  it('adds a new key, and takes the same key again where it is, under its new name', async () => {
+    expect(await addPublicKey({ description: 'Work', key: 'fp:aaaa:2029-01-01T00:00:00Z' })).toBe('k1');
+    expect(await addPublicKey({ description: 'Renewed', key: 'fp:aaaa:2031-01-01T00:00:00Z' })).toBe('k1');
+    expect(server.keys).toHaveLength(1);
+    expect(server.keys[0]).toMatchObject({ description: 'Renewed', expiresAt: '2031-01-01T00:00:00Z' });
+    expect(await addPublicKey({ description: 'Other', key: 'fp:bbbb:' })).toBe('k2');
+  });
+
+  it('keeps the server\'s text when the key given is from before a renewal', async () => {
+    await addPublicKey({ description: 'Work', key: 'fp:aaaa:2031-01-01T00:00:00Z' });
+    await addPublicKey({ description: 'Old copy', key: 'fp:aaaa:2029-01-01T00:00:00Z' });
+    expect(server.keys).toHaveLength(1);
+    expect(server.keys[0].expiresAt).toBe('2031-01-01T00:00:00Z');
+  });
+
+  it('with several copies, updates the one that encrypts stored mail', async () => {
+    const copy = { description: '', key: 'fp:aaaa:', fingerprints: ['AAAA'], expiresAt: null, warnings: [] };
+    server.keys = [{ id: 'x1', ...copy }, { id: 'x2', ...copy }];
+    server.atRest = { '@type': 'Enabled', publicKey: 'x2' };
+    expect(await addPublicKey({ description: 'Mine', key: 'fp:aaaa:' })).toBe('x2');
+  });
+
+  it('matches a certificate by its text, whatever the line breaks', async () => {
+    const id = await addPublicKey({ description: 'Cert', key: 'CERT:cccc\n:' });
+    expect(await addPublicKey({ description: 'Cert', key: 'CERT:cccc\r\n:' })).toBe(id);
+    expect(server.keys).toHaveLength(1);
   });
 });
