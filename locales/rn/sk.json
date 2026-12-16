@@ -1265,6 +1265,13 @@
       "calendar": {
         "invitation_parsing": "Rozpoznávať e-mailové pozvánky",
         "invitation_parsing_desc": "Rozpoznávať pozvánky kalendára v prílohách e-mailov a zobrazovať akcie kalendára"
+      },
+      "mentions": {
+        "title": "Zmienky",
+        "enabled": "Oznámenia o zmienkach",
+        "enabled_desc": "Upozorniť, keď vás niekto spomenie v poznámke v tímovej schránke",
+        "respect_mute": "Rešpektovať stlmenie",
+        "respect_mute_desc": "Žiadne zmienky zo stlmených účtov a priečinkov. Vypnite, ak chcete dostávať zmienky aj tam, kde je nová pošta stlmená."
       }
     },
     "offline": {

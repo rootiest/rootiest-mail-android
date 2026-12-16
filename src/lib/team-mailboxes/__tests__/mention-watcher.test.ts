@@ -76,8 +76,8 @@ describe('mentions while the app is open', () => {
     server.threads.t1 = ['mail-1', 'mail-2'];
     const team = { ref, client: server.client() };
     const note = { key: 'orig-1@client.example', threadId: 't1' } as NoteEntry;
-    expect(await messageOfNote(team, note)).toBe('mail-1');
-    expect(await messageOfNote(team, { ...note, key: 'gone@client.example' })).toBe('mail-2');
-    expect(await messageOfNote(team, { ...note, key: `jmap:${GROUP}/mail-9` })).toBe('mail-9');
+    expect((await messageOfNote(team, note))?.id).toBe('mail-1');
+    expect((await messageOfNote(team, { ...note, key: 'gone@client.example' }))?.id).toBe('mail-2');
+    expect((await messageOfNote(team, { ...note, key: `jmap:${GROUP}/mail-9` }))?.id).toBe('mail-9');
   });
 });

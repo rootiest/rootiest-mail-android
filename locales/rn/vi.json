@@ -1872,6 +1872,13 @@
         "up_distributor_desc": "Có nhiều ứng dụng phân phối UnifiedPush được cài đặt. Hãy chọn ứng dụng sẽ gửi thông báo.",
         "up_distributor_label": "Ứng dụng phân phối",
         "up_no_distributor": "Thiết bị này chưa cài ứng dụng phân phối UnifiedPush nào. Hãy cài một ứng dụng (ví dụ ntfy) rồi thử lại."
+      },
+      "mentions": {
+        "title": "Lượt nhắc đến",
+        "enabled": "Thông báo khi được nhắc đến",
+        "enabled_desc": "Thông báo khi có người nhắc đến bạn trong ghi chú ở hộp thư của nhóm",
+        "respect_mute": "Tuân theo tắt thông báo",
+        "respect_mute_desc": "Không báo lượt nhắc đến từ các tài khoản và thư mục đã tắt thông báo. Tắt tùy chọn này để vẫn nhận lượt nhắc đến ở nơi đã tắt thông báo thư mới."
       }
     },
     "offline": {

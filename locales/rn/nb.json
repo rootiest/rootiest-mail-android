@@ -1263,6 +1263,13 @@
       "calendar": {
         "invitation_parsing": "Les kalenderinvitasjoner i e-post",
         "invitation_parsing_desc": "Finn kalenderinvitasjoner i e-postvedlegg og vis tilgjengelige kalenderhandlinger"
+      },
+      "mentions": {
+        "title": "Omtaler",
+        "enabled": "Varsler om omtaler",
+        "enabled_desc": "Varsle når noen nevner deg i et notat i en teampostkasse",
+        "respect_mute": "Respekter demping",
+        "respect_mute_desc": "Ingen omtaler fra dempede kontoer og mapper. Slå av for å få omtaler også der ny e-post er dempet."
       }
     },
     "offline": {

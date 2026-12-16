@@ -55,6 +55,17 @@ export function isMailboxMuted(mutes: NotificationMutes, accountId: string, mail
   return mailboxMuteOverride(mutes, accountId, mailboxId) ?? isAccountMuted(mutes, accountId);
 }
 
+/**
+ * Whether a message's account and folders are silent: in several folders,
+ * one that isn't muted is enough to hear of it. Without known folders the
+ * account decides. mentionMuted in BulwarkNativePushFetcher does the same.
+ */
+export function isMessageMuted(mutes: NotificationMutes, accountId: string, mailboxIds: readonly string[]): boolean {
+  return mailboxIds.length > 0
+    ? mailboxIds.every((id) => isMailboxMuted(mutes, accountId, id))
+    : isAccountMuted(mutes, accountId);
+}
+
 /** Mailbox ids of one account with their own setting, split by that setting. */
 export function mailboxOverridesForAccount(
   mutes: NotificationMutes,

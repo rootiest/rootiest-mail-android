@@ -1268,6 +1268,13 @@
       "calendar": {
         "invitation_parsing": "Analizza inviti via e-mail",
         "invitation_parsing_desc": "Rileva inviti calendario negli allegati e mostra azioni calendario"
+      },
+      "mentions": {
+        "title": "Menzioni",
+        "enabled": "Notifiche delle menzioni",
+        "enabled_desc": "Avvisa quando qualcuno ti menziona in una nota di una casella di team",
+        "respect_mute": "Rispetta il silenzioso",
+        "respect_mute_desc": "Nessuna menzione da account e cartelle silenziati. Disattiva per ricevere le menzioni anche dove la nuova posta è silenziata."
       }
     },
     "offline": {

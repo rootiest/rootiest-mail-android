@@ -1270,6 +1270,13 @@
       "calendar": {
         "invitation_parsing": "Analyser les invitations par e-mail",
         "invitation_parsing_desc": "Détecter les invitations de calendrier dans les pièces jointes et afficher les actions de calendrier"
+      },
+      "mentions": {
+        "title": "Mentions",
+        "enabled": "Notifications de mentions",
+        "enabled_desc": "Avertir lorsque quelqu’un vous mentionne dans une note d’une boîte d’équipe",
+        "respect_mute": "Respecter la mise en sourdine",
+        "respect_mute_desc": "Aucune mention des comptes et dossiers en sourdine. Désactivez cette option pour recevoir les mentions même là où les nouveaux messages sont en sourdine."
       }
     },
     "offline": {

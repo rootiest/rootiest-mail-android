@@ -399,9 +399,14 @@ class BulwarkNativePushFetcherTest {
     fun `a mention opens the message it is about, else the newest of the conversation`() {
         val answer = """{"methodResponses":[
             ["Thread/get",{"list":[{"id":"t1","emailIds":["m1","m2"]}]},"t"],
-            ["Email/get",{"list":[{"id":"m1","messageId":["orig-1@client.example"]},{"id":"m2","messageId":null}]},"e"]]}"""
-        assertEquals("m1", BulwarkNativePushFetcher.parseMentionTarget(answer, "orig-1@client.example"))
-        assertEquals("m2", BulwarkNativePushFetcher.parseMentionTarget(answer, "gone@client.example"))
+            ["Email/get",{"list":[{"id":"m1","messageId":["orig-1@client.example"],"mailboxIds":{"in":true}},{"id":"m2","messageId":null}]},"e"]]}"""
+        assertEquals(
+            BulwarkNativePushFetcher.MentionTarget("m1", listOf("in")),
+            BulwarkNativePushFetcher.parseMentionTarget(answer, "orig-1@client.example"),
+        )
+        assertEquals("m2", BulwarkNativePushFetcher.parseMentionTarget(answer, "gone@client.example")?.emailId)
+        val one = """{"methodResponses":[["Email/get",{"list":[{"id":"m9","mailboxIds":{"in":true}}]},"e"]]}"""
+        assertEquals("m9", BulwarkNativePushFetcher.parseMentionTarget(one, "jmap:g/m9")?.emailId)
         assertNull(BulwarkNativePushFetcher.parseMentionTarget("{}", "gone@client.example"))
     }
 
@@ -414,6 +419,23 @@ class BulwarkNativePushFetcherTest {
         assertEquals("{subject} mentioned you in “{name}”", BulwarkNativePushFetcher.mentionTitle(strings, "{subject}", "{name}"))
         assertEquals("You were mentioned", BulwarkNativePushFetcher.mentionTitle(strings, "Bob", ""))
         assertEquals("Bob", BulwarkNativePushFetcher.mentionTitle(null, "Bob", "Offer"))
+    }
+
+    @Test
+    fun `mentions follow the mutes unless the setting says otherwise`() {
+        val mutes = """"notificationMutes":{"accounts":["g"],"mailboxes":{"g/loud":false,"h/quiet":true}}"""
+        val rules = BulwarkNativePushFetcher.mentionRules("{$mutes}")
+        assertTrue(rules.enabled)
+        fun muted(team: String, vararg folders: String) = BulwarkNativePushFetcher.mentionMuted(rules, team, folders.toList())
+        assertTrue(muted("g"))
+        assertTrue(muted("g", "in"))
+        assertFalse(muted("g", "in", "loud"))
+        assertFalse(muted("h", "in"))
+        assertTrue(muted("h", "quiet"))
+        val loud = BulwarkNativePushFetcher.mentionRules("""{"mentionsRespectMute":false,$mutes}""")
+        assertFalse(BulwarkNativePushFetcher.mentionMuted(loud, "g", listOf("in")))
+        assertFalse(BulwarkNativePushFetcher.mentionRules("""{"mentionNotificationsEnabled":false}""").enabled)
+        assertTrue(BulwarkNativePushFetcher.mentionRules(null).enabled)
     }
 
     @Test

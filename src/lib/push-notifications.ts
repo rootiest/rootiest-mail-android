@@ -116,7 +116,7 @@ function subscriptionExpiresKey(accountId: string): string {
   return SUBSCRIPTION_EXPIRES_PREFIX + accountId;
 }
 
-/** The team mailboxes whose mentions the account is told of (JMAP account ids), for the native entry. */
+/** The account's team mailboxes, looked at for mentions (JMAP account ids), for the native entry. */
 function mentionTeamsKey(accountId: string): string {
   return MENTION_TEAMS_PREFIX + accountId;
 }
@@ -1269,6 +1269,8 @@ export async function shareAccountWithExtension(
           codeCopied: t('email_viewer.verification_code.copied', 'Code copied'),
           // The native side puts the name and the subject in.
           mentionedYou: t('team_mailboxes.mentioned_you', '{name} mentioned you in “{subject}”', { name: '{name}', subject: '{subject}' }),
+          // The name of the notification channel.
+          mentions: t('settings.notifications.mentions.title', 'Mentions'),
           mentionedYouNoSubject: t('team_mailboxes.mentioned_you_hidden', 'You were mentioned in a team mailbox'),
         },
       }),
@@ -1286,9 +1288,9 @@ async function readMentionTeams(accountId: string): Promise<string[]> {
 }
 
 /**
- * The team mailboxes of the account signed in now whose mentions it wants to
- * hear of, for pushes that arrive while the app is away. The native lookup
- * shows them (BulwarkNativePushFetcher.notifyMentions); Android only.
+ * The team mailboxes of the account signed in now, for mentions that arrive
+ * while the app is away. The native lookup shows them, and follows the
+ * settings by itself (BulwarkNativePushFetcher.notifyMentions); Android only.
  */
 export async function setMentionTeams(accountId: string, teamAccountIds: readonly string[]): Promise<void> {
   if (Platform.OS !== 'android') return;
@@ -2141,7 +2143,11 @@ async function clientServing(accountId: string): Promise<JMAPClient | null> {
  * again. Enabling push for it again clears the mark.
  */
 export async function disablePushForAccount(accountId: string): Promise<void> {
+  // Kept for when push is turned on again: only a change of the teams or a
+  // new start of the app would name them otherwise.
+  const teams = await AsyncStorage.getItem(mentionTeamsKey(accountId));
   await teardownPushNotificationsForAccount(accountId);
+  if (teams !== null) await AsyncStorage.setItem(mentionTeamsKey(accountId), teams);
   await AsyncStorage.setItem(optedOutKey(accountId), String(Date.now()));
 }
 

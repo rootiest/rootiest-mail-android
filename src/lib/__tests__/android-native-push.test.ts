@@ -51,6 +51,7 @@ describe('shareAccountWithExtension on Android', () => {
         codeCopied: 'Code copied',
         // And here the name and the subject.
         mentionedYou: '{name} mentioned you in “{subject}”',
+        mentions: 'Mentions',
         mentionedYouNoSubject: expect.any(String),
       },
     });

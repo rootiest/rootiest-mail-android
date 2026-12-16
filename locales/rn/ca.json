@@ -1266,6 +1266,13 @@
       "calendar": {
         "invitation_parsing": "Analitza les invitacions per correu",
         "invitation_parsing_desc": "Detecta les invitacions de calendari als fitxers adjunts del correu i mostra les accions del calendari"
+      },
+      "mentions": {
+        "title": "Mencions",
+        "enabled": "Notificacions de mencions",
+        "enabled_desc": "Notifica quan algú et mencioni en una nota d’una bústia d’equip",
+        "respect_mute": "Respecta el silenci",
+        "respect_mute_desc": "Sense mencions dels comptes i les carpetes silenciats. Desactiva-ho per rebre mencions també on el correu nou està silenciat."
       }
     },
     "offline": {

@@ -97,16 +97,29 @@ export function watchMentions(
   };
 }
 
+export interface NoteMessage {
+  id: string;
+  mailboxIds: string[];
+}
+
+function toNoteMessage(raw: Record<string, unknown> | undefined): NoteMessage | undefined {
+  if (typeof raw?.id !== 'string') return undefined;
+  return { id: raw.id, mailboxIds: Object.keys((raw.mailboxIds ?? {}) as Record<string, boolean>) };
+}
+
 /** The message a note is about, in the team's account. */
-export async function messageOfNote({ ref, client }: MentionTeam, note: NoteEntry): Promise<string | undefined> {
+export async function messageOfNote({ ref, client }: MentionTeam, note: NoteEntry): Promise<NoteMessage | undefined> {
   const own = `jmap:${ref.accountId}/`;
-  if (note.key.startsWith(own)) return note.key.slice(own.length) || undefined;
+  if (note.key.startsWith(own)) {
+    const { list } = await client.getTeamNotes(ref.accountId, [note.key.slice(own.length)], ['id', 'mailboxIds']);
+    return toNoteMessage(list[0]);
+  }
   if (!note.threadId) return undefined;
   // Header queries find nothing on Stalwart: the note's thread says where it is.
   const ids = await client.getThreadEmailIds(note.threadId, ref.accountId);
   if (ids.length === 0) return undefined;
-  const { list } = await client.getTeamNotes(ref.accountId, ids, ['id', 'messageId']);
+  const { list } = await client.getTeamNotes(ref.accountId, ids, ['id', 'messageId', 'mailboxIds']);
   const match = list.find((raw) => Array.isArray(raw.messageId)
     && raw.messageId.some((value) => typeof value === 'string' && value.replace(/^\s*<|>\s*$/g, '') === note.key));
-  return typeof match?.id === 'string' ? match.id : ids[ids.length - 1];
+  return toNoteMessage(match ?? list.find((raw) => raw.id === ids[ids.length - 1]));
 }

@@ -1266,6 +1266,13 @@
       "calendar": {
         "invitation_parsing": "E-mailuitnodigingen herkennen",
         "invitation_parsing_desc": "Agenda-uitnodigingen in e-mailbijlagen detecteren en agendaacties tonen"
+      },
+      "mentions": {
+        "title": "Vermeldingen",
+        "enabled": "Meldingen van vermeldingen",
+        "enabled_desc": "Melden wanneer iemand je noemt in een notitie in een teammailbox",
+        "respect_mute": "Dempen respecteren",
+        "respect_mute_desc": "Geen vermeldingen uit gedempte accounts en mappen. Zet dit uit om vermeldingen ook te krijgen waar nieuwe mail gedempt is."
       }
     },
     "offline": {

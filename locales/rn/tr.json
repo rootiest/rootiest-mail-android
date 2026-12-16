@@ -1267,6 +1267,13 @@
       "calendar": {
         "invitation_parsing": "E-posta davetlerini ayrıştır",
         "invitation_parsing_desc": "E-posta eklerindeki takvim davetlerini algıla ve takvim işlemlerini göster"
+      },
+      "mentions": {
+        "title": "Bahsetmeler",
+        "enabled": "Bahsetme bildirimleri",
+        "enabled_desc": "Biri bir ekip posta kutusundaki notta sizden bahsettiğinde bildir",
+        "respect_mute": "Sessize almaya uy",
+        "respect_mute_desc": "Sessize alınan hesap ve klasörlerden bahsetme bildirimi gelmez. Yeni postanın sessize alındığı yerlerde de bahsetmeleri almak için kapatın."
       }
     },
     "offline": {

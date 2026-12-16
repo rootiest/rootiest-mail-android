@@ -1263,6 +1263,13 @@
       "calendar": {
         "invitation_parsing": "Pars e-mail-invitationer",
         "invitation_parsing_desc": "Registrér kalenderinvitationer i e-mail-vedhæftninger og vis kalenderhandlinger"
+      },
+      "mentions": {
+        "title": "Omtaler",
+        "enabled": "Notifikationer om omtaler",
+        "enabled_desc": "Giv besked, når nogen nævner dig i en note i en teampostkasse",
+        "respect_mute": "Respekter lydløs",
+        "respect_mute_desc": "Ingen omtaler fra konti og mapper, der er slået fra. Slå dette fra for at få omtaler, også hvor ny post er lydløs."
       }
     },
     "offline": {

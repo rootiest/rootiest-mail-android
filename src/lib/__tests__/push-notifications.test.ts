@@ -1968,6 +1968,12 @@ describe('resyncPushNotifications', () => {
     expect(await AsyncStorage.getItem(OPTED_OUT_KEY)).toBeNull();
   });
 
+  it('still knows the team mailboxes to look at for mentions after push was off', async () => {
+    await AsyncStorage.setItem(`push:mentionTeams:v1:${ACCOUNT_ID}`, '["g"]');
+    await disablePushForAccount(ACCOUNT_ID);
+    expect(await AsyncStorage.getItem(`push:mentionTeams:v1:${ACCOUNT_ID}`)).toBe('["g"]');
+  });
+
   it('turns push back on when the user enables it again', async () => {
     await disablePushForAccount(ACCOUNT_ID);
     createMock.mockImplementation(async () => ({ id: 'new-server-id', expires: inDays(7) }));
