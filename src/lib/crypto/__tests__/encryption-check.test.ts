@@ -48,7 +48,8 @@ describe('encryption check', () => {
     expect(row({ storedMail: 'on' }, 'atRest').tone).toBe('ok');
     expect(row({ storedMail: 'other' }, 'atRest').tone).toBe('ok');
     expect(row({ storedMail: 'outdated' }, 'atRest').tone).toBe('warn');
-    expect(row({ storedMail: 'expired' }, 'atRest').tone).toBe('warn');
+    expect(row({ storedMail: 'expired' }, 'atRest')).toMatchObject({ tone: 'warn', status: expect.stringContaining('Unlock your key') });
+    expect(row({ storedMail: 'expired', storedMailImported: true }, 'atRest')).toMatchObject({ tone: 'warn', status: expect.stringContaining('Choose another key') });
     expect(row({ storedMail: null }, 'atRest').status).toBe('Checking…');
     expect(row({ storedMail: 'unavailable' }, 'atRest').status).toBe('Not offered for this account.');
     expect(row({ encryptAllDrafts: true }, 'drafts').tone).toBe('ok');

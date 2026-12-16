@@ -129,7 +129,7 @@ export function EncryptionSettings() {
   // Managed keys (rootiest-wks #21): the member's keys here are under the managed phrase.
   const managedHere = React.useMemo(() => keys.some((k) => k.kind === 'pgp' && k.hasPrivate && k.recovery && k.managed), [keys]);
   const hasOwnPgp = React.useMemo(() => own.some((k) => k.kind === 'pgp'), [own]);
-  // The member's current key and its expiry: stored-mail encryption reads again when they change.
+  // The member's current key and its expiry, for how the key is kept.
   const memberKeyStamp = React.useMemo(() => keys
     .filter((k): k is PgpKeyRecord => k.kind === 'pgp' && k.hasPrivate && !!k.recovery)
     .map((k) => `${k.id}:${k.expiration ?? ''}:${k.revoked ? 'r' : ''}:${k.managed ? 'm' : ''}`).join('|'), [keys]);
@@ -173,6 +173,11 @@ export function EncryptionSettings() {
   const [pendingIssuers, setPendingIssuers] = React.useState<IssuerCandidate[] | null>(null);
   // The server's stored-mail setting, as Stored mail reads it, for the encryption check: null until read.
   const [storedMail, setStoredMail] = React.useState<StoredMailState | null>(null);
+  const [storedMailImported, setStoredMailImported] = React.useState(false);
+  const onStoredMail = React.useCallback((state: StoredMailState, importedKey: boolean) => {
+    setStoredMail(state);
+    setStoredMailImported(importedKey);
+  }, []);
   // Keys and certificates whose every address is shown (named by the first one otherwise).
   const [shownAddresses, setShownAddresses] = React.useState<Set<string>>(() => new Set());
   const toggleAddresses = (rowId: string) => setShownAddresses((prev) => {
@@ -445,14 +450,15 @@ export function EncryptionSettings() {
   const otherPgp = others.filter((k) => k.kind === 'pgp');
   const otherSmime = others.filter((k) => k.kind === 'smime');
   const calendarShown = calendarSettingShown(ownPgp);
-  const storedMailShown = hasRecoveryKey && isStalwartSupported();
+  const storedMailShown = hasOwnPgp && isStalwartSupported();
   const checkInput: CheckInput = {
     hasPgp: hasOwnPgp,
     autoEncrypt,
     smimeCount: ownSmime.length,
     smimeValid: ownSmime.filter((k) => isRecordCurrent(k)).length,
     managed: managedHere,
-    storedMail: storedMailShown ? storedMail : hasRecoveryKey ? 'unavailable' : 'noKey',
+    storedMail: storedMailShown ? storedMail : hasOwnPgp ? 'unavailable' : 'noKey',
+    storedMailImported,
     encryptAllDrafts,
     calendar: calendarShown ? encryptCalendarEvents : 'unavailable',
   };
@@ -678,7 +684,7 @@ export function EncryptionSettings() {
         </SettingItem>
       </SettingsSection>
 
-      {storedMailShown && <StoredMailSection keyStamp={memberKeyStamp} managed={managedHere} onState={setStoredMail} />}
+      {storedMailShown && <StoredMailSection keys={ownPgp} managed={managedHere} onState={onStoredMail} />}
       {hasOwnPgp && <DraftsSection managed={managedHere} />}
       {calendarShown && <CalendarEncryptionSection />}
     </>

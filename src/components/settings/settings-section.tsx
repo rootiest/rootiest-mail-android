@@ -136,8 +136,9 @@ export function SettingItem({
     // Not shown (a closed tab): nothing to measure.
     if (width === 0) return;
     if (Math.abs(width - rowWidth.current) > 1) {
+      // Not the first time: the label column may have been measured, and stacked, before the row.
+      if (rowWidth.current) setStacked(false);
       rowWidth.current = width;
-      setStacked(false);
     }
   };
   const onContentLayout = (e: LayoutChangeEvent) => {

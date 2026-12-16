@@ -28,9 +28,8 @@ import { inspectKey } from './pgp';
 
 /**
  * - `off`: mail is stored as it arrives.
- * - `on`: new mail is encrypted with the member's current key.
- * - `other`: on, with a key that isn't one of the member's (chosen by hand
- *   in the account's security settings); left alone here.
+ * - `on`: new mail is encrypted with the key asked about.
+ * - `other`: on, with another key; left alone here.
  * - `outdated`: on, with an older copy of the member's key (a replaced key,
  *   or the key before its renewal); updating the server's copy fixes it.
  * - `expired`: on, but the key has expired, so new mail is stored
@@ -90,6 +89,8 @@ export function storedMailState(
     if (!sameKey || behind || serverExpired) return { state: 'outdated', publicKeyId };
     return { state: 'on', publicKeyId };
   }
+  // Renewed elsewhere: the copy on this phone has expired, the server's hasn't.
+  if (current && !serverExpired && fingerprints.includes(normalizeFingerprint(current.fingerprint))) return { state: 'on', publicKeyId };
   return { state: serverExpired || !current ? 'expired' : 'outdated', publicKeyId };
 }
 
@@ -102,22 +103,52 @@ export function memberKeys(): MemberKeys {
   };
 }
 
-/** Read the account's setting and keys, and work out the state. */
+/** What storedMailState takes for `record`: the recovery key with those it replaced, or an imported key by itself. */
+function keysWith(record: PgpKeyRecord): MemberKeys {
+  return record.recovery ? memberKeys() : onlyKey(record);
+}
+
+/** One key of the member's, as storedMailState takes them. */
+export function onlyKey(record: Pick<PgpKeyRecord, 'fingerprint' | 'expiration'>): MemberKeys {
+  return { current: { fingerprint: record.fingerprint, expiration: record.expiration }, all: [record.fingerprint] };
+}
+
+/**
+ * The state for a member who may have imported keys besides the recovery
+ * key: the first of `records` that stored mail is encrypted with, and the
+ * state for it. No record when it is off or uses a key that isn't here.
+ */
+export async function readStoredMailAmong(records: PgpKeyRecord[]): Promise<{ state: StoredMailState; record?: PgpKeyRecord }> {
+  const [info, serverKeys] = await Promise.all([fetchCryptoInfo(), fetchPublicKeys()]);
+  if (info.type === 'Disabled') return { state: 'off' };
+  for (const record of records) {
+    const { state } = storedMailState(info, serverKeys, keysWith(record));
+    if (state !== 'other') return { state, record };
+  }
+  return { state: 'other' };
+}
+
+/** Read the account's setting and keys, and work out the state for the recovery key. */
 export async function readStoredMail(): Promise<StoredMailStatus & { info: CryptoInfo; serverKeys: PublicKeyInfo[] }> {
   const [info, serverKeys] = await Promise.all([fetchCryptoInfo(), fetchPublicKeys()]);
   return { ...storedMailState(info, serverKeys, memberKeys()), info, serverKeys };
 }
 
+/** When a key expires, as a number; never is the latest. */
+const until = (iso: string | null | undefined): number => (iso ? Date.parse(iso) : Infinity);
+
 const KEY_DESCRIPTION = 'Rootiest Mail: encryption of stored mail';
 
 /**
  * The server's copy of `record`: an existing `x:PublicKey` with its
- * fingerprint, brought up to date, or a new one. Resolves with its id.
+ * fingerprint, brought up to date, or a new one. One that expires later than
+ * the record stays as it is (the key was renewed elsewhere). Resolves with its id.
  */
-async function uploadMemberKey(record: Pick<PgpKeyRecord, 'fingerprint' | 'publicKeyArmored'>, serverKeys: PublicKeyInfo[]): Promise<string> {
+async function uploadMemberKey(record: Pick<PgpKeyRecord, 'fingerprint' | 'expiration' | 'publicKeyArmored'>, serverKeys: PublicKeyInfo[]): Promise<string> {
   const fp = normalizeFingerprint(record.fingerprint);
   const existing = serverKeys.find((k) => (k.fingerprints ?? []).some((f) => normalizeFingerprint(f) === fp));
   if (existing) {
+    if (until(existing.expiresAt) - until(record.expiration) > DAY) return existing.id;
     await updatePublicKeyText(existing.id, record.publicKeyArmored);
     return existing.id;
   }
@@ -144,29 +175,31 @@ export async function addPublicKey(input: { description: string; key: string }):
   // With several copies, the one that encrypts stored mail.
   const existing = copies.find((k) => k.id === info?.publicKeyId) ?? copies[0];
   if (!existing) return createPublicKey(input);
-  const until = (iso: string | null | undefined) => (iso ? Date.parse(iso) : Infinity);
   const older = !!pgp && until(existing.expiresAt) - until(pgp.expiration) > DAY;
   await updatePublicKeyText(existing.id, older && existing.key ? existing.key : input.key, input.description);
   return existing.id;
 }
 
-/** The account setting that encrypts with `publicKeyId`, in the form the server takes. */
+/**
+ * The account setting that encrypts with `publicKeyId`, in the form the
+ * server takes. If it is on already, its other options stay as they are.
+ */
 async function selectKey(info: CryptoInfo, serverKeys: PublicKeyInfo[], publicKeyId: string): Promise<void> {
   const dialect = encryptionDialect(info, serverKeys);
+  const kept = info.type === 'Disabled' ? null : info;
   await updateEncryptionAtRest({
     // Stalwart 1.0.2+ has `Enabled`; before it a cipher, tried first only when the form is unknown.
     type: dialect === 'enabled' ? 'Enabled' : 'Aes256',
     publicKeyId,
-    encryptOnAppend: false,
-    allowSpamTraining: false,
-    headerProtection: 'noConfidentiality',
+    encryptOnAppend: kept?.encryptOnAppend ?? false,
+    allowSpamTraining: kept?.allowSpamTraining ?? false,
+    headerProtection: kept?.headerProtection ?? 'noConfidentiality',
     dialect,
   });
 }
 
-/** Turn it on with the member's current key. */
-export async function encryptStoredMail(): Promise<void> {
-  const record = currentRecoveryKey();
+/** Turn it on with `record`, the member's current key unless another is given, or change to it. */
+export async function encryptStoredMail(record: PgpKeyRecord | undefined = currentRecoveryKey()): Promise<void> {
   if (!record) throw new Error('Set up encryption first: there is no key to encrypt with');
   const [info, serverKeys] = await Promise.all([fetchCryptoInfo(), fetchPublicKeys()]);
   const id = await uploadMemberKey(record, serverKeys);
@@ -180,14 +213,15 @@ export async function stopEncryptingStoredMail(): Promise<void> {
 
 /**
  * After a renewal or a replacement: when stored mail is encrypted with a
- * copy of one of the member's keys that is behind `record`, put `record` in
+ * copy of `record`, or of a key it replaced, that is behind it, put `record` in
  * its place. The selected key is updated where it is, so the account
  * setting stays as it is. Resolves with what happened: `updated`, or
  * `unchanged` (off, already current, or another key the member chose).
  */
 export async function keepStoredMailKeyCurrent(record: PgpKeyRecord | undefined = currentRecoveryKey()): Promise<'updated' | 'unchanged'> {
   if (!record || record.revoked || !isStalwartSupported()) return 'unchanged';
-  const status = await readStoredMail();
+  const [info, serverKeys] = await Promise.all([fetchCryptoInfo(), fetchPublicKeys()]);
+  const status = storedMailState(info, serverKeys, keysWith(record));
   if ((status.state !== 'outdated' && status.state !== 'expired') || !status.publicKeyId) return 'unchanged';
   if (expired(record.expiration, Date.now())) return 'unchanged';
   await updatePublicKeyText(status.publicKeyId, record.publicKeyArmored);
