@@ -1630,6 +1630,7 @@
       "accessibility": "Teksta lielums, kustība, apstiprinājumi",
       "composing": "Paraksts, sūtīšanas aizture, melnraksti",
       "contacts": "Adrešu grāmatas, kārtošana",
+      "encryption": "OpenPGP, S/MIME, atslēgu dublējums",
       "content_senders": "Attālie attēli, uzticamie sūtītāji",
       "downloads": "Saglabātā pasta failu nosaukumi",
       "events_off": "notikumi izslēgti",

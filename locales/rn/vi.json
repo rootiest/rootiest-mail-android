@@ -2061,6 +2061,7 @@
       "accessibility": "Cỡ chữ, chuyển động, xác nhận",
       "composing": "Chữ ký, độ trễ gửi, bản nháp",
       "contacts": "Sổ địa chỉ, sắp xếp",
+      "encryption": "OpenPGP, S/MIME, bản sao lưu khóa",
       "content_senders": "Hình ảnh từ xa, người gửi tin cậy",
       "downloads": "Tên tệp cho thư đã lưu",
       "events_off": "tắt sự kiện",

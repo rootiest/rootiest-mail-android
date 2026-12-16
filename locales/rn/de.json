@@ -1586,6 +1586,7 @@
       "keywords": "Namen und Farben der Tags",
       "downloads": "Dateinamen für gespeicherte Mails",
       "security": "Passwort, Zwei-Faktor, App-Passwörter",
+      "encryption": "OpenPGP, S/MIME, Schlüsselsicherung",
       "content_senders": "Externe Bilder, vertrauenswürdige Absender",
       "contacts": "Adressbücher, Sortierung",
       "files": "Ansicht, Sortierung, Vorschaubilder",

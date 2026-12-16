@@ -1637,6 +1637,7 @@
       "accessibility": "Tamaño del texto, movimiento, confirmaciones",
       "composing": "Firma, retraso de envío, borradores",
       "contacts": "Libretas de direcciones, orden",
+      "encryption": "OpenPGP, S/MIME, copia de seguridad de las claves",
       "content_senders": "Imágenes remotas, remitentes de confianza",
       "downloads": "Nombres de archivo del correo guardado",
       "events_off": "eventos desactivados",

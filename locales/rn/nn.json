@@ -2061,6 +2061,7 @@
       "accessibility": "Tekststorleik, rørsle, stadfestingar",
       "composing": "Signatur, sendeforseinking, utkast",
       "contacts": "Adressebøker, sortering",
+      "encryption": "OpenPGP, S/MIME, reservekopi av nøklar",
       "content_senders": "Eksterne bilete, avsendarar du stoler på",
       "downloads": "Filnamn for lagra e-post",
       "events_off": "hendingar av",

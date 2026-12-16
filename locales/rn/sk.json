@@ -1630,6 +1630,7 @@
       "accessibility": "Veľkosť textu, pohyb, potvrdenia",
       "composing": "Podpis, oneskorenie odoslania, koncepty",
       "contacts": "Adresáre, triedenie",
+      "encryption": "OpenPGP, S/MIME, záloha kľúčov",
       "content_senders": "Vzdialené obrázky, dôveryhodní odosielatelia",
       "downloads": "Názvy súborov pre uloženú poštu",
       "events_off": "udalosti vypnuté",

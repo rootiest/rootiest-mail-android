@@ -1627,6 +1627,7 @@
       "accessibility": "Szövegméret, mozgás, megerősítések",
       "composing": "Aláírás, küldési késleltetés, piszkozatok",
       "contacts": "Címjegyzékek, rendezés",
+      "encryption": "OpenPGP, S/MIME, kulcsok biztonsági mentése",
       "content_senders": "Távoli képek, megbízható feladók",
       "downloads": "Mentett levelek fájlnevei",
       "events_off": "események ki",

@@ -1631,6 +1631,7 @@
       "accessibility": "Dimensiunea textului, mișcare, confirmări",
       "composing": "Semnătură, amânarea trimiterii, ciorne",
       "contacts": "Agende de adrese, sortare",
+      "encryption": "OpenPGP, S/MIME, copie de rezervă a cheilor",
       "content_senders": "Imagini la distanță, expeditori de încredere",
       "downloads": "Nume de fișiere pentru e-mailurile salvate",
       "events_off": "evenimente dezactivate",

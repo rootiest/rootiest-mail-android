@@ -1632,6 +1632,7 @@
       "accessibility": "Metin boyutu, hareket, onaylar",
       "composing": "İmza, gönderim gecikmesi, taslaklar",
       "contacts": "Adres defterleri, sıralama",
+      "encryption": "OpenPGP, S/MIME, anahtar yedeği",
       "content_senders": "Uzak resimler, güvenilir göndericiler",
       "downloads": "Kaydedilen postalar için dosya adları",
       "events_off": "etkinlikler kapalı",

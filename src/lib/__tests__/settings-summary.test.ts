@@ -59,6 +59,7 @@ describe('settings list summaries', () => {
 
   it('falls back to a short description for panes without one value', () => {
     expect(settingsSummary('filters', BASE, t)).toBe('Rules for incoming mail');
+    expect(settingsSummary('encryption', BASE, t)).toBe('OpenPGP, S/MIME, key backup');
     expect(settingsSummary('account', BASE, t)).toBeNull();
   });
 });

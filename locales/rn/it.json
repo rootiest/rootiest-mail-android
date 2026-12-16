@@ -1633,6 +1633,7 @@
       "accessibility": "Dimensione del testo, movimento, conferme",
       "composing": "Firma, ritardo di invio, bozze",
       "contacts": "Rubriche, ordinamento",
+      "encryption": "OpenPGP, S/MIME, backup delle chiavi",
       "content_senders": "Immagini remote, mittenti attendibili",
       "downloads": "Nomi dei file per la posta salvata",
       "events_off": "eventi disattivati",

@@ -1631,6 +1631,7 @@
       "accessibility": "Velikost textu, pohyb, potvrzení",
       "composing": "Podpis, prodleva odeslání, koncepty",
       "contacts": "Adresáře, řazení",
+      "encryption": "OpenPGP, S/MIME, záloha klíčů",
       "content_senders": "Vzdálené obrázky, důvěryhodní odesílatelé",
       "downloads": "Názvy souborů uložené pošty",
       "events_off": "události vypnuty",

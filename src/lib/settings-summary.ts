@@ -40,6 +40,7 @@ const STATIC: Partial<Record<SettingsTabId, [string, string]>> = {
   downloads: ['settings.summary.downloads', 'File names for saved mail'],
   security: ['settings.summary.security', 'Password, two-factor, app passwords'],
   content_senders: ['settings.summary.content_senders', 'Remote images, trusted senders'],
+  encryption: ['settings.summary.encryption', 'OpenPGP, S/MIME, key backup'],
   contacts: ['settings.summary.contacts', 'Address books, sorting'],
   files: ['settings.summary.files', 'View, sorting, thumbnails'],
   sidebar_apps: ['settings.summary.sidebar_apps', 'Web apps in the side menu'],

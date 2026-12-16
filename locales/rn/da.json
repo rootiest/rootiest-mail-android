@@ -1628,6 +1628,7 @@
       "accessibility": "Tekststørrelse, bevægelse, bekræftelser",
       "composing": "Signatur, forsinket afsendelse, kladder",
       "contacts": "Adressebøger, sortering",
+      "encryption": "OpenPGP, S/MIME, sikkerhedskopi af nøgler",
       "content_senders": "Eksterne billeder, betroede afsendere",
       "downloads": "Filnavne for gemte mails",
       "events_off": "begivenheder fra",

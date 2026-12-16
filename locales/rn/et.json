@@ -1153,6 +1153,7 @@
       "accessibility": "Teksti suurus, liikumine, kinnitused",
       "composing": "Allkiri, saatmise viivitus, mustandid",
       "contacts": "Aadressiraamatud, sortimine",
+      "encryption": "OpenPGP, S/MIME, võtmete varukoopia",
       "content_senders": "Kaugpildid, usaldusväärsed saatjad",
       "downloads": "Salvestatud kirjade failinimed",
       "events_off": "sündmused väljas",

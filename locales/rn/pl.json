@@ -1631,6 +1631,7 @@
       "accessibility": "Rozmiar tekstu, ruch, potwierdzenia",
       "composing": "Podpis, opóźnienie wysyłania, szkice",
       "contacts": "Książki adresowe, sortowanie",
+      "encryption": "OpenPGP, S/MIME, kopia zapasowa kluczy",
       "content_senders": "Zdalne obrazy, zaufani nadawcy",
       "downloads": "Nazwy plików zapisanej poczty",
       "events_off": "wydarzenia wyłączone",

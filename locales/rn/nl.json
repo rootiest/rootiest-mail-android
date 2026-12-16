@@ -1632,6 +1632,7 @@
       "accessibility": "Tekstgrootte, beweging, bevestigingen",
       "composing": "Handtekening, verzendvertraging, concepten",
       "contacts": "Adresboeken, sortering",
+      "encryption": "OpenPGP, S/MIME, sleutelback-up",
       "content_senders": "Externe afbeeldingen, vertrouwde afzenders",
       "downloads": "Bestandsnamen voor opgeslagen e-mail",
       "events_off": "evenementen uit",

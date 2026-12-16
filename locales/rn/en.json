@@ -2264,6 +2264,7 @@
       "accessibility": "Text size, motion, confirmations",
       "composing": "Signature, send delay, drafts",
       "contacts": "Address books, sorting",
+      "encryption": "OpenPGP, S/MIME, key backup",
       "content_senders": "Remote images, trusted senders",
       "downloads": "File names for saved mail",
       "events_off": "events off",
