@@ -111,6 +111,10 @@ class BulwarkMessagingService : FirebaseMessagingService() {
                     // same login's token at the same time (034922b): the
                     // notifications are checked on the next change push instead.
                     if (reconcile && !jsTaskStarted) {
+                        // A team note is saved, not delivered: it comes as a change too (#118).
+                        BulwarkNativePushFetcher.notifyMentions(
+                            appContext, decision.reconcile, data["accountLabel"], deadlineMs,
+                        )
                         BulwarkNativePushFetcher.reconcileNotifications(
                             appContext, decision.reconcile, data["accountLabel"], deadlineMs,
                         )

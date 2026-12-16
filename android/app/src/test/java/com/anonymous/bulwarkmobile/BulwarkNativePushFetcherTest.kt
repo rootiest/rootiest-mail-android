@@ -353,4 +353,73 @@ class BulwarkNativePushFetcherTest {
         assertTrue(jmap.cookieJar is ReactCookieJarContainer)
         assertTrue(token.cookieJar is ReactCookieJarContainer)
     }
+
+    private fun mentionsAnswer(vararg notes: String) =
+        """{"methodResponses":[["Email/query",{"ids":[]},"q"],["Email/get",{"list":[${notes.joinToString(",")}]},"g"]]}"""
+
+    private fun noteJson(id: String, kind: String = "note", author: String = "bob", at: String = "2026-12-16T10:00:00Z") = """
+        {"id":"$id","messageId":["$id@notes.bulwark.invalid"],"from":[{"name":"Bob Baker","email":"$author@example.org"}],
+         "subject":"Note: Offer","preview":"can you\n take this?","receivedAt":"$at",
+         "header:X-Bulwark-Note-For:asText":" <orig-1@client.example>","header:X-Bulwark-Note-Thread:asText":"t1",
+         "header:X-Bulwark-Note-Kind:asText":"$kind","header:X-Bulwark-Note-Author:asText":"$author"}
+    """
+
+    @Test
+    fun `mentions are asked for by the keyword a note carries for the user`() {
+        val query = BulwarkNativePushFetcher.buildMentionQueryBody("g", "Me1", 1_766_000_000_123)
+            .getJSONArray("methodCalls").getJSONArray(0).getJSONObject(1)
+        assertEquals("g", query.getString("accountId"))
+        val conditions = query.getJSONObject("filter").getJSONArray("conditions")
+        assertEquals("\$bulwark-note", conditions.getJSONObject(0).getString("hasKeyword"))
+        assertEquals("\$bulwark-mention-me1", conditions.getJSONObject(1).getString("hasKeyword"))
+        assertEquals("2025-12-16T19:33:20Z", conditions.getJSONObject(2).getString("after"))
+    }
+
+    @Test
+    fun `mentions are read oldest first, without own notes and timeline entries`() {
+        val answer = mentionsAnswer(
+            noteJson("n2", at = "2026-12-16T11:00:00Z"),
+            noteJson("n1"),
+            noteJson("n3", kind = "assigned"),
+            noteJson("n4", author = "me1"),
+            noteJson("n5", author = "Alice"),
+        )
+        val mentions = BulwarkNativePushFetcher.parseMentions(answer, "ME1", "alice@example.org")!!
+        assertEquals(listOf("n1", "n2"), mentions.map { it.noteId })
+        val first = mentions.first()
+        assertEquals("note:n1@notes.bulwark.invalid", first.key)
+        assertEquals("orig-1@client.example", first.about)
+        assertEquals("t1", first.threadId)
+        assertEquals("Offer", first.subject)
+        assertEquals("can you take this?", first.preview)
+        assertNull(BulwarkNativePushFetcher.parseMentions("""{"methodResponses":[["error",{},"q"]]}""", "me1", null))
+    }
+
+    @Test
+    fun `a mention opens the message it is about, else the newest of the conversation`() {
+        val answer = """{"methodResponses":[
+            ["Thread/get",{"list":[{"id":"t1","emailIds":["m1","m2"]}]},"t"],
+            ["Email/get",{"list":[{"id":"m1","messageId":["orig-1@client.example"]},{"id":"m2","messageId":null}]},"e"]]}"""
+        assertEquals("m1", BulwarkNativePushFetcher.parseMentionTarget(answer, "orig-1@client.example"))
+        assertEquals("m2", BulwarkNativePushFetcher.parseMentionTarget(answer, "gone@client.example"))
+        assertNull(BulwarkNativePushFetcher.parseMentionTarget("{}", "gone@client.example"))
+    }
+
+    @Test
+    fun `a mention's title keeps placeholders in names and subjects as text`() {
+        val strings = org.json.JSONObject()
+            .put("mentionedYou", "{name} mentioned you in “{subject}”")
+            .put("mentionedYouNoSubject", "You were mentioned")
+        assertEquals("Bob mentioned you in “Offer”", BulwarkNativePushFetcher.mentionTitle(strings, "Bob", "Offer"))
+        assertEquals("{subject} mentioned you in “{name}”", BulwarkNativePushFetcher.mentionTitle(strings, "{subject}", "{name}"))
+        assertEquals("You were mentioned", BulwarkNativePushFetcher.mentionTitle(strings, "Bob", ""))
+        assertEquals("Bob", BulwarkNativePushFetcher.mentionTitle(null, "Bob", "Offer"))
+    }
+
+    @Test
+    fun `only changed teams of the account are looked at`() {
+        val account = org.json.JSONObject("""{"teams":["g","h"]}""")
+        assertEquals(listOf("h"), BulwarkNativePushFetcher.mentionTeamsIn(account, setOf("h", "x")))
+        assertEquals(emptyList<String>(), BulwarkNativePushFetcher.mentionTeamsIn(org.json.JSONObject(), setOf("h")))
+    }
 }

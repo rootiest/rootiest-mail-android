@@ -38,6 +38,12 @@ export interface TeamClient {
   supportsBulwarkMetadata(accountId: string): boolean;
   getBulwarkMetadata(accountId: string): Promise<Record<string, unknown> | null>;
   setBulwarkMetadata(accountId: string, key: string, value: unknown): Promise<void>;
+  /** The user's own entries, on their own Inbox: nobody else reads them. */
+  supportsPrivateMetadata(): boolean;
+  getPrivateMetadata(): Promise<Record<string, unknown> | null>;
+  setPrivateMetadata(key: string, value: unknown): Promise<void>;
+  /** The messages of a conversation, oldest first. */
+  getThreadEmailIds(threadId: string, accountId: string): Promise<string[]>;
   supportsPrincipals(): boolean;
   /** The directory as the organisation lets the user see it. */
   listDirectory(): Promise<{ principals: Principal[]; status: string }>;

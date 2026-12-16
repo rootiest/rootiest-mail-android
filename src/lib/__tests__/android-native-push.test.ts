@@ -49,6 +49,9 @@ describe('shareAccountWithExtension on Android', () => {
         // The native side puts the code in.
         copyCode: 'Copy code {code}',
         codeCopied: 'Code copied',
+        // And here the name and the subject.
+        mentionedYou: '{name} mentioned you in “{subject}”',
+        mentionedYouNoSubject: expect.any(String),
       },
     });
     // Ensure passwords and OAuth tokens are never duplicated into SharedPreferences
@@ -71,6 +74,12 @@ describe('shareAccountWithExtension on Android', () => {
     }));
     await shareAccountWithExtension('ada@mail.example.org', 'c', API, 'ada');
     expect(JSON.parse(savePushAccount.mock.calls[0][1]).archiveEnabled).toBe(false);
+  });
+
+  it('names the team mailboxes whose mentions are wanted, until the account goes', async () => {
+    await AsyncStorage.setItem('push:mentionTeams:v1:ada@mail.example.org', JSON.stringify(['g']));
+    await shareAccountWithExtension('ada@mail.example.org', 'c', API, 'ada');
+    expect(JSON.parse(savePushAccount.mock.calls[0][1]).teams).toEqual(['g']);
   });
 
   it('removes native push account when there is a duplicate JMAP account id', async () => {

@@ -1687,6 +1687,225 @@ object BulwarkNativePushFetcher {
         }
     }
 
+    // ─── Mentions in Team Notes (#118) ──────────────────────────────────────
+
+    /** A team note that mentions the user, as its notification needs it. */
+    data class Mention(
+        /** Names the note among what was notified: mentionToldKey in mention-watcher.ts. */
+        val key: String,
+        val noteId: String,
+        val authorName: String,
+        val authorEmail: String,
+        val subject: String,
+        val preview: String,
+        /** Message-ID of the message it is about, or `jmap:<account>/<email id>`. */
+        val about: String,
+        val threadId: String?,
+        val atEpochMs: Long,
+    )
+
+    /** MENTION_MAX_AGE_MS in src/lib/team-mailboxes/mention-watcher.ts. */
+    private const val MENTION_MAX_AGE_MS = 24L * 60 * 60 * 1000
+    private const val MENTION_LIMIT = 20
+    private const val NOTE_FOR = "header:X-Bulwark-Note-For:asText"
+    private const val NOTE_THREAD = "header:X-Bulwark-Note-Thread:asText"
+    private const val NOTE_KIND = "header:X-Bulwark-Note-Kind:asText"
+    private const val NOTE_AUTHOR = "header:X-Bulwark-Note-Author:asText"
+
+    /** The notes of the last day that mention [selfId], by the keyword each carries for it. */
+    fun buildMentionQueryBody(teamAccountId: String, selfId: String, nowMs: Long): JSONObject = mailRequest(
+        mailCall("Email/query", JSONObject().apply {
+            put("accountId", teamAccountId)
+            put("filter", JSONObject().apply {
+                put("operator", "AND")
+                put("conditions", JSONArray().apply {
+                    put(JSONObject().put("hasKeyword", "\$bulwark-note"))
+                    put(JSONObject().put("hasKeyword", "\$bulwark-mention-${selfId.lowercase()}"))
+                    put(JSONObject().put("after", Instant.ofEpochMilli((nowMs - MENTION_MAX_AGE_MS) / 1000 * 1000).toString()))
+                })
+            })
+            put("sort", JSONArray().put(JSONObject().put("property", "receivedAt").put("isAscending", false)))
+            put("limit", MENTION_LIMIT)
+        }, "q"),
+        mailCall("Email/get", JSONObject().apply {
+            put("accountId", teamAccountId)
+            put("#ids", JSONObject().put("resultOf", "q").put("name", "Email/query").put("path", "/ids"))
+            put("properties", JSONArray(listOf(
+                "id", "messageId", "from", "subject", "preview", "receivedAt", NOTE_FOR, NOTE_THREAD, NOTE_KIND, NOTE_AUTHOR,
+            )))
+        }, "g"),
+    )
+
+    private fun JSONObject.text(name: String): String = if (isNull(name)) "" else optString(name).trim()
+
+    private fun withoutAngles(value: String): String = value.trim().removeSurrounding("<", ">").trim()
+
+    /**
+     * The mentions in the answer to [buildMentionQueryBody], oldest first,
+     * without the user's own notes and the timeline's entries. Null when the
+     * answer is unusable.
+     */
+    fun parseMentions(responseBody: String, selfId: String, ownAddress: String?): List<Mention>? = try {
+        responseFor(JSONObject(responseBody), "Email/get", "g")?.optJSONArray("list")?.let { list ->
+            (0 until list.length()).mapNotNull { i ->
+                val note = list.optJSONObject(i) ?: return@mapNotNull null
+                val id = note.text("id")
+                val about = withoutAngles(note.text(NOTE_FOR))
+                if (id.isEmpty() || about.isEmpty() || note.text(NOTE_KIND) != "note") return@mapNotNull null
+                val from = note.optJSONArray("from")?.optJSONObject(0)
+                val email = from?.text("email").orEmpty()
+                val own = note.text(NOTE_AUTHOR).equals(selfId, ignoreCase = true) ||
+                    (email.isNotEmpty() && email.equals(ownAddress?.trim(), ignoreCase = true))
+                if (own) return@mapNotNull null
+                val messageId = withoutAngles(note.optJSONArray("messageId")?.optString(0).orEmpty())
+                Mention(
+                    key = "note:" + messageId.ifEmpty { id },
+                    noteId = id,
+                    authorName = from?.text("name").orEmpty(),
+                    authorEmail = email,
+                    subject = singleLine(note.text("subject").removePrefix("Note:")),
+                    preview = singleLine(note.text("preview")),
+                    about = about,
+                    threadId = note.text(NOTE_THREAD).takeIf { it.isNotEmpty() },
+                    atEpochMs = parseIsoTimestampMs(note.text("receivedAt")),
+                )
+            }.sortedBy { it.atEpochMs }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The messages of the conversation a note is about, with their Message-IDs. */
+    fun buildMentionTargetBody(teamAccountId: String, threadId: String): JSONObject = mailRequest(
+        mailCall("Thread/get", JSONObject().apply {
+            put("accountId", teamAccountId)
+            put("ids", JSONArray(listOf(threadId)))
+        }, "t"),
+        mailCall("Email/get", JSONObject().apply {
+            put("accountId", teamAccountId)
+            put("#ids", JSONObject().put("resultOf", "t").put("name", "Thread/get").put("path", "/list/*/emailIds"))
+            put("properties", JSONArray(listOf("id", "messageId")))
+        }, "e"),
+    )
+
+    /** The message with the Message-ID [about], else the conversation's newest one. */
+    fun parseMentionTarget(responseBody: String, about: String): String? = try {
+        val root = JSONObject(responseBody)
+        val ids = responseFor(root, "Thread/get", "t")?.optJSONArray("list")?.optJSONObject(0)?.optJSONArray("emailIds")
+        val list = responseFor(root, "Email/get", "e")?.optJSONArray("list")
+        val match = (0 until (list?.length() ?: 0)).mapNotNull { list?.optJSONObject(it) }.firstOrNull { email ->
+            val messageIds = email.optJSONArray("messageId")
+            (0 until (messageIds?.length() ?: 0)).any { withoutAngles(messageIds!!.optString(it)) == about }
+        }
+        match?.text("id")?.takeIf { it.isNotEmpty() }
+            ?: ids?.takeIf { it.length() > 0 }?.optString(ids.length() - 1)?.takeIf { it.isNotBlank() }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The teams among [changed] whose mentions the shared account entry asks for. */
+    fun mentionTeamsIn(account: JSONObject, changed: Set<String>): List<String> {
+        val teams = account.optJSONArray("teams") ?: return emptyList()
+        return (0 until teams.length()).map { teams.optString(it) }.filter { it in changed }
+    }
+
+    /**
+     * For a push saying mail of [jmapAccountIds] changed without new mail:
+     * shows the team notes written there that mention the user. A note is
+     * saved, not delivered, so no new-mail push comes for it. The app names
+     * the team mailboxes in the account's entry (setMentionTeams in
+     * push-notifications.ts); another account's change makes no request, and
+     * an entry is missing where the organisation wants notifications without
+     * content. A note is notified once, and not when the app told of it.
+     */
+    fun notifyMentions(context: Context, jmapAccountIds: Set<String>, pushLabel: String?, deadlineMs: Long) {
+        if (!supportedOnThisDevice()) return
+        for ((selfId, value) in getPrefs(context).all) {
+            try {
+                val account = JSONObject(value as? String ?: continue)
+                val teams = mentionTeamsIn(account, jmapAccountIds)
+                if (teams.isEmpty()) continue
+                val accountId = account.optString("accountId").takeIf { it.isNotBlank() } ?: continue
+                val label = account.text("label").takeIf { it.isNotEmpty() }
+                if (!pushLabelMatchesAccount(pushLabel, label, accountId)) continue
+                if (!readAsyncStorageItem(context, optedOutKeyFor(accountId)).isNullOrBlank()) continue
+                if (!isEmailNotificationsEnabledInSettings(readAsyncStorageItem(context, SETTINGS_STORAGE_KEY))) return
+                for (team in teams) notifyMentionsIn(context, account, accountId, label, selfId, team, deadlineMs)
+            } catch (e: Exception) {
+                Log.w(TAG, "Change push: looking for mentions failed: ${e.message}")
+            }
+        }
+    }
+
+    private fun notifyMentionsIn(
+        context: Context,
+        account: JSONObject,
+        accountId: String,
+        label: String?,
+        selfId: String,
+        teamAccountId: String,
+        deadlineMs: Long,
+    ) {
+        val apiUrl = account.text("apiUrl").takeIf { it.isNotEmpty() } ?: return
+        val credentialsKey = account.text("credentialsKey").ifEmpty { credentialsKeyFor(accountId) }
+        fun post(body: JSONObject): String? {
+            // Read each time: the call before may have renewed the token.
+            val creds = readCredentialsFromSecureStore(context, credentialsKey) ?: return null
+            return executeAuthenticatedJmapPost(context, apiUrl, credentialsKey, creds, body, deadlineMs)
+        }
+        val answer = post(buildMentionQueryBody(teamAccountId, selfId, System.currentTimeMillis())) ?: return
+        val mentions = parseMentions(answer, selfId, label) ?: run {
+            Log.w(TAG, "Change push: unusable mentions answer for $teamAccountId")
+            return
+        }
+        val told = readNotifiedIds(context, accountId).toSet()
+        val fresh = mentions.filter { it.key !in told }
+        val strings = account.optJSONObject("strings")
+        var posted = 0
+        for (mention in fresh) {
+            val own = "jmap:$teamAccountId/"
+            val emailId = if (mention.about.startsWith(own)) {
+                mention.about.removePrefix(own)
+            } else {
+                // Not found, or no time left: the tap opens the app as it is.
+                mention.threadId?.let { thread ->
+                    try {
+                        post(buildMentionTargetBody(teamAccountId, thread))?.let { parseMentionTarget(it, mention.about) }
+                    } catch (_: IOException) {
+                        null
+                    }
+                }
+            }
+            val name = mention.authorName.ifEmpty { mention.authorEmail }
+            val shown = BulwarkFcmModule.postMention(
+                context = context,
+                key = mention.key,
+                title = mentionTitle(strings, name, mention.subject),
+                body = mention.preview,
+                initials = getEmailInitials(mention.authorName, mention.authorEmail),
+                bgColorHex = generateEmailAvatarColorHex(mention.authorName, mention.authorEmail),
+                emailId = emailId.orEmpty(),
+                threadId = mention.threadId ?: emailId.orEmpty(),
+                subject = mention.subject.ifEmpty { null },
+                accountId = accountId,
+                jmapAccountId = teamAccountId,
+                groupTitle = label ?: accountId.substringBefore('@').ifBlank { accountId },
+            )
+            if (shown) posted++
+        }
+        Log.i(TAG, "Change push: posted $posted mention(s) for $teamAccountId")
+    }
+
+    /** "Mabel mentioned you in “Offer”", in the app's language as it shared it. */
+    fun mentionTitle(strings: JSONObject?, name: String, subject: String): String {
+        val template = strings?.text("mentionedYou").orEmpty()
+        if (subject.isEmpty() || !template.contains("{name}")) {
+            return strings?.text("mentionedYouNoSubject").orEmpty().ifEmpty { name }
+        }
+        // The subject first: a name with "{subject}" in it stays a name.
+        return template.split("{name}").joinToString(name) { it.replace("{subject}", subject) }
+    }
+
     private fun fetchTrashMailboxId(
         context: Context,
         apiUrl: String,
