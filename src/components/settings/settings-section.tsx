@@ -17,6 +17,7 @@ import { haptic } from '../../lib/haptics';
 import { useLocaleStore } from '../../stores/locale-store';
 import { useSearchHighlight } from './search-highlight';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
+import { controlGoesUnder } from '../../lib/settings-row-layout';
 
 /**
  * Mirrors webmail settings-section.tsx in the standard theme:
@@ -78,8 +79,6 @@ export function SettingsSection({
   );
 }
 
-/** Narrowest label column before a row's control moves under the label. */
-const STACK_BELOW = 140;
 
 // The label of the SettingItem a control sits in. A switch has no text of
 // its own, so without it a screen reader only announces "switch, off".
@@ -125,7 +124,7 @@ export function SettingItem({
   // Set by a ToggleSwitch in the row (switchRowPress).
   const rowToggle = React.useRef<(() => void) | null>(null);
   // The control sits on the right. When that leaves the label column narrower
-  // than STACK_BELOW (a long translation, two buttons), the control moves
+  // than controlGoesUnder allows (a long translation, two buttons), the control moves
   // under the label, as the webmail stacks it on a phone. A new row width
   // (rotation, split view) measures again.
   const [stacked, setStacked] = useState(false);
@@ -142,8 +141,7 @@ export function SettingItem({
     }
   };
   const onContentLayout = (e: LayoutChangeEvent) => {
-    const { width } = e.nativeEvent.layout;
-    if (!stacked && children && width > 0 && width < STACK_BELOW) setStacked(true);
+    if (!stacked && children && controlGoesUnder(e.nativeEvent.layout)) setStacked(true);
   };
   const rowStyle = [styles.settingItem, stacked && styles.settingItemStacked, !noBorder && styles.settingItemBorder, locked && styles.locked, highlight.highlighted && styles.searchHighlight];
   const body = (
