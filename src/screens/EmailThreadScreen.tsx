@@ -62,6 +62,11 @@ import { singleLine } from '../lib/single-line';
 import { buildForwardAsAttachmentPayload } from '../lib/forward-as-attachment';
 import { viewerInstance, viewerPages, type ViewerInstance } from '../lib/viewer-pages';
 import { accountScopedId, quickReplyTarget } from '../lib/thread-utils';
+import { TeamLine } from '../components/team/TeamLine';
+import { NotesAfter } from '../components/team/NoteCards';
+import { NoteArea } from '../components/team/NoteField';
+import { useTeamConversation } from '../components/team/use-team-conversation';
+import { useNoteDraft } from '../components/team/use-note-draft';
 import { scheduledEmailIdsInThread } from '../api/thread-scheduled';
 import { useProtectedSubject } from '../components/email/use-secure-message';
 import type { Email, EmailAddress, Identity } from '../api/types';
@@ -1355,6 +1360,22 @@ function EmailPane({
     });
   };
 
+  // A team mailbox's notes and assignees (lib/team-mailboxes).
+  const teamMessages = threadIds && threadIds.length > 1 && threadId
+    ? threadIds.map((mid) => peekDetail(mid, jmapAccountId) ?? memberOf(threadId, mid)).filter((m): m is Email => !!m)
+    : email ? [email] : [];
+  const team = useTeamConversation(jmapAccountId, teamMessages, active && bodyEnabled);
+  const [noteDraft, setNoteDraft] = useNoteDraft(`${jmapAccountId ?? ''}|${threadId ?? id}`);
+  const slotTops = React.useRef(new Map<string, number>()).current;
+  const notesTops = React.useRef(new Map<string, number>()).current;
+  const showNotes = () => {
+    const first = teamMessages.find((m) => team?.byMessage.get(m.id)?.some((n) => n.kind === 'note'));
+    if (!first) return;
+    stopReveal();
+    const top = cardsTopRef.current + (slotTops.get(first.id) ?? 0) + (notesTops.get(first.id) ?? 0);
+    scrollRef.current?.scrollTo({ y: Math.max(0, top - OPENED_CARD_PEEK), animated: true });
+  };
+
   // Until the message itself is here, its list row paints the subject and
   // header (sender, date, avatar); only a page handed over by id alone
   // (notification, deep link) starts as a skeleton.
@@ -1449,6 +1470,7 @@ function EmailPane({
             </Pressable>
           )}
         </View>
+        {team && <TeamLine conversation={team} onShowNotes={showNotes} />}
       </View>
 
       <View
@@ -1497,17 +1519,36 @@ function EmailPane({
             <View
               key={m.id}
               style={asConversation ? undefined : styles.paneFill}
-              onLayout={conversation && m.id === firstOpenId
-                ? (e) => revealOpenedCard(e.nativeEvent.layout.y)
-                : undefined}
+              onLayout={(e) => {
+                slotTops.set(m.id, e.nativeEvent.layout.y);
+                if (conversation && m.id === firstOpenId) revealOpenedCard(e.nativeEvent.layout.y);
+              }}
             >
               {card}
+              {team && (
+                <View onLayout={(e) => { notesTops.set(m.id, e.nativeEvent.layout.y); }}>
+                  <NotesAfter
+                    conversation={team}
+                    messageId={m.id}
+                    onEdit={(failed) => setNoteDraft(noteDraft ? `${noteDraft}\n${failed}` : failed)}
+                  />
+                </View>
+              )}
             </View>
           );
         })}
       </View>
 
       <View style={styles.quickReplySlot}>
+        {team && (
+          <NoteArea
+            conversation={team}
+            text={noteDraft}
+            onChangeText={setNoteDraft}
+            onFocus={handleQuickReplyFocus}
+            onBlur={handleQuickReplyBlur}
+          />
+        )}
         {quickReplyEnabled && newest && newestLoaded && (
           <QuickReplyBox
             email={newest}

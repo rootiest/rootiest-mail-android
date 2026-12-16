@@ -206,7 +206,7 @@ describe('the default search scope', () => {
     const queries = server.current!.callsOf('Email/query');
     expect(queries.map(([, args]) => [args.accountId, args.filter])).toEqual([
       ['c', { operator: 'AND', conditions: [{ text: 'zephyr' }, { inMailboxOtherThan: ['trash', 'junk'] }] }],
-      ['team', { operator: 'AND', conditions: [{ text: 'zephyr' }, { inMailboxOtherThan: ['t-trash', 't-junk'] }] }],
+      ['team', { operator: 'AND', conditions: [{ text: 'zephyr' }, { inMailboxOtherThan: ['t-trash', 't-junk'] }, { notKeyword: '$bulwark-note' }] }],
     ]);
   });
 
@@ -235,7 +235,11 @@ describe('"All folders" search across the own and the team account (#1082)', () 
     expect(listRequests()).toHaveLength(1);
     const queries = server.current!.callsOf('Email/query');
     expect(queries.map(([, args]) => args.accountId)).toEqual(['c', 'team']);
-    for (const [, args] of queries) expect(args.filter).toEqual({ text: 'zephyr' });
+    // A team's notes are never results (lib/team-mailboxes/hidden-folders).
+    expect(queries.map(([, args]) => args.filter)).toEqual([
+      { text: 'zephyr' },
+      { operator: 'AND', conditions: [{ text: 'zephyr' }, { notKeyword: '$bulwark-note' }] },
+    ]);
     expect(server.current!.callsOf('Email/get').map(([, args]) => args.accountId)).toEqual(['c', 'team']);
   });
 
@@ -655,7 +659,7 @@ describe('tag view across the own and the team account (#1038)', () => {
     // Each account leaves its own Trash and Junk out (webmail #1156).
     expect(queries.map(([, a]) => [a.accountId, a.filter])).toEqual([
       ['c', { operator: 'AND', conditions: [{ hasKeyword: RED }, { inMailboxOtherThan: ['trash', 'junk'] }] }],
-      ['team', { operator: 'AND', conditions: [{ hasKeyword: RED }, { inMailboxOtherThan: ['t-trash', 't-junk'] }] }],
+      ['team', { operator: 'AND', conditions: [{ hasKeyword: RED }, { inMailboxOtherThan: ['t-trash', 't-junk'] }, { notKeyword: '$bulwark-note' }] }],
     ]);
   });
 
@@ -676,7 +680,7 @@ describe('tag view across the own and the team account (#1038)', () => {
     const last = listRequests().at(-1)!.filter(([n]) => n === 'Email/query');
     expect(last.map(([, a]) => a.filter)).toEqual([
       { operator: 'AND', conditions: [{ text: 'red 2' }, { hasKeyword: RED }, { inMailboxOtherThan: ['trash', 'junk'] }] },
-      { operator: 'AND', conditions: [{ text: 'red 2' }, { hasKeyword: RED }, { inMailboxOtherThan: ['t-trash', 't-junk'] }] },
+      { operator: 'AND', conditions: [{ text: 'red 2' }, { hasKeyword: RED }, { inMailboxOtherThan: ['t-trash', 't-junk'] }, { notKeyword: '$bulwark-note' }] },
     ]);
   });
 

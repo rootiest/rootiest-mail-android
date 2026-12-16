@@ -1,3 +1,4 @@
+import { isTeamNotesFolder, withoutNotes } from '../lib/team-mailboxes/hidden-folders';
 import { CAPABILITIES } from './types';
 import type { Email, JMAPSession, JMAPMethodCall, Mailbox } from './types';
 import {
@@ -338,7 +339,10 @@ function readMailboxes(entry: AccountEntry, jmapAccountId: string): Promise<Mail
     ]);
     const [name, body] = res[0] ?? [];
     if (name !== 'Mailbox/get') throw new Error(body?.description || 'Mailbox/get failed');
-    const list = ((body.list as Mailbox[]) ?? []).map((m) => ({ ...m, accountId: jmapAccountId }));
+    const own = jmapAccountId === entry.primaryJmapId;
+    const list = ((body.list as Mailbox[]) ?? [])
+      .filter((m) => !isTeamNotesFolder(m, own))
+      .map((m) => ({ ...m, accountId: jmapAccountId }));
     entry.mailboxes.set(jmapAccountId, { list, at: Date.now() });
     return list;
   })().finally(() => reads!.delete(jmapAccountId));
@@ -458,8 +462,10 @@ async function fetchTarget(
   limit: number,
 ): Promise<{ emails: UnifiedEmail[]; hasMore: boolean; snippets?: Promise<SearchSnippetResult[] | undefined> }> {
   const mailboxes = await mailboxesFor(entry, target.jmapId, false, true);
-  const filter = buildFilter(mailboxes, opts);
-  if (!filter) return { emails: [], hasMore: false };
+  const built = buildFilter(mailboxes, opts);
+  if (!built) return { emails: [], hasMore: false };
+  // A search names no folder, so it would find a team's notes as well.
+  const filter = target.isShared && opts.query?.trim() ? withoutNotes(built) : built;
 
   const res = await entry.transport.post([
     ['Email/query', {

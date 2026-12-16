@@ -24,6 +24,11 @@ import { useSearchHistoryStore } from './search-history-store';
 import { useCalendarSubscriptionsStore } from './calendar-subscriptions-store';
 import { flushPersistedWrites } from './persist-storage';
 import { clearEmailDetailCache } from '../lib/email-detail-cache';
+import { resetTeamClients } from '../api/team-notes';
+import { resetTeamNames } from '../lib/team-mailboxes/names';
+import { clearNoteDrafts } from '../lib/team-mailboxes/note-drafts';
+import { resetTeamGroups } from './team-groups-store';
+import { resetTeamMailboxStore } from './team-mailbox-store';
 import { clearBodyDocuments } from '../lib/email-body-document';
 import { clearBodyHeights } from '../lib/body-heights';
 import { AccountLimitError, generateAccountId, MAX_ACCOUNTS } from '../lib/account-utils';
@@ -159,6 +164,11 @@ function clearViewerCaches(): void {
   clearEmailDetailCache();
   clearBodyDocuments();
   clearBodyHeights();
+  resetTeamMailboxStore();
+  resetTeamNames();
+  resetTeamGroups();
+  resetTeamClients();
+  clearNoteDrafts();
 }
 
 // Wipe ALL cached feature data for ALL accounts. Used for logoutAll where

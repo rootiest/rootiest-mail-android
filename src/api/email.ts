@@ -3,6 +3,7 @@ import {
   assertSetResult, batched, failedIdsOf, JMAPMethodError, JMAPSetError, NoLongerScheduledError, parseHoldLimit, RecipientsRefusedError,
   requireMethodResult, ScheduleTooLateError, type RefusedRecipient,
 } from './jmap-result';
+import { isTeamNotesFolder, withoutNotes } from '../lib/team-mailboxes/hidden-folders';
 import { keywordPointer, mailboxPointer } from './patch-pointer';
 import {
   deliveryStatusCall, destroyEmailSubmissions, isStalwartAccount, makeRoomForSubmission, readSubmissionDestroy,
@@ -100,6 +101,18 @@ function tagMailbox(
     accountName,
     isShared: true,
   };
+}
+
+/** A raw folder list as the app shows it: tagged, without a team's notes folder. */
+function shownMailboxes(
+  list: Mailbox[] | undefined,
+  accountId: string,
+  accountName: string | undefined,
+  isShared: boolean,
+): Mailbox[] {
+  return (list ?? [])
+    .filter((m) => !isTeamNotesFolder(m, !isShared))
+    .map((m) => tagMailbox(m, accountId, accountName, isShared));
 }
 
 function maxInGet(): number {
@@ -291,9 +304,7 @@ export async function getMailboxesWithState(
   const body = mailboxListCapped(first, maxInGet())
     ? await fetchMailboxTree(accountId)
     : requireMethodResult(res, '0', 'Mailbox/get');
-  const list = ((body.list as Mailbox[]) ?? []).map((m) =>
-    tagMailbox(m, accountId, jmapClient.getAccountName(accountId), isShared),
-  );
+  const list = shownMailboxes(body.list as Mailbox[], accountId, jmapClient.getAccountName(accountId), isShared);
   return { list, state: body.state as string };
 }
 
@@ -333,9 +344,7 @@ export async function getSharedMailboxes(): Promise<Mailbox[]> {
       } else if (name !== 'Mailbox/get') {
         continue;
       }
-      for (const m of (body.list as Mailbox[]) ?? []) {
-        out.push(tagMailbox(m, acc.id, acc.name, true));
-      }
+      out.push(...shownMailboxes(body.list as Mailbox[], acc.id, acc.name, true));
     }
   }
   return out;
@@ -355,9 +364,7 @@ export async function getMailboxesByIds(
       [['Mailbox/get', { accountId, ids: slice, properties: MAILBOX_PROPERTIES }, '0']],
     );
     const body = requireMethodResult(res, '0', 'Mailbox/get');
-    for (const m of (body.list as Mailbox[]) ?? []) {
-      list.push(tagMailbox(m, accountId, jmapClient.getAccountName(accountId), isShared));
-    }
+    list.push(...shownMailboxes(body.list as Mailbox[], accountId, jmapClient.getAccountName(accountId), isShared));
     state = body.state as string;
   }
   return { list, state };
@@ -408,8 +415,10 @@ export async function getMailboxChanges(
   const created = methodBody(responses, 'c', 'Mailbox/get');
   const updated = methodBody(responses, 'u', 'Mailbox/get');
   const fetched = created && updated
-    ? [...((created.list as Mailbox[]) ?? []), ...((updated.list as Mailbox[]) ?? [])].map((m) =>
-      tagMailbox(m, accountId, jmapClient.getAccountName(accountId), isShared))
+    ? shownMailboxes(
+      [...((created.list as Mailbox[]) ?? []), ...((updated.list as Mailbox[]) ?? [])],
+      accountId, jmapClient.getAccountName(accountId), isShared,
+    )
     : undefined;
   return {
     oldState: body.oldState as string,
@@ -583,7 +592,10 @@ export async function markMailboxesAsRead(mailboxes: Array<{ id: string; account
 function buildMailboxQueryFilter(
   mailboxId: string | undefined,
   userFilter: Record<string, unknown> | undefined,
+  accountId: string,
 ): Record<string, unknown> {
+  // Every folder of a shared account includes a team's notes.
+  if (!mailboxId && accountId !== jmapClient.accountId) return withoutNotes(userFilter);
   // An undefined mailbox means "search every folder" (#788).
   const inMailbox = mailboxId ? { inMailbox: mailboxId } : {};
   // JMAP filters are either a FilterCondition or a FilterOperator (operator +
@@ -609,7 +621,7 @@ interface EmailQueryOptions {
 
 function emailQueryArgs(mailboxId: string | undefined, options?: EmailQueryOptions): Record<string, unknown> {
   const accountId = options?.accountId ?? jmapClient.accountId;
-  const filter = buildMailboxQueryFilter(mailboxId, options?.filter);
+  const filter = buildMailboxQueryFilter(mailboxId, options?.filter, accountId);
   const args: Record<string, unknown> = {
     accountId,
     filter,
@@ -817,7 +829,7 @@ export async function getEmailQueryChanges(
   },
 ): Promise<EmailQueryChangesResult | null> {
   const accountId = options?.accountId ?? jmapClient.accountId;
-  const filter = buildMailboxQueryFilter(mailboxId, options?.filter);
+  const filter = buildMailboxQueryFilter(mailboxId, options?.filter, accountId);
   const args: Record<string, unknown> = {
     accountId,
     filter,
@@ -888,7 +900,7 @@ export async function getEmailListDelta(
   const calls: JMAPMethodCall[] = [
     ['Email/queryChanges', {
       accountId,
-      filter: buildMailboxQueryFilter(mailboxId, undefined),
+      filter: buildMailboxQueryFilter(mailboxId, undefined, accountId),
       sort: options?.sort ?? [{ property: 'receivedAt', isAscending: false }],
       sinceQueryState,
       calculateTotal: true,
@@ -1633,7 +1645,7 @@ export async function searchEmails(
   const accountId = accountIdOverride ?? jmapClient.accountId;
   // Quoted phrases and `word*` prefixes go out as conditions of their own (see
   // splitSearchText), and an operator can't carry `inMailbox` next to them.
-  const filter = buildMailboxQueryFilter(mailboxId, textFilter(query));
+  const filter = buildMailboxQueryFilter(mailboxId, textFilter(query), accountId);
 
   const res = await jmapClient.request([
     ['Email/query', {
@@ -1698,7 +1710,7 @@ export async function queryEmailsByFilter(
   const res = await jmapClient.request([
     ['Email/query', {
       accountId,
-      filter,
+      filter: accountId === jmapClient.accountId ? filter : withoutNotes(filter),
       sort: [{ property: 'receivedAt', isAscending: false }],
       limit,
     }, '0'],
