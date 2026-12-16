@@ -16,7 +16,9 @@ import { KeyModeSection } from './KeyModeSection';
 import { CalendarEncryptionSection } from './CalendarEncryptionSection';
 import { RootiestCertificateSection } from './RootiestCertificateSection';
 import { EncryptionCheckSection } from './EncryptionCheckSection';
-import { useSearchHighlight } from './search-highlight';
+import { EncryptionTabs, FormatPills } from './EncryptionTabs';
+import { SearchHighlightContext } from './search-highlight';
+import { encryptionTabFor, type EncryptionTabId } from '../../lib/encryption-tabs';
 import type { CheckInput } from '../../lib/crypto/encryption-check';
 import type { StoredMailState } from '../../lib/crypto/stored-mail';
 import { calendarSettingShown } from '../../lib/crypto/calendar/calendar-encryption';
@@ -96,12 +98,15 @@ function useUnlockTick(): number {
  * other people's public keys and certificates, keyserver lookup, and a check
  * of the device's crypto. It follows the webmail's Encryption settings
  * (rootiest-encryption-plugin src/ui/settings.tsx, #95): the account
- * encryption check, then the groups of its tabs in their order (OpenPGP,
- * S/MIME, Contacts' keys, When you write), then what only the app has
- * (how keys unlock on this device, the crypto check).
+ * encryption check, then its tabs in their order (OpenPGP, S/MIME,
+ * Contacts' keys, When to encrypt), then one for what only the app has (how
+ * keys unlock on this device, the crypto check).
  */
 // Lets the dialog draw its spinner before work that holds the JS thread.
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+
+// The tab last open, kept while the app runs.
+let lastTab: EncryptionTabId = 'openpgp';
 
 export function EncryptionSettings() {
   const c = useColors();
@@ -109,6 +114,15 @@ export function EncryptionSettings() {
   const t = useLocaleStore((s) => s.t);
   const keys = useVisibleCryptoKeys();
   useUnlockTick();
+
+  // A tapped search result opens on the tab it is in, so it is laid out to be scrolled to.
+  const searched = React.useContext(SearchHighlightContext)?.label;
+  const [tab, setTab] = React.useState<EncryptionTabId>(() => encryptionTabFor(searched, t) ?? lastTab);
+  const openTab = React.useCallback((id: EncryptionTabId) => { lastTab = id; setTab(id); }, []);
+  React.useEffect(() => {
+    const id = encryptionTabFor(searched, t);
+    if (id) openTab(id);
+  }, [searched, t, openTab]);
 
   const own = React.useMemo(() => keys.filter((k) => k.hasPrivate), [keys]);
   const hasRecoveryKey = React.useMemo(() => keys.some((k) => k.kind === 'pgp' && k.hasPrivate && k.recovery), [keys]);
@@ -362,6 +376,7 @@ export function EncryptionSettings() {
   React.useEffect(() => {
     if (!pendingAction) return;
     const action = usePendingEncryptionAction.getState().consume();
+    openTab('openpgp');
     if (action === 'setup') setSetupOpen(true);
     else if (action === 'restore') void restoreFromServer();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request
@@ -483,15 +498,8 @@ export function EncryptionSettings() {
     );
   };
 
-  // The webmail's tabs, in their order, as groups one under the other: a
-  // small screen scrolls, and settings search reaches every row only while
-  // all of them are on screen (a row in a closed tab couldn't be revealed).
-  return (
-    <View style={styles.container}>
-      <EncryptionCheckSection input={checkInput} />
-
-      {/* ── OpenPGP ── */}
-      <GroupHeader title={t('encryption.group_openpgp', 'OpenPGP')} />
+  const openpgpTab = (
+    <>
       <SettingsSection
         title={t('encryption.pgp_keys_title', 'Your OpenPGP keys')}
         description={t('encryption.pgp_keys_description', 'Sign and decrypt mail with your OpenPGP key. Private keys stay in this device\'s secure storage.')}
@@ -568,12 +576,12 @@ export function EncryptionSettings() {
           )}
         </SettingsSection>
       )}
+    </>
+  );
 
-      {/* ── S/MIME ── */}
-      <GroupHeader
-        title={t('encryption.group_smime', 'S/MIME')}
-        description={t('encryption.smime_intro', 'S/MIME is the encryption Outlook, Apple Mail and Gmail have built in. Import your certificate here to sign and encrypt with it; mail to people with an OpenPGP key still uses OpenPGP. "Sign with", under "When you write", says which one signs mail that isn\'t encrypted.')}
-      />
+  const smimeTab = (
+    <>
+      <Text style={styles.intro}>{t('encryption.smime_intro', 'S/MIME is the encryption Outlook, Apple Mail and Gmail have built in. Import your certificate here to sign and encrypt with it; mail to people with an OpenPGP key still uses OpenPGP. "Sign with", under "When you write", says which one signs mail that isn\'t encrypted.')}</Text>
       {serverAvailable && <RootiestCertificateSection />}
 
       <SettingsSection
@@ -618,11 +626,14 @@ export function EncryptionSettings() {
           <Button size="sm" variant="outline" disabled={busy} onPress={pickIssuer}>{t('encryption.issuers_import', 'Import issuer')}</Button>
         </View>
       </SettingsSection>
+    </>
+  );
 
-      {/* ── Contacts' keys ── */}
-      <GroupHeader title={t('encryption.group_contacts', 'Contacts\' keys')} />
+  const contactsTab = (
+    <>
       <SettingsSection
         title={t('encryption.recipient_keys_title', 'Recipient public keys')}
+        badge={<FormatPills formats={['pgp']} />}
         description={t('encryption.recipient_keys_description', 'Public keys of contacts you send encrypted mail to. Keys from signed mail and keys in your contacts are used too.')}
       >
         {otherPgp.length === 0 && <Text style={styles.empty}>{t('encryption.no_other_keys', 'None yet.')}</Text>}
@@ -633,10 +644,12 @@ export function EncryptionSettings() {
           <Button size="sm" variant="outline" disabled={busy} onPress={() => setLookupOpen(true)}>{t('encryption.find_key_any', 'Find a key')}</Button>
         </View>
       </SettingsSection>
+    </>
+  );
 
-      {/* ── When you write ── */}
-      <GroupHeader title={t('encryption.writing_title', 'When you write')} />
-      <View>
+  const writingTab = (
+    <>
+      <SettingsSection title={t('encryption.writing_title', 'When you write')} badge={<FormatPills formats={['pgp', 'smime']} />}>
         <SettingItem
           label={t('encryption.sign_unencrypted', 'Also sign mail that isn\'t encrypted')}
           description={t('encryption.sign_unencrypted_description', 'Encrypted mail is always signed. This signs your other mail too, from an address you have a key for. Some mail apps show such a signature as a strange attachment.')}
@@ -663,15 +676,18 @@ export function EncryptionSettings() {
             ]}
           />
         </SettingItem>
-      </View>
+      </SettingsSection>
 
       {storedMailShown && <StoredMailSection keyStamp={memberKeyStamp} managed={managedHere} onState={setStoredMail} />}
       {hasOwnPgp && <DraftsSection managed={managedHere} />}
       {calendarShown && <CalendarEncryptionSection />}
+    </>
+  );
 
-      {/* ── On this device: the app's own, which the webmail has no counterpart for ── */}
-      <GroupHeader title={t('encryption.group_device', 'On this device')} />
-      <View>
+  // The app's own, which the webmail has no counterpart for
+  const deviceTab = (
+    <>
+      <SettingsSection title={t('encryption.group_device', 'On this device')} badge={<FormatPills formats={['pgp', 'smime']} />}>
         <SettingItem label={t('encryption.unlock_mode', 'Unlock your keys')} description={unlockModeDescription} noBorder={!own.some((k) => isUnlocked(k))}>
           <Select value={unlockMode} onChange={(v) => void changeMode(v)} options={unlockModeOptions} />
         </SettingItem>
@@ -680,10 +696,11 @@ export function EncryptionSettings() {
             <Button size="sm" variant="outline" onPress={() => { lockAll(); toast.info(t('encryption.locked_all', 'Keys locked')); }}>{t('encryption.lock', 'Lock')}</Button>
           </SettingItem>
         )}
-      </View>
+      </SettingsSection>
 
       <SettingsSection
         title={t('encryption.check_title', 'Check encryption support')}
+        badge={<FormatPills formats={['pgp', 'smime']} />}
         description={t('encryption.check_description', 'Runs every algorithm PGP and S/MIME use on this device.')}
       >
         <View style={styles.buttons}>
@@ -695,6 +712,24 @@ export function EncryptionSettings() {
           </Text>
         ))}
       </SettingsSection>
+    </>
+  );
+
+  return (
+    <View style={styles.container}>
+      <EncryptionCheckSection input={checkInput} />
+
+      <EncryptionTabs
+        selected={tab}
+        onSelect={openTab}
+        tabs={[
+          { id: 'openpgp', label: t('encryption.group_openpgp', 'OpenPGP'), content: openpgpTab },
+          { id: 'smime', label: t('encryption.group_smime', 'S/MIME'), content: smimeTab },
+          { id: 'contacts', label: t('encryption.group_contacts', 'Contacts\' keys'), content: contactsTab },
+          { id: 'writing', label: t('encryption.tab_writing', 'When to encrypt'), content: writingTab },
+          { id: 'device', label: t('encryption.group_device', 'On this device'), content: deviceTab },
+        ]}
+      />
 
       <UnlockKeyDialog record={unlockRecord} onUnlocked={() => setUnlockRecord(null)} onCancel={() => setUnlockRecord(null)} />
 
@@ -778,22 +813,6 @@ export function EncryptionSettings() {
       <KeyLookupSheet visible={lookupOpen} onClose={() => setLookupOpen(false)} />
 
       <PublishKeySheet record={publishRecord} onClose={() => setPublishRecord(null)} />
-    </View>
-  );
-}
-
-/**
- * The heading of a group of sections, one per tab of the webmail's
- * Encryption settings. Settings search can reveal it like a row.
- */
-function GroupHeader({ title, description }: { title: string; description?: string }) {
-  const c = useColors();
-  const styles = React.useMemo(() => makeStyles(c), [c]);
-  const highlight = useSearchHighlight(title);
-  return (
-    <View ref={highlight.ref} onLayout={highlight.onLayout} style={[styles.group, highlight.highlighted && styles.groupHighlight]}>
-      <Text style={styles.groupTitle} accessibilityRole="header">{title}</Text>
-      {description && <Text style={styles.groupDescription}>{description}</Text>}
     </View>
   );
 }
@@ -923,11 +942,8 @@ function KeyLookupSheet({ visible, onClose }: { visible: boolean; onClose: () =>
 
 function makeStyles(c: ThemePalette) {
   return StyleSheet.create({
-    container: { gap: spacing.xxl },
-    group: { borderTopWidth: 1, borderTopColor: c.border, paddingTop: spacing.lg, marginBottom: -spacing.md, gap: spacing.xs },
-    groupHighlight: { backgroundColor: c.selection },
-    groupTitle: { ...typography.h2, color: c.text },
-    groupDescription: { ...typography.body, color: c.mutedForeground },
+    container: { gap: spacing.lg },
+    intro: { ...typography.body, color: c.mutedForeground },
     empty: { ...typography.body, color: c.textMuted, paddingVertical: spacing.sm },
     buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.md },
     rowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'flex-end' },

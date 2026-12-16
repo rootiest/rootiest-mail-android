@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, StyleSheet } from 'react-native';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
+import { FormatPills } from './EncryptionTabs';
 import Dialog from '../Dialog';
 import Button from '../Button';
 import { spacing, typography, type ThemePalette } from '../../theme/tokens';
@@ -59,7 +60,7 @@ export function DraftsSection({ managed = false }: { managed?: boolean } = {}) {
 
   if (managed) {
     return (
-      <SettingsSection title={t('encryption.drafts_title', 'Drafts')}>
+      <SettingsSection title={t('encryption.drafts_title', 'Drafts')} badge={<FormatPills formats={['pgp']} />}>
         <SettingItem
           label={t('encryption.drafts_toggle', 'Encrypt all drafts and attachments')}
           description={on
@@ -75,7 +76,7 @@ export function DraftsSection({ managed = false }: { managed?: boolean } = {}) {
   }
 
   return (
-    <SettingsSection title={t('encryption.drafts_title', 'Drafts')}>
+    <SettingsSection title={t('encryption.drafts_title', 'Drafts')} badge={<FormatPills formats={['pgp']} />}>
       <SettingItem
         label={t('encryption.drafts_toggle', 'Encrypt all drafts and attachments')}
         description={t('encryption.drafts_description', 'Drafts of mail that goes out encrypted, and the files you attach to it, are always saved encrypted with your key. This encrypts the drafts and attachments of all your mail.')}

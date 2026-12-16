@@ -18,6 +18,7 @@ const TRANSLATED_PANES: Record<string, string[]> = {
   'settings/ContactsSettings.tsx': [],
   'settings/ContentSendersSettings.tsx': [],
   'settings/DownloadsSettings.tsx': [],
+  'settings/EncryptionTabs.tsx': [],
   'settings/FilesSettings.tsx': [],
   'settings/FilterSettings.tsx': [],
   'settings/FolderSettings.tsx': [],

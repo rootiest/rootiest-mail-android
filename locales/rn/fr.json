@@ -2039,6 +2039,7 @@
     "unlock_title": "Déverrouiller la clé",
     "unlocked": "Déverrouillée",
     "unlocking": "Déverrouillage…",
+    "tab_writing": "Quand chiffrer",
     "writing_title": "Quand vous écrivez",
     "wrong_passphrase": "Cette phrase secrète est incorrecte.",
     "import_key_or_backup": "Importer une clé ou une sauvegarde",

@@ -2031,6 +2031,7 @@
     "unlock_title": "Kulcs feloldása",
     "unlocked": "Feloldva",
     "unlocking": "Feloldás…",
+    "tab_writing": "Mikor titkosítson",
     "writing_title": "Íráskor",
     "wrong_passphrase": "Ez a jelszó nem megfelelő.",
     "import_key_or_backup": "Kulcs vagy biztonsági mentés importálása",

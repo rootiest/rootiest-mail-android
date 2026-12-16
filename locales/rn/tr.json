@@ -2036,6 +2036,7 @@
     "unlock_title": "Anahtarın kilidini aç",
     "unlocked": "Kilidi açık",
     "unlocking": "Kilit açılıyor…",
+    "tab_writing": "Ne zaman şifrelenir",
     "writing_title": "Yazarken",
     "wrong_passphrase": "Bu parola doğru değil.",
     "import_key_or_backup": "Anahtar veya yedek içe aktar",

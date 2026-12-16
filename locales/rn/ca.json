@@ -2035,6 +2035,7 @@
     "unlock_title": "Desbloqueja la clau",
     "unlocked": "Desbloquejada",
     "unlocking": "S'està desbloquejant…",
+    "tab_writing": "Quan xifrar",
     "writing_title": "Quan escriviu",
     "wrong_passphrase": "La contrasenya no és correcta.",
     "import_key_or_backup": "Importa una clau o una còpia de seguretat",

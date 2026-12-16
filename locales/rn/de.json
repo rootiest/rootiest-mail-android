@@ -2233,6 +2233,7 @@
     "unlock_title": "Schlüssel entsperren",
     "unlocked": "Entsperrt",
     "unlocking": "Wird entsperrt…",
+    "tab_writing": "Wann verschlüsseln",
     "writing_title": "Beim Schreiben",
     "wrong_passphrase": "Diese Passphrase ist nicht richtig.",
     "import_key_or_backup": "Schlüssel oder Sicherung importieren",

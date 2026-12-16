@@ -841,6 +841,7 @@
     "unlock_title": "Mở khóa",
     "unlocked": "Đã mở khóa",
     "unlocking": "Đang mở khóa…",
+    "tab_writing": "Khi nào mã hóa",
     "writing_title": "Khi soạn thư",
     "wrong_passphrase": "Cụm mật khẩu không đúng.",
     "import_key_or_backup": "Nhập khóa hoặc bản sao lưu",

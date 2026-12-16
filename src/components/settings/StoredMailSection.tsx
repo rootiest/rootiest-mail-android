@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
+import { FormatPills } from './EncryptionTabs';
 import Button from '../Button';
 import Dialog from '../Dialog';
 import { spacing, typography, type ThemePalette } from '../../theme/tokens';
@@ -115,7 +116,7 @@ export function StoredMailSection({ keyStamp, managed = false, onState }: {
   if (managed) {
     const stillOn = on && state !== 'other';
     return (
-      <SettingsSection title={t('encryption.stored_title', 'Stored mail')}>
+      <SettingsSection title={t('encryption.stored_title', 'Stored mail')} badge={<FormatPills formats={['pgp']} />}>
         <SettingItem
           label={t('encryption.stored_toggle', 'Also encrypt my stored mail')}
           description={stillOn
@@ -142,7 +143,7 @@ export function StoredMailSection({ keyStamp, managed = false, onState }: {
   }
 
   return (
-    <SettingsSection title={t('encryption.stored_title', 'Stored mail')}>
+    <SettingsSection title={t('encryption.stored_title', 'Stored mail')} badge={<FormatPills formats={['pgp']} />}>
       <SettingItem
         label={t('encryption.stored_toggle', 'Also encrypt my stored mail')}
         description={t('encryption.stored_description', 'The server encrypts each new message with your key before storing it, including mail that arrives unencrypted, so only your key opens it. Subjects and addresses stay readable.')}

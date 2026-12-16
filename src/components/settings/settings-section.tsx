@@ -35,6 +35,8 @@ interface SettingsSectionProps {
   children: React.ReactNode;
   experimental?: boolean;
   experimentalDescription?: string;
+  /** Sits after the title, e.g. FormatPills. */
+  badge?: React.ReactNode;
 }
 
 export function SettingsSection({
@@ -43,6 +45,7 @@ export function SettingsSection({
   children,
   experimental,
   experimentalDescription,
+  badge,
 }: SettingsSectionProps) {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
@@ -62,7 +65,12 @@ export function SettingsSection({
         </View>
       )}
       <View ref={highlight.ref} onLayout={highlight.onLayout} style={highlight.highlighted && styles.searchHighlight}>
-        <Text style={styles.sectionTitle}>{title}</Text>
+        {badge ? (
+          <View style={styles.sectionTitleRow}>
+            <Text style={styles.sectionTitle}>{title}</Text>
+            {badge}
+          </View>
+        ) : <Text style={styles.sectionTitle}>{title}</Text>}
         {description && <Text style={styles.sectionDescription}>{description}</Text>}
       </View>
       <View style={styles.sectionBody}>{children}</View>
@@ -125,13 +133,16 @@ export function SettingItem({
   const onRowLayout = (e: LayoutChangeEvent) => {
     highlight.onLayout(e);
     const width = e.nativeEvent.layout.width;
+    // Not shown (a closed tab): nothing to measure.
+    if (width === 0) return;
     if (Math.abs(width - rowWidth.current) > 1) {
       rowWidth.current = width;
       setStacked(false);
     }
   };
   const onContentLayout = (e: LayoutChangeEvent) => {
-    if (!stacked && children && e.nativeEvent.layout.width < STACK_BELOW) setStacked(true);
+    const { width } = e.nativeEvent.layout;
+    if (!stacked && children && width > 0 && width < STACK_BELOW) setStacked(true);
   };
   const rowStyle = [styles.settingItem, stacked && styles.settingItemStacked, !noBorder && styles.settingItemBorder, locked && styles.locked, highlight.highlighted && styles.searchHighlight];
   const body = (
@@ -372,6 +383,7 @@ function makeStyles(c: ThemePalette) {
   },
   // Rows sit flush; the border under each one separates them.
   sectionBody: { marginTop: spacing.xs },
+  sectionTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   sectionTitle: {
     fontSize: 18,
     fontWeight: '500',

@@ -2034,6 +2034,7 @@
     "unlock_title": "解锁密钥",
     "unlocked": "已解锁",
     "unlocking": "正在解锁…",
+    "tab_writing": "何时加密",
     "writing_title": "撰写邮件时",
     "wrong_passphrase": "密码不正确。",
     "import_key_or_backup": "导入密钥或备份",

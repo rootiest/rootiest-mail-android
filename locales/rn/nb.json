@@ -2032,6 +2032,7 @@
     "unlock_title": "Lås opp nøkkelen",
     "unlocked": "Låst opp",
     "unlocking": "Låser opp…",
+    "tab_writing": "Når det skal krypteres",
     "writing_title": "Når du skriver",
     "wrong_passphrase": "Passordfrasen er feil.",
     "import_key_or_backup": "Importer en nøkkel eller sikkerhetskopi",
