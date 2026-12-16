@@ -59,6 +59,7 @@ import { useOfflineCacheStore } from './offline-cache-store';
 import { useOutboxStore, applyOrQueue, applyOrQueueBatch, type OutboxOp } from './outbox-store';
 import { useTagCountsStore } from './tag-counts-store';
 import { patchDetail, peekDetail } from '../lib/email-detail-cache';
+import { withoutHiddenFolders } from '../lib/team-mailboxes/hidden-folders';
 
 // ── Refresh coalescing ─────────────────────────────────────────────────
 // Push events, mount effects and post-action follow-ups all call
@@ -967,6 +968,24 @@ export function deleteDestroysAcrossAccounts(emailIds: string[]): boolean | null
 /** The JMAP account a row of the list on screen lives under; undefined = the user's own. */
 export function accountIdOfRow(email: Email): string | undefined {
   return rowAccountId(useEmailStore.getState(), email);
+}
+
+/**
+ * Show a keyword change written elsewhere (assigning a team's message) on
+ * the message's list row and in the copies kept for reading.
+ */
+export function showKeywordPatch(emailId: string, patch: KeywordPatch, accountId: string | undefined): void {
+  const state = useEmailStore.getState();
+  if (state.emails.some((e) => e.id === emailId && rowAccountId(state, e) === accountId)) {
+    useEmailStore.setState({
+      emails: state.emails.map((e) => (e.id === emailId && rowAccountId(state, e) === accountId
+        ? { ...e, keywords: applyKeywordPatch(e.keywords, patch) }
+        : e)),
+    });
+  }
+  const kept = peekDetail(emailId, accountId);
+  if (kept) patchDetail(emailId, accountId, { keywords: applyKeywordPatch(kept.keywords, patch) });
+  patchCache(emailId, { keywords: patch }, accountId);
 }
 
 /**
@@ -2626,7 +2645,9 @@ export const useEmailStore = create<EmailState>()(
       merge: (persisted, current) => {
         if (!persisted) return current;
         const cache = persisted as PersistedEmailCache;
-        return { ...current, ...cache, ...viewFromSnapshot(coldStartView(cache)) };
+        const view = viewFromSnapshot(coldStartView(cache));
+        // A list kept by a version that still showed a team's notes folder.
+        return { ...current, ...cache, ...view, mailboxes: withoutHiddenFolders(view.mailboxes) };
       },
     },
   ),

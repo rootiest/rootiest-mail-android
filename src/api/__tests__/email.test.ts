@@ -444,7 +444,10 @@ describe('email operations', () => {
 
       expect(mockRequest).toHaveBeenCalledTimes(1);
       const queries = mockRequest.mock.calls[0][0].filter((c: unknown[]) => c[0] === 'Email/query');
-      expect(queries.map((c: unknown[]) => (c[1] as { filter: unknown }).filter)).toEqual([own, { text: 'x' }]);
+      expect(queries.map((c: unknown[]) => (c[1] as { filter: unknown }).filter)).toEqual([
+        own,
+        { operator: 'AND', conditions: [{ text: 'x' }, { notKeyword: '$bulwark-note' }] },
+      ]);
       mockRequest.mockReset();
     });
 

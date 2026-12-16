@@ -7,6 +7,7 @@
 // live session is never disturbed. Shared and group accounts inside a login
 // are searched too.
 
+import { withoutNotes } from '../lib/team-mailboxes/hidden-folders';
 import { jmapClient, rewriteSessionUrl, extractOrigin, type StoredCredentials } from './jmap-client';
 import { CAPABILITIES, type CalendarEvent, type ContactCard, type Email, type FileNode, type JMAPMethodCall, type JMAPSession } from './types';
 import { detachedRequestSlots, fetchDetachedSession, fetchWithDeadline } from './unified-inbox';
@@ -207,9 +208,11 @@ function mailHit(
  * same request; a server without snippets still lists the messages.
  */
 async function searchMailAccount(
-  login: LoginSession, parsed: ParsedQuery, accountId: string, mailboxes: MailboxRef[], limit: number,
+  login: LoginSession, parsed: ParsedQuery, accountId: string, mailboxes: MailboxRef[], limit: number, own: boolean,
 ): Promise<{ emails: Email[]; hasMore: boolean }> {
-  const filter = mailFilterFor(parsed, mailboxes);
+  const built = mailFilterFor(parsed, mailboxes);
+  // A team's notes are never results.
+  const filter = own ? built : withoutNotes(built);
   const calls: JMAPMethodCall[] = [
     ['Email/query', { accountId, filter, sort: [{ property: 'receivedAt', isAscending: false }], limit: limit + 1, collapseThreads: false }, 'q'],
     ['Email/get', { accountId, '#ids': { resultOf: 'q', name: 'Email/query', path: '/ids' }, properties: MAIL_PROPERTIES }, 'g'],
@@ -260,7 +263,7 @@ export const mailProvider: SearchProvider = {
     for (const target of accountsFor(login.session, CAPABILITIES.MAIL)) {
       abortIfNeeded(signal);
       const mailboxes = await mailboxesOf(login, account.localAccountId, target.id);
-      const result = await searchMailAccount(login, parsed, target.id, mailboxes, limit);
+      const result = await searchMailAccount(login, parsed, target.id, mailboxes, limit, target.primary);
       if (result.hasMore) hasMore = true;
       for (const email of result.emails) {
         const label = target.primary ? folderName(email, mailboxes) : [target.name, folderName(email, mailboxes)].filter(Boolean).join(' · ');

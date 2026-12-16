@@ -16,6 +16,6 @@ describe('reader conversation cards', () => {
   it('keeps every card in the same wrapper so the opened one is not remounted', () => {
     expect(cards).not.toMatch(/\?\s*\(\s*<View[^>]*>\{card\}<\/View>\s*\)\s*:\s*card;/);
     expect(cards).toMatch(/return \(\s*<View\s+key=\{m\.id\}/);
-    expect(cards).toMatch(/onLayout=\{conversation && m\.id === firstOpenId\s*\?/);
+    expect(cards).toMatch(/onLayout=\{\(e\) => \{[^}]*if \(conversation && m\.id === firstOpenId\) revealOpenedCard/);
   });
 });
