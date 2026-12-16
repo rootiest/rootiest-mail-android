@@ -27,6 +27,8 @@ export interface SummaryState {
 }
 
 const STATIC: Partial<Record<SettingsTabId, [string, string]>> = {
+  // Names what can be shared: the page is about this account's contents, not its sign-in.
+  sharing: ['settings.summary.sharing', 'Mail, calendars, contacts, files'],
   accessibility: ['settings.summary.accessibility', 'Text size, motion, confirmations'],
   layout: ['settings.summary.layout', 'Quick actions, swipes, list order'],
   reading: ['settings.summary.reading', 'Read status, delete, attachments'],
@@ -34,12 +36,14 @@ const STATIC: Partial<Record<SettingsTabId, [string, string]>> = {
   identities: ['settings.summary.identities', 'Addresses you send from'],
   vacation: ['settings.summary.vacation', 'Automatic reply while away'],
   filters: ['settings.summary.filters', 'Rules for incoming mail'],
+  recovery: ['settings.summary.recovery', 'Mail you deleted for good'],
   templates: ['settings.summary.templates', 'Reusable messages'],
   folders: ['settings.summary.folders', 'Create, rename, roles'],
   keywords: ['settings.summary.keywords', 'Tag names and colors'],
   downloads: ['settings.summary.downloads', 'File names for saved mail'],
   security: ['settings.summary.security', 'Password, two-factor, app passwords'],
   content_senders: ['settings.summary.content_senders', 'Remote images, trusted senders'],
+  encryption: ['settings.summary.encryption', 'OpenPGP, S/MIME, key backup'],
   contacts: ['settings.summary.contacts', 'Address books, sorting'],
   files: ['settings.summary.files', 'View, sorting, thumbnails'],
   sidebar_apps: ['settings.summary.sidebar_apps', 'Web apps in the side menu'],
