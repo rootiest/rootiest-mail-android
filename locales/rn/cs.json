@@ -1266,6 +1266,13 @@
       "calendar": {
         "invitation_parsing": "Rozpoznávat e-mailové pozvánky",
         "invitation_parsing_desc": "Rozpoznávat pozvánky kalendáře v přílohách e-mailů a zobrazovat akce kalendáře"
+      },
+      "mentions": {
+        "title": "Zmínky",
+        "enabled": "Oznámení o zmínkách",
+        "enabled_desc": "Upozornit, když vás někdo zmíní v poznámce v týmové schránce",
+        "respect_mute": "Respektovat ztlumení",
+        "respect_mute_desc": "Žádné zmínky ze ztlumených účtů a složek. Vypněte, chcete-li dostávat zmínky i tam, kde je nová pošta ztlumená."
       }
     },
     "offline": {

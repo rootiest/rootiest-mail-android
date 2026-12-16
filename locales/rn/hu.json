@@ -1262,6 +1262,13 @@
       "calendar": {
         "invitation_parsing": "E-mail meghívók feldolgozása",
         "invitation_parsing_desc": "Naptármeghívók észlelése az e-mail csatolmányokban és naptár műveletek megjelenítése"
+      },
+      "mentions": {
+        "title": "Említések",
+        "enabled": "Értesítések az említésekről",
+        "enabled_desc": "Értesítés, ha valaki megemlít egy csapat-postafiók jegyzetében",
+        "respect_mute": "Némítás figyelembevétele",
+        "respect_mute_desc": "Nincs értesítés a némított fiókokból és mappákból származó említésekről. Kapcsolja ki, ha ott is kéri az említéseket, ahol az új levelek némítva vannak."
       }
     },
     "offline": {

@@ -1276,6 +1276,13 @@
       "calendar": {
         "invitation_parsing": "E-Mail-Einladungen erkennen",
         "invitation_parsing_desc": "Kalendereinladungen in E-Mail-Anhängen erkennen und Kalenderaktionen anzeigen"
+      },
+      "mentions": {
+        "title": "Erwähnungen",
+        "enabled": "Benachrichtigungen bei Erwähnungen",
+        "enabled_desc": "Benachrichtigen, wenn jemand Sie in einer Notiz in einem Team-Postfach erwähnt",
+        "respect_mute": "Stummschaltung beachten",
+        "respect_mute_desc": "Keine Erwähnungen aus stummgeschalteten Konten und Ordnern. Ausschalten, um Erwähnungen auch dort zu erhalten, wo neue E-Mails stummgeschaltet sind."
       }
     },
     "offline": {

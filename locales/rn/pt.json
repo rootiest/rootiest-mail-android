@@ -1269,6 +1269,13 @@
       "calendar": {
         "invitation_parsing": "Analisar convites por e-mail",
         "invitation_parsing_desc": "Detectar convites de calendário em anexos de e-mail e mostrar ações de calendário"
+      },
+      "mentions": {
+        "title": "Menções",
+        "enabled": "Notificações de menções",
+        "enabled_desc": "Avisar quando alguém mencionar você em uma nota de uma caixa de equipe",
+        "respect_mute": "Respeitar o silêncio",
+        "respect_mute_desc": "Sem menções de contas e pastas silenciadas. Desative para receber menções mesmo onde os novos e-mails estão silenciados."
       }
     },
     "offline": {

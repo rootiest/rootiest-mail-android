@@ -377,6 +377,11 @@ export interface PersistedSettings {
   // Accounts and folders whose new mail does not notify (#78), keyed by the
   // server's JMAP ids; see lib/notification-mutes.
   notificationMutes: NotificationMutes;
+  // Mentions in team notes, apart from new mail: they have their own Android
+  // channel, and follow the mutes above only while the second one is on. Read
+  // by the native push handling too (BulwarkNativePushFetcher.mentionRules).
+  mentionNotificationsEnabled: boolean;
+  mentionsRespectMute: boolean;
   calendarNotificationsEnabled: boolean;
   calendarInvitationParsingEnabled: boolean;
   // Inbox unread count on the app icon (iOS, see lib/app-badge). Same
@@ -602,6 +607,8 @@ export const DEFAULT_PERSISTED: PersistedSettings = {
 
   emailNotificationsEnabled: true,
   notificationMutes: EMPTY_NOTIFICATION_MUTES,
+  mentionNotificationsEnabled: true,
+  mentionsRespectMute: true,
   calendarNotificationsEnabled: true,
   calendarInvitationParsingEnabled: true,
   appIconUnreadBadge: true,
@@ -940,6 +947,8 @@ export const UNSYNCED_SETTING_KEYS: ReadonlySet<keyof PersistedSettings> = new S
   'pushNotifyInboxOnly',
   'appIconUnreadBadge',
   'notificationMutes',
+  'mentionNotificationsEnabled',
+  'mentionsRespectMute',
   'preferredIdentityIds',
   'sharedCalendarColors',
   'trustedSenders',

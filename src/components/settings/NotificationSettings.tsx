@@ -18,6 +18,7 @@ import { useAccountStore } from '../../stores/account-store';
 import { useAuthStore } from '../../stores/auth-store';
 import { useEmailStore } from '../../stores/email-store';
 import { useLocaleStore } from '../../stores/locale-store';
+import { useTeams } from '../team/use-team';
 import { useSettingsStore } from '../../stores/settings-store';
 import { useSettingHidden, useSettingLocked } from '../../stores/policy-store';
 import {
@@ -101,6 +102,11 @@ export function NotificationSettings() {
   const accountMuted = ownJmapAccountId !== null && isAccountMuted(notificationMutes, ownJmapAccountId);
   // The Inbox-only filter needs the server's emailPush filter too (webmail #983).
   const inboxOnly = useSettingsStore((s) => s.pushNotifyInboxOnly);
+  const mentionsEnabled = useSettingsStore((s) => s.mentionNotificationsEnabled);
+  const mentionsRespectMute = useSettingsStore((s) => s.mentionsRespectMute);
+  // Nothing to set for someone the server says has no team mailbox.
+  const teams = useTeams(null);
+  const showMentions = teams === null || teams.length > 0;
   const calEnabled = useSettingsStore((s) => s.calendarNotificationsEnabled);
   // Settings the organisation pins or hides (webmail notification-settings.tsx).
   const emailEnabledLocked = useSettingLocked('emailNotificationsEnabled');
@@ -641,6 +647,33 @@ export function NotificationSettings() {
           </Text>
         )}
       </SettingsSection>
+
+      {showMentions && (
+        <SettingsSection title={t('settings.notifications.mentions.title', 'Mentions')}>
+          <SettingItem
+            label={t('settings.notifications.mentions.enabled', 'Mention notifications')}
+            description={t('settings.notifications.mentions.enabled_desc', 'Notify when someone mentions you in a note in a team mailbox')}
+          >
+            <ToggleSwitch
+              checked={mentionsEnabled}
+              onChange={(v) => update('mentionNotificationsEnabled', v)}
+              accessibilityLabel={t('settings.notifications.mentions.enabled', 'Mention notifications')}
+            />
+          </SettingItem>
+          {mentionsEnabled && (
+            <SettingItem
+              label={t('settings.notifications.mentions.respect_mute', 'Respect muting')}
+              description={t('settings.notifications.mentions.respect_mute_desc', 'No mentions from muted accounts and folders. Turn off to get mentions even where new mail is muted.')}
+            >
+              <ToggleSwitch
+                checked={mentionsRespectMute}
+                onChange={(v) => update('mentionsRespectMute', v)}
+                accessibilityLabel={t('settings.notifications.mentions.respect_mute', 'Respect muting')}
+              />
+            </SettingItem>
+          )}
+        </SettingsSection>
+      )}
 
       <SettingsSection
         title={t('settings.notifications.calendar.title', 'Calendar Notifications')}

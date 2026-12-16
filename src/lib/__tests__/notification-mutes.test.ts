@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_NOTIFICATION_MUTES,
   isMailboxMuted,
+  isMessageMuted,
   mailboxOverridesForAccount,
   normalizeNotificationMutes,
   resetMailboxMutes,
@@ -42,6 +43,14 @@ describe('notification mutes (#78)', () => {
     expect(mailboxOverridesForAccount(mutes, 'a')).toEqual({ muted: [], unmuted: [] });
     // An account id that merely starts with "a" keeps its settings.
     expect(mailboxOverridesForAccount(mutes, 'ab')).toEqual({ muted: ['y'], unmuted: [] });
+  });
+
+  it('silences a message only when every folder it is in is muted', () => {
+    const mutes = { accounts: ['g'], mailboxes: { 'g/loud': false, 'h/quiet': true } };
+    expect(isMessageMuted(mutes, 'g', [])).toBe(true);
+    expect(isMessageMuted(mutes, 'g', ['in', 'loud'])).toBe(false);
+    expect(isMessageMuted(mutes, 'h', ['quiet'])).toBe(true);
+    expect(isMessageMuted(mutes, 'h', ['in', 'quiet'])).toBe(false);
   });
 
   it('repairs malformed stored values', () => {

@@ -1872,6 +1872,13 @@
         "up_distributor_desc": "Fleire UnifiedPush-distributørappar er installerte. Vel den som skal levere varsla.",
         "up_distributor_label": "Distributør",
         "up_no_distributor": "Ingen UnifiedPush-distributørapp er installert på denne eininga. Installer ein (til dømes ntfy) og prøv igjen."
+      },
+      "mentions": {
+        "title": "Omtalar",
+        "enabled": "Varsel om omtalar",
+        "enabled_desc": "Varsle når nokon nemner deg i eit notat i ein teampostkasse",
+        "respect_mute": "Respekter demping",
+        "respect_mute_desc": "Ingen omtalar frå dempa kontoar og mapper. Slå av for å få omtalar også der ny e-post er dempa."
       }
     },
     "offline": {

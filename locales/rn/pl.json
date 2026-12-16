@@ -1266,6 +1266,13 @@
       "calendar": {
         "invitation_parsing": "Rozpoznawaj zaproszenia e-mail",
         "invitation_parsing_desc": "Wykrywaj zaproszenia kalendarzowe w załącznikach wiadomości e-mail i pokazuj akcje kalendarza"
+      },
+      "mentions": {
+        "title": "Wzmianki",
+        "enabled": "Powiadomienia o wzmiankach",
+        "enabled_desc": "Powiadamiaj, gdy ktoś wspomni o Tobie w notatce w skrzynce zespołu",
+        "respect_mute": "Uwzględniaj wyciszenie",
+        "respect_mute_desc": "Bez wzmianek z wyciszonych kont i folderów. Wyłącz, aby otrzymywać wzmianki także tam, gdzie nowa poczta jest wyciszona."
       }
     },
     "offline": {

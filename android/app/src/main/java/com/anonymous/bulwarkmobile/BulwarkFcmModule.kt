@@ -26,6 +26,7 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
+import org.json.JSONObject
 
 class BulwarkFcmModule(reactContext: ReactApplicationContext)
     : ReactContextBaseJavaModule(reactContext) {
@@ -162,6 +163,14 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
     fun savePushAccount(jmapAccountId: String, accountJson: String) {
         val prefs = BulwarkNativePushFetcher.getPrefs(reactApplicationContext)
         prefs.edit().putString(jmapAccountId, accountJson).apply()
+        // Someone with a team mailbox finds the channel in the system's
+        // settings before the first mention, named in the app's language.
+        val account = try { JSONObject(accountJson) } catch (_: Exception) { return }
+        if ((account.optJSONArray("teams")?.length() ?: 0) > 0) {
+            BulwarkMessagingService.ensureMentionChannel(
+                reactApplicationContext, account.optJSONObject("strings")?.optString("mentions"),
+            )
+        }
     }
 
     @ReactMethod
@@ -239,7 +248,8 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
             }
         }
 
-        val builder = NotificationCompat.Builder(ctx, BulwarkMessagingService.channelId(ctx))
+        val channel = if (aboutMail) BulwarkMessagingService.channelId(ctx) else BulwarkMessagingService.MENTION_CHANNEL_ID
+        val builder = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_notification)
             // Android 7 has no channels: the notification names its sound.
             .setSound(BulwarkMessagingService.soundUri(ctx))
@@ -664,10 +674,13 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
         /**
          * Someone mentioned the user in a team note: who, about what, and
          * the note. A tap opens the message it is about. Once per [key].
+         * On its own channel, and outside the mail group: that one's summary
+         * counts mail and goes silent with the mail channel.
          */
         fun postMention(
             context: Context,
             key: String,
+            channelName: String?,
             title: String,
             body: String,
             initials: String,
@@ -679,15 +692,14 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
             jmapAccountId: String,
             groupTitle: String,
         ): Boolean {
-            val groupKey = "bulwark-mail:$accountId"
+            BulwarkMessagingService.ensureMentionChannel(context, channelName)
             return postOnceForAccount(context, accountId, listOf(key)) {
                 postNotification(
                     context, "mention:$key", title, body, null, makeLetterAvatar(initials, bgColorHex), bgColorHex,
-                    emailId, threadId, subject, accountId, jmapAccountId, null, groupKey, groupTitle,
+                    emailId, threadId, subject, accountId, jmapAccountId, null, null, groupTitle,
                     markReadLabel = "", deleteLabel = "", replyLabel = "", deleteNeedsUnlock = true,
                     archiveLabel = null, copyCode = null, aboutMail = false,
                 )
-                postGroupSummary(context, groupKey, groupTitle, bgColorHex, accountId)
             }
         }
 

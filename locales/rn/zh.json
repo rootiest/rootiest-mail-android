@@ -1265,6 +1265,13 @@
       "calendar": {
         "invitation_parsing": "解析邮件邀请",
         "invitation_parsing_desc": "检测邮件附件中的日历邀请并显示日历操作"
+      },
+      "mentions": {
+        "title": "提及",
+        "enabled": "提及通知",
+        "enabled_desc": "有人在团队邮箱的备注中提到你时通知",
+        "respect_mute": "遵循静音设置",
+        "respect_mute_desc": "不通知已静音账户和文件夹中的提及。关闭后，即使新邮件已静音，仍会收到提及通知。"
       }
     },
     "offline": {

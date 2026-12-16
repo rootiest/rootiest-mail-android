@@ -1266,6 +1266,13 @@
       "calendar": {
         "invitation_parsing": "Analizați invitațiile prin e-mail",
         "invitation_parsing_desc": "Detectați invitațiile din calendar din atașamentele de e-mail și afișați acțiunile din calendar"
+      },
+      "mentions": {
+        "title": "Mențiuni",
+        "enabled": "Notificări pentru mențiuni",
+        "enabled_desc": "Notifică atunci când cineva te menționează într-o notă dintr-o căsuță de echipă",
+        "respect_mute": "Respectă dezactivarea sunetului",
+        "respect_mute_desc": "Fără mențiuni din conturile și dosarele cu notificări oprite. Dezactivează pentru a primi mențiuni și acolo unde notificările de e-mail nou sunt oprite."
       }
     },
     "offline": {

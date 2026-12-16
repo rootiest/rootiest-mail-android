@@ -2073,6 +2073,13 @@
         "up_distributor_desc": "Several UnifiedPush distributor apps are installed. Pick the one that should deliver notifications.",
         "up_distributor_label": "Distributor",
         "up_no_distributor": "No UnifiedPush distributor app is installed on this device. Install one (for example ntfy) and try again."
+      },
+      "mentions": {
+        "title": "Mentions",
+        "enabled": "Mention notifications",
+        "enabled_desc": "Notify when someone mentions you in a note in a team mailbox",
+        "respect_mute": "Respect muting",
+        "respect_mute_desc": "No mentions from muted accounts and folders. Turn off to get mentions even where new mail is muted."
       }
     },
     "offline": {

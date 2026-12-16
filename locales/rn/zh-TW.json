@@ -1265,6 +1265,13 @@
       "calendar": {
         "invitation_parsing": "解析郵件邀請",
         "invitation_parsing_desc": "偵測郵件附件中的行事曆邀請，並顯示行事曆動作"
+      },
+      "mentions": {
+        "title": "提及",
+        "enabled": "提及通知",
+        "enabled_desc": "有人在團隊信箱的備註中提到你時通知",
+        "respect_mute": "遵循靜音設定",
+        "respect_mute_desc": "不通知已靜音帳號和資料夾中的提及。關閉後，即使新郵件已靜音，仍會收到提及通知。"
       }
     },
     "offline": {

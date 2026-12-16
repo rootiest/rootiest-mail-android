@@ -1265,6 +1265,13 @@
       "calendar": {
         "invitation_parsing": "Atpazīt uzaicinājumus e-pastā",
         "invitation_parsing_desc": "Noteikt kalendāra uzaicinājumus pielikumos un rādīt kalendāra darbības"
+      },
+      "mentions": {
+        "title": "Pieminējumi",
+        "enabled": "Pieminējumu paziņojumi",
+        "enabled_desc": "Paziņot, kad kāds jūs piemin piezīmē komandas pastkastē",
+        "respect_mute": "Ņemt vērā izslēgto skaņu",
+        "respect_mute_desc": "Nav pieminējumu no apklusinātiem kontiem un mapēm. Izslēdziet, lai saņemtu pieminējumus arī tur, kur jaunais pasts ir apklusināts."
       }
     },
     "offline": {

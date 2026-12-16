@@ -573,6 +573,13 @@
         "up_distributor_desc": "Paigaldatud on mitu UnifiedPushi jaoturrakendust – vali see, mis peaks teavitusi edastama.",
         "up_distributor_label": "Jaotur",
         "up_no_distributor": "Selles seadmes pole ühtegi UnifiedPushi jaoturrakendust. Paigalda üks (näiteks ntfy) ja proovi uuesti."
+      },
+      "mentions": {
+        "title": "Mainimised",
+        "enabled": "Mainimiste teavitused",
+        "enabled_desc": "Teavita, kui keegi mainib sind meeskonna postkasti märkmes",
+        "respect_mute": "Arvesta vaigistamist",
+        "respect_mute_desc": "Vaigistatud kontodest ja kaustadest mainimisi ei teavitata. Lülita välja, et saada mainimisi ka seal, kus uued kirjad on vaigistatud."
       }
     },
     "sync": {

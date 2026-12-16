@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import com.anonymous.bulwarkmobile.sync.DeviceSyncPushRouter
 import com.anonymous.bulwarkmobile.sync.PushRouting
@@ -51,6 +52,8 @@ class BulwarkMessagingService : FirebaseMessagingService() {
         const val CHANNEL_ID = "bulwark_mail_involved"
         // The first mail channel, with the system's default sound.
         const val LEGACY_CHANNEL_ID = "bulwark_mail"
+        /** Mentions in team notes, so they can be silenced apart from mail. */
+        const val MENTION_CHANNEL_ID = "bulwark_mentions"
         private const val TAG = "BulwarkPush"
         private const val START_WAKE_LOCK_MS = 10_000L
 
@@ -218,21 +221,28 @@ class BulwarkMessagingService : FirebaseMessagingService() {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (channelId(context) != CHANNEL_ID) return
             if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-            val sound = soundUri(context)
+            manager.createNotificationChannel(
+                newChannel(context, CHANNEL_ID, "Mail notifications").apply { description = "Incoming email alerts" },
+            )
+        }
+
+        /** Creates the channel for mentions, or gives it its name in the app's language; the rest stays the user's. */
+        fun ensureMentionChannel(context: Context, name: String?) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(newChannel(context, MENTION_CHANNEL_ID, name?.ifBlank { null } ?: "Mentions"))
+        }
+
+        @RequiresApi(Build.VERSION_CODES.O)
+        private fun newChannel(context: Context, id: String, name: String): NotificationChannel {
             val attributes = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Mail notifications",
-                NotificationManager.IMPORTANCE_HIGH,
-            ).apply {
-                description = "Incoming email alerts"
+            return NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
                 enableVibration(true)
-                setSound(sound, attributes)
+                setSound(soundUri(context), attributes)
             }
-            manager.createNotificationChannel(channel)
         }
     }
 }

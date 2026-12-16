@@ -1272,6 +1272,13 @@
       "calendar": {
         "invitation_parsing": "Analizar invitaciones por correo",
         "invitation_parsing_desc": "Detectar invitaciones de calendario en archivos adjuntos y mostrar acciones de calendario"
+      },
+      "mentions": {
+        "title": "Menciones",
+        "enabled": "Notificaciones de menciones",
+        "enabled_desc": "Avisar cuando alguien te mencione en una nota de un buzón de equipo",
+        "respect_mute": "Respetar el silencio",
+        "respect_mute_desc": "Sin menciones de cuentas y carpetas silenciadas. Desactívalo para recibir menciones también donde el correo nuevo está silenciado."
       }
     },
     "offline": {
