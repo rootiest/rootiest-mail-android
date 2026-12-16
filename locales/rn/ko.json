@@ -1630,6 +1630,8 @@
       "composing": "서명, 전송 지연, 임시 저장",
       "contacts": "주소록, 정렬",
       "encryption": "OpenPGP, S/MIME, 키 백업",
+      "recovery": "영구 삭제한 메일",
+      "sharing": "메일, 캘린더, 연락처, 파일",
       "content_senders": "원격 이미지, 신뢰하는 보낸 사람",
       "downloads": "저장한 메일의 파일 이름",
       "events_off": "일정 꺼짐",

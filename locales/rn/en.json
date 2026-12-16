@@ -2265,6 +2265,8 @@
       "composing": "Signature, send delay, drafts",
       "contacts": "Address books, sorting",
       "encryption": "OpenPGP, S/MIME, key backup",
+      "recovery": "Mail you deleted for good",
+      "sharing": "Mail, calendars, contacts, files",
       "content_senders": "Remote images, trusted senders",
       "downloads": "File names for saved mail",
       "events_off": "events off",

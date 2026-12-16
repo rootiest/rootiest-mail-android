@@ -1632,6 +1632,8 @@
       "composing": "Semnătură, amânarea trimiterii, ciorne",
       "contacts": "Agende de adrese, sortare",
       "encryption": "OpenPGP, S/MIME, copie de rezervă a cheilor",
+      "recovery": "E-mailuri șterse definitiv",
+      "sharing": "E-mail, calendare, contacte, fișiere",
       "content_senders": "Imagini la distanță, expeditori de încredere",
       "downloads": "Nume de fișiere pentru e-mailurile salvate",
       "events_off": "evenimente dezactivate",

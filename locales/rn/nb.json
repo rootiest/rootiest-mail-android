@@ -1629,6 +1629,8 @@
       "composing": "Signatur, sendeforsinkelse, utkast",
       "contacts": "Adressebøker, sortering",
       "encryption": "OpenPGP, S/MIME, sikkerhetskopi av nøkler",
+      "recovery": "E-post du har slettet for godt",
+      "sharing": "E-post, kalendere, kontakter, filer",
       "content_senders": "Eksterne bilder, pålitelige avsendere",
       "downloads": "Filnavn for lagret e-post",
       "events_off": "hendelser av",

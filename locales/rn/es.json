@@ -1638,6 +1638,8 @@
       "composing": "Firma, retraso de envío, borradores",
       "contacts": "Libretas de direcciones, orden",
       "encryption": "OpenPGP, S/MIME, copia de seguridad de las claves",
+      "recovery": "Correo que eliminaste definitivamente",
+      "sharing": "Correo, calendarios, contactos, archivos",
       "content_senders": "Imágenes remotas, remitentes de confianza",
       "downloads": "Nombres de archivo del correo guardado",
       "events_off": "eventos desactivados",

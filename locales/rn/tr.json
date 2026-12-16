@@ -1633,6 +1633,8 @@
       "composing": "İmza, gönderim gecikmesi, taslaklar",
       "contacts": "Adres defterleri, sıralama",
       "encryption": "OpenPGP, S/MIME, anahtar yedeği",
+      "recovery": "Kalıcı olarak sildiğiniz postalar",
+      "sharing": "Postalar, takvimler, kişiler, dosyalar",
       "content_senders": "Uzak resimler, güvenilir göndericiler",
       "downloads": "Kaydedilen postalar için dosya adları",
       "events_off": "etkinlikler kapalı",

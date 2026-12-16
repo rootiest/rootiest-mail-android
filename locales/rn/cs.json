@@ -1632,6 +1632,8 @@
       "composing": "Podpis, prodleva odeslání, koncepty",
       "contacts": "Adresáře, řazení",
       "encryption": "OpenPGP, S/MIME, záloha klíčů",
+      "recovery": "Pošta, kterou jste trvale smazali",
+      "sharing": "Pošta, kalendáře, kontakty, soubory",
       "content_senders": "Vzdálené obrázky, důvěryhodní odesílatelé",
       "downloads": "Názvy souborů uložené pošty",
       "events_off": "události vypnuty",

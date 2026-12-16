@@ -2062,6 +2062,8 @@
       "composing": "Chữ ký, độ trễ gửi, bản nháp",
       "contacts": "Sổ địa chỉ, sắp xếp",
       "encryption": "OpenPGP, S/MIME, bản sao lưu khóa",
+      "recovery": "Thư bạn đã xóa vĩnh viễn",
+      "sharing": "Thư, lịch, danh bạ, tệp",
       "content_senders": "Hình ảnh từ xa, người gửi tin cậy",
       "downloads": "Tên tệp cho thư đã lưu",
       "events_off": "tắt sự kiện",

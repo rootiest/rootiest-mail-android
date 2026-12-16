@@ -1632,6 +1632,8 @@
       "composing": "Signatura, retard d'enviament, esborranys",
       "contacts": "Llibretes d'adreces, ordenació",
       "encryption": "OpenPGP, S/MIME, còpia de seguretat de les claus",
+      "recovery": "Correu que heu suprimit definitivament",
+      "sharing": "Correu, calendaris, contactes, fitxers",
       "content_senders": "Imatges remotes, remitents de confiança",
       "downloads": "Noms de fitxer per al correu desat",
       "events_off": "esdeveniments desactivats",

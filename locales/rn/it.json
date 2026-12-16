@@ -1634,6 +1634,8 @@
       "composing": "Firma, ritardo di invio, bozze",
       "contacts": "Rubriche, ordinamento",
       "encryption": "OpenPGP, S/MIME, backup delle chiavi",
+      "recovery": "Posta eliminata definitivamente",
+      "sharing": "Posta, calendari, contatti, file",
       "content_senders": "Immagini remote, mittenti attendibili",
       "downloads": "Nomi dei file per la posta salvata",
       "events_off": "eventi disattivati",

@@ -1154,6 +1154,8 @@
       "composing": "Allkiri, saatmise viivitus, mustandid",
       "contacts": "Aadressiraamatud, sortimine",
       "encryption": "OpenPGP, S/MIME, võtmete varukoopia",
+      "recovery": "Kirjad, mille kustutasid jäädavalt",
+      "sharing": "Kirjad, kalendrid, kontaktid, failid",
       "content_senders": "Kaugpildid, usaldusväärsed saatjad",
       "downloads": "Salvestatud kirjade failinimed",
       "events_off": "sündmused väljas",

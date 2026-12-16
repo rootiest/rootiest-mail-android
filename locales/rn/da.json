@@ -1629,6 +1629,8 @@
       "composing": "Signatur, forsinket afsendelse, kladder",
       "contacts": "Adressebøger, sortering",
       "encryption": "OpenPGP, S/MIME, sikkerhedskopi af nøgler",
+      "recovery": "Mail, du har slettet permanent",
+      "sharing": "Mail, kalendere, kontakter, filer",
       "content_senders": "Eksterne billeder, betroede afsendere",
       "downloads": "Filnavne for gemte mails",
       "events_off": "begivenheder fra",
