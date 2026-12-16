@@ -19,7 +19,7 @@ describe('Involved sound for new mail', () => {
     expect(service).toMatch(/const val CHANNEL_ID = "bulwark_mail_involved"/);
     expect(service).toMatch(/const val LEGACY_CHANNEL_ID = "bulwark_mail"/);
     expect(service).toContain('android.resource://${context.packageName}/raw/involved_notification');
-    expect(service).toMatch(/setSound\(sound, attributes\)/);
+    expect(service).toContain('setSound(soundUri(context), attributes)');
     expect(service).toContain('AudioAttributes.USAGE_NOTIFICATION');
   });
 
@@ -34,7 +34,10 @@ describe('Involved sound for new mail', () => {
 
   it('posts mail notifications to the channel channelId() picks', () => {
     expect(fcm).not.toContain('BulwarkMessagingService.CHANNEL_ID');
-    expect(fcm.match(/NotificationCompat\.Builder\(ctx, BulwarkMessagingService\.channelId\(ctx\)\)/g)).toHaveLength(2);
+    // The notification and the group's summary; a mention has its own channel.
+    expect(fcm).toContain('if (aboutMail) BulwarkMessagingService.channelId(ctx) else BulwarkMessagingService.MENTION_CHANNEL_ID');
+    expect(fcm).toContain('NotificationCompat.Builder(ctx, channel)');
+    expect(fcm).toContain('NotificationCompat.Builder(ctx, BulwarkMessagingService.channelId(ctx))');
   });
 
   it('ships the sound on both platforms', () => {
