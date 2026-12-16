@@ -79,6 +79,7 @@ const SUBSCRIPTION_EXPIRES_PREFIX = 'push:subscriptionExpires:v1:';
 // revoking this device here or from elsewhere. The launch-time resync leaves
 // such an account alone until push is enabled for it again.
 const OPTED_OUT_PREFIX = 'push:optedOut:v1:';
+const MENTION_TEAMS_PREFIX = 'push:mentionTeams:v1:';
 
 // Legacy single-account keys (pre-multi-account). Migrated lazily on the next
 // setupPushNotifications / pushBackgroundTask call, then deleted.
@@ -113,6 +114,11 @@ function emailPushRefusedKey(accountId: string): string {
 
 function subscriptionExpiresKey(accountId: string): string {
   return SUBSCRIPTION_EXPIRES_PREFIX + accountId;
+}
+
+/** The team mailboxes whose mentions the account is told of (JMAP account ids), for the native entry. */
+function mentionTeamsKey(accountId: string): string {
+  return MENTION_TEAMS_PREFIX + accountId;
 }
 
 function optedOutKey(accountId: string): string {
@@ -1241,6 +1247,7 @@ export async function shareAccountWithExtension(
     if (!apiUrl || !native?.savePushAccount) return;
     // The native path offers Archive only where the organisation allows it.
     const archiveEnabled = await readArchiveEnabledFor(accountId);
+    const teams = await readMentionTeams(accountId);
     native.savePushAccount(
       jmapAccountId,
       JSON.stringify({
@@ -1249,6 +1256,7 @@ export async function shareAccountWithExtension(
         apiUrl,
         ...(username ? { label: username } : {}),
         archiveEnabled,
+        ...(teams.length > 0 ? { teams } : {}),
         strings: {
           newEmail: t('notifications.new_email', 'New email'),
           noSubject: t('email_viewer.no_subject', '(No Subject)'),
@@ -1259,10 +1267,41 @@ export async function shareAccountWithExtension(
           // The native side puts the code in.
           copyCode: t('email_viewer.verification_code.copy', 'Copy code {code}', { code: '{code}' }),
           codeCopied: t('email_viewer.verification_code.copied', 'Code copied'),
+          // The native side puts the name and the subject in.
+          mentionedYou: t('team_mailboxes.mentioned_you', '{name} mentioned you in “{subject}”', { name: '{name}', subject: '{subject}' }),
+          mentionedYouNoSubject: t('team_mailboxes.mentioned_you_hidden', 'You were mentioned in a team mailbox'),
         },
       }),
     );
   }
+}
+
+async function readMentionTeams(accountId: string): Promise<string[]> {
+  try {
+    const parsed: unknown = JSON.parse((await AsyncStorage.getItem(mentionTeamsKey(accountId))) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The team mailboxes of the account signed in now whose mentions it wants to
+ * hear of, for pushes that arrive while the app is away. The native lookup
+ * shows them (BulwarkNativePushFetcher.notifyMentions); Android only.
+ */
+export async function setMentionTeams(accountId: string, teamAccountIds: readonly string[]): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await AsyncStorage.setItem(mentionTeamsKey(accountId), JSON.stringify(teamAccountIds));
+  await shareAccountWithExtension(accountId, jmapClient.connectedAccountId ?? null);
+}
+
+/** Mentions the app itself showed: no notification comes for them any more. */
+export function markMentionsTold(accountId: string, keys: readonly string[]): void {
+  const native = (NativeModules as Record<string, unknown>).BulwarkFcm as {
+    markNotified?: (accountId: string, ids: readonly string[]) => void;
+  } | undefined;
+  native?.markNotified?.(accountId, keys);
 }
 
 /**
@@ -1936,6 +1975,7 @@ async function clearAccountPushKeys(accountId: string): Promise<void> {
     emailPushRefusedKey(accountId),
     subscriptionExpiresKey(accountId),
     emptyTypesTriedKey(accountId),
+    mentionTeamsKey(accountId),
   ]);
   await forgetNotifiedIds(accountId);
   await writePushJmapAccountId(accountId, null);

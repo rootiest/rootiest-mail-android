@@ -17,6 +17,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.modules.core.DeviceEventManagerModule.RCTDeviceEventEmitter
@@ -149,6 +150,14 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
         promise.resolve(null)
     }
 
+    /** Counts [ids] as notified for the account: the app showed them itself. */
+    @ReactMethod
+    fun markNotified(accountId: String, ids: ReadableArray) {
+        val keys = ids.toArrayList().filterIsInstance<String>().filter { it.isNotBlank() }
+        if (accountId.isBlank() || keys.isEmpty()) return
+        BulwarkNativePushFetcher.postOnce(reactApplicationContext, accountId, keys) {}
+    }
+
     @ReactMethod
     fun savePushAccount(jmapAccountId: String, accountJson: String) {
         val prefs = BulwarkNativePushFetcher.getPrefs(reactApplicationContext)
@@ -202,6 +211,9 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
         deleteNeedsUnlock: Boolean,
         archiveLabel: String?,
         copyCode: NotificationCopyCode?,
+        // Off for a mention: it is about a note, so it offers nothing for the
+        // message, and stays when somebody reads or moves that.
+        aboutMail: Boolean = true,
     ) {
         val intent = Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -238,7 +250,7 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
             .setContentText(body)
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText(if (bigText.isNotBlank()) bigText else body)
+                    .bigText(if (aboutMail && bigText.isNotBlank()) bigText else body)
                     .setBigContentTitle(title)
                     .setSummaryText(groupTitle)
             )
@@ -246,7 +258,7 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pending)
-        if (emailId != null && accountId != null && jmapAccountId != null) {
+        if (aboutMail && emailId != null && accountId != null && jmapAccountId != null) {
             // What a change push needs to tell whether this message was read,
             // moved or deleted elsewhere (#96, BulwarkNativePushFetcher.reconcileNotifications).
             builder.addExtras(Bundle().apply {
@@ -261,7 +273,7 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
             builder.setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
         }
 
-        if (emailId != null && accountId != null) {
+        if (aboutMail && emailId != null && accountId != null) {
             fun actionFor(name: String): NotificationCompat.Action = when (name) {
                 "copyCode" -> copyCodeAction(ctx, notificationId, copyCode!!)
                 "archive" -> broadcastAction(ctx, ACTION_ARCHIVE, "archive", notificationId, emailId, accountId, jmapAccountId)
@@ -646,6 +658,36 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
                 if (groupKey != null) {
                     postGroupSummary(context, groupKey, groupTitle ?: "Bulwark Mail", bgColorHex, accountId)
                 }
+            }
+        }
+
+        /**
+         * Someone mentioned the user in a team note: who, about what, and
+         * the note. A tap opens the message it is about. Once per [key].
+         */
+        fun postMention(
+            context: Context,
+            key: String,
+            title: String,
+            body: String,
+            initials: String,
+            bgColorHex: String,
+            emailId: String,
+            threadId: String,
+            subject: String?,
+            accountId: String,
+            jmapAccountId: String,
+            groupTitle: String,
+        ): Boolean {
+            val groupKey = "bulwark-mail:$accountId"
+            return postOnceForAccount(context, accountId, listOf(key)) {
+                postNotification(
+                    context, "mention:$key", title, body, null, makeLetterAvatar(initials, bgColorHex), bgColorHex,
+                    emailId, threadId, subject, accountId, jmapAccountId, null, groupKey, groupTitle,
+                    markReadLabel = "", deleteLabel = "", replyLabel = "", deleteNeedsUnlock = true,
+                    archiveLabel = null, copyCode = null, aboutMail = false,
+                )
+                postGroupSummary(context, groupKey, groupTitle, bgColorHex, accountId)
             }
         }
 

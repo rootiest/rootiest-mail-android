@@ -81,6 +81,7 @@ import { EncryptionOnboardingPrompt } from './src/components/EncryptionOnboardin
 import { ToastHost } from './src/components/ToastHost';
 import { UndoSnackbar } from './src/components/UndoSnackbar';
 import { AppIconBadge } from './src/components/AppIconBadge';
+import { TeamMentionHost } from './src/components/team/TeamMentionHost';
 import { getEmails } from './src/api/email';
 import { signOutWidgets, startWidgetSync } from './src/widgets/sync';
 import { startSettingsSync } from './src/stores/settings-sync-store';
@@ -296,6 +297,7 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
       <PushOnboardingPrompt />
       <EncryptionOnboardingPrompt />
       <AppIconBadge />
+      <TeamMentionHost onOpen={(target) => { void navigateToNotificationTap(target); }} />
       <SessionTimeoutGuard />
     <Tab.Navigator
       preloadAll={preloadAllTabs(preloadTabs, lowMemoryDevice)}
