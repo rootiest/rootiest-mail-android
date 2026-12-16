@@ -7,6 +7,7 @@ import type { Mailbox } from '../../api/types';
 import { useAccountStore } from '../../stores/account-store';
 import { useEmailStore } from '../../stores/email-store';
 import { usePolicyStore } from '../../stores/policy-store';
+import { loadTeamPolicy, useTeamPolicyStore } from '../../stores/team-policy-store';
 import { confirmTeamGroups, useTeamGroupsStore } from '../../stores/team-groups-store';
 import { ensureTeamLoaded, registerMember, reloadTeam, syncTeam, useTeamMailboxStore } from '../../stores/team-mailbox-store';
 
@@ -22,7 +23,10 @@ export interface TeamContext {
  */
 export function useTeam(accountId: string | undefined, active: boolean): TeamContext | null {
   const registryId = useAccountStore((s) => s.activeAccountId);
-  const policy = usePolicyStore((s) => (registryId ? s.byAccount[registryId]?.policy : undefined));
+  const hasWebmail = useAccountStore((s) => !!s.accounts.find((a) => a.id === registryId)?.webmailUrl);
+  const webmailPolicy = usePolicyStore((s) => (registryId ? s.byAccount[registryId]?.policy : undefined));
+  // Signed in with RootiestID in the app: no webmail, so no policy there.
+  const ownPolicies = useTeamPolicyStore((s) => s.policies);
   const groups = useTeamGroupsStore((s) => s.groups);
   const context = React.useMemo<TeamContext | null>(() => {
     // Also recomputed for another login: the client below is that one's.
@@ -31,15 +35,18 @@ export function useTeam(accountId: string | undefined, active: boolean): TeamCon
     if (!client || !accountId || accountId === client.getAccountId()) return null;
     if (!groups[client.loginId]?.includes(accountId)) return null;
     const groupAddress = client.getAccountInfo(accountId)?.name.trim().toLowerCase();
+    const policy = hasWebmail ? webmailPolicy : ownPolicies[client.loginId];
     if (!groupAddress || !teamMailboxesOn(policy, client.getUsername(), groupAddress)) return null;
     return { client, ref: { key: teamKey(client.loginId, accountId), loginId: client.loginId, accountId, groupAddress } };
-  }, [registryId, accountId, policy, groups]);
+  }, [registryId, accountId, hasWebmail, webmailPolicy, ownPolicies, groups]);
 
   React.useEffect(() => {
     if (!active || !accountId) return;
     const client = currentTeamClient();
-    if (client && client.getAccountId() !== accountId) void confirmTeamGroups();
-  }, [active, accountId, registryId]);
+    if (!client || client.getAccountId() === accountId) return;
+    void confirmTeamGroups();
+    if (!hasWebmail) void loadTeamPolicy();
+  }, [active, accountId, registryId, hasWebmail]);
 
   React.useEffect(() => {
     if (!active || !context) return;
