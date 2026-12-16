@@ -2030,6 +2030,7 @@
     "unlock_title": "فتح المفتاح",
     "unlocked": "مفتوح",
     "unlocking": "جارٍ الفتح…",
+    "tab_writing": "متى يتم التشفير",
     "writing_title": "عند الكتابة",
     "wrong_passphrase": "عبارة المرور هذه غير صحيحة.",
     "import_key_or_backup": "استيراد مفتاح أو نسخة احتياطية",

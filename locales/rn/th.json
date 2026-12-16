@@ -834,6 +834,7 @@
     "unlock_title": "ปลดล็อกคีย์",
     "unlocked": "ปลดล็อกแล้ว",
     "unlocking": "กำลังปลดล็อก…",
+    "tab_writing": "เมื่อใดที่จะเข้ารหัส",
     "writing_title": "ขณะเขียนอีเมล",
     "wrong_passphrase": "รหัสผ่านไม่ถูกต้อง",
     "import_key_or_backup": "นำเข้าคีย์หรือข้อมูลสำรอง",

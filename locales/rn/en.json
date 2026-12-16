@@ -1239,6 +1239,7 @@
     "unlock_title": "Unlock key",
     "unlocked": "Unlocked",
     "unlocking": "Unlocking…",
+    "tab_writing": "When to encrypt",
     "writing_title": "When you write",
     "wrong_passphrase": "That passphrase is not right."
   },

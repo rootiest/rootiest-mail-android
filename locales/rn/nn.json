@@ -841,6 +841,7 @@
     "unlock_title": "Lås opp nøkkelen",
     "unlocked": "Låst opp",
     "unlocking": "Låser opp …",
+    "tab_writing": "Når det skal krypterast",
     "writing_title": "Når du skriv",
     "wrong_passphrase": "Passfrasen er ikkje rett.",
     "import_key_or_backup": "Importer ein nøkkel eller tryggingskopi",

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
+import { FormatPills } from './EncryptionTabs';
 import Dialog from '../Dialog';
 import { spacing, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
@@ -61,7 +62,7 @@ export function CalendarEncryptionSection() {
   const costs = calendarCosts(t);
 
   return (
-    <SettingsSection title={t('encryption.calendar_title', 'Calendar')}>
+    <SettingsSection title={t('encryption.calendar_title', 'Calendar')} badge={<FormatPills formats={['pgp']} />}>
       <SettingItem
         label={t('encryption.calendar_toggle', 'Encrypt calendar events')}
         description={t('encryption.calendar_description', 'New events are encrypted on this device before they are saved. The calendar key that opens them is kept on the server, encrypted to your key, so any device with your key can read them.')}

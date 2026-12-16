@@ -2033,6 +2033,7 @@
     "unlock_title": "키 잠금 해제",
     "unlocked": "잠금 해제됨",
     "unlocking": "잠금 해제하는 중…",
+    "tab_writing": "암호화할 때",
     "writing_title": "메일을 쓸 때",
     "wrong_passphrase": "비밀번호가 올바르지 않아요.",
     "import_key_or_backup": "키 또는 백업 가져오기",

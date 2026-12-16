@@ -2035,6 +2035,7 @@
     "unlock_title": "鍵をロック解除",
     "unlocked": "ロック解除済み",
     "unlocking": "ロックを解除しています…",
+    "tab_writing": "暗号化するタイミング",
     "writing_title": "メール作成時",
     "wrong_passphrase": "パスフレーズが正しくありません。",
     "import_key_or_backup": "鍵またはバックアップをインポート",

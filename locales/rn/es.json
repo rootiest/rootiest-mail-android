@@ -2041,6 +2041,7 @@
     "unlock_title": "Desbloquear clave",
     "unlocked": "Desbloqueada",
     "unlocking": "Desbloqueando…",
+    "tab_writing": "Cuándo cifrar",
     "writing_title": "Al escribir",
     "wrong_passphrase": "Esa contraseña no es correcta.",
     "import_key_or_backup": "Importar una clave o copia de seguridad",

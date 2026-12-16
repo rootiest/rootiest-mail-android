@@ -2035,6 +2035,7 @@
     "unlock_title": "Odemknout klíč",
     "unlocked": "Odemčeno",
     "unlocking": "Odemykání…",
+    "tab_writing": "Kdy šifrovat",
     "writing_title": "Při psaní",
     "wrong_passphrase": "Toto heslo není správné.",
     "import_key_or_backup": "Importovat klíč nebo zálohu",
