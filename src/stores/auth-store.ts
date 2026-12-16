@@ -28,6 +28,7 @@ import { resetTeamClients } from '../api/team-notes';
 import { resetTeamNames } from '../lib/team-mailboxes/names';
 import { clearNoteDrafts } from '../lib/team-mailboxes/note-drafts';
 import { resetTeamGroups } from './team-groups-store';
+import { resetTeamPolicies } from './team-policy-store';
 import { resetTeamMailboxStore } from './team-mailbox-store';
 import { clearBodyDocuments } from '../lib/email-body-document';
 import { clearBodyHeights } from '../lib/body-heights';
@@ -167,6 +168,7 @@ function clearViewerCaches(): void {
   resetTeamMailboxStore();
   resetTeamNames();
   resetTeamGroups();
+  resetTeamPolicies();
   resetTeamClients();
   clearNoteDrafts();
 }

@@ -32,6 +32,9 @@ export const BULWARK_MOBILE_URL = 'https://github.com/bulwarkmail/native';
 /** Rootiest's mail server (Stalwart), where JMAP lives. */
 export const ROOTIEST_SERVER_URL = 'https://mail.rootiest.dev';
 
+/** Rootiest's webmail, which also answers with the organisation's settings. */
+export const ROOTIEST_WEBMAIL_URL = 'https://webmail.rootiest.dev';
+
 /** Rootiest's key service: the server copy of members' key backups (rootiest-wks docs/api.md). */
 export const ROOTIEST_KEY_BACKUP_URL = 'https://wks.rootiest.dev/api/v1/key-backup';
 
