@@ -91,6 +91,8 @@ import {
 import { isPermanentDelete, confirmPermanentDelete } from '../lib/delete-confirm';
 import { confirmMailRemoval } from '../lib/mail-removal-confirm';
 import { moveSheetCurrentId } from '../lib/move-targets';
+import { TeamListFilters } from '../components/team/TeamListFilters';
+import { TeamRowBadges, useTeamRows, type TeamRows } from '../components/team/TeamRowBadges';
 import { listViewKey } from '../lib/list-view-key';
 import { searchScopeFolders } from '../lib/search-scope-folders';
 import {
@@ -191,6 +193,7 @@ const EmailRow = React.memo(function EmailRow({
   selectionMode,
   loadAttachments,
   onOpenAttachment,
+  team,
 }: {
   item: Email;
   threadCount: number;
@@ -214,6 +217,8 @@ const EmailRow = React.memo(function EmailRow({
   selectionMode: boolean;
   loadAttachments?: LoadListAttachments;
   onOpenAttachment?: (email: Email, attachment: Attachment) => void;
+  /** The team whose mail this is: who has it, done, and its notes. */
+  team?: TeamRows | null;
 }) {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
@@ -409,6 +414,7 @@ const EmailRow = React.memo(function EmailRow({
           {tags.length > 3 && (
             <Text style={[styles.tagText, { color: c.textMuted }]}>+{tags.length - 3}</Text>
           )}
+          {team && <TeamRowBadges email={item} team={team} />}
         </View>
 
         {/* Row 3: Preview - hidden in compact density modes regardless of toggle */}
@@ -691,6 +697,8 @@ export default function EmailListScreen({
   );
   // The JMAP account behind the open folder (undefined = the user's own).
   const currentOwnerAccountId = currentMailbox?.isShared ? currentMailbox.accountId : undefined;
+
+  const teamRows = useTeamRows(currentOwnerAccountId, emails);
 
   // A group account's messages carry its shared tags (#1310): read them for
   // every shared account in the sidebar, and name a row's tags by the
@@ -1044,6 +1052,7 @@ export default function EmailListScreen({
           onLongPress={toggleSelect}
           loadAttachments={showAttachmentChips ? loadAttachments : undefined}
           onOpenAttachment={showAttachmentChips ? openAttachment : undefined}
+          team={!item.jmapAccountId || item.jmapAccountId === currentOwnerAccountId ? teamRows : null}
         />
       );
     },
@@ -1051,7 +1060,7 @@ export default function EmailListScreen({
       selectedIds, activeRowKey, selectionMode, handleRowPress, toggleSelect, swipeLeftAction, swipeRightAction,
       swipeMode, handleRowSwipe, hoverActions, disableThreading, rowFlags, rowTagIds, threadCountFor,
       showPreview, showRecipientFor, formatAddress, keywordDefsByAccount, folderKeywordDefs, inJunk, showAvatarsInJunk,
-      loadAttachments, openAttachment, showAttachmentChips, isAppearing,
+      loadAttachments, openAttachment, showAttachmentChips, isAppearing, teamRows, currentOwnerAccountId,
     ],
   );
   const handleEndReached = React.useCallback(() => { void loadMoreEmails(); }, [loadMoreEmails]);
@@ -1303,7 +1312,11 @@ export default function EmailListScreen({
     (sizeFilterBytes(filters.maxSizeKb) !== null ? 1 : 0) +
     (filters.keyword ? 1 : 0) +
     (filters.folder && filters.folder !== 'current' ? 1 : 0);
-  const hasActiveSearchOrFilter = Boolean(storeSearchQuery) || activeFilterCount > 0;
+  // A team's filter shows in its own row; without one (notes switched off
+  // meanwhile) the chips' Clear is the way out.
+  const showTeamFilters = !!teamRows && (rowScope === 'current' || !!filters.team);
+  const showFilterChips = Boolean(storeSearchQuery) || activeFilterCount > 0 || (!!filters.team && !showTeamFilters);
+  const hasActiveSearchOrFilter = showFilterChips || !!filters.team;
   // In the panel under the focused field, else a chip while a search is on.
   const searchEverythingAt = searchEverythingPlacement({ searchFocused, hasActiveSearchOrFilter });
 
@@ -1818,7 +1831,11 @@ export default function EmailListScreen({
         </View>
       )}
 
-      {hasActiveSearchOrFilter && (
+      {showTeamFilters && (
+        <TeamListFilters active={filters.team} onChange={(team) => setFilters({ ...filters, team })} />
+      )}
+
+      {showFilterChips && (
         <View style={styles.filterChipsRow}>
           {searchEverythingAt === 'chips' ? (
             <FilterChip

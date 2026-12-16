@@ -4,7 +4,7 @@ import { noteKeyFor } from '../../lib/team-mailboxes/note-format';
 import { conversationKeys, notesByMessage, oldestFirst, teamTarget, type TeamMessage } from '../../lib/team-mailboxes/conversation';
 import { useNetworkStore } from '../../stores/network-store';
 import {
-  conversationKeyOf, loadConversation, notesOf, pendingOf, reloadTeam, repairOriginalKeywords, retryConversation,
+  conversationKeyOf, loadConversation, markConversationSeen, notesOf, pendingOf, reloadTeam, repairOriginalKeywords, retryConversation,
   useTeamMailboxStore, type PendingNote, type TeamState,
 } from '../../stores/team-mailbox-store';
 import { maySetTeamKeywords, useTeam, type TeamContext } from './use-team';
@@ -63,6 +63,14 @@ export function useTeamConversation(
     const known = messages.filter((m) => m.messageId !== undefined && maySetTeamKeywords(mailboxes, context, m.mailboxIds));
     void repairOriginalKeywords(key, known.map((m) => ({ id: m.id, key: noteKeyFor(m, context.ref.accountId), keywords: m.keywords })));
   }, [ready, convStatus, team?.canWrite, key, convKey]);
+
+  // On screen: its notes count as seen (the dot on the list row goes).
+  const newestNote = active && team
+    ? notesOf(team, keys, threadIds).reduce((max, n) => (n.kind === 'note' ? Math.max(max, n.at) : max), 0)
+    : 0;
+  React.useEffect(() => {
+    if (key && newestNote > 0) markConversationSeen(key, threadIds);
+  }, [key, newestNote, convKey]);
 
   const retry = React.useCallback(() => {
     if (useTeamMailboxStore.getState().teams[key]?.status === 'ready') void retryConversation(key, ordered, keys);

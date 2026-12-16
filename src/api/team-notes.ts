@@ -8,7 +8,7 @@ import { CAPABILITIES, type JMAPMethodCall, type Mailbox, type MailboxRights, ty
 import { JMAPMethodError, assertSetResult, batched, requireMethodResult } from './jmap-result';
 import { MAIL_SHARE_CAPABILITY } from './delegation';
 import { MAILBOX_PROPERTIES, getEmailChanges, patchKeywordsForEmails } from './email';
-import { advertisesBulwarkMetadata, getBulwarkMetadata, setBulwarkMetadata } from './bulwark-metadata';
+import { advertisesBulwarkMetadata, getBulwarkMetadata, patchBulwarkMetadata, setBulwarkMetadata } from './bulwark-metadata';
 import { listPrincipals } from './files';
 import { getIdentities } from './identity';
 import { getMailboxShareWith } from './mailbox-sharing';
@@ -174,6 +174,25 @@ class AppTeamClient implements TeamClient {
   async setBulwarkMetadata(accountId: string, key: string, value: unknown) {
     this.mine();
     await setBulwarkMetadata(accountId, key, value);
+  }
+
+  supportsPrivateMetadata() {
+    return currentTeamLogin() === this.loginId && advertisesBulwarkMetadata(this.ownId, jmapClient, 'private');
+  }
+
+  async getPrivateMetadata() {
+    this.mine();
+    return getBulwarkMetadata(this.ownId, jmapClient, 'private');
+  }
+
+  async setPrivateMetadata(key: string, value: unknown) {
+    this.mine();
+    await patchBulwarkMetadata(this.ownId, [{ key, value }], jmapClient, 'private');
+  }
+
+  async getThreadEmailIds(threadId: string, accountId: string) {
+    const res = await this.request([['Thread/get', { accountId, ids: [threadId] }, '0']]);
+    return requireMethodResult<{ list?: Array<{ emailIds?: string[] }> }>(res, '0', 'Thread/get').list?.[0]?.emailIds ?? [];
   }
 
   supportsPrincipals() {

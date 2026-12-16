@@ -29,6 +29,9 @@ export class FakeTeamServer {
   keywordPatches: Array<{ ids: string[]; patch: Record<string, boolean | null> }> = [];
   failNextCreate: string | null = null;
   readOnly = false;
+  /** The user's own Inbox entries; null on a server without them. */
+  privateMetadata: Record<string, unknown> | null = {};
+  threads: Record<string, string[]> = {};
   private journal: Array<{ kind: 'created' | 'updated' | 'destroyed'; id: string }> = [];
   private nextId = 1;
   calls: string[] = [];
@@ -94,6 +97,7 @@ export class FakeTeamServer {
     const at = Date.parse((c.receivedAt as string) ?? note.receivedAt);
     if (filter.inMailbox) return Boolean((c.mailboxIds as Record<string, boolean>)[filter.inMailbox as string]);
     if (filter.after) return at >= Date.parse(filter.after as string);
+    if (filter.hasKeyword) return (c.keywords as Record<string, boolean>)[filter.hasKeyword as string] === true;
     if (filter.before) return at < Date.parse(filter.before as string);
     if (typeof filter.subject === 'string') {
       const words = filter.subject.toLowerCase().split(/\s+/).filter(Boolean);
@@ -114,6 +118,13 @@ export class FakeTeamServer {
     return {
       loginId: 'login',
       supportsBulwarkMetadata: () => false,
+      supportsPrivateMetadata: () => server.privateMetadata !== null,
+      getPrivateMetadata: async () => server.privateMetadata,
+      setPrivateMetadata: async (key: string, value: unknown) => {
+        server.calls.push('setPrivateMetadata');
+        server.privateMetadata = { ...server.privateMetadata, [key]: value };
+      },
+      getThreadEmailIds: async (threadId: string) => server.threads[threadId] ?? [],
       supportsPrincipals: () => false,
       getUsername: () => server.login,
       getAccountId: () => 'me',
@@ -141,7 +152,7 @@ export class FakeTeamServer {
           const note = server.notes.get(id);
           if (note) return [server.asEmail(note, properties, !!options?.text)];
           // A real message: no note headers, not in the notes folder.
-          return id.startsWith('mail') ? [{ id, keywords: {}, mailboxIds: { inbox: true } }] : [];
+          return id.startsWith('mail') ? [{ id, keywords: {}, mailboxIds: { inbox: true }, messageId: [`orig-${id.slice(5)}@client.example`] }] : [];
         });
         return { list, state: server.state, notFound: [] };
       },

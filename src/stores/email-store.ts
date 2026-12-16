@@ -60,6 +60,7 @@ import { useOutboxStore, applyOrQueue, applyOrQueueBatch, type OutboxOp } from '
 import { useTagCountsStore } from './tag-counts-store';
 import { patchDetail, peekDetail } from '../lib/email-detail-cache';
 import { withoutHiddenFolders } from '../lib/team-mailboxes/hidden-folders';
+import { teamFilterCondition, type TeamListFilterKey } from '../lib/team-mailboxes/list-filter';
 
 // ── Refresh coalescing ─────────────────────────────────────────────────
 // Push events, mount effects and post-action follow-ups all call
@@ -282,6 +283,8 @@ export interface EmailFilters {
   folder?: SearchFolderScope;
   /** Tag view (#175): messages carrying this JMAP keyword, across all folders. */
   keyword?: string;
+  /** A team mailbox's filter, in the open folder; gone once the list leaves that account. */
+  team?: TeamListFilterKey;
 }
 
 /**
@@ -307,6 +310,8 @@ export function effectiveFolderScope(
   if (filters.keyword) return 'all';
   if (filters.folder === SCOPE_EXCEPT_TRASH_JUNK) return 'all';
   if (filters.folder) return filters.folder;
+  // It is about the team's messages: a search with it stays in the team's folder.
+  if (filters.team) return 'current';
   if (!searchQuery.trim()) return 'current';
   if (defaultScope === 'folder') return 'current';
   return isTrashOrJunkRole(openRole) ? 'current' : 'all';
@@ -596,6 +601,7 @@ function buildJmapFilter(
   if (trimmed) conditions.push(...textConditions(trimmed));
 
   if (filters.keyword) conditions.push({ hasKeyword: filters.keyword });
+  if (filters.team) conditions.push(teamFilterCondition(filters.team, jmapClient.accountId));
   if (filters.from) conditions.push(...textConditions(filters.from, 'from'));
   if (filters.to) conditions.push(...textConditions(filters.to, 'to'));
   if (filters.subject) conditions.push(...textConditions(filters.subject, 'subject'));
@@ -1318,7 +1324,12 @@ export const useEmailStore = create<EmailState>()(
     // "Clear search when switching folders": drop the query and filters and
     // browse the folder, instead of re-running the search there.
     const clearSearch = !baseView && useSettingsStore.getState().clearSearchOnFolderChange;
-    const browse = baseView || clearSearch;
+    // A team's filter says nothing about another account's folder.
+    const keptFilters = !clearSearch && state.filters.team
+      && refFor(state.mailboxes, mailboxId).accountId !== currentAccountId(state)
+      ? { ...state.filters, team: undefined }
+      : state.filters;
+    const browse = clearSearch || isBaseView(state.searchQuery, keptFilters);
 
     const incoming = mailboxSnapshots[mailboxId];
     // Swap to the new mailbox's cached view immediately. If there's no
@@ -1358,7 +1369,7 @@ export const useEmailStore = create<EmailState>()(
     // behind a refresh that is still running.
     loadMoreOwner = null;
     set({
-      ...(clearSearch ? { searchQuery: '', filters: {} } : {}),
+      ...(clearSearch ? { searchQuery: '', filters: {} } : { filters: keptFilters }),
       currentMailboxId: mailboxId,
       emails: seededEmails,
       totalEmails: seededTotal,

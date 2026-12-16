@@ -368,6 +368,24 @@ describe('email-store', () => {
       expect(mockGetEmails).not.toHaveBeenCalled();
     });
 
+    it('keeps a team filter between the folders of the team and drops it outside', async () => {
+      mockQueryEmails.mockResolvedValue({ ids: [], total: 0, queryState: 'q' });
+      const shared = { isShared: true, accountId: 'g' };
+      useEmailStore.setState({
+        mailboxes: [
+          { id: 'own', name: 'Inbox' },
+          { id: 'g:in', originalId: 'in', name: 'Inbox', ...shared },
+          { id: 'g:sent', originalId: 'sent', name: 'Sent', ...shared },
+        ] as never,
+        currentMailboxId: 'g:in',
+        filters: { team: 'open' },
+      });
+      await useEmailStore.getState().selectMailbox('g:sent');
+      expect(useEmailStore.getState().filters.team).toBe('open');
+      await useEmailStore.getState().selectMailbox('own');
+      expect(useEmailStore.getState().filters.team).toBeUndefined();
+    });
+
     it('drops the search and browses the folder with "clear search when switching folders"', async () => {
       useSettingsStore.getState().updateSetting('clearSearchOnFolderChange', true);
       try {

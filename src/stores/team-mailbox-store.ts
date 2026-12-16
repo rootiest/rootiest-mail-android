@@ -18,6 +18,7 @@
  *   with the reason, for the field's error and Retry.
  */
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import type { Identity, MailboxRights } from '../api/types';
 import { jmapErrorType } from '../api/jmap-result';
@@ -50,6 +51,7 @@ import {
   type NoteEntry,
   type NoteKind,
 } from '../lib/team-mailboxes/note-format';
+import { SEEN_METADATA_KEY, decodeSeen, encodeSeen, isUnseen, markThreadSeen, mergeSeen, type SeenMap } from '../lib/team-mailboxes/seen';
 import type { TeamRef } from '../lib/team-mailboxes/team';
 
 export const NOTES_WINDOW_DAYS = 90;
@@ -106,9 +108,11 @@ export interface ConversationMessage {
 
 interface TeamMailboxStore {
   teams: Record<string, TeamState>;
+  /** Per login: which notes the user has seen, per team account (lib/team-mailboxes/seen.ts). */
+  seen: Record<string, SeenMap>;
 }
 
-export const useTeamMailboxStore = create<TeamMailboxStore>()(() => ({ teams: {} }));
+export const useTeamMailboxStore = create<TeamMailboxStore>()(() => ({ teams: {}, seen: {} }));
 
 // ── Runtime per team, outside React state ─────────────────────────────
 
@@ -226,6 +230,7 @@ export function ensureTeamLoaded(ref: TeamRef, client: TeamClient): Promise<void
     },
   }));
   runtime.loading = enqueue(ref.key, async () => {
+    await ensureSeenLoaded(ref, client);
     await loadIndex(ref, client);
   }).finally(() => { runtime.loading = null; });
   return runtime.loading;
@@ -276,6 +281,7 @@ async function loadIndex(ref: TeamRef, client: TeamClient, quiet = false): Promi
       baseline = (await client.getTeamNotes(ref.accountId, [], ['id'])).state ?? null;
     }
     if (runtime) runtime.baseline = baseline;
+    ensureSeenBaseline(ref, entries, windowStart);
     patchTeam(ref.key, (t) => {
       if (!quiet) {
         return { status: 'ready', author, canWrite, folderIds: folders.ids, windowStart, notes: withNotes({ ...t, notes: {} }, entries), conversations: {} };
@@ -978,12 +984,176 @@ function undoDelete(key: string, note: NoteEntry): Promise<boolean> {
   });
 }
 
+// ── Seen notes (the dot on list rows) ─────────────────────────────────
+
+const SEEN_GAP_MS = 60_000;
+interface SeenLogin {
+  client: TeamClient;
+  loading: Promise<void> | null;
+  lastRead: number;
+  lastWrite: number;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+const seenLogins = new Map<string, SeenLogin>();
+const seenStorageKey = (loginId: string) => `team-notes:seen:v1:${loginId}`;
+
+/**
+ * The stored map: the user's private Inbox metadata where the server has it
+ * (the webmail's own, so a note read there is read here), else this device's.
+ * Null when it couldn't be read, which must not be taken for "nothing seen".
+ */
+async function readSeen(entry: SeenLogin, loginId: string): Promise<SeenMap | null> {
+  try {
+    entry.lastRead = Date.now();
+    if (entry.client.supportsPrivateMetadata()) {
+      const entries = await entry.client.getPrivateMetadata();
+      return entries ? decodeSeen(entries[SEEN_METADATA_KEY]) : null;
+    }
+    return decodeSeen(JSON.parse((await AsyncStorage.getItem(seenStorageKey(loginId))) ?? 'null'));
+  } catch (error) {
+    console.warn('[team-notes] Reading seen notes failed:', error);
+    return null;
+  }
+}
+
+/** Reads the login's map into the store, together with what was seen here meanwhile. */
+function loadSeen(entry: SeenLogin, loginId: string): Promise<void> {
+  entry.loading ??= (async () => {
+    const stored = await readSeen(entry, loginId);
+    if (!stored || seenLogins.get(loginId) !== entry) return;
+    useTeamMailboxStore.setState((s) => ({ seen: { ...s.seen, [loginId]: mergeSeen(stored, s.seen[loginId] ?? {}) } }));
+  })().finally(() => { entry.loading = null; });
+  return entry.loading;
+}
+
+function ensureSeenLoaded(ref: TeamRef, client: TeamClient): Promise<void> {
+  const known = seenLogins.get(ref.loginId);
+  if (known && known.client === client) return known.loading ?? Promise.resolve();
+  // Signed in again: the new client reads and writes from now on.
+  if (known?.timer) clearTimeout(known.timer);
+  const entry: SeenLogin = { client, loading: null, lastRead: 0, lastWrite: 0, timer: null };
+  seenLogins.set(ref.loginId, entry);
+  return loadSeen(entry, ref.loginId);
+}
+
+/** What was read on another device since, when a team's folder or message is opened. */
+export function refreshSeen(loginId: string): void {
+  const entry = seenLogins.get(loginId);
+  if (entry && Date.now() - entry.lastRead >= SEEN_GAP_MS) void loadSeen(entry, loginId);
+}
+
+/**
+ * The first visit to a team mailbox: the notes there are now count as seen.
+ * By the server's times (the newest note the index has), so this device's
+ * clock can't hide a note written right after.
+ */
+function ensureSeenBaseline(ref: TeamRef, entries: readonly NoteEntry[], windowStart: number): void {
+  const map = useTeamMailboxStore.getState().seen[ref.loginId] ?? {};
+  if (map[ref.accountId]) return;
+  const newest = entries.reduce((max, n) => Math.max(max, n.at), windowStart);
+  setSeen(ref.loginId, { ...map, [ref.accountId]: { baseline: newest, threads: {} } });
+}
+
+function setSeen(loginId: string, map: SeenMap): void {
+  useTeamMailboxStore.setState((s) => ({ seen: { ...s.seen, [loginId]: map } }));
+  scheduleSeenWrite(loginId);
+}
+
+/** At most one write a minute: a private metadata write changes the user's Inbox state. */
+function scheduleSeenWrite(loginId: string): void {
+  const entry = seenLogins.get(loginId);
+  if (!entry || entry.timer) return;
+  const wait = Math.max(0, entry.lastWrite + SEEN_GAP_MS - Date.now());
+  entry.timer = setTimeout(() => {
+    entry.timer = null;
+    void flushSeen(loginId);
+  }, wait);
+}
+
+export async function flushSeen(loginId: string): Promise<void> {
+  const entry = seenLogins.get(loginId);
+  if (!entry || !useTeamMailboxStore.getState().seen[loginId]) return;
+  entry.lastWrite = Date.now();
+  // Another device may have written since: its looks are kept. Unread, the
+  // map isn't written over either; the next look tries again.
+  const stored = await readSeen(entry, loginId);
+  if (!stored || seenLogins.get(loginId) !== entry) return;
+  const map = mergeSeen(stored, useTeamMailboxStore.getState().seen[loginId] ?? {});
+  useTeamMailboxStore.setState((s) => ({ seen: { ...s.seen, [loginId]: map } }));
+  const value = encodeSeen(map);
+  try {
+    if (entry.client.supportsPrivateMetadata()) await entry.client.setPrivateMetadata(SEEN_METADATA_KEY, value);
+    else await AsyncStorage.setItem(seenStorageKey(loginId), JSON.stringify(value));
+  } catch (error) {
+    console.warn('[team-notes] Saving seen notes failed:', error);
+  }
+}
+
+/** Writes what still waits for its minute, as the app goes to the background. */
+export function flushWaitingSeen(): void {
+  for (const [loginId, entry] of seenLogins) {
+    if (!entry.timer) continue;
+    clearTimeout(entry.timer);
+    entry.timer = null;
+    void flushSeen(loginId);
+  }
+}
+
+/** The conversation is on screen: its notes up to now are seen. */
+export function markConversationSeen(key: string, threadIds: readonly string[]): void {
+  const t = team(key);
+  if (!t) return;
+  const { loginId, accountId } = t.ref;
+  let map = useTeamMailboxStore.getState().seen[loginId] ?? {};
+  const before = map;
+  for (const threadId of threadIds) {
+    const newest = Object.values(t.notes).reduce((max, n) => (n.threadId === threadId && n.kind === 'note' ? Math.max(max, n.at) : max), 0);
+    if (newest > 0) map = markThreadSeen(map, accountId, threadId, newest);
+  }
+  if (map !== before) setSeen(loginId, map);
+}
+
+const rowInfoCache = new WeakMap<TeamState, { seen: SeenMap | undefined; byThread: Map<string, { count: number; newestOther: number }>; byKey: Map<string, number> }>();
+
+/**
+ * For a list row: how many notes its conversation has (timeline entries
+ * don't count) and whether one by someone else is new to the user.
+ */
+export function rowNotesInfo(t: TeamState, threadId: string | null | undefined, key?: string): { count: number; unseen: boolean } {
+  const seenMap = useTeamMailboxStore.getState().seen[t.ref.loginId];
+  let cached = rowInfoCache.get(t);
+  if (!cached || cached.seen !== seenMap) {
+    const byThread = new Map<string, { count: number; newestOther: number }>();
+    const byKey = new Map<string, number>();
+    const own = t.author?.email ?? '';
+    for (const n of Object.values(t.notes)) {
+      if (n.kind !== 'note') continue;
+      if (n.threadId) {
+        const row = byThread.get(n.threadId) ?? { count: 0, newestOther: 0 };
+        row.count += 1;
+        if (n.author.email !== own) row.newestOther = Math.max(row.newestOther, n.at);
+        byThread.set(n.threadId, row);
+      } else {
+        byKey.set(n.key, (byKey.get(n.key) ?? 0) + 1);
+      }
+    }
+    cached = { seen: seenMap, byThread, byKey };
+    rowInfoCache.set(t, cached);
+  }
+  const row = threadId ? cached.byThread.get(threadId) : undefined;
+  const count = (row?.count ?? 0) + (key ? cached.byKey.get(key) ?? 0 : 0);
+  const unseen = !!row && !!threadId && row.newestOther > 0 && isUnseen(seenMap?.[t.ref.accountId], threadId, row.newestOther);
+  return { count, unseen };
+}
+
 /** Forgets every team: on sign-out and account switches, and in tests. */
 export function resetTeamMailboxStore(): void {
   runtimes.clear();
   registering.clear();
   arrivalListeners.clear();
+  for (const entry of seenLogins.values()) if (entry.timer) clearTimeout(entry.timer);
+  seenLogins.clear();
   unsubscribePush?.();
   unsubscribePush = null;
-  useTeamMailboxStore.setState({ teams: {} });
+  useTeamMailboxStore.setState({ teams: {}, seen: {} });
 }
