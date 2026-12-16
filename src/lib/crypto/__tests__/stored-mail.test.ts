@@ -103,6 +103,7 @@ import {
   encryptStoredMail,
   keepStoredMailKeyCurrent,
   readStoredMail,
+  readStoredMailAmong,
   stopEncryptingStoredMail,
   storedMailState,
 } from '../stored-mail';
@@ -234,6 +235,55 @@ describe('keeping the server copy current after a renewal or a replacement', () 
 
   it('never puts a revoked key on the server', async () => {
     expect(await keepStoredMailKeyCurrent({ ...(member.current as object), revoked: true } as never)).toBe('unchanged');
+  });
+});
+
+describe('stored mail with an imported key', () => {
+  const recovery = key('aaaa', '2029-12-01T00:00:00Z');
+  const imported = key('cccc', '2029-12-01T00:00:00Z', { recovery: undefined });
+  const among = (...records: unknown[]) => readStoredMailAmong(records as never);
+
+  beforeEach(() => {
+    server.atRest = { '@type': 'Disabled' };
+    server.keys = [];
+    member.current = recovery;
+    member.all = [recovery];
+  });
+
+  it('turns on with it, with or without a recovery key, and finds which key is in use', async () => {
+    expect(await among(recovery, imported)).toEqual({ state: 'off' });
+    await encryptStoredMail(imported as never);
+    expect(await among(recovery, imported)).toEqual({ state: 'on', record: imported });
+    expect(await among(recovery)).toEqual({ state: 'other' });
+    member.current = undefined;
+    member.all = [];
+    expect(await among(imported)).toEqual({ state: 'on', record: imported });
+  });
+
+  it('changes from one key to another and keeps the account\'s other options', async () => {
+    await encryptStoredMail(imported as never);
+    Object.assign(server.atRest, { encryptOnAppend: true, allowSpamTraining: true });
+    await encryptStoredMail(recovery as never);
+    expect(await among(recovery, imported)).toEqual({ state: 'on', record: recovery });
+    expect(server.atRest).toMatchObject({ encryptOnAppend: true, allowSpamTraining: true });
+  });
+
+  it('warns when it expires, and updates the server once a renewed copy is here', async () => {
+    const lapsed = key('cccc', '2020-01-01T00:00:00Z', { recovery: undefined });
+    await encryptStoredMail(lapsed as never);
+    expect((await among(recovery, lapsed)).state).toBe('expired');
+    expect((await among(recovery, imported)).state).toBe('outdated');
+    expect(await keepStoredMailKeyCurrent(imported as never)).toBe('updated');
+    expect(await among(recovery, imported)).toEqual({ state: 'on', record: imported });
+  });
+
+  it('is on, and keeps the server\'s copy, when only the copy here is from before a renewal', async () => {
+    await encryptStoredMail(imported as never);
+    const lapsed = key('cccc', '2020-01-01T00:00:00Z', { recovery: undefined });
+    expect((await among(lapsed)).state).toBe('on');
+    await encryptStoredMail(lapsed as never);
+    expect(server.keys).toHaveLength(1);
+    expect(server.keys[0].expiresAt).toBe('2029-12-01T00:00:00Z');
   });
 });
 

@@ -34,6 +34,8 @@ export interface CheckInput {
   smimeValid: number;
   managed: boolean;
   storedMail: StoredMailState | 'noKey' | 'unavailable' | null;
+  /** Stored mail uses an imported key, which the app can't renew. */
+  storedMailImported?: boolean;
   encryptAllDrafts: boolean;
   calendar: boolean | 'unavailable';
 }
@@ -68,6 +70,8 @@ export function encryptionCheckRows(input: CheckInput, t: Translate): CheckRow[]
     ? { tone: 'ok', status: on }
     : stored === 'outdated'
     ? { tone: 'warn', status: t('encryption.check.at_rest_outdated', 'On, but with an older copy of your key. Update it under Stored mail, so new mail is encrypted with your current key.') }
+    : stored === 'expired' && input.storedMailImported
+    ? { tone: 'warn', status: t('encryption.check.at_rest_expired_own', 'On, but its key has expired, so new mail is stored unencrypted. Choose another key under Stored mail, or import a renewed copy.') }
     : stored === 'expired'
     ? { tone: 'warn', status: t('encryption.check.at_rest_expired', 'On, but your key has expired, so new mail is stored unencrypted. Unlock your key to renew it.') }
     : stored === 'unavailable'
@@ -87,7 +91,7 @@ export function encryptionCheckRows(input: CheckInput, t: Translate): CheckRow[]
       id: 'openpgp',
       label: t('encryption.check.openpgp', 'OpenPGP encryption'),
       ...openpgp,
-      about: t('encryption.check.pgp_about', 'Signs and encrypts mail with your OpenPGP key, and is the key that encrypts your stored mail, drafts and calendar events. Mail apps without OpenPGP, such as Outlook and Gmail, can\'t read encrypted mail and show your signature as an attachment. Set up a key under OpenPGP; Encrypt automatically is under When you write.'),
+      about: t('encryption.check.pgp_about', 'Signs and encrypts mail with your OpenPGP key, and is the key that encrypts your stored mail, drafts and calendar events. Mail apps without OpenPGP, such as Outlook and Gmail, can\'t read encrypted mail and show your signature as an attachment. Set up a key under OpenPGP; Encrypt automatically is under When to encrypt.'),
     },
     {
       id: 'smime',
@@ -99,19 +103,19 @@ export function encryptionCheckRows(input: CheckInput, t: Translate): CheckRow[]
       id: 'atRest',
       label: t('encryption.check.at_rest', 'Encryption at rest'),
       ...atRest,
-      about: t('encryption.check.at_rest_about', 'Encrypts new mail with your key when it is stored, including mail that arrives unencrypted, so the server can\'t read it. Other mail apps can\'t read that mail either, and search and notification previews can\'t look inside it. Change it under Stored mail, in When you write.'),
+      about: t('encryption.check.at_rest_about', 'Encrypts new mail with your key when it is stored, including mail that arrives unencrypted, so the server can\'t read it. Other mail apps can\'t read that mail either, and search and notification previews can\'t look inside it. Change it under Stored mail, in When to encrypt.'),
     },
     {
       id: 'drafts',
       label: t('encryption.check.drafts', 'Drafts encryption'),
       ...(input.encryptAllDrafts ? { tone: 'ok' as const, status: on } : { tone: 'muted' as const, status: off }),
-      about: t('encryption.check.drafts_about', 'Saves every draft, and every file you attach, encrypted with your key. Drafts of mail that goes out encrypted are always saved encrypted. Other mail apps can\'t open encrypted drafts, and search can\'t look inside them. Change it under Drafts, in When you write.'),
+      about: t('encryption.check.drafts_about', 'Saves every draft, and every file you attach, encrypted with your key. Drafts of mail that goes out encrypted are always saved encrypted. Other mail apps can\'t open encrypted drafts, and search can\'t look inside them. Change it under Drafts, in When to encrypt.'),
     },
     {
       id: 'calendar',
       label: t('encryption.check.calendar', 'Calendar encryption'),
       ...calendar,
-      about: t('encryption.check.calendar_about', 'Encrypts your calendar events with your OpenPGP key, so the server can\'t read them. Other calendar apps can\'t read them either, and an event with a reminder keeps its title and time readable so the reminder can be sent. Change it under Calendar, in When you write.'),
+      about: t('encryption.check.calendar_about', 'Encrypts your calendar events with your OpenPGP key, so the server can\'t read them. Other calendar apps can\'t read them either, and an event with a reminder keeps its title and time readable so the reminder can be sent. Change it under Calendar, in When to encrypt.'),
     },
   ];
   return input.managed ? rows.filter((r) => r.id === 'openpgp' || r.id === 'smime') : rows;
