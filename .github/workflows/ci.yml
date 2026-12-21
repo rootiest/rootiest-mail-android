@@ -65,6 +65,12 @@ jobs:
       - name: Rootiest resources
         run: python3 scripts/brand.py --check
 
+      # Every tracked shell script, at warning level. ShellCheck is pinned: 0.12.0 added SC2337.
+      - name: ShellCheck
+        run: |
+          pip install -q shellcheck-py==0.12.0.1
+          bash scripts/lint-shell.sh
+
   build:
     needs: changes
     if: needs.changes.outputs.run != 'none'
