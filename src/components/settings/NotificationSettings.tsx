@@ -56,6 +56,7 @@ import { isAccountMuted, setAccountMuted } from '../../lib/notification-mutes';
 import { jmapClient } from '../../api/jmap-client';
 import { APP_NAME } from './AboutSettings';
 import { supportsFcm } from '../../lib/platform-capabilities';
+import { ExactAlarmHint } from './ExactAlarmHint';
 
 type PushStatus =
   | { kind: 'idle' }
@@ -688,6 +689,7 @@ export function NotificationSettings() {
             <ToggleSwitch checked={calEnabled} onChange={(v) => update('calendarNotificationsEnabled', v)} />
           </SettingItem>
         )}
+        {calEnabled && <ExactAlarmHint />}
         <SettingItem
           label={t('settings.notifications.calendar.invitation_parsing', 'Parse email invitations')}
           description={t(
