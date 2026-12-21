@@ -45,8 +45,12 @@ export GITEA_INSTANCE_URL=${GITEA_INSTANCE_URL:-https://git.rootiest.dev}
 sdk=$(sed -n 's/^sdk.dir=//p' android/local.properties 2>/dev/null || true)
 sdk=${sdk:-${ANDROID_HOME:-}}
 [ -d "$sdk/build-tools" ] || die "no Android SDK: set sdk.dir in android/local.properties or ANDROID_HOME"
-if ! "${JAVA_HOME:-/nonexistent}/bin/java" -version 2>&1 | grep -q '"17\.'; then
-  jdk=$(ls -d "$HOME"/.gradle/jdks/*17* 2>/dev/null | grep -v '\.lock$' | grep -v '\.tar\.gz$' | head -1 || true)
+if ! grep -q '"17\.' < <("${JAVA_HOME:-/nonexistent}/bin/java" -version 2>&1); then
+  jdk=
+  for d in "$HOME"/.gradle/jdks/*17*; do
+    case "$d" in *.lock | *.tar.gz) continue ;; esac
+    if [ -d "$d" ]; then jdk=$d; break; fi
+  done
   [ -n "$jdk" ] || die "no JDK 17: set JAVA_HOME to one"
   export JAVA_HOME=$jdk
 fi
