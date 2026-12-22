@@ -1265,7 +1265,10 @@
       },
       "calendar": {
         "invitation_parsing": "Analizați invitațiile prin e-mail",
-        "invitation_parsing_desc": "Detectați invitațiile din calendar din atașamentele de e-mail și afișați acțiunile din calendar"
+        "invitation_parsing_desc": "Detectați invitațiile din calendar din atașamentele de e-mail și afișați acțiunile din calendar",
+        "exact_alarms": "Mementouri la timp",
+        "exact_alarms_allow": "Permite",
+        "exact_alarms_desc": "Android poate livra mementourile cu câteva minute întârziere. Permite „Alarme și mementouri” pentru această aplicație ca să vină la timp."
       },
       "mentions": {
         "title": "Mențiuni",

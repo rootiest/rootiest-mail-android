@@ -1818,7 +1818,10 @@
     "notifications": {
       "calendar": {
         "invitation_parsing": "Phân tích lời mời trong email",
-        "invitation_parsing_desc": "Phát hiện lời mời lịch trong tệp đính kèm email và hiển thị các thao tác lịch"
+        "invitation_parsing_desc": "Phát hiện lời mời lịch trong tệp đính kèm email và hiển thị các thao tác lịch",
+        "exact_alarms": "Lời nhắc đúng giờ",
+        "exact_alarms_allow": "Cho phép",
+        "exact_alarms_desc": "Android có thể gửi lời nhắc trễ vài phút. Hãy cho phép \"Chuông báo và lời nhắc\" cho ứng dụng này để lời nhắc đến đúng giờ."
       },
       "email": {
         "app_icon_badge": "Số thư chưa đọc trên biểu tượng ứng dụng",

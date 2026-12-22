@@ -1265,7 +1265,10 @@
       },
       "calendar": {
         "invitation_parsing": "Rozpoznávat e-mailové pozvánky",
-        "invitation_parsing_desc": "Rozpoznávat pozvánky kalendáře v přílohách e-mailů a zobrazovat akce kalendáře"
+        "invitation_parsing_desc": "Rozpoznávat pozvánky kalendáře v přílohách e-mailů a zobrazovat akce kalendáře",
+        "exact_alarms": "Připomenutí včas",
+        "exact_alarms_allow": "Povolit",
+        "exact_alarms_desc": "Android může připomenutí doručit o několik minut později. Povolte této aplikaci „Budíky a připomenutí“, aby přicházela včas."
       },
       "mentions": {
         "title": "Zmínky",

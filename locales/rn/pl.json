@@ -1265,7 +1265,10 @@
       },
       "calendar": {
         "invitation_parsing": "Rozpoznawaj zaproszenia e-mail",
-        "invitation_parsing_desc": "Wykrywaj zaproszenia kalendarzowe w załącznikach wiadomości e-mail i pokazuj akcje kalendarza"
+        "invitation_parsing_desc": "Wykrywaj zaproszenia kalendarzowe w załącznikach wiadomości e-mail i pokazuj akcje kalendarza",
+        "exact_alarms": "Przypomnienia na czas",
+        "exact_alarms_allow": "Zezwól",
+        "exact_alarms_desc": "Android może dostarczać przypomnienia z kilkuminutowym opóźnieniem. Zezwól tej aplikacji na „Alarmy i przypomnienia”, aby przychodziły na czas."
       },
       "mentions": {
         "title": "Wzmianki",

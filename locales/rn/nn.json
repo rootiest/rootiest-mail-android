@@ -1818,7 +1818,10 @@
     "notifications": {
       "calendar": {
         "invitation_parsing": "Les e-postinvitasjonar",
-        "invitation_parsing_desc": "Finn kalenderinvitasjonar i e-postvedlegg og vis kalenderhandlingar"
+        "invitation_parsing_desc": "Finn kalenderinvitasjonar i e-postvedlegg og vis kalenderhandlingar",
+        "exact_alarms": "Påminningar i tide",
+        "exact_alarms_allow": "Tillat",
+        "exact_alarms_desc": "Android kan levera påminningar nokre minutt for seint. Tillat «Alarmar og påminningar» for denne appen, så kjem dei i tide."
       },
       "email": {
         "app_icon_badge": "Tal på ulesne på appikonet",

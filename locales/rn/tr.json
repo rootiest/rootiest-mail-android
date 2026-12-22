@@ -1266,7 +1266,10 @@
       },
       "calendar": {
         "invitation_parsing": "E-posta davetlerini ayrıştır",
-        "invitation_parsing_desc": "E-posta eklerindeki takvim davetlerini algıla ve takvim işlemlerini göster"
+        "invitation_parsing_desc": "E-posta eklerindeki takvim davetlerini algıla ve takvim işlemlerini göster",
+        "exact_alarms": "Zamanında anımsatıcılar",
+        "exact_alarms_allow": "İzin ver",
+        "exact_alarms_desc": "Android anımsatıcıları birkaç dakika geç iletebilir. Zamanında gelmeleri için bu uygulamaya \"Alarmlar ve anımsatıcılar\" izni verin."
       },
       "mentions": {
         "title": "Bahsetmeler",

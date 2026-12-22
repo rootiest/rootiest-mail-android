@@ -1259,7 +1259,10 @@
       },
       "calendar": {
         "invitation_parsing": "پردازش دعوت‌نامه‌های ایمیل",
-        "invitation_parsing_desc": "تشخیص دعوت‌نامه در پیوست ایمیل"
+        "invitation_parsing_desc": "تشخیص دعوت‌نامه در پیوست ایمیل",
+        "exact_alarms": "یادآورهای به‌موقع",
+        "exact_alarms_allow": "اجازه دادن",
+        "exact_alarms_desc": "ممکن است Android یادآورها را چند دقیقه دیرتر برساند. «زنگ‌ها و یادآورها» را برای این برنامه مجاز کنید تا به‌موقع برسند."
       },
       "mentions": {
         "title": "اشاره‌ها",

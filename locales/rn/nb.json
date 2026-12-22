@@ -1262,7 +1262,10 @@
       },
       "calendar": {
         "invitation_parsing": "Les kalenderinvitasjoner i e-post",
-        "invitation_parsing_desc": "Finn kalenderinvitasjoner i e-postvedlegg og vis tilgjengelige kalenderhandlinger"
+        "invitation_parsing_desc": "Finn kalenderinvitasjoner i e-postvedlegg og vis tilgjengelige kalenderhandlinger",
+        "exact_alarms": "Påminnelser i tide",
+        "exact_alarms_allow": "Tillat",
+        "exact_alarms_desc": "Android kan levere påminnelser noen minutter for sent. Tillat «Alarmer og påminnelser» for denne appen, så kommer de i tide."
       },
       "mentions": {
         "title": "Omtaler",

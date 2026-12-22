@@ -1264,7 +1264,10 @@
       },
       "calendar": {
         "invitation_parsing": "Atpazīt uzaicinājumus e-pastā",
-        "invitation_parsing_desc": "Noteikt kalendāra uzaicinājumus pielikumos un rādīt kalendāra darbības"
+        "invitation_parsing_desc": "Noteikt kalendāra uzaicinājumus pielikumos un rādīt kalendāra darbības",
+        "exact_alarms": "Savlaicīgi atgādinājumi",
+        "exact_alarms_allow": "Atļaut",
+        "exact_alarms_desc": "Android var piegādāt atgādinājumus dažas minūtes vēlāk. Atļaujiet šai lietotnei “Signāli un atgādinājumi”, lai tie pienāktu laikā."
       },
       "mentions": {
         "title": "Pieminējumi",
