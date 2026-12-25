@@ -71,6 +71,8 @@ got=$("$apksigner" verify --print-certs "$apk" 2>/dev/null | sed -n 's/^Signer #
 # apksigner reads only APKs; a bundle is signed as a JAR, which keytool reads
 got=$(keytool -printcert -jarfile "$aab" 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -1 | tr -d : | tr '[:upper:]' '[:lower:]')
 [ "$got" = "$CERT" ] || die "$aab is not signed with the release key (got ${got:-nothing})"
+# calendar reminders need methods R8 removes without the rule in android/app/proguard-rules.pro
+scripts/check-release-dex.sh "${apksigner%/*}/dexdump" "$apk" "$aab" || die "the release build is missing code reminders need"
 
 out=$(mktemp -d)
 # Obtainium finds the APK with the filter ^rootiest-mail-[0-9]

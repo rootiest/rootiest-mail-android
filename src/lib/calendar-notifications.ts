@@ -307,8 +307,9 @@ export async function rescheduleCalendarNotifications(): Promise<void> {
         if (present.has(alert.key)) continue;
         try {
           await scheduleOne(alert, locale);
-        } catch {
+        } catch (err) {
           // A single bad trigger must not block the rest.
+          console.warn('[calendar-notifications] could not schedule a reminder', err);
         }
       }
     } catch {

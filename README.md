@@ -160,7 +160,8 @@ To release:
    `gitea-cli`), signed in to `https://git.rootiest.dev`.
 
 It publishes `rootiest-mail-<version>.apk` as the Gitea release `v<version>`, with the pull requests merged since the
-last release as its notes. It refuses an APK that isn't signed with the release certificate pinned in the script.
+last release as its notes. It refuses an APK that isn't signed with the release certificate pinned in the script. It
+also refuses a build without the methods calendar reminders are saved with (`scripts/check-release-dex.sh`).
 
 ### Google Play
 

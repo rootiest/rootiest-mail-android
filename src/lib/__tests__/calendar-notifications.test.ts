@@ -195,6 +195,25 @@ describe('calendar reminders (B17)', () => {
     expect(N.setNotificationChannelAsync).toHaveBeenCalledTimes(2);
   });
 
+  it('reports a reminder that could not be scheduled and schedules the rest', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failure = new Error('not saved');
+    h.loadEventsInRange.mockResolvedValue([upcoming, { ...upcoming, id: 'ev2' }]);
+    vi.mocked(N.scheduleNotificationAsync).mockRejectedValueOnce(failure);
+
+    await mod.rescheduleCalendarNotifications();
+
+    expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('[calendar-notifications]'), failure);
+    warn.mockRestore();
+  });
+
+  it('keeps the notification classes Android saves reminders with in release builds', () => {
+    const rules = fs.readFileSync(path.resolve(__dirname, '../../../android/app/proguard-rules.pro'), 'utf8');
+    expect(rules).toMatch(/^-keep class expo\.modules\.notifications\.\*\* \{ \*; \}$/m);
+  });
+
   it('keeps the scheduled reminders when the upcoming events cannot be loaded', async () => {
     h.pending = [reminder('keep', upcomingKey)];
     h.loadEventsInRange.mockRejectedValue(new Error('offline'));
