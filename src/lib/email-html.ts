@@ -1,12 +1,14 @@
 // Safe HTML shaping for email bodies rendered inside a sandboxed WebView.
 //
 // Layered defenses (in order of importance):
-//   1. The WebView runs the content with `originWhitelist={['about:blank']}`
-//      and a strict Content-Security-Policy meta (default-src 'none'), so
-//      external resources are blocked by the engine itself unless the policy
-//      allows them. This is the primary boundary.
-//   2. `onShouldStartLoadWithRequest` refuses any navigation except the
-//      initial about:blank doc - links are opened in the OS browser / composer.
+//   1. The WebView runs the content with a strict Content-Security-Policy
+//      meta (default-src 'none'), so external resources are blocked by the
+//      engine itself unless the policy allows them. This is the primary
+//      boundary.
+//   2. `onShouldStartLoadWithRequest` sees every navigation
+//      (`WEBVIEW_ORIGIN_WHITELIST` in lib/webview-navigation) and refuses all
+//      but the initial about:blank doc - links are opened in the OS browser /
+//      composer only through its checks.
 //   3. This module pre-strips known-dangerous tags and on* attributes so the
 //      rendered DOM is also clean. Regex stripping is imperfect; it is here
 //      as belt-and-suspenders, not the primary defense. The attribute pass
@@ -405,6 +407,9 @@ function safeUri(raw: string): string {
     }
     return '#blocked';
   }
+  // A relative URL never has a colon before its first `/`, `?` or `#`, so
+  // whatever else does has a scheme that is not on the list.
+  if (/^[^/?#]*:/.test(trimmed)) return '#blocked';
   // No scheme: relative URL, fragment, or plain text. Safe to keep as-is.
   return raw;
 }
