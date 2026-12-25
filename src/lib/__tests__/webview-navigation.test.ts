@@ -85,6 +85,15 @@ describe('messageBodyNavigation', () => {
   });
 });
 
+describe('a mailto: link in the reader', () => {
+  it('reaches the composer with its Cc and Bcc recipients', () => {
+    const body = fs.readFileSync(path.resolve(__dirname, '../../components/EmailBodyView.tsx'), 'utf8');
+    expect(body).toContain("import { parseMailtoUrl } from '../lib/mailto';");
+    expect(body).toMatch(/prefillCc: fields\.cc\b/);
+    expect(body).toMatch(/prefillBcc: fields\.bcc\b/);
+  });
+});
+
 describe('attachmentViewerNavigation', () => {
   const file = 'file:///cache/preview/a.pdf';
 

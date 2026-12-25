@@ -12,7 +12,7 @@ import { hasTruncatedDisplayedBody, pickEmailBody, selectRenderableHtml } from '
 import { buildQuoteCollapseScript } from '../lib/quote-collapse';
 import { bodyDocument } from '../lib/email-body-document';
 import { estimateBodyHeight, lastBodyHeight, rememberBodyHeight } from '../lib/body-heights';
-import { parseMailtoUrl } from '../lib/unsubscribe';
+import { parseMailtoUrl } from '../lib/mailto';
 import { fetchInlineImageDataUri } from '../lib/email-export';
 import { isSenderContentTrusted, isTrustedSendersSyncOn } from '../lib/trusted-senders';
 import { senderVerificationOf } from '../lib/email-headers';
@@ -758,7 +758,8 @@ export default function EmailBodyView({
     if (!fields) return;
     navigation.navigate('Compose', {
       prefillTo: fields.to.map((address) => ({ email: address })),
-      prefillCc: fields.cc?.map((address) => ({ email: address })),
+      prefillCc: fields.cc.length ? fields.cc.map((address) => ({ email: address })) : undefined,
+      prefillBcc: fields.bcc.length ? fields.bcc.map((address) => ({ email: address })) : undefined,
       prefillSubject: fields.subject,
       prefillBody: fields.body,
     });
