@@ -5,13 +5,14 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Image as ImageIcon, ShieldAlert, ShieldCheck } from './icons';
 import type { Email } from '../api/types';
-import { extractCidRefs, isUserLinkNavigation } from '../lib/email-html';
+import { extractCidRefs } from '../lib/email-html';
+import { messageBodyNavigation, WEBVIEW_ORIGIN_WHITELIST } from '../lib/webview-navigation';
 import { buildEmailDarkModeScript, emailDarkCanvas, emailDarkCanvasColor } from '../lib/email-dark-mode';
 import { hasTruncatedDisplayedBody, pickEmailBody, selectRenderableHtml } from '../lib/email-body';
 import { buildQuoteCollapseScript } from '../lib/quote-collapse';
 import { bodyDocument } from '../lib/email-body-document';
 import { estimateBodyHeight, lastBodyHeight, rememberBodyHeight } from '../lib/body-heights';
-import { parseMailtoUrl } from '../lib/unsubscribe';
+import { parseMailtoUrl } from '../lib/mailto';
 import { fetchInlineImageDataUri } from '../lib/email-export';
 import { isSenderContentTrusted, isTrustedSendersSyncOn } from '../lib/trusted-senders';
 import { senderVerificationOf } from '../lib/email-headers';
@@ -757,7 +758,8 @@ export default function EmailBodyView({
     if (!fields) return;
     navigation.navigate('Compose', {
       prefillTo: fields.to.map((address) => ({ email: address })),
-      prefillCc: fields.cc?.map((address) => ({ email: address })),
+      prefillCc: fields.cc.length ? fields.cc.map((address) => ({ email: address })) : undefined,
+      prefillBcc: fields.bcc.length ? fields.bcc.map((address) => ({ email: address })) : undefined,
       prefillSubject: fields.subject,
       prefillBody: fields.body,
     });
@@ -821,7 +823,7 @@ export default function EmailBodyView({
           key={renderer}
           ref={webviewRef}
           onRenderProcessGone={() => setRenderer((n) => n + 1)}
-          originWhitelist={['about:blank']}
+          originWhitelist={WEBVIEW_ORIGIN_WHITELIST}
           source={source}
           javaScriptEnabled
           injectedJavaScript={injectedJs}
@@ -865,25 +867,13 @@ export default function EmailBodyView({
           style={styles.webview}
           containerStyle={styles.webviewContainer}
           onShouldStartLoadWithRequest={(request) => {
-            const url = request.url;
-            // Only the initial about:blank document may load. A `data:` (or
-            // any other) navigation would replace the email body with no way
-            // back, so it is refused; images are reachable via the chips.
-            if (!url || url === 'about:blank') return true;
-            // A message opens links only when the user taps one. The page
-            // runs no script of its own, so nothing else should navigate;
-            // iOS says how a navigation started, so anything but a tap is
-            // refused there as well. Android always reports 'other'.
-            if (!isUserLinkNavigation(request, Platform.OS)) return false;
-            if (phishingMarked) return false;
-            if (/^mailto:/i.test(url)) {
-              openMailto(url);
-              return false;
-            }
-            if (/^(https?|tel|sms):/i.test(url)) {
-              void Linking.openURL(url).catch(() => undefined);
-            }
-            return false;
+            // Every navigation reaches this handler (WEBVIEW_ORIGIN_WHITELIST):
+            // only the initial document loads, and a tapped link opens
+            // through the app's own checks.
+            const nav = messageBodyNavigation(request, Platform.OS, { phishingMarked });
+            if (nav.kind === 'compose') openMailto(nav.url);
+            else if (nav.kind === 'open') void Linking.openURL(nav.url).catch(() => undefined);
+            return nav.kind === 'load';
           }}
         />
       </View>
