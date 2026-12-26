@@ -444,6 +444,16 @@ class BulwarkNativePushFetcherTest {
     }
 
     @Test
+    fun `mentions wait while notifications are paused and in quiet hours`() {
+        val night = java.time.ZonedDateTime.parse("2026-12-01T23:30:00Z")
+        val noon = java.time.ZonedDateTime.parse("2026-12-01T12:00:00Z")
+        val quiet = """{"quietHoursEnabled":true,"quietHoursStart":"22:00","quietHoursEnd":"07:00"}"""
+        assertFalse(BulwarkNativePushFetcher.mentionRules(quiet, night).enabled)
+        assertTrue(BulwarkNativePushFetcher.mentionRules(quiet, noon).enabled)
+        assertFalse(BulwarkNativePushFetcher.mentionRules("""{"doNotDisturb":true}""", noon).enabled)
+    }
+
+    @Test
     fun `only changed teams of the account are looked at`() {
         val account = org.json.JSONObject("""{"teams":["g","h"]}""")
         assertEquals(listOf("h"), BulwarkNativePushFetcher.mentionTeamsIn(account, setOf("h", "x")))

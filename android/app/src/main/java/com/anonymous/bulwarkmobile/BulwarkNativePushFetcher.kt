@@ -1990,17 +1990,20 @@ object BulwarkNativePushFetcher {
         null
     }
 
-    /** What the settings say about mentions (settings-store.ts); on, and following the mutes, unless set otherwise. */
+    /**
+     * What the settings say about mentions (settings-store.ts); on, and following the mutes, unless set otherwise.
+     * Off while notifications are paused and in quiet hours.
+     */
     data class MentionRules(val enabled: Boolean, val respectMute: Boolean, val mutes: JSONObject?)
 
-    fun mentionRules(settingsJson: String?): MentionRules {
+    fun mentionRules(settingsJson: String?, now: ZonedDateTime = ZonedDateTime.now()): MentionRules {
         val settings = try {
             JSONObject(settingsJson.orEmpty())
         } catch (_: Exception) {
             JSONObject()
         }
         return MentionRules(
-            enabled = settings.optBoolean("mentionNotificationsEnabled", true),
+            enabled = settings.optBoolean("mentionNotificationsEnabled", true) && !isQuietNow(settingsJson, now),
             respectMute = settings.optBoolean("mentionsRespectMute", true),
             mutes = settings.optJSONObject("notificationMutes"),
         )
