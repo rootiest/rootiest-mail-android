@@ -1221,11 +1221,6 @@
       "title": "Reihenfolge der Nachrichtenliste"
     },
     "notifications": {
-      "calendar": {
-        "exact_alarms": "Pünktliche Erinnerungen",
-        "exact_alarms_allow": "Erlauben",
-        "exact_alarms_desc": "Android stellt Erinnerungen sonst unter Umständen einige Minuten zu spät zu. Erlaube „Wecker & Erinnerungen“ für diese App, damit sie pünktlich kommen."
-      },
       "email": {
         "app_icon_badge": "Ungelesen-Zähler auf dem App-Symbol",
         "app_icon_badge_desc": "Die Anzahl ungelesener Nachrichten im Posteingang als Badge auf dem App-Symbol anzeigen.",
