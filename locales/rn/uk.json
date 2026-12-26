@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# хвилина після} few {# хвилини після} many {# хвилин після} other {# хвилини після}}"
+      "by_calendar_app": "Нагадування показує застосунок календаря на цьому пристрої.",
+      "minutes_after": "{count, plural, one {# хвилина після} few {# хвилини після} many {# хвилин після} other {# хвилини після}}",
+      "time_passed": "Цей час уже минув."
     },
     "colors": {
       "indigo": "Індиго",

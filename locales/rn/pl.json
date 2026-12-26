@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# minutę po} few {# minuty po} many {# minut po} other {# minuty po}}"
+      "by_calendar_app": "Przypomnienia pokazuje aplikacja kalendarza na tym urządzeniu.",
+      "minutes_after": "{count, plural, one {# minutę po} few {# minuty po} many {# minut po} other {# minuty po}}",
+      "time_passed": "Ten czas już minął."
     },
     "colors": {
       "indigo": "Indygo",

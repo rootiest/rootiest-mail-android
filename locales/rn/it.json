@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# minuto dopo} other {# minuti dopo}}"
+      "by_calendar_app": "L'app di calendario di questo dispositivo mostra i promemoria.",
+      "minutes_after": "{count, plural, one {# minuto dopo} other {# minuti dopo}}",
+      "time_passed": "Questo orario è già passato."
     },
     "colors": {
       "indigo": "Indaco",

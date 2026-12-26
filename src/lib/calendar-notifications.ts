@@ -1,6 +1,6 @@
 import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import type { CalendarEvent } from '../api/types';
+import type { Calendar, CalendarEvent } from '../api/types';
 import { jmapClient } from '../api/jmap-client';
 import { useAuthStore } from '../stores/auth-store';
 import { loadEventsInRange, useCalendarStore } from '../stores/calendar-store';
@@ -223,6 +223,15 @@ function primaryJmapAccountId(): string | null {
   } catch {
     return null;
   }
+}
+
+/** Whether the device's calendar app, not this app, reminds of the events in `calendar` (#34). */
+export function calendarAppReminds(calendar: Pick<Calendar, 'id' | 'originalId' | 'accountId'>): boolean {
+  const onDevice = remindedOnDevice(useAuthStore.getState().activeAccountId, primaryJmapAccountId());
+  return onDevice?.({
+    accountId: calendar.accountId,
+    calendarIds: { [calendar.originalId || calendar.id]: true },
+  }) ?? false;
 }
 
 /**

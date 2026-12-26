@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, other {開始後 # 分鐘}}"
+      "by_calendar_app": "提醒由此裝置上的日曆應用程式顯示。",
+      "minutes_after": "{count, plural, other {開始後 # 分鐘}}",
+      "time_passed": "這個時間已經過了。"
     },
     "colors": {
       "indigo": "靛藍色",

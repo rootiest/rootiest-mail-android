@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# perccel utána} other {# perccel utána}}"
+      "by_calendar_app": "Az emlékeztetőket az eszköz naptáralkalmazása jeleníti meg.",
+      "minutes_after": "{count, plural, one {# perccel utána} other {# perccel utána}}",
+      "time_passed": "Ez az időpont már elmúlt."
     },
     "colors": {
       "indigo": "Indigó",

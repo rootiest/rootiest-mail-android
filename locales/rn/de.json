@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# Minute danach} other {# Minuten danach}}"
+      "by_calendar_app": "Die Kalender-App auf diesem Gerät zeigt die Erinnerungen an.",
+      "minutes_after": "{count, plural, one {# Minute danach} other {# Minuten danach}}",
+      "time_passed": "Dieser Zeitpunkt ist bereits vorbei."
     },
     "colors": {
       "indigo": "Indigo",

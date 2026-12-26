@@ -18,7 +18,9 @@
     },
     "account_changed": "บัญชีมีการเปลี่ยนแปลงระหว่างที่ปฏิทินกำลังโหลดหรือบันทึก",
     "alerts": {
-      "minutes_after": "{count, plural, other {# นาทีภายหลัง}}"
+      "by_calendar_app": "แอปปฏิทินบนอุปกรณ์นี้จะแสดงการเตือน",
+      "minutes_after": "{count, plural, other {# นาทีภายหลัง}}",
+      "time_passed": "เวลานี้ผ่านไปแล้ว"
     },
     "change_month_named": "{month}, เปลี่ยนเดือน",
     "colors": {

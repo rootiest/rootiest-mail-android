@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# минутын дараа} other {# минутын дараа}}"
+      "by_calendar_app": "Сануулгыг энэ төхөөрөмжийн хуанли апп харуулна.",
+      "minutes_after": "{count, plural, one {# минутын дараа} other {# минутын дараа}}",
+      "time_passed": "Энэ цаг аль хэдийн өнгөрсөн."
     },
     "colors": {
       "indigo": "Индиго",

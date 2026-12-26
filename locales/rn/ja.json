@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, other {#分後}}"
+      "by_calendar_app": "リマインダーはこのデバイスのカレンダーアプリが表示します。",
+      "minutes_after": "{count, plural, other {#分後}}",
+      "time_passed": "この時刻はすでに過ぎています。"
     },
     "colors": {
       "indigo": "藍色",

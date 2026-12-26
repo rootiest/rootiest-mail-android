@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# minutu po} few {# minuty po} many {# minuty po} other {# minut po}}"
+      "by_calendar_app": "Připomenutí zobrazuje aplikace kalendáře v tomto zařízení.",
+      "minutes_after": "{count, plural, one {# minutu po} few {# minuty po} many {# minuty po} other {# minut po}}",
+      "time_passed": "Tento čas už uplynul."
     },
     "colors": {
       "indigo": "Indigová",

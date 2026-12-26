@@ -20,7 +20,9 @@
     },
     "account_changed": "The account changed while the calendar was loading or saving.",
     "alerts": {
-      "minutes_after": "{count, plural, one {# minute after} other {# minutes after}}"
+      "by_calendar_app": "The calendar app on this device shows the reminders.",
+      "minutes_after": "{count, plural, one {# minute after} other {# minutes after}}",
+      "time_passed": "This time has already passed."
     },
     "change_month_named": "{month}, change month",
     "colors": {

@@ -332,6 +332,24 @@ describe('reminders of events synced to the device (#34)', () => {
     expect(request.content.data).toMatchObject({ kind: 'task', eventId: 'task-1' });
   });
 
+  it('tells the event editor which calendars the calendar app reminds of', async () => {
+    expect(mod.calendarAppReminds({ id: 'cal-1' })).toBe(false);
+
+    const asked: unknown[] = [];
+    h.onDevice = (event) => { asked.push(event); return true; };
+    expect(mod.calendarAppReminds({ id: 'cal-1' })).toBe(true);
+    // A shared calendar's store id is namespaced; the filter takes the server's.
+    mod.calendarAppReminds({ id: 'acc-2:cal-9', originalId: 'cal-9', accountId: 'acc-2' });
+    expect(asked).toEqual([
+      { accountId: undefined, calendarIds: { 'cal-1': true } },
+      { accountId: 'acc-2', calendarIds: { 'cal-9': true } },
+    ]);
+
+    const editor = fs.readFileSync(path.resolve(__dirname, '../../components/calendar/EventModal.tsx'), 'utf8');
+    expect(editor).toContain('calendarAppReminds(selectedCalendar)');
+    expect(editor.match(/\{timePassed\(r\) && \(/g)).toHaveLength(2);
+  });
+
   it('cancels the reminders the calendar app took over', async () => {
     h.pending = [reminder('ours', upcomingKey)];
     h.onDevice = () => true;

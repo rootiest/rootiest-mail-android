@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# minut efter} other {# minutter efter}}"
+      "by_calendar_app": "Kalenderappen på denne enhed viser påmindelserne.",
+      "minutes_after": "{count, plural, one {# minut efter} other {# minutter efter}}",
+      "time_passed": "Dette tidspunkt er allerede passeret."
     },
     "colors": {
       "indigo": "Indigo",

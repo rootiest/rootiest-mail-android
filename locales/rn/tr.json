@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# dakika sonra} other {# dakika sonra}}"
+      "by_calendar_app": "Hatırlatmaları bu cihazdaki takvim uygulaması gösterir.",
+      "minutes_after": "{count, plural, one {# dakika sonra} other {# dakika sonra}}",
+      "time_passed": "Bu saat zaten geçti."
     },
     "colors": {
       "indigo": "Çivit mavisi",

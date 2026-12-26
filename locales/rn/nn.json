@@ -19,7 +19,9 @@
     },
     "account_changed": "Kontoen vart endra medan kalenderen lasta eller lagra.",
     "alerts": {
-      "minutes_after": "{count, plural, one {# minutt etter} other {# minutt etter}}"
+      "by_calendar_app": "Kalender-appen på denne eininga viser påminningane.",
+      "minutes_after": "{count, plural, one {# minutt etter} other {# minutt etter}}",
+      "time_passed": "Dette tidspunktet er alt passert."
     },
     "change_month_named": "{month}, byt månad",
     "colors": {

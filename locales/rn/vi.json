@@ -19,7 +19,9 @@
     },
     "account_changed": "Tài khoản đã thay đổi trong khi lịch đang tải hoặc lưu.",
     "alerts": {
-      "minutes_after": "{count, plural, other {# phút sau}}"
+      "by_calendar_app": "Ứng dụng lịch trên thiết bị này hiển thị lời nhắc.",
+      "minutes_after": "{count, plural, other {# phút sau}}",
+      "time_passed": "Thời điểm này đã qua."
     },
     "change_month_named": "{month}, đổi tháng",
     "colors": {

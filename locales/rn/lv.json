@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, zero {# minūtes pēc sākuma} one {# minūti pēc sākuma} other {# minūtes pēc sākuma}}"
+      "by_calendar_app": "Atgādinājumus rāda šīs ierīces kalendāra lietotne.",
+      "minutes_after": "{count, plural, zero {# minūtes pēc sākuma} one {# minūti pēc sākuma} other {# minūtes pēc sākuma}}",
+      "time_passed": "Šis laiks jau ir pagājis."
     },
     "colors": {
       "indigo": "Indigo",

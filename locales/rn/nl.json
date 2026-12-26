@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# minuut erna} other {# minuten erna}}"
+      "by_calendar_app": "De agenda-app op dit apparaat toont de herinneringen.",
+      "minutes_after": "{count, plural, one {# minuut erna} other {# minuten erna}}",
+      "time_passed": "Dit tijdstip is al voorbij."
     },
     "colors": {
       "indigo": "Indigo",

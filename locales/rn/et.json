@@ -9,7 +9,9 @@
     },
     "account_changed": "Konto vahetus kalendri laadimise või salvestamise ajal.",
     "alerts": {
-      "minutes_after": "{count, plural, one {# minut pärast} other {# minutit pärast}}"
+      "by_calendar_app": "Meeldetuletusi näitab selle seadme kalendrirakendus.",
+      "minutes_after": "{count, plural, one {# minut pärast} other {# minutit pärast}}",
+      "time_passed": "See aeg on juba möödas."
     },
     "change_month_named": "{month}, muuda kuud",
     "colors": {

@@ -12,11 +12,21 @@ import {
   defaultAlertIdPrefix,
   remindersToDefaultAlerts,
   sameReminders,
+  reminderTimePassed,
 } from '../calendar-alerts';
 import { translate, type MessageParams } from '../../i18n';
 import type { Alert } from '../../api/types';
 
 describe('calendar-alerts', () => {
+  it('tells when the time of a reminder has passed, as the scheduler does', () => {
+    const now = new Date('2026-09-24T09:00:00Z').getTime();
+    const start = (minutes: number) => now + minutes * 60_000;
+    expect(reminderTimePassed(5, start(4), now)).toBe(true);
+    expect(reminderTimePassed(5, start(5), now)).toBe(true);
+    expect(reminderTimePassed(5, start(6), now)).toBe(false);
+    expect(reminderTimePassed(0, start(1), now)).toBe(false);
+  });
+
   describe('offsetToMinutesBefore', () => {
     it('parses minute offsets', () => {
       expect(offsetToMinutesBefore('-PT15M')).toBe(15);

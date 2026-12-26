@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# minut după} few {# minute după} other {# de minute după}}"
+      "by_calendar_app": "Aplicația de calendar de pe acest dispozitiv afișează mementourile.",
+      "minutes_after": "{count, plural, one {# minut după} few {# minute după} other {# de minute după}}",
+      "time_passed": "Această oră a trecut deja."
     },
     "colors": {
       "indigo": "Indigo",

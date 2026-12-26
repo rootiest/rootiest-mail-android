@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {דקה אחת אחרי} two {שתי דקות אחרי} other {# דקות אחרי}}"
+      "by_calendar_app": "אפליקציית היומן במכשיר הזה מציגה את התזכורות.",
+      "minutes_after": "{count, plural, one {דקה אחת אחרי} two {שתי דקות אחרי} other {# דקות אחרי}}",
+      "time_passed": "המועד הזה כבר עבר."
     },
     "colors": {
       "indigo": "אינדיגו",

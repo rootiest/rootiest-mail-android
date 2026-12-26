@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, other {#분 후}}"
+      "by_calendar_app": "알림은 이 기기의 캘린더 앱에서 표시해요.",
+      "minutes_after": "{count, plural, other {#분 후}}",
+      "time_passed": "이미 지난 시간이에요."
     },
     "colors": {
       "indigo": "남색",

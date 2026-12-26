@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# دقیقه بعد} other {# دقیقه بعد}}"
+      "by_calendar_app": "برنامه تقویم این دستگاه یادآورها را نشان می‌دهد.",
+      "minutes_after": "{count, plural, one {# دقیقه بعد} other {# دقیقه بعد}}",
+      "time_passed": "این زمان گذشته است."
     },
     "colors": {
       "indigo": "نیلی",

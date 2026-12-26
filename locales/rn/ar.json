@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, zero {بعد # دقيقة} one {بعد دقيقة واحدة} two {بعد دقيقتين} few {بعد # دقائق} many {بعد # دقيقة} other {بعد # دقيقة}}"
+      "by_calendar_app": "يعرض تطبيق التقويم على هذا الجهاز التذكيرات.",
+      "minutes_after": "{count, plural, zero {بعد # دقيقة} one {بعد دقيقة واحدة} two {بعد دقيقتين} few {بعد # دقائق} many {بعد # دقيقة} other {بعد # دقيقة}}",
+      "time_passed": "لقد مضى هذا الوقت بالفعل."
     },
     "colors": {
       "indigo": "نيلي",

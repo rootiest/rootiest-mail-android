@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# minute après} other {# minutes après}}"
+      "by_calendar_app": "L'application d'agenda de cet appareil affiche les rappels.",
+      "minutes_after": "{count, plural, one {# minute après} other {# minutes après}}",
+      "time_passed": "Cette heure est déjà passée."
     },
     "colors": {
       "indigo": "Indigo",

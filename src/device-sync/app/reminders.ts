@@ -84,7 +84,7 @@ async function readAndroid(): Promise<void> {
 export function remindedOnDevice(
   registryId: string | null | undefined,
   primaryJmapAccountId: string | null | undefined,
-): ((event: CalendarEvent) => boolean) | null {
+): ((event: Pick<CalendarEvent, 'accountId' | 'calendarIds' | 'originalCalendarIds'>) => boolean) | null {
   if (!registryId || !deviceSyncAvailable()) return null;
   const entry = useDeviceSyncStore.getState().accounts[registryId];
   if (!deviceOwnsReminders(entry)) return null;

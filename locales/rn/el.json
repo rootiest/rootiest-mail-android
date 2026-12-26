@@ -19,7 +19,9 @@
     },
     "account_changed": "Ο λογαριασμός άλλαξε ενώ το ημερολόγιο φόρτωνε ή αποθήκευε.",
     "alerts": {
-      "minutes_after": "{count, plural, one {# λεπτό μετά} other {# λεπτά μετά}}"
+      "by_calendar_app": "Η εφαρμογή ημερολογίου αυτής της συσκευής εμφανίζει τις υπενθυμίσεις.",
+      "minutes_after": "{count, plural, one {# λεπτό μετά} other {# λεπτά μετά}}",
+      "time_passed": "Αυτή η ώρα έχει ήδη περάσει."
     },
     "change_month_named": "{month}, αλλαγή μήνα",
     "colors": {
