@@ -60,3 +60,20 @@ describe('parseMailtoUrl', () => {
     expect(parsed?.bcc).toEqual(['frank+w@partner.example']);
   });
 });
+
+describe('slashes before the address', () => {
+  it.each(['mailto:/test@example.com', 'mailto://test@example.com', 'MAILTO:///test@example.com'])('drops them: %s', (url) => {
+    expect(parseMailtoUrl(url)?.to).toEqual(['test@example.com']);
+  });
+
+  it('keeps the other fields', () => {
+    expect(parseMailtoUrl('mailto://a@example.com,b@example.com?subject=a//b')).toMatchObject({
+      to: ['a@example.com', 'b@example.com'],
+      subject: 'a//b',
+    });
+  });
+
+  it('keeps a slash inside the address', () => {
+    expect(parseMailtoUrl('mailto:a/b@example.com')?.to).toEqual(['a/b@example.com']);
+  });
+});
