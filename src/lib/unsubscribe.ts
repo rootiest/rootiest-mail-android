@@ -82,7 +82,8 @@ export interface MailtoFields {
 export function parseMailtoUrl(url: string): MailtoFields | null {
   if (!url || !/^mailto:/i.test(url)) return null;
 
-  const rest = url.slice(7);
+  // Some pages write `mailto://a@b.c`: the slashes aren't part of the address.
+  const rest = url.slice(7).replace(/^\/+/, '');
   const queryIndex = rest.indexOf('?');
   const addressPart = queryIndex === -1 ? rest : rest.slice(0, queryIndex);
   const query = queryIndex === -1 ? '' : rest.slice(queryIndex + 1);
@@ -143,7 +144,7 @@ export function parseUnsubscribeMailto(url: string): UnsubscribeMailto | null {
   const parsed = parseMailtoUrl(url);
   if (!parsed) return null;
 
-  const rest = url.slice(7);
+  const rest = url.slice(7).replace(/^\/+/, '');
   const queryIndex = rest.indexOf('?');
   const addressPart = queryIndex === -1 ? rest : rest.slice(0, queryIndex);
   const addresses = addressPart.split(',').filter((a) => a.trim() !== '');

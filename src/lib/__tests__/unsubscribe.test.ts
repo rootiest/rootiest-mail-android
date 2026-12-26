@@ -107,3 +107,13 @@ describe('unsubscribeSendFolders', () => {
     expect(unsubscribeSendFolders([mb('t-sent', 'sent', 'team')])).toEqual({ sentId: undefined, draftsId: undefined });
   });
 });
+
+describe('slashes before the address of a mailto link', () => {
+  it.each(['mailto:/leave@example.com', 'mailto://leave@example.com'])('drops them: %s', (url) => {
+    expect(parseMailtoUrl(url)?.to).toEqual(['leave@example.com']);
+  });
+
+  it('drops them for a one-tap send too', () => {
+    expect(parseUnsubscribeMailto('mailto://leave@example.com?subject=stop')).toEqual({ to: ['leave@example.com'], subject: 'stop' });
+  });
+});
