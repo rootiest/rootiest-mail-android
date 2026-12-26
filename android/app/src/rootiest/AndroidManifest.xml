@@ -10,7 +10,12 @@
 
      message/rfc822 (2026-12-06): "send feedback" buttons and other apps that start an email share it as a
      message/rfc822 intent, with the recipients in EXTRA_EMAIL. Upstream's share filters leave that type out, so the app
-     wasn't offered for them. ShareIntentStore passes the recipients on to the composer. -->
+     wasn't offered for them. ShareIntentStore passes the recipients on to the composer.
+
+     https (docs/webmail-links.md): links to the webmail that the app has a screen for, without a language, with one
+     (/de/...) or with one and a region (/zh-TW/...). In a pathPattern "." is any one character and ".*" any text, so
+     "/..*" is at least one more character. Everything else of the webmail stays in the browser, signing in above all.
+     The host is set in rootiest.gradle. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity
@@ -27,6 +32,46 @@
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="message/rfc822" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${webmailHost}" />
+                <data android:pathPattern="/mail/message/..*" />
+                <data android:pathPattern="/mail/folder/..*" />
+                <data android:path="/calendar" />
+                <data android:pathPattern="/calendar/..*" />
+                <data android:path="/contacts" />
+                <data android:pathPattern="/contacts/..*" />
+                <data android:path="/files" />
+                <data android:pathPattern="/files/..*" />
+                <data android:path="/settings" />
+                <data android:pathPattern="/settings/..*" />
+                <data android:path="/compose" />
+                <data android:pathPattern="/../mail/message/..*" />
+                <data android:pathPattern="/../mail/folder/..*" />
+                <data android:pathPattern="/../calendar" />
+                <data android:pathPattern="/../calendar/..*" />
+                <data android:pathPattern="/../contacts" />
+                <data android:pathPattern="/../contacts/..*" />
+                <data android:pathPattern="/../files" />
+                <data android:pathPattern="/../files/..*" />
+                <data android:pathPattern="/../settings" />
+                <data android:pathPattern="/../settings/..*" />
+                <data android:pathPattern="/../compose" />
+                <data android:pathPattern="/..-../mail/message/..*" />
+                <data android:pathPattern="/..-../mail/folder/..*" />
+                <data android:pathPattern="/..-../calendar" />
+                <data android:pathPattern="/..-../calendar/..*" />
+                <data android:pathPattern="/..-../contacts" />
+                <data android:pathPattern="/..-../contacts/..*" />
+                <data android:pathPattern="/..-../files" />
+                <data android:pathPattern="/..-../files/..*" />
+                <data android:pathPattern="/..-../settings" />
+                <data android:pathPattern="/..-../settings/..*" />
+                <data android:pathPattern="/..-../compose" />
             </intent-filter>
         </activity>
     </application>
