@@ -12,6 +12,7 @@ import {
   shouldLockAfterBackground,
   syncNativeAppLockEnabled,
 } from '../lib/app-lock';
+import { setAppLockOpen } from '../lib/app-lock-state';
 import { useSettingsStore } from '../stores/settings-store';
 import { useLocaleStore } from '../stores/locale-store';
 import { useColors } from '../theme/colors';
@@ -115,9 +116,13 @@ export function AppLockGate() {
     return () => sub.remove();
   }, [hydrated, appLockEnabled, appLockGraceSeconds, promptUnlock]);
 
+  // The lock itself follows one render after the settings say it is on.
+  const known = hydrated && (!appLockEnabled || initializedRef.current);
+  const open = known && !locked && !privacyCover;
+  React.useEffect(() => { setAppLockOpen(open); }, [open]);
+  React.useEffect(() => () => setAppLockOpen(false), []);
+
   if (!locked && !privacyCover) {
-    // The lock itself follows one render after the settings say it is on.
-    const known = hydrated && (!appLockEnabled || initializedRef.current);
     return known ? null : <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} />;
   }
 

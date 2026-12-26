@@ -107,6 +107,12 @@ import {
   type DeepLink,
 } from './src/navigation/linking';
 import { usePendingSignInLinkStore } from './src/navigation/pending-sign-in-link';
+import { acceptWebmailLink, isWebLink, usePendingWebmailLink } from './src/navigation/webmail-link';
+import { openWebmailLink, webmailAccounts, type WebmailLinkProblem } from './src/navigation/open-webmail-link';
+import { openClient } from './src/widgets/jmap';
+import { openInBrowser } from './src/lib/open-in-browser';
+import { useAppLockState } from './src/lib/app-lock-state';
+import { WEBMAIL_LINKS } from './src/lib/rootiest';
 import { openMessage } from './src/navigation/open-message';
 import { MAX_ACCOUNTS } from './src/lib/account-utils';
 import { addShareListener, getInitialShare, shareAttachments } from './src/lib/share-intent';
@@ -181,9 +187,10 @@ async function openCalendarReminder(target: CalendarReminderTarget): Promise<voi
 
 // Deep links (bulwarkmobile://, webmail https permalinks, mailto:) and
 // Android share-sheet payloads all end up here once the navigator is ready.
-async function openDeepLink(link: DeepLink): Promise<void> {
+// `quiet`: the caller says when it failed.
+async function openDeepLink(link: DeepLink, quiet = false): Promise<boolean> {
   const ready = await waitForNavigationReady(navigationRef);
-  if (!ready) return;
+  if (!ready) return false;
   const opened = await handleDeepLink(link, {
     navigation: navigationRef,
     resolveThreadId: async (emailId, jmapAccountId) => {
@@ -211,7 +218,23 @@ async function openDeepLink(link: DeepLink): Promise<void> {
   });
   // A widget or a link elsewhere brought the app up for this; say it failed
   // rather than leave the user wondering why the app just opened.
-  if (!opened) toast.error(useLocaleStore.getState().t('deep_link.open_failed', "Couldn't open this"));
+  if (!opened && !quiet) toast.error(useLocaleStore.getState().t('deep_link.open_failed', "Couldn't open this"));
+  return opened;
+}
+
+// A link to the webmail that did not open here: say so, and offer the browser.
+function reportWebmailLink(problem: WebmailLinkProblem, url: string): void {
+  const t = useLocaleStore.getState().t;
+  const failed = () => t('deep_link.open_failed', "Couldn't open this");
+  const title = problem === 'no-account'
+    ? t('deep_link.account_unavailable', 'Sign in to that account to open this link.')
+    : problem === 'not-found' ? t('deep_link.not_in_accounts', 'Not found in your accounts') : failed();
+  toast.error(title, {
+    action: {
+      label: t('deep_link.open_in_browser', 'Open in browser'),
+      onPress: () => { void openInBrowser(url).then((opened) => { if (!opened) toast.error(failed()); }); },
+    },
+  });
 }
 
 // Toasts and the undo bar show on whichever stack screen is up, so a failure
@@ -753,6 +776,11 @@ export default function App() {
       beginLaunchCheck();
       void Linking.getInitialURL()
         .then((url) => {
+          // Opened by the webmail link effect below.
+          if (isWebLink(url)) {
+            claimExternalLaunch();
+            return;
+          }
           const link = url ? parseDeepLink(url) : null;
           if (link) {
             claimExternalLaunch();
@@ -772,7 +800,7 @@ export default function App() {
         })
         .finally(finishLaunchCheck);
     }
-    const urlSub = Linking.addEventListener('url', ({ url }) => open(parseDeepLink(url)));
+    const urlSub = Linking.addEventListener('url', ({ url }) => { if (!isWebLink(url)) open(parseDeepLink(url)); });
     const shareSub = addShareListener((share) => openShared(share));
     return () => {
       cancelled = true;
@@ -786,15 +814,53 @@ export default function App() {
   // they are listened for from launch. They are parked for the login screen
   // (the signed-out one takes them as it mounts), marked as coming from
   // outside the app: any page or app can fire one, so the login screen asks
-  // before it redeems or opens anything.
+  // before it redeems or opens anything. Links to the webmail are parked the
+  // same way until the app is signed in and unlocked.
   React.useEffect(() => {
+    let delivered = false;
     if (!initialSignInLinkRead) {
       initialSignInLinkRead = true;
-      void Linking.getInitialURL().then((url) => { acceptSignInLink(url); }).catch(() => undefined);
+      void Linking.getInitialURL().then((url) => {
+        acceptSignInLink(url);
+        // The start intent is the newest one: a link that came as an event
+        // meanwhile would be read here again.
+        if (!delivered) acceptWebmailLink(url);
+      }).catch(() => undefined);
     }
-    const subscription = Linking.addEventListener('url', ({ url }) => { acceptSignInLink(url); });
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      delivered = true;
+      acceptSignInLink(url);
+      acceptWebmailLink(url);
+    });
     return () => subscription.remove();
   }, []);
+
+  // Open a parked link to the webmail. Locking the app, signing out or a newer
+  // link stops it before anything shows; the first two leave it parked.
+  const webmailLink = usePendingWebmailLink((s) => s.pending);
+  const appUnlocked = useAppLockState((s) => s.open);
+  React.useEffect(() => {
+    if (!isAuthenticated || !appUnlocked || !webmailLink || !WEBMAIL_LINKS) return;
+    let cancelled = false;
+    const { id, link } = webmailLink;
+    const active = useAuthStore.getState().activeAccountId;
+    void openWebmailLink(link, {
+      accounts: webmailAccounts(useAccountStore.getState().accounts, active, WEBMAIL_LINKS),
+      activeAccountId: active,
+      // The live client serves the active account, another one gets its own.
+      clientFor: async (accountId) => {
+        if (accountId !== useAuthStore.getState().activeAccountId) return openClient(accountId);
+        return jmapClient.currentSession ? jmapClient : null;
+      },
+      enterAccount: async (accountId) => await waitForNavigationReady(navigationRef)
+        && enterLinkAccount(navigationRef, accountId, switchToAccount),
+      navigate: (target) => openDeepLink(target, true),
+      report: (problem) => reportWebmailLink(problem, link.url),
+      cancelled: () => cancelled,
+      taken: () => usePendingWebmailLink.getState().done(id),
+    });
+    return () => { cancelled = true; };
+  }, [isAuthenticated, appUnlocked, webmailLink]);
 
   // Signed in, a sign-in link adds an account: open Add account, whose login
   // screen takes the parked link (or says why a refused one won't be used).
