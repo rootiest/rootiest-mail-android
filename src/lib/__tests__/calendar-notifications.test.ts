@@ -30,11 +30,20 @@ const h = vi.hoisted(() => ({
   legacyChannel: null as { id: string; importance: number } | null,
   // Whether Android lets the app set exact alarms (null: not Android / unknown).
   exact: null as boolean | null,
+  // The app in front ('active') or not ('background'), and who listens.
+  appState: {
+    currentState: 'active',
+    listeners: [] as Array<(state: string) => void>,
+    addEventListener(_type: string, listener: (state: string) => void) {
+      this.listeners.push(listener);
+      return { remove: () => undefined };
+    },
+  },
 }));
 
 vi.mock('react-native', () => ({
   Platform: { OS: 'android' },
-  AppState: { addEventListener: vi.fn(() => ({ remove: () => undefined })) },
+  AppState: h.appState,
 }));
 
 vi.mock('expo-notifications', () => ({
@@ -134,6 +143,8 @@ beforeEach(async () => {
   h.reminderListener = null;
   h.legacyChannel = null;
   h.exact = null;
+  h.appState.currentState = 'active';
+  h.appState.listeners = [];
   h.loadEventsInRange.mockResolvedValue([upcoming]);
   mod = await import('../calendar-notifications');
   N = await import('expo-notifications');
@@ -501,6 +512,37 @@ describe('exact alarms on Android (#251)', () => {
     expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
   });
 
+  it('schedules again the exact reminders once exact alarms are no longer allowed', async () => {
+    // Android drops the exact alarms of an app that loses the permission.
+    h.exact = false;
+    h.pending = [{
+      identifier: 'exact',
+      content: { data: { tag: TAG, key: upcomingKey, delivery: 'calendar-reminders-involved', exact: true } },
+    }];
+    await mod.rescheduleCalendarNotifications();
+    expect(N.cancelScheduledNotificationAsync).toHaveBeenCalledWith('exact');
+    expect(vi.mocked(N.scheduleNotificationAsync).mock.calls[0][0].content.data).not.toHaveProperty('exact');
+  });
+
+  it('leaves the reminders alone while it cannot tell', async () => {
+    h.exact = null;
+    h.pending = [{
+      identifier: 'exact',
+      content: { data: { tag: TAG, key: upcomingKey, delivery: 'calendar-reminders-involved', exact: true } },
+    }];
+    await mod.rescheduleCalendarNotifications();
+    expect(N.cancelScheduledNotificationAsync).not.toHaveBeenCalled();
+    expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+
+  it('leaves USE_EXACT_ALARM out of the Rootiest build, which is on Google Play', () => {
+    const src = path.resolve(__dirname, '../../../android/app/src');
+    for (const flavor of ['main', 'rootiest']) {
+      const manifest = fs.readFileSync(path.join(src, flavor, 'AndroidManifest.xml'), 'utf8');
+      expect(manifest).not.toContain('android.permission.USE_EXACT_ALARM');
+    }
+  });
+
   it('asks for exact alarms in both Android editions and offers the settings page', () => {
     const root = path.resolve(__dirname, '../../..');
     const main = fs.readFileSync(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
@@ -512,5 +554,66 @@ describe('exact alarms on Android (#251)', () => {
     const hint = fs.readFileSync(path.join(root, 'src/components/settings/ExactAlarmHint.tsx'), 'utf8');
     expect(hint).toMatch(/allowed !== false/);
     expect(hint).toContain('openExactAlarmSettings');
+  });
+});
+
+describe('leaving the app right after a change', () => {
+  // Android stops JavaScript timers while the app is in the background, so
+  // these tests never advance the clock after leaving.
+  function setAppState(state: string) {
+    h.appState.currentState = state;
+    for (const listener of h.appState.listeners) listener(state);
+  }
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+  const changeEvents = () => h.calendarListener?.(
+    { events: [upcoming], tasks: h.calendar.tasks, loadedRange: null },
+    { events: [], tasks: h.calendar.tasks, loadedRange: null },
+  );
+
+  beforeEach(async () => {
+    mod.startCalendarNotificationSync();
+    await vi.advanceTimersByTimeAsync(2000);
+    vi.mocked(N.scheduleNotificationAsync).mockClear();
+    h.loadEventsInRange.mockClear();
+  });
+
+  it('schedules a waiting change at once, and only once', async () => {
+    changeEvents();
+    await settle();
+    expect(h.loadEventsInRange).not.toHaveBeenCalled();
+    setAppState('background');
+    await settle();
+    expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(h.loadEventsInRange).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing on leaving when no change is waiting', async () => {
+    setAppState('background');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(h.loadEventsInRange).not.toHaveBeenCalled();
+  });
+
+  it('schedules a change that lands after leaving, such as a save under way', async () => {
+    setAppState('background');
+    changeEvents();
+    await settle();
+    expect(N.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for permission only in the foreground', async () => {
+    h.permission = { granted: false, canAskAgain: true };
+    vi.resetModules();
+    h.appState.listeners = [];
+    mod = await import('../calendar-notifications');
+    N = await import('expo-notifications');
+    vi.mocked(N.requestPermissionsAsync).mockClear();
+    mod.startCalendarNotificationSync({ askPermission: true });
+    setAppState('background');
+    await settle();
+    expect(N.requestPermissionsAsync).not.toHaveBeenCalled();
+    setAppState('active');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(N.requestPermissionsAsync).toHaveBeenCalledTimes(1);
   });
 });

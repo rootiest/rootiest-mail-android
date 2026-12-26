@@ -65,12 +65,16 @@ function isGranted(status: Notifications.NotificationPermissionsStatus): boolean
   return status.granted || status.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
 }
 
+function inBackground(): boolean {
+  return AppState.currentState === 'background';
+}
+
 async function ensurePermission(): Promise<boolean> {
   if (permissionGranted) return true;
   try {
     const current = await Notifications.getPermissionsAsync();
     let granted = isGranted(current);
-    if (!granted && current.canAskAgain && mayAskPermission && !permissionRequested) {
+    if (!granted && current.canAskAgain && mayAskPermission && !permissionRequested && !inBackground()) {
       permissionRequested = true;
       granted = isGranted(await Notifications.requestPermissionsAsync());
     }
@@ -145,10 +149,13 @@ function isStaleDelivery(request: Notifications.NotificationRequest): boolean {
 // A reminder set as an inexact alarm, which Android may delay by minutes,
 // while exact ones are allowed now (USE_EXACT_ALARM after an update, or the
 // user allowed "Alarms & reminders"): scheduled again, so it comes on time.
-// expo-notifications picks exact or inexact when it sets the alarm.
-function isStaleInexact(request: Notifications.NotificationRequest, exact: boolean): boolean {
+// expo-notifications picks exact or inexact when it sets the alarm. The other
+// way round too: Android cancels the exact alarms of an app that loses the
+// permission, while expo-notifications still lists the reminder. `allowed` is
+// null where it doesn't apply or can't be known, and nothing is stale then.
+function isStaleInexact(request: Notifications.NotificationRequest, allowed: boolean | null): boolean {
   const data = request.content.data as { exact?: unknown } | undefined;
-  return exact && data?.exact !== true;
+  return allowed !== null && (data?.exact === true) !== allowed;
 }
 
 /** Cancel every calendar reminder this app scheduled. */
@@ -305,7 +312,7 @@ export async function rescheduleCalendarNotifications(): Promise<void> {
       }, t);
       const wantedByKey = new Map(wanted.map((a) => [a.key, a]));
 
-      const exact = (await exactAlarmsAllowed()) === true;
+      const exact = await exactAlarmsAllowed();
       const pending = await Notifications.getAllScheduledNotificationsAsync();
       const present = new Set<string>();
       for (const request of pending) {
@@ -323,7 +330,7 @@ export async function rescheduleCalendarNotifications(): Promise<void> {
       for (const alert of wanted) {
         if (present.has(alert.key)) continue;
         try {
-          await scheduleOne(alert, locale, exact);
+          await scheduleOne(alert, locale, exact === true);
         } catch (err) {
           // A single bad trigger must not block the rest.
           console.warn('[calendar-notifications] could not schedule a reminder', err);
@@ -342,8 +349,23 @@ export async function rescheduleCalendarNotifications(): Promise<void> {
   return rescheduling;
 }
 
+/** Runs a waiting reschedule now. */
+function flushScheduled(): void {
+  if (!rescheduleTimer) return;
+  clearTimeout(rescheduleTimer);
+  rescheduleTimer = null;
+  void rescheduleCalendarNotifications();
+}
+
 function scheduleSoon(): void {
   if (rescheduleTimer) clearTimeout(rescheduleTimer);
+  rescheduleTimer = null;
+  // Android stops JavaScript timers in the background: a change that lands
+  // there, such as a save under way when the phone was locked, can't wait.
+  if (inBackground()) {
+    void rescheduleCalendarNotifications();
+    return;
+  }
   // Debounce: a refresh sets events and tasks in two steps, and a push
   // reaches both the store and the state-change bus.
   rescheduleTimer = setTimeout(() => {
@@ -423,7 +445,8 @@ export function startCalendarReminderTapHandling(
  * Keep local reminders in sync for the rest of the session: at launch,
  * sign-in and account switch, when calendar data changes on the server or
  * in the app, when the app comes back to the foreground, and when the
- * setting flips. Idempotent. `askPermission` lets the sync ask for
+ * setting flips. A change still waiting when the app leaves the foreground
+ * is handled right then. Idempotent. `askPermission` lets the sync ask for
  * notification permission; the Calendar tab passes it.
  */
 export function startCalendarNotificationSync(options?: { askPermission?: boolean }): void {
@@ -469,6 +492,9 @@ export function startCalendarNotificationSync(options?: { askPermission?: boolea
   onDeviceRemindersChange(scheduleSoon);
   AppState.addEventListener('change', (state) => {
     if (state === 'active') scheduleSoon();
+    // The timer would stop with the app, and the reminder of an event saved
+    // just before the phone was locked would not be set.
+    else if (state === 'background') flushScheduled();
   });
   scheduleSoon();
 }
