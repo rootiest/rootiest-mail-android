@@ -57,11 +57,13 @@ import {
   preservedAlerts,
   withOwnAlertIds,
   formatReminder,
+  reminderTimePassed,
   REMINDER_PRESETS,
   REMINDER_UNIT_MINUTES,
   type Reminder,
   type ReminderUnit,
 } from '../../lib/calendar-alerts';
+import { calendarAppReminds } from '../../lib/calendar-notifications';
 import { buildRecurrenceSummary, isSimpleRecurrenceRule, recurrenceRulesEqual } from '../../lib/recurrence';
 import {
   participantFieldsToSave,
@@ -539,6 +541,15 @@ export function EventModal({
   // The selected calendar's defaults, for an event with a time or all day.
   const calendarDefaults = calendarDefaultAlerts(selectedCalendar, allDay);
   const defaultReminders = alertsToReminders(calendarDefaults);
+  // A new event's reminder that is due already never comes. A repeating
+  // event still reminds of its later occurrences.
+  const timePassed = (r: Reminder) =>
+    !event && recurrence === 'none' && !!availabilityWindow
+    && reminderTimePassed(r.minutesBefore, availabilityWindow.start.getTime(), Date.now());
+  const remindedByCalendarApp = React.useMemo(
+    () => visible && !!selectedCalendar && calendarAppReminds(selectedCalendar),
+    [visible, selectedCalendar],
+  );
   // Start the event's own reminders from the defaults, to change them.
   const customizeReminders = () => {
     setReminders(defaultReminders);
@@ -756,7 +767,12 @@ export function EventModal({
                 )}
                 {defaultReminders.map((r) => (
                   <View key={r.minutesBefore} style={styles.reminderRow}>
-                    <Text style={styles.fieldText}>{formatReminder(r.minutesBefore, t)}</Text>
+                    <View style={styles.reminderText}>
+                      <Text style={styles.fieldText}>{formatReminder(r.minutesBefore, t)}</Text>
+                      {timePassed(r) && (
+                        <Text style={styles.defaultsCaption}>{t('calendar.alerts.time_passed', 'This time has already passed.')}</Text>
+                      )}
+                    </View>
                   </View>
                 ))}
                 <Pressable style={styles.addRow} onPress={customizeReminders} accessibilityRole="button">
@@ -781,7 +797,12 @@ export function EventModal({
               <View style={{ gap: spacing.xs }}>
                 {reminders.map((r) => (
                   <View key={r.minutesBefore} style={styles.reminderRow}>
-                    <Text style={styles.fieldText}>{formatReminder(r.minutesBefore, t)}</Text>
+                    <View style={styles.reminderText}>
+                      <Text style={styles.fieldText}>{formatReminder(r.minutesBefore, t)}</Text>
+                      {timePassed(r) && (
+                        <Text style={styles.defaultsCaption}>{t('calendar.alerts.time_passed', 'This time has already passed.')}</Text>
+                      )}
+                    </View>
                     <Pressable
                       onPress={() => removeReminder(r.minutesBefore)}
                       hitSlop={8}
@@ -794,6 +815,11 @@ export function EventModal({
                   </View>
                 ))}
               </View>
+            )}
+            {remindedByCalendarApp && (onDefaults ? defaultReminders : reminders).length > 0 && (
+              <Text style={styles.defaultsCaption}>
+                {t('calendar.alerts.by_calendar_app', 'The calendar app on this device shows the reminders.')}
+              </Text>
             )}
             {!onDefaults && availablePresets.length > 0 && (
               <Pressable
@@ -1125,6 +1151,7 @@ function makeStyles(c: ThemePalette) {
     borderColor: c.border,
     backgroundColor: c.background,
   },
+  reminderText: { flex: 1, gap: 2 },
   reminderRemove: { padding: 2 },
   customReminderRow: {
     gap: spacing.sm,

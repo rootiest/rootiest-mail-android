@@ -1354,7 +1354,8 @@ app asks who should remind the user, per account:
   manual) or the calendar permission is revoked, nor before the app read
   Android's side: a double reminder is better than a missed one. The app
   reads it when the scheduler starts and each time it schedules, and
-  schedules again when the answer changed;
+  schedules again when the answer changed. The event editor says so under the
+  reminders of an event in such a calendar;
 - **Bulwark**: no Reminders rows; `MAX_REMINDERS=0` on the account's calendars
   so apps offer no reminder editor; reminder rows an app adds anyway are neither
   uploaded nor deleted.

@@ -18,7 +18,9 @@
     },
     "account_changed": "บัญชีมีการเปลี่ยนแปลงระหว่างที่ปฏิทินกำลังโหลดหรือบันทึก",
     "alerts": {
-      "minutes_after": "{count, plural, other {# นาทีภายหลัง}}"
+      "by_calendar_app": "แอปปฏิทินบนอุปกรณ์นี้จะแสดงการเตือน",
+      "minutes_after": "{count, plural, other {# นาทีภายหลัง}}",
+      "time_passed": "เวลานี้ผ่านไปแล้ว"
     },
     "change_month_named": "{month}, เปลี่ยนเดือน",
     "colors": {
@@ -1810,7 +1812,10 @@
     "notifications": {
       "calendar": {
         "invitation_parsing": "วิเคราะห์คำเชิญจากอีเมล",
-        "invitation_parsing_desc": "ตรวจหาคำเชิญเข้าร่วมกิจกรรมในไฟล์แนบอีเมลและแสดงปุ่มการดำเนินการในปฏิทิน"
+        "invitation_parsing_desc": "ตรวจหาคำเชิญเข้าร่วมกิจกรรมในไฟล์แนบอีเมลและแสดงปุ่มการดำเนินการในปฏิทิน",
+        "exact_alarms": "การเตือนตรงเวลา",
+        "exact_alarms_allow": "อนุญาต",
+        "exact_alarms_desc": "Android อาจส่งการเตือนช้าไปสองสามนาที อนุญาต \"การปลุกและการเตือน\" ให้แอปนี้เพื่อให้เตือนตรงเวลา"
       },
       "email": {
         "app_icon_badge": "จำนวนที่ยังไม่อ่านบนไอคอนแอป",

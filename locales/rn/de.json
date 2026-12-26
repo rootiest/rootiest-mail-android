@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# Minute danach} other {# Minuten danach}}"
+      "by_calendar_app": "Die Kalender-App auf diesem Gerät zeigt die Erinnerungen an.",
+      "minutes_after": "{count, plural, one {# Minute danach} other {# Minuten danach}}",
+      "time_passed": "Dieser Zeitpunkt ist bereits vorbei."
     },
     "colors": {
       "indigo": "Indigo",
@@ -1275,7 +1277,10 @@
       },
       "calendar": {
         "invitation_parsing": "E-Mail-Einladungen erkennen",
-        "invitation_parsing_desc": "Kalendereinladungen in E-Mail-Anhängen erkennen und Kalenderaktionen anzeigen"
+        "invitation_parsing_desc": "Kalendereinladungen in E-Mail-Anhängen erkennen und Kalenderaktionen anzeigen",
+        "exact_alarms": "Pünktliche Erinnerungen",
+        "exact_alarms_allow": "Erlauben",
+        "exact_alarms_desc": "Android stellt Erinnerungen sonst unter Umständen einige Minuten zu spät zu. Erlauben Sie „Wecker & Erinnerungen“ für diese App, damit sie pünktlich kommen."
       },
       "mentions": {
         "title": "Erwähnungen",

@@ -20,7 +20,9 @@
     },
     "account_changed": "The account changed while the calendar was loading or saving.",
     "alerts": {
-      "minutes_after": "{count, plural, one {# minute after} other {# minutes after}}"
+      "by_calendar_app": "The calendar app on this device shows the reminders.",
+      "minutes_after": "{count, plural, one {# minute after} other {# minutes after}}",
+      "time_passed": "This time has already passed."
     },
     "change_month_named": "{month}, change month",
     "colors": {
@@ -2017,6 +2019,9 @@
     },
     "notifications": {
       "calendar": {
+        "exact_alarms": "Reminders on time",
+        "exact_alarms_allow": "Allow",
+        "exact_alarms_desc": "Android may deliver reminders a few minutes late. Allow \"Alarms & reminders\" for this app so they come on time.",
         "invitation_parsing": "Parse email invitations",
         "invitation_parsing_desc": "Detect calendar invitations in email attachments and show calendar actions"
       },

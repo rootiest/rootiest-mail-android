@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, zero {# minūtes pēc sākuma} one {# minūti pēc sākuma} other {# minūtes pēc sākuma}}"
+      "by_calendar_app": "Atgādinājumus rāda šīs ierīces kalendāra lietotne.",
+      "minutes_after": "{count, plural, zero {# minūtes pēc sākuma} one {# minūti pēc sākuma} other {# minūtes pēc sākuma}}",
+      "time_passed": "Šis laiks jau ir pagājis."
     },
     "colors": {
       "indigo": "Indigo",
@@ -1264,7 +1266,10 @@
       },
       "calendar": {
         "invitation_parsing": "Atpazīt uzaicinājumus e-pastā",
-        "invitation_parsing_desc": "Noteikt kalendāra uzaicinājumus pielikumos un rādīt kalendāra darbības"
+        "invitation_parsing_desc": "Noteikt kalendāra uzaicinājumus pielikumos un rādīt kalendāra darbības",
+        "exact_alarms": "Savlaicīgi atgādinājumi",
+        "exact_alarms_allow": "Atļaut",
+        "exact_alarms_desc": "Android var piegādāt atgādinājumus dažas minūtes vēlāk. Atļaujiet šai lietotnei “Signāli un atgādinājumi”, lai tie pienāktu laikā."
       },
       "mentions": {
         "title": "Pieminējumi",

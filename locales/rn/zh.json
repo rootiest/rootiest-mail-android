@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, other {开始后 # 分钟}}"
+      "by_calendar_app": "提醒由此设备上的日历应用显示。",
+      "minutes_after": "{count, plural, other {开始后 # 分钟}}",
+      "time_passed": "这个时间已经过了。"
     },
     "colors": {
       "indigo": "靛蓝色",
@@ -1264,7 +1266,10 @@
       },
       "calendar": {
         "invitation_parsing": "解析邮件邀请",
-        "invitation_parsing_desc": "检测邮件附件中的日历邀请并显示日历操作"
+        "invitation_parsing_desc": "检测邮件附件中的日历邀请并显示日历操作",
+        "exact_alarms": "准时提醒",
+        "exact_alarms_allow": "允许",
+        "exact_alarms_desc": "Android 可能会晚几分钟才显示提醒。请允许此应用使用“闹钟和提醒”，以便准时收到提醒。"
       },
       "mentions": {
         "title": "提及",

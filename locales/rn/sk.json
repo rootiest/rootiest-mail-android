@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# minútu po} few {# minúty po} many {# minúty po} other {# minút po}}"
+      "by_calendar_app": "Pripomenutia zobrazuje aplikácia kalendára v tomto zariadení.",
+      "minutes_after": "{count, plural, one {# minútu po} few {# minúty po} many {# minúty po} other {# minút po}}",
+      "time_passed": "Tento čas už uplynul."
     },
     "colors": {
       "indigo": "Indigová",
@@ -1264,7 +1266,10 @@
       },
       "calendar": {
         "invitation_parsing": "Rozpoznávať e-mailové pozvánky",
-        "invitation_parsing_desc": "Rozpoznávať pozvánky kalendára v prílohách e-mailov a zobrazovať akcie kalendára"
+        "invitation_parsing_desc": "Rozpoznávať pozvánky kalendára v prílohách e-mailov a zobrazovať akcie kalendára",
+        "exact_alarms": "Pripomienky načas",
+        "exact_alarms_allow": "Povoliť",
+        "exact_alarms_desc": "Android môže doručiť pripomienky o niekoľko minút neskôr. Povoľte tejto aplikácii „Budíky a pripomienky“, aby prichádzali načas."
       },
       "mentions": {
         "title": "Zmienky",

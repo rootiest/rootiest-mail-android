@@ -216,6 +216,11 @@ export function reminderFieldsToSave(
   return fields;
 }
 
+/** Whether a reminder that long before `startMs` (a real instant) is due by `now`, so none is scheduled. */
+export function reminderTimePassed(minutesBefore: number, startMs: number, now: number): boolean {
+  return startMs - minutesBefore * 60_000 <= now;
+}
+
 type Translate = (key: string, fallback?: string, params?: MessageParams) => string;
 // Without a translator: the English text, plurals resolved.
 const plain: Translate = (key, fallback, params) => formatMessage(fallback ?? key, params, 'en');

@@ -9,7 +9,9 @@
     },
     "account_changed": "Konto vahetus kalendri laadimise või salvestamise ajal.",
     "alerts": {
-      "minutes_after": "{count, plural, one {# minut pärast} other {# minutit pärast}}"
+      "by_calendar_app": "Meeldetuletusi näitab selle seadme kalendrirakendus.",
+      "minutes_after": "{count, plural, one {# minut pärast} other {# minutit pärast}}",
+      "time_passed": "See aeg on juba möödas."
     },
     "change_month_named": "{month}, muuda kuud",
     "colors": {
@@ -519,7 +521,10 @@
     "notifications": {
       "calendar": {
         "invitation_parsing": "Tuvasta e-kirjade kutsed",
-        "invitation_parsing_desc": "Tuvasta kalendrikutsed e-kirjade manustest ja kuva kalenditoimingud"
+        "invitation_parsing_desc": "Tuvasta kalendrikutsed e-kirjade manustest ja kuva kalenditoimingud",
+        "exact_alarms": "Õigeaegsed meeldetuletused",
+        "exact_alarms_allow": "Luba",
+        "exact_alarms_desc": "Android võib meeldetuletused edastada mõni minut hiljem. Luba sellele rakendusele „Alarmid ja meeldetuletused“, et need tuleksid õigel ajal."
       },
       "email": {
         "app_icon_badge": "Lugemata arv rakenduse ikoonil",

@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {דקה אחת אחרי} two {שתי דקות אחרי} other {# דקות אחרי}}"
+      "by_calendar_app": "אפליקציית היומן במכשיר הזה מציגה את התזכורות.",
+      "minutes_after": "{count, plural, one {דקה אחת אחרי} two {שתי דקות אחרי} other {# דקות אחרי}}",
+      "time_passed": "המועד הזה כבר עבר."
     },
     "colors": {
       "indigo": "אינדיגו",
@@ -1263,7 +1265,10 @@
       },
       "calendar": {
         "invitation_parsing": "נתח הזמנות באימייל",
-        "invitation_parsing_desc": "זיהוי הזמנות ליומן בקבצים מצורפים לאימייל והצג פעולות ביומן"
+        "invitation_parsing_desc": "זיהוי הזמנות ליומן בקבצים מצורפים לאימייל והצג פעולות ביומן",
+        "exact_alarms": "תזכורות בזמן",
+        "exact_alarms_allow": "אישור",
+        "exact_alarms_desc": "ייתכן ש-Android יציג תזכורות באיחור של כמה דקות. יש לאשר \"שעונים מעוררים ותזכורות\" לאפליקציה הזו כדי שיגיעו בזמן."
       },
       "mentions": {
         "title": "אזכורים",

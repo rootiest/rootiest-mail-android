@@ -19,7 +19,9 @@
     },
     "account_changed": "Kontoen vart endra medan kalenderen lasta eller lagra.",
     "alerts": {
-      "minutes_after": "{count, plural, one {# minutt etter} other {# minutt etter}}"
+      "by_calendar_app": "Kalender-appen på denne eininga viser påminningane.",
+      "minutes_after": "{count, plural, one {# minutt etter} other {# minutt etter}}",
+      "time_passed": "Dette tidspunktet er alt passert."
     },
     "change_month_named": "{month}, byt månad",
     "colors": {
@@ -1818,7 +1820,10 @@
     "notifications": {
       "calendar": {
         "invitation_parsing": "Les e-postinvitasjonar",
-        "invitation_parsing_desc": "Finn kalenderinvitasjonar i e-postvedlegg og vis kalenderhandlingar"
+        "invitation_parsing_desc": "Finn kalenderinvitasjonar i e-postvedlegg og vis kalenderhandlingar",
+        "exact_alarms": "Påminningar i tide",
+        "exact_alarms_allow": "Tillat",
+        "exact_alarms_desc": "Android kan levera påminningar nokre minutt for seint. Tillat «Alarmar og påminningar» for denne appen, så kjem dei i tide."
       },
       "email": {
         "app_icon_badge": "Tal på ulesne på appikonet",

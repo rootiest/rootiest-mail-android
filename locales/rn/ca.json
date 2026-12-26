@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# minut després} other {# minuts després}}"
+      "by_calendar_app": "L'aplicació de calendari d'aquest dispositiu mostra els recordatoris.",
+      "minutes_after": "{count, plural, one {# minut després} other {# minuts després}}",
+      "time_passed": "Aquesta hora ja ha passat."
     },
     "colors": {
       "indigo": "Índigo",
@@ -1265,7 +1267,10 @@
       },
       "calendar": {
         "invitation_parsing": "Analitza les invitacions per correu",
-        "invitation_parsing_desc": "Detecta les invitacions de calendari als fitxers adjunts del correu i mostra les accions del calendari"
+        "invitation_parsing_desc": "Detecta les invitacions de calendari als fitxers adjunts del correu i mostra les accions del calendari",
+        "exact_alarms": "Recordatoris a l’hora",
+        "exact_alarms_allow": "Permet",
+        "exact_alarms_desc": "Android pot lliurar els recordatoris amb uns minuts de retard. Permet «Alarmes i recordatoris» per a aquesta aplicació perquè arribin a l’hora."
       },
       "mentions": {
         "title": "Mencions",

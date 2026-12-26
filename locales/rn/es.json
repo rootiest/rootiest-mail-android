@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# minuto después} other {# minutos después}}"
+      "by_calendar_app": "La app de calendario de este dispositivo muestra los recordatorios.",
+      "minutes_after": "{count, plural, one {# minuto después} other {# minutos después}}",
+      "time_passed": "Esta hora ya ha pasado."
     },
     "colors": {
       "indigo": "Índigo",
@@ -1271,7 +1273,10 @@
       },
       "calendar": {
         "invitation_parsing": "Analizar invitaciones por correo",
-        "invitation_parsing_desc": "Detectar invitaciones de calendario en archivos adjuntos y mostrar acciones de calendario"
+        "invitation_parsing_desc": "Detectar invitaciones de calendario en archivos adjuntos y mostrar acciones de calendario",
+        "exact_alarms": "Recordatorios a tiempo",
+        "exact_alarms_allow": "Permitir",
+        "exact_alarms_desc": "Android puede entregar los recordatorios con unos minutos de retraso. Permite «Alarmas y recordatorios» para esta aplicación para que lleguen a tiempo."
       },
       "mentions": {
         "title": "Menciones",

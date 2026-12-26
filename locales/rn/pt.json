@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# minuto depois} other {# minutos depois}}"
+      "by_calendar_app": "O app de agenda deste dispositivo mostra os lembretes.",
+      "minutes_after": "{count, plural, one {# minuto depois} other {# minutos depois}}",
+      "time_passed": "Este horário já passou."
     },
     "colors": {
       "indigo": "Índigo",
@@ -1268,7 +1270,10 @@
       },
       "calendar": {
         "invitation_parsing": "Analisar convites por e-mail",
-        "invitation_parsing_desc": "Detectar convites de calendário em anexos de e-mail e mostrar ações de calendário"
+        "invitation_parsing_desc": "Detectar convites de calendário em anexos de e-mail e mostrar ações de calendário",
+        "exact_alarms": "Lembretes a horas",
+        "exact_alarms_allow": "Permitir",
+        "exact_alarms_desc": "O Android pode entregar os lembretes com alguns minutos de atraso. Permita «Alarmes e lembretes» para esta aplicação para que cheguem a horas."
       },
       "mentions": {
         "title": "Menções",

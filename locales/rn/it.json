@@ -16,7 +16,9 @@
   },
   "calendar": {
     "alerts": {
-      "minutes_after": "{count, plural, one {# minuto dopo} other {# minuti dopo}}"
+      "by_calendar_app": "L'app di calendario di questo dispositivo mostra i promemoria.",
+      "minutes_after": "{count, plural, one {# minuto dopo} other {# minuti dopo}}",
+      "time_passed": "Questo orario è già passato."
     },
     "colors": {
       "indigo": "Indaco",
@@ -1267,7 +1269,10 @@
       },
       "calendar": {
         "invitation_parsing": "Analizza inviti via e-mail",
-        "invitation_parsing_desc": "Rileva inviti calendario negli allegati e mostra azioni calendario"
+        "invitation_parsing_desc": "Rileva inviti calendario negli allegati e mostra azioni calendario",
+        "exact_alarms": "Promemoria puntuali",
+        "exact_alarms_allow": "Consenti",
+        "exact_alarms_desc": "Android può consegnare i promemoria con qualche minuto di ritardo. Consenti «Sveglie e promemoria» per questa app per riceverli in orario."
       },
       "mentions": {
         "title": "Menzioni",
