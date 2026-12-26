@@ -34,6 +34,8 @@ What it changes from Bulwark Mobile:
 - **Email from other apps:** it's offered when an app starts an email as a share of type `message/rfc822`, as many
   "Send feedback" buttons do. The recipients that app names (`EXTRA_EMAIL`, `EXTRA_CC`, `EXTRA_BCC`) fill in the
   composer, for every share, where Bulwark Mobile drops them.
+- **Links to the webmail:** a tap on a link to `webmail.rootiest.dev` opens that message, folder, event or contact in
+  the app instead of the browser ([docs/webmail-links.md](docs/webmail-links.md)).
 - **Source and support:** Settings › About links to this repository and to Bulwark Mobile, and **Report a problem**
   opens a request on [support.rootiest.dev](https://support.rootiest.dev) with the app version filled in.
 

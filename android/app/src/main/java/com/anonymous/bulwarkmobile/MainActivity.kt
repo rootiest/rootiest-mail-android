@@ -23,11 +23,22 @@ class MainActivity : ReactActivity() {
     // This is required for expo-splash-screen.
     setTheme(R.style.AppTheme);
     ShareIntentStore.rewriteSendToAsView(intent)
+    dropReplayedWebLink(savedInstanceState)
     super.onCreate(null)
     takeOverBack()
     NotificationTapStore.captureFromIntent(intent)
     ShareIntentStore.captureFromIntent(intent, contentResolver)
     BulwarkWebViewModule.scheduleWarmUp(this)
+  }
+
+  /**
+   * Coming back to the app from Recents after Android ended it hands over the
+   * intent it was started with once more. A web link in it was opened then,
+   * and must not open again.
+   */
+  private fun dropReplayedWebLink(savedInstanceState: Bundle?) {
+    val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+    if ((savedInstanceState != null || fromHistory) && intent.data?.scheme == "https") intent.data = null
   }
 
   // Takes Back to JS (BackHandler) while JS says it would handle it; null

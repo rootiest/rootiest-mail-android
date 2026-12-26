@@ -1773,7 +1773,9 @@
     "verifying": "Ellenőrzés…"
   },
   "deep_link": {
-    "open_failed": "Ezt nem sikerült megnyitni"
+    "not_in_accounts": "Nem található a fiókjaidban",
+    "open_failed": "Ezt nem sikerült megnyitni",
+    "open_in_browser": "Megnyitás böngészőben"
   },
   "delegates": {
     "remove_for": "Hozzáférés eltávolítása: {name}"

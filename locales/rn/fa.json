@@ -1771,7 +1771,9 @@
     "verifying": "در حال بررسی…"
   },
   "deep_link": {
-    "open_failed": "باز کردن این مورد ممکن نشد"
+    "not_in_accounts": "در حساب‌های شما پیدا نشد",
+    "open_failed": "باز کردن این مورد ممکن نشد",
+    "open_in_browser": "باز کردن در مرورگر"
   },
   "delegates": {
     "remove_for": "حذف دسترسی {name}"

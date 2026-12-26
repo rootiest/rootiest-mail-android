@@ -1779,7 +1779,9 @@
     "verifying": "Перевірка…"
   },
   "deep_link": {
-    "open_failed": "Не вдалося відкрити"
+    "not_in_accounts": "Не знайдено у ваших облікових записах",
+    "open_failed": "Не вдалося відкрити",
+    "open_in_browser": "Відкрити у браузері"
   },
   "delegates": {
     "remove_for": "Скасувати доступ для {name}"

@@ -1772,7 +1772,9 @@
     "verifying": "جارٍ التحقق…"
   },
   "deep_link": {
-    "open_failed": "تعذّر فتح هذا"
+    "not_in_accounts": "غير موجود في حساباتك",
+    "open_failed": "تعذّر فتح هذا",
+    "open_in_browser": "فتح في المتصفح"
   },
   "delegates": {
     "remove_for": "إزالة وصول {name}"

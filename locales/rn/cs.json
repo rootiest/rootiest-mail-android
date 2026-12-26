@@ -1777,7 +1777,9 @@
     "verifying": "Ověřování…"
   },
   "deep_link": {
-    "open_failed": "Nepodařilo se to otevřít"
+    "not_in_accounts": "Ve vašich účtech nenalezeno",
+    "open_failed": "Nepodařilo se to otevřít",
+    "open_in_browser": "Otevřít v prohlížeči"
   },
   "delegates": {
     "remove_for": "Odebrat přístup pro {name}"

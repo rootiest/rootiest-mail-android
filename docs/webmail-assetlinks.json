@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.rootiest.mail",
+      "sha256_cert_fingerprints": [
+        "A2:2B:CF:62:2F:18:95:89:E4:60:FA:C3:33:C1:3B:71:C9:77:70:F5:B0:90:D9:D0:77:03:DB:D4:45:0B:00:E8"
+      ]
+    }
+  }
+]

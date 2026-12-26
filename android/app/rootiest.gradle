@@ -52,6 +52,9 @@ android {
             versionName "${android.defaultConfig.versionName}-r${rootiestRevision}"
             buildConfigField 'String', 'DISTRIBUTION', '"rootiest"'
             buildConfigField 'boolean', 'FCM_AVAILABLE', rootiestFirebase.toString()
+            // The webmail whose links open in the app (src/rootiest/AndroidManifest.xml); WEBMAIL_LINKS in
+            // src/lib/rootiest.ts is the same host for JS.
+            manifestPlaceholders.webmailHost = 'webmail.rootiest.dev'
             // Upstream's release build type sets a key only with BULWARK_RELEASE_*, so this one applies to rootiest
             // release builds; debug builds keep the debug key.
             if (rootiestKey != null) {

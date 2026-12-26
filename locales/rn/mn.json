@@ -1772,7 +1772,9 @@
     "verifying": "Шалгаж байна…"
   },
   "deep_link": {
-    "open_failed": "Үүнийг нээж чадсангүй"
+    "not_in_accounts": "Таны дансуудаас олдсонгүй",
+    "open_failed": "Үүнийг нээж чадсангүй",
+    "open_in_browser": "Хөтчид нээх"
   },
   "delegates": {
     "remove_for": "Хандалтыг хасах: {name}"

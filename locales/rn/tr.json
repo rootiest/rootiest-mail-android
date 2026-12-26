@@ -1778,7 +1778,9 @@
     "verifying": "Doğrulanıyor…"
   },
   "deep_link": {
-    "open_failed": "Bu açılamadı"
+    "not_in_accounts": "Hesaplarınızda bulunamadı",
+    "open_failed": "Bu açılamadı",
+    "open_in_browser": "Tarayıcıda aç"
   },
   "delegates": {
     "remove_for": "{name} için erişimi kaldır"

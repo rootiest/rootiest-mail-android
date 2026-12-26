@@ -1779,7 +1779,9 @@
     "verifying": "Verifica in corso…"
   },
   "deep_link": {
-    "open_failed": "Impossibile aprirlo"
+    "not_in_accounts": "Non trovato nei tuoi account",
+    "open_failed": "Impossibile aprirlo",
+    "open_in_browser": "Apri nel browser"
   },
   "delegates": {
     "remove_for": "Rimuovi l'accesso per {name}"

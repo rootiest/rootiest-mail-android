@@ -1777,7 +1777,9 @@
     "verifying": "S'està verificant…"
   },
   "deep_link": {
-    "open_failed": "No s'ha pogut obrir"
+    "not_in_accounts": "No s'ha trobat als vostres comptes",
+    "open_failed": "No s'ha pogut obrir",
+    "open_in_browser": "Obre al navegador"
   },
   "delegates": {
     "remove_for": "Treu l'accés a {name}"

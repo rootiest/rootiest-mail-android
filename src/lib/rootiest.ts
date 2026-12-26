@@ -35,6 +35,13 @@ export const ROOTIEST_SERVER_URL = 'https://mail.rootiest.dev';
 /** Rootiest's webmail, which also answers with the organisation's settings. */
 export const ROOTIEST_WEBMAIL_URL = 'https://webmail.rootiest.dev';
 
+/**
+ * The webmail whose links Android opens in the app (navigation/webmail-link), and the mail server its accounts are
+ * on. Null in upstream's builds, which take no web links. The host is also in android/app/rootiest.gradle, for the
+ * manifest's filter.
+ */
+export const WEBMAIL_LINKS = isRootiest ? { webmailUrl: ROOTIEST_WEBMAIL_URL, serverUrl: ROOTIEST_SERVER_URL } : null;
+
 /** Rootiest's key service: the server copy of members' key backups (rootiest-wks docs/api.md). */
 export const ROOTIEST_KEY_BACKUP_URL = 'https://wks.rootiest.dev/api/v1/key-backup';
 

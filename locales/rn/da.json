@@ -1774,7 +1774,9 @@
     "verifying": "Verificerer…"
   },
   "deep_link": {
-    "open_failed": "Kunne ikke åbne dette"
+    "not_in_accounts": "Ikke fundet i dine konti",
+    "open_failed": "Kunne ikke åbne dette",
+    "open_in_browser": "Åbn i browseren"
   },
   "delegates": {
     "remove_for": "Fjern adgang for {name}"

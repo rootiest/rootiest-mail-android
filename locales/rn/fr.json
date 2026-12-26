@@ -1781,7 +1781,9 @@
     "verifying": "Vérification…"
   },
   "deep_link": {
-    "open_failed": "Impossible d'ouvrir cet élément"
+    "not_in_accounts": "Introuvable dans vos comptes",
+    "open_failed": "Impossible d'ouvrir cet élément",
+    "open_in_browser": "Ouvrir dans le navigateur"
   },
   "delegates": {
     "remove_for": "Retirer l'accès de {name}"

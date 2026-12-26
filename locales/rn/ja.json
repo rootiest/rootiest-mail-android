@@ -1777,7 +1777,9 @@
     "verifying": "検証中…"
   },
   "deep_link": {
-    "open_failed": "開けませんでした"
+    "not_in_accounts": "お使いのアカウントには見つかりませんでした",
+    "open_failed": "開けませんでした",
+    "open_in_browser": "ブラウザーで開く"
   },
   "delegates": {
     "remove_for": "{name} のアクセス権を削除"
