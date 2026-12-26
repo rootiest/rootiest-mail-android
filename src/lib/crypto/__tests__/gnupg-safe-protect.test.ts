@@ -1,14 +1,15 @@
-// Keys protected so GnuPG keeps their S2K salts intact (#56). The fixture is
-// a throwaway test key (passphrase "x") whose primary key salt starts with
-// ")" and a space: gpg-agent drops that space when it stores the key, and
-// then refuses the right passphrase.
+// Keys protected so GnuPG keeps their S2K salts and IVs intact (#56). The
+// fixtures are throwaway test keys (passphrase "x"). In one the primary key's
+// salt starts with ")" and a space, in the other its IV has two spaces in a
+// row: gpg-agent drops a space when it stores the key, and then refuses the
+// right passphrase.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import * as openpgp from 'openpgp';
-import { hasGnupgUnsafeSalt, protectForGnupg } from '../gnupg-safe-protect';
+import { hasGnupgUnsafeBytes, protectForGnupg } from '../gnupg-safe-protect';
 
 const encryptKey = vi.hoisted(() => ({ queue: [] as unknown[] }));
 
@@ -19,7 +20,9 @@ vi.mock('../openpgp-module', async () => {
   return { loadOpenPgp: async () => mod };
 });
 
-const FIXTURE = readFileSync(path.join(__dirname, 'fixtures', 'gnupg-salt', 'space-after-paren.asc'), 'utf-8');
+const fixture = (name: string) => readFileSync(path.join(__dirname, 'fixtures', 'gnupg-salt', name), 'utf-8');
+const FIXTURE = fixture('space-after-paren.asc');
+const IV_FIXTURE = fixture('space-in-iv.asc');
 
 let gpgChecked: boolean | null = null;
 function hasGpg(): boolean {
@@ -57,19 +60,26 @@ const unlockedFixture = async () => openpgp.decryptKey({ privateKey: await openp
 
 describe('GnuPG-safe key protection', () => {
   it('spots a salt with a space in it', async () => {
-    expect(hasGnupgUnsafeSalt(await openpgp.readPrivateKey({ armoredKey: FIXTURE }))).toBe(true);
+    expect(hasGnupgUnsafeBytes(await openpgp.readPrivateKey({ armoredKey: FIXTURE }))).toBe(true);
   });
 
-  it.skipIf(!hasGpg())('the fixture really is one GnuPG cannot open', () => {
-    expect(gnupgOpens(FIXTURE, 'x')).toBe(false);
+  it('spots an IV with a space in it, when no salt has one', async () => {
+    const key = await openpgp.readPrivateKey({ armoredKey: IV_FIXTURE });
+    const packets = [key.keyPacket, ...key.subkeys.map((s) => s.keyPacket)] as unknown as { s2k: { salt: Uint8Array } }[];
+    expect(packets.some((p) => p.s2k.salt.includes(0x20))).toBe(false);
+    expect(hasGnupgUnsafeBytes(key)).toBe(true);
   });
 
-  it('protects again when a salt has a space', async () => {
+  it.skipIf(!hasGpg()).each([['salt', FIXTURE], ['IV', IV_FIXTURE]])('the %s fixture really is one GnuPG cannot open', (_what, armored) => {
+    expect(gnupgOpens(armored, 'x')).toBe(false);
+  });
+
+  it.each([['a salt', FIXTURE], ['an IV', IV_FIXTURE]])('protects again when %s has a space', async (_what, armored) => {
     const unlocked = await unlockedFixture();
-    encryptKey.queue.push(await openpgp.readPrivateKey({ armoredKey: FIXTURE }));
+    encryptKey.queue.push(await openpgp.readPrivateKey({ armoredKey: armored }));
     const key = await protectForGnupg(unlocked, 'x');
     expect(encryptKey.queue).toHaveLength(0);
-    expect(hasGnupgUnsafeSalt(key)).toBe(false);
+    expect(hasGnupgUnsafeBytes(key)).toBe(false);
     expect(key.isDecrypted()).toBe(false);
     // The unlocked key it started from stays unlocked.
     expect(unlocked.isDecrypted()).toBe(true);
