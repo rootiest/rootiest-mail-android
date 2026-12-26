@@ -92,7 +92,7 @@ function manifestBlock(widgets) {
     (w) => `    <receiver android:name=".widget.${w.name}" android:exported="false" android:label="@string/${resName(w.name)}_label">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-        <action android:name="${PACKAGE}.WIDGET_CLICK"/>
+        <action android:name="\${applicationId}.WIDGET_CLICK"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/${resName(w.name)}"/>
     </receiver>`,

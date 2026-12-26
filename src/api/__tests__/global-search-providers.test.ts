@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { client } = vi.hoisted(() => ({
+const { client, detached, mailStore } = vi.hoisted(() => ({
+  // Another login: its session, and how its server answers a call.
+  detached: {
+    session: null as unknown,
+    answer: (_call: [string, Record<string, any>, string]): unknown => undefined,
+  },
+  mailStore: { emails: [] as unknown[], mailboxes: [] as unknown[] },
   client: {
     isConnected: true,
     username: 'me@example.org',
@@ -17,15 +23,24 @@ vi.mock('../jmap-client', () => ({
   extractOrigin: () => null,
 }));
 
+vi.mock('../unified-inbox', () => ({
+  detachedRequestSlots: () => ({ run: (send: () => Promise<unknown>) => send() }),
+  fetchDetachedSession: async () => detached.session,
+  fetchWithDeadline: async (_url: string, init: { body: string }) => ({
+    json: async () => ({ methodResponses: JSON.parse(init.body).methodCalls.map(detached.answer) }),
+  }),
+}));
+
 vi.mock('../../stores/auth-store', () => ({ useAuthStore: { getState: () => ({ activeAccountId: null }) } }));
 vi.mock('../../stores/account-store', () => ({ useAccountStore: { getState: () => ({ accounts: [] }) } }));
-vi.mock('../../stores/email-store', () => ({ useEmailStore: { getState: () => ({ emails: [], mailboxes: [] }) } }));
+vi.mock('../../stores/email-store', () => ({ useEmailStore: { getState: () => mailStore } }));
 vi.mock('../../stores/contacts-store', () => ({ useContactsStore: { getState: () => ({ contacts: [], addressBooks: [] }) } }));
 vi.mock('../../stores/calendar-store', () => ({ useCalendarStore: { getState: () => ({ events: [], calendars: [] }) } }));
 
-import { accountsFor, mailProvider, contactsProvider, calendarProvider, resetGlobalSearchCache } from '../global-search';
+import { accountsFor, mailProvider, contactsProvider, calendarProvider, filesProvider, resetGlobalSearchCache } from '../global-search';
 import { parseSearchQuery } from '../../lib/global-search/query-parser';
 import { generateAccountId } from '../../lib/account-utils';
+import { useSettingsStore } from '../../stores/settings-store';
 import type { JMAPSession } from '../types';
 
 const MAIL = 'urn:ietf:params:jmap:mail';
@@ -86,6 +101,70 @@ describe('mail search of the signed-in login', () => {
   });
 });
 
+describe('a mail search of one folder (in:trash)', () => {
+  it('lists loaded messages only when they lie in that folder of their own account', () => {
+    const mail = (id: string, folder: string, jmapAccountId?: string) => ({ id, subject: 'Invoice', mailboxIds: { [folder]: true }, jmapAccountId });
+    mailStore.mailboxes = [
+      { id: 'a', role: 'inbox', name: 'Inbox' },
+      { id: 'b', role: 'trash', name: 'Trash' },
+      { id: 'team:a', originalId: 'a', role: 'trash', name: 'Trash', isShared: true, accountId: 'team' },
+    ];
+    mailStore.emails = [mail('in', 'a'), mail('trashed', 'b'), mail('team-trashed', 'a', 'team')];
+    try {
+      const found = (query: string) => mailProvider.local(parseSearchQuery(query), [live], 10).map((h) => h.id);
+      expect(found('in:trash invoice')).toEqual(['trashed', 'team-trashed']);
+      expect(found('invoice')).toEqual(['in', 'trashed', 'team-trashed']);
+    } finally {
+      mailStore.emails = [];
+      mailStore.mailboxes = [];
+    }
+  });
+
+  it('asks no account that has no such folder', async () => {
+    client.request.mockResolvedValue({ methodResponses: [['Mailbox/get', { list: [{ id: 'in', role: 'inbox', name: 'Inbox' }] }, '0']] });
+    const { hits } = await mailProvider.remote(parseSearchQuery('in:trash invoice'), live, { limit: 10, signal: new AbortController().signal });
+    expect(hits).toEqual([]);
+    expect(client.request.mock.calls.every(([calls]) => calls[0][0] === 'Mailbox/get')).toBe(true);
+  });
+});
+
+describe('a search that goes on after the app went to another login', () => {
+  const mailbox = (call: [string, Record<string, any>, string]) => ['Mailbox/get', { list: [{ id: 'in', role: 'inbox', name: 'Inbox' }] }, call[2]];
+  const search = (call: [string, Record<string, any>, string]) => {
+    const { accountId } = call[1];
+    if (call[0] === 'Mailbox/get') return mailbox(call);
+    if (call[0] === 'Email/query') return [call[0], { ids: [`${accountId}-m`] }, call[2]];
+    if (call[0] === 'Email/get') return [call[0], { list: [{ id: `${accountId}-m`, threadId: 't', mailboxIds: { in: true } }] }, call[2]];
+    return [call[0], { list: [] }, call[2]];
+  };
+
+  it.each([
+    ['between two requests', false],
+    ['while a request waits to go out', true],
+  ])('asks the rest with its own sign-in: %s', async (_when, overtaken) => {
+    client.getStoredCredentials.mockResolvedValue({ username: 'me@example.org', password: 'x', serverUrl: 'https://mail.example.org' });
+    detached.session = { ...session, apiUrl: 'https://mail.example.org/jmap/' };
+    const detachedAccounts: string[] = [];
+    detached.answer = (call) => {
+      detachedAccounts.push(call[1].accountId);
+      return search(call);
+    };
+    client.request.mockImplementationOnce(async (calls: Array<[string, Record<string, any>, string]>) => {
+      client.username = 'someone-else';
+      if (overtaken) throw Object.assign(new Error('Another account was opened'), { name: 'SessionSupersededError' });
+      return { methodResponses: calls.map(mailbox) };
+    });
+    try {
+      const { hits } = await mailProvider.remote(parseSearchQuery('invoice'), live, { limit: 10, signal: new AbortController().signal });
+      expect(hits.map((h) => [h.localAccountId, h.id])).toEqual([[live.localAccountId, 'own-m'], [live.localAccountId, 'team-m']]);
+      expect(client.request).toHaveBeenCalledTimes(1);
+      expect(new Set(detachedAccounts)).toEqual(new Set(['own', 'team']));
+    } finally {
+      client.username = 'me@example.org';
+    }
+  });
+});
+
 describe('contact search of the signed-in login', () => {
   it('asks ContactCard/query with the text and names the card by the id the contacts list uses', async () => {
     client.request.mockResolvedValue({
@@ -99,6 +178,42 @@ describe('contact search of the signed-in login', () => {
     expect(client.request.mock.calls[0][0][0]).toEqual(['ContactCard/query', { accountId: 'own', filter: { text: 'anna' }, limit: 11 }, 'q']);
     expect(hits).toHaveLength(1);
     expect(hits[0]).toMatchObject({ kind: 'contacts', id: 'c1', storeId: 'c1', subtitle: 'Personal · anna@x.example' });
+  });
+});
+
+describe('file search of another login', () => {
+  const FILES = 'urn:ietf:params:jmap:filenode';
+  const other = { ...live, localAccountId: 'other@mail.example.net', label: 'Other', email: 'other@example.net', active: false };
+  const names = async (query: string) => {
+    const { hits } = await filesProvider.remote(parseSearchQuery(query), other, { limit: 10, signal: new AbortController().signal });
+    return hits.map((h) => h.title);
+  };
+
+  beforeEach(() => {
+    client.getStoredCredentials.mockResolvedValue({ username: 'other@example.net', password: 'x', serverUrl: 'https://mail.example.net' });
+    detached.session = {
+      apiUrl: 'https://mail.example.net/jmap/',
+      capabilities: { 'urn:ietf:params:jmap:core': { maxObjectsInGet: 2, maxCallsInRequest: 1 }, [FILES]: {} },
+      primaryAccounts: { [FILES]: 'o' },
+      accounts: { o: { name: 'other@example.net', isPersonal: true, accountCapabilities: { [FILES]: {} } } },
+    };
+  });
+
+  // 0.16 cuts a listing over maxObjectsInGet, 1.0 refuses it.
+  it.each([['cut', false], ['refused', true]])('finds files past the server limit when the full listing is %s', async (_how, refuses) => {
+    const nodes = [
+      { id: 'n1', '@type': 'Directory', name: 'Docs', parentId: null },
+      { id: 'n2', '@type': 'File', mediaType: 'text/plain', blobId: 'b2', name: 'notes.txt', parentId: 'n1' },
+      { id: 'n3', '@type': 'SymLink', name: 'report link', parentId: null },
+      { id: 'n4', '@type': 'File', mediaType: 'application/pdf', blobId: 'b4', name: 'late%20report.pdf', parentId: 'n1' },
+    ];
+    detached.answer = ([method, args, id]) => {
+      if (method === 'FileNode/query') return [method, { ids: nodes.slice(args.position).map((n) => n.id), total: nodes.length }, id];
+      if (args.ids === null && refuses) return ['error', { type: 'requestTooLarge' }, id];
+      return [method, { list: args.ids ? nodes.filter((n) => args.ids.includes(n.id)) : nodes.slice(0, 2) }, id];
+    };
+    expect(await names('report')).toEqual(['late report.pdf']);
+    expect(await names('late report')).toEqual(['late report.pdf']);
   });
 });
 
@@ -153,6 +268,27 @@ describe('a shared account that refuses the search', () => {
     });
     const { hits } = await calendarProvider.remote(parseSearchQuery('anna'), live, options());
     expect(hits.map((h) => [h.id, h.jmapAccountId])).toEqual([['e1', 'own']]);
+  });
+
+  it('dates an event by the day the calendar shows it on', async () => {
+    useSettingsStore.setState({ calendarTimeZone: 'Europe/Berlin' });
+    client.request.mockImplementation(async (calls: unknown[][]) => {
+      const accountId = (calls[0][1] as { accountId: string }).accountId;
+      if (accountId === 'gone') return { methodResponses: refused(accountId, ['q', 'g', 'c']) };
+      return {
+        methodResponses: [
+          ['CalendarEvent/query', { ids: ['late', 'day'] }, 'q'],
+          ['CalendarEvent/get', { list: [
+            { id: 'late', calendarIds: {}, title: 'Anna call', start: '2027-06-01T23:00:00', timeZone: 'America/New_York' },
+            { id: 'day', calendarIds: {}, title: 'Anna day off', start: '2027-06-01T00:00:00', showWithoutTime: true },
+          ] }, 'g'],
+          ['Calendar/get', { list: [] }, 'c'],
+        ],
+      };
+    });
+    const { hits } = await calendarProvider.remote(parseSearchQuery('anna'), live, options());
+    expect(hits.map((h) => new Date(h.date!).getDate())).toEqual([2, 1]);
+    useSettingsStore.setState({ calendarTimeZone: 'auto' });
   });
 
   it('still fails when the own account refuses', async () => {

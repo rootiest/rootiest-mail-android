@@ -33,7 +33,8 @@ export function viewerPages(input: ViewerPagesInput): Email[] {
     const byId = new Map(list.map((e) => [e.id, e]));
     return emailIds.map((id) => byId.get(id) ?? ({ id, threadId } as Email));
   }
-  const opened = list.find((e) => e.id === emailId);
+  const standIn = threading && list.some((e) => e.threadId === threadId) ? ({ id: emailId, threadId } as Email) : undefined;
+  const opened = list.find((e) => e.id === emailId) ?? standIn;
   if (!opened) return [{ id: emailId, threadId } as Email];
   if (!threading) return [...list];
   const openedKey = opened.threadId || opened.id;
@@ -70,4 +71,61 @@ export function viewerInstance(
   if (prev && prev.params === params) return prev;
   const opens = (prev?.opens ?? 0) + 1;
   return { params, key: `${params.jmapAccountId ?? ''}|${params.emailId}|${opens}`, opens };
+}
+
+export const PAGER_SETTLE_MS = 1000;
+
+export function visualPageIndex(logicalIndex: number, count: number, rtl: boolean): number {
+  if (count <= 0) return 0;
+  const clamped = Math.min(count - 1, Math.max(0, logicalIndex));
+  return rtl ? count - 1 - clamped : clamped;
+}
+
+export function logicalPageIndex(visualIndex: number, count: number, rtl: boolean): number {
+  if (count <= 0) return 0;
+  const clamped = Math.min(count - 1, Math.max(0, visualIndex));
+  return rtl ? count - 1 - clamped : clamped;
+}
+
+export interface PagerWindow {
+  pages: Email[];
+  activeSlot: number;
+  logicalIndices: number[];
+}
+
+/**
+ * Returns at most 3 pages ([prev, active, next] in LTR; [next, active, prev] in
+ * RTL) in visual LTR order so a horizontal ScrollView never exceeds 3 viewports
+ * wide and never hits VirtualizedList RTL scroll-offset inversion.
+ */
+export function pagerWindow(emails: Email[], activeIndex: number, rtl: boolean): PagerWindow {
+  if (emails.length === 0) return { pages: [], activeSlot: 0, logicalIndices: [] };
+  const idx = Math.min(emails.length - 1, Math.max(0, activeIndex));
+  const indices: number[] = [];
+  if (rtl) {
+    if (idx + 1 < emails.length) indices.push(idx + 1);
+    indices.push(idx);
+    if (idx - 1 >= 0) indices.push(idx - 1);
+  } else {
+    if (idx - 1 >= 0) indices.push(idx - 1);
+    indices.push(idx);
+    if (idx + 1 < emails.length) indices.push(idx + 1);
+  }
+  return {
+    pages: indices.map((i) => emails[i]),
+    activeSlot: indices.indexOf(idx),
+    logicalIndices: indices,
+  };
+}
+
+export function pageAfterScroll({ settling, offset, pageWidth, count, rtl }: {
+  settling: boolean;
+  offset: number;
+  pageWidth: number;
+  count: number;
+  rtl?: boolean;
+}): number | null {
+  if (settling || pageWidth <= 0 || count <= 0) return null;
+  const visual = Math.min(count - 1, Math.max(0, Math.round(offset / pageWidth)));
+  return logicalPageIndex(visual, count, Boolean(rtl));
 }

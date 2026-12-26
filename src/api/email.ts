@@ -1,10 +1,14 @@
 import { jmapClient } from './jmap-client';
 import {
-  assertSetResult, batched, failedIdsOf, JMAPMethodError, JMAPSetError, NoLongerScheduledError, parseHoldLimit, RecipientsRefusedError,
+  assertSetResult, batched, failedIdsOf, isAccountAccessDenial, jmapErrorType, JMAPMethodError, JMAPSetError, NoLongerScheduledError, parseHoldLimit, RecipientsRefusedError,
   requireMethodResult, ScheduleTooLateError, type RefusedRecipient,
 } from './jmap-result';
 import { isTeamNotesFolder, withoutNotes } from '../lib/team-mailboxes/hidden-folders';
+import {
+  groupBccCopies, leadEmailIdOf, sendBccCopies, type BccCopy, type BccCopyResult, type HeldBccCopy, type HeldSubmission, type MissedBccCopy,
+} from './bcc-copies';
 import { keywordPointer, mailboxPointer } from './patch-pointer';
+import { assertSignedIn, LoginSwitchedError, signedInLogin } from './signed-in-login';
 import {
   deliveryStatusCall, destroyEmailSubmissions, isStalwartAccount, makeRoomForSubmission, readSubmissionDestroy,
   refusedRecipients, submissionAccountIds, submissionCreateError, submissionDestroyCall, submissionQuotaError,
@@ -15,17 +19,20 @@ import type { Attachment, Email, EmailAddress, JMAPMethodCall, Mailbox, Thread }
 import { textFilter } from '../lib/search-utils';
 import { snippetFilterFor, type SearchSnippetResult } from '../lib/search-snippet';
 import { sanitizeDisplayName } from '../lib/rfc5322-mailbox';
-import { generateMessageId, stripMessageIdBrackets } from '../lib/email-threading';
+import { generateMessageId, isThreadingMessageId, stripMessageIdBrackets } from '../lib/email-threading';
 import { buildMdnMessage, type MdnOptions } from '../lib/mdn';
 import { hasTruncatedDisplayedBody } from '../lib/email-body';
 import { withInlineBodyParts } from '../lib/email-inline-parts';
 import { stalwartStateWentBack } from './stalwart-state';
 import { isTransientNetworkError } from '../lib/network-error';
-import { LIST_AUTH_RESULTS_PROPERTY } from '../lib/email-headers';
 import { LIST_CONTENT_TYPE_PROPERTY } from '../lib/encrypted-preview';
+import { servedLoginOf } from '../lib/draft-login';
+import { stayInLogin } from '../lib/login-guard';
+import { LIST_AUTH_RESULTS_PROPERTY, LIST_RECEIVED_PROPERTY } from '../lib/email-headers';
 import { messagePriorityHeaders, type MessagePriority } from '../lib/message-priority';
 import { submissionEnvelopeParameters } from '../lib/submission-options';
 import { outgoingTagKeywordMap } from '../lib/compose-tags';
+import { draftSignatureProperty } from '../lib/draft-signature';
 
 const EMAIL_SUMMARY_PROPERTIES = [
   'id', 'threadId', 'mailboxIds', 'keywords', 'size',
@@ -42,6 +49,7 @@ export const EMAIL_LIST_PROPERTIES = [
   LIST_AUTH_RESULTS_PROPERTY,
   // Whether the message is encrypted, so the row says so in place of a preview.
   LIST_CONTENT_TYPE_PROPERTY,
+  LIST_RECEIVED_PROPERTY,
 ];
 
 // The viewer derives reply threading (In-Reply-To/References), Reply-To
@@ -123,6 +131,16 @@ function maxInSet(): number {
   return typeof jmapClient.getMaxObjectsInSet === 'function' ? jmapClient.getMaxObjectsInSet() : 500;
 }
 
+// `jmapClient.request` for a write that takes several requests: each one goes
+// out only while the client serves the login the write started in.
+function requestInLogin(): typeof jmapClient.request {
+  const stay = stayInLogin(jmapClient);
+  return (...args) => {
+    stay();
+    return jmapClient.request(...args);
+  };
+}
+
 // A /changes or /queryChanges answer whose state went back below the one it
 // was asked from (see stalwartStateWentBack). The server then skipped every
 // change since, so the caller takes it like cannotCalculateChanges and reads
@@ -143,13 +161,14 @@ function stateWentBack(accountId: string, sinceState: string, newState: unknown)
  * offline replay must be split before it is sent. Every slice is sent before
  * the first refusal is thrown: a refused message (Stalwart 1.0 refuses
  * keywords over 128 bytes and more than 100 keywords on one message) must not
- * leave the rest of a selection unchanged.
+ * leave the rest of a selection unchanged. Stops once another login is active.
  */
 async function emailSetBatched(
   accountId: string,
   args: { update?: Record<string, Record<string, unknown>>; destroy?: string[] },
   what = 'email',
 ): Promise<{ updated: string[]; destroyed: string[] }> {
+  const request = requestInLogin();
   const out = { updated: [] as string[], destroyed: [] as string[] };
   const size = maxInSet();
   let refusal: unknown = null;
@@ -165,7 +184,7 @@ async function emailSetBatched(
   };
   const updateEntries = Object.entries(args.update ?? {});
   for (const slice of batched(updateEntries, size)) {
-    const res = await jmapClient.request([
+    const res = await request([
       ['Email/set', { accountId, update: Object.fromEntries(slice) }, '0'],
     ]);
     const body = requireMethodResult(res, '0', 'Email/set');
@@ -173,7 +192,7 @@ async function emailSetBatched(
     out.updated.push(...Object.keys(body.updated ?? {}));
   }
   for (const slice of batched(args.destroy ?? [], size)) {
-    const res = await jmapClient.request([['Email/set', { accountId, destroy: slice }, '0']]);
+    const res = await request([['Email/set', { accountId, destroy: slice }, '0']]);
     const body = requireMethodResult(res, '0', 'Email/set');
     check(body, slice);
     out.destroyed.push(...((body.destroyed as string[] | undefined) ?? []));
@@ -312,11 +331,11 @@ export async function getMailboxesWithState(
  * Every folder of every shared/group account in this session, ready to merge
  * into the sidebar next to the user's own. One request carrying a Mailbox/get
  * per account, chunked to the server's maxCallsInRequest. An account that
- * errors (revoked access, server hiccup) is skipped rather than sinking the
- * whole list. An account whose get hit the server's limit is read again in
- * query pages.
+ * errors is skipped rather than sinking the whole list; `onFailed` names it
+ * unless it refused access, as its folders are then missing here, not gone.
+ * An account whose get hit the server's limit is read again in query pages.
  */
-export async function getSharedMailboxes(): Promise<Mailbox[]> {
+export async function getSharedMailboxes(onFailed?: (accountId: string) => void): Promise<Mailbox[]> {
   const accounts = jmapClient.getSharedMailAccounts();
   if (accounts.length === 0) return [];
 
@@ -331,21 +350,26 @@ export async function getSharedMailboxes(): Promise<Mailbox[]> {
         String(idx),
       ]),
     );
+    const unanswered = new Set(chunk.map((acc) => acc.id));
     for (const [name, response, callId] of res.methodResponses) {
       const acc = chunk[Number(callId)];
       if (!acc) continue;
+      unanswered.delete(acc.id);
       let body = response as Record<string, any>;
       if (mailboxListCapped([name, response], maxInGet())) {
         try {
           body = await fetchMailboxTree(acc.id);
-        } catch {
+        } catch (err) {
+          if (!isAccountAccessDenial(jmapErrorType(err))) onFailed?.(acc.id);
           continue;
         }
       } else if (name !== 'Mailbox/get') {
+        if (!isAccountAccessDenial(body.type)) onFailed?.(acc.id);
         continue;
       }
       out.push(...shownMailboxes(body.list as Mailbox[], acc.id, acc.name, true));
     }
+    for (const id of unanswered) onFailed?.(id);
   }
   return out;
 }
@@ -505,13 +529,19 @@ export async function deleteMailbox(
  * Destroy every message in a folder (Empty Trash / Empty Junk), in batches of
  * at most `maxObjectsInSet`. Never gates on `Email/query.total`: it is only
  * guaranteed with `calculateTotal`, and Stalwart omits it otherwise, which
- * used to stop after the first batch (#711). Returns the number destroyed.
+ * used to stop after the first batch (#711); nor on a short page, as a server
+ * may give fewer ids than asked for. Returns the number destroyed. Throws the
+ * first refusal once the rest is gone: a refused message stays in the folder.
+ * Stops with LoginSwitchedError once another login is active.
  */
 export async function emptyMailbox(mailboxId: string, accountIdOverride?: string): Promise<number> {
+  const login = signedInLogin();
   const accountId = accountIdOverride ?? jmapClient.accountId;
   const batchSize = Math.min(500, maxInSet());
   let totalDestroyed = 0;
+  let refusal: unknown = null;
   for (;;) {
+    assertSignedIn(login);
     const res = await jmapClient.request([
       ['Email/query', { accountId, filter: { inMailbox: mailboxId }, limit: batchSize }, '0'],
       ['Email/set', { accountId, '#destroy': { resultOf: '0', name: 'Email/query', path: '/ids' } }, '1'],
@@ -521,26 +551,82 @@ export async function emptyMailbox(mailboxId: string, accountIdOverride?: string
     const found: string[] = (query.ids as string[]) ?? [];
     const destroyed = ((set.destroyed as string[] | undefined) ?? []).length;
     totalDestroyed += destroyed;
+    try {
+      assertEmailsDestroyed(set);
+    } catch (err) {
+      refusal ??= err;
+    }
     // Nothing left, or the server refused everything in this batch (missing
     // permission, immutable mail) - stop instead of looping on the same ids.
     if (found.length === 0 || destroyed === 0) break;
-    if (found.length < batchSize) break;
   }
+  if (refusal) throw refusal;
   return totalDestroyed;
+}
+
+/**
+ * Move every message in a user-created folder to Trash in batches of at most
+ * `maxObjectsInSet`. Never gates on `Email/query.total` (#711). Returns the
+ * number moved. Throws the first refusal once the rest is moved, and stops
+ * with LoginSwitchedError once another login is active.
+ */
+export async function moveMailboxEmailsToTrash(
+  mailboxId: string,
+  trashMailboxId: string,
+  accountIdOverride?: string,
+): Promise<number> {
+  const login = signedInLogin();
+  const accountId = accountIdOverride ?? jmapClient.accountId;
+  const batchSize = Math.min(500, maxInSet());
+  let totalMoved = 0;
+  let refusal: unknown = null;
+  for (;;) {
+    assertSignedIn(login);
+    const queryRes = await jmapClient.request([
+      ['Email/query', { accountId, filter: { inMailbox: mailboxId }, limit: batchSize }, '0'],
+    ]);
+    const found: string[] = (requireMethodResult(queryRes, '0', 'Email/query').ids as string[]) ?? [];
+    if (found.length === 0) break;
+    const update = Object.fromEntries(found.map((id) => [id, { mailboxIds: { [trashMailboxId]: true } }]));
+    assertSignedIn(login);
+    const setRes = await jmapClient.request([['Email/set', { accountId, update }, '0']]);
+    const set = requireMethodResult(setRes, '0', 'Email/set');
+    const moved = Object.keys((set.updated as Record<string, unknown> | undefined) ?? {}).length;
+    totalMoved += moved;
+    // A message deleted elsewhere since the query is out of the folder too.
+    const kept = Object.entries((set.notUpdated ?? {}) as Record<string, { type?: string }>)
+      .filter(([, err]) => err?.type !== 'notFound')
+      .map(([id]) => id);
+    try {
+      assertSetResult(set, kept, 'email');
+    } catch (err) {
+      refusal ??= err;
+    }
+    if (moved === 0) break;
+  }
+  if (refusal) throw refusal;
+  return totalMoved;
 }
 
 /**
  * Set `$seen` on every unread message in a folder. Returns the count. Throws
  * the first refusal once the rest are marked: a refused message stays unread
  * (a shared folder without the right to set it, a message at Stalwart 1.0's
- * 100-keyword limit), and the folder would otherwise look done.
+ * 100-keyword limit), and the folder would otherwise look done. Stops with
+ * LoginSwitchedError once another login than `login` is active.
  */
-export async function markMailboxAsRead(mailboxId: string, accountIdOverride?: string): Promise<number> {
+export async function markMailboxAsRead(
+  mailboxId: string,
+  accountIdOverride?: string,
+  login = signedInLogin(),
+): Promise<number> {
+  assertSignedIn(login);
   const accountId = accountIdOverride ?? jmapClient.accountId;
   const pageSize = Math.min(500, maxInSet());
   let total = 0;
   let refusal: unknown = null;
   for (;;) {
+    assertSignedIn(login);
     const res = await jmapClient.request([
       ['Email/query', {
         accountId,
@@ -551,6 +637,7 @@ export async function markMailboxAsRead(mailboxId: string, accountIdOverride?: s
     const ids = (requireMethodResult(res, '0', 'Email/query').ids as string[]) ?? [];
     if (ids.length === 0) break;
     const update = Object.fromEntries(ids.map((id) => [id, { [keywordPointer('$seen')]: true }]));
+    assertSignedIn(login);
     const setRes = await jmapClient.request([['Email/set', { accountId, update }, '0']]);
     const body = requireMethodResult(setRes, '0', 'Email/set');
     const marked = Object.keys(body.updated ?? {}).length;
@@ -561,7 +648,7 @@ export async function markMailboxAsRead(mailboxId: string, accountIdOverride?: s
       refusal ??= err;
     }
     // Refused messages come back in every page; stop once only they are left.
-    if (marked === 0 || ids.length < pageSize) break;
+    if (marked === 0) break;
   }
   if (refusal) throw refusal;
   return total;
@@ -572,16 +659,18 @@ export async function markMailboxAsRead(mailboxId: string, accountIdOverride?: s
  * and its subfolders). A folder the server refuses - a read-only share, a
  * message at the keyword limit - doesn't leave the folders after it unread:
  * the first refusal is thrown once every folder was tried. A lost connection
- * stops at once. Resolves with the number of messages marked.
+ * or a switch of the login stops at once. Resolves with the number of messages
+ * marked.
  */
 export async function markMailboxesAsRead(mailboxes: Array<{ id: string; accountId?: string }>): Promise<number> {
+  const login = signedInLogin();
   let total = 0;
   let refusal: unknown = null;
   for (const { id, accountId } of mailboxes) {
     try {
-      total += await markMailboxAsRead(id, accountId);
+      total += await markMailboxAsRead(id, accountId, login);
     } catch (err) {
-      if (isTransientNetworkError(err)) throw err;
+      if (err instanceof LoginSwitchedError || isTransientNetworkError(err)) throw err;
       refusal ??= err;
     }
   }
@@ -1243,13 +1332,15 @@ export async function importEmailBlob(
   mailboxId: string,
   keywords: Record<string, boolean> = { $seen: true },
   accountIdOverride?: string,
+  /** The date it is listed under; without one the server takes a Received header or now. */
+  receivedAt?: string,
 ): Promise<string> {
   const accountId = accountIdOverride ?? jmapClient.accountId;
   const res = await jmapClient.request([
     ['Email/import', {
       accountId,
       emails: {
-        'import-0': { blobId, mailboxIds: { [mailboxId]: true }, keywords },
+        'import-0': { blobId, mailboxIds: { [mailboxId]: true }, keywords, ...(receivedAt ? { receivedAt } : {}) },
       },
     }, '0'],
   ]);
@@ -1451,6 +1542,7 @@ export async function setEmailMailboxes(
 export async function destroyEmails(ids: string[], accountIdOverride?: string): Promise<void> {
   if (ids.length === 0) return;
   const accountId = accountIdOverride ?? jmapClient.accountId;
+  const request = requestInLogin();
   // Every slice goes out before a refusal is thrown, and the error names the
   // ids that are still there (failedIds): the server destroyed the rest, and
   // the list must drop those rather than keep them until the next refresh
@@ -1458,7 +1550,7 @@ export async function destroyEmails(ids: string[], accountIdOverride?: string): 
   let refusal: JMAPSetError | null = null;
   const failed: string[] = [];
   for (const slice of batched(ids, maxInSet())) {
-    const res = await jmapClient.request([['Email/set', { accountId, destroy: slice }, '0']]);
+    const res = await request([['Email/set', { accountId, destroy: slice }, '0']]);
     try {
       assertEmailsDestroyed(requireMethodResult(res, '0', 'Email/set'));
     } catch (err) {
@@ -1491,6 +1583,9 @@ function assertEmailsDestroyed(body: Record<string, any>): void {
 // Archive one or more emails into the archive mailbox, optionally auto-sorting
 // into year or year/month subfolders. Mirrors the webmail implementation in
 // lib/jmap/client.ts so behavior stays in sync between platforms.
+// `existingMailboxes` may lack a folder made a moment ago (the archive before
+// this one, another device): when the server refuses to make a folder that is
+// there by now, the folders are read again and the messages go into it.
 export async function archiveEmails(
   emails: Array<{ id: string; receivedAt: string }>,
   archiveMailboxId: string,
@@ -1498,8 +1593,21 @@ export async function archiveEmails(
   existingMailboxes: Mailbox[],
   accountIdOverride?: string,
 ): Promise<void> {
+  await archiveInto(emails, archiveMailboxId, mode, existingMailboxes, accountIdOverride, true);
+}
+
+async function archiveInto(
+  emails: Array<{ id: string; receivedAt: string }>,
+  archiveMailboxId: string,
+  mode: 'single' | 'year' | 'month',
+  existingMailboxes: Mailbox[],
+  accountIdOverride: string | undefined,
+  mayReadFolders: boolean,
+): Promise<void> {
   if (emails.length === 0) return;
   const accountId = accountIdOverride ?? jmapClient.accountId;
+  const request = requestInLogin();
+  const stay = stayInLogin(jmapClient);
 
   if (mode === 'single') {
     const updates = Object.fromEntries(
@@ -1590,7 +1698,7 @@ export async function archiveEmails(
     }
     methodCalls.push(['Email/set', { accountId, update: Object.fromEntries(batch) }, String(methodCalls.length)]);
 
-    const response = await jmapClient.request(methodCalls);
+    const response = await request(methodCalls);
 
     if (withCreates) {
       const mailboxResult = requireMethodResult(response, '0', 'Mailbox/set');
@@ -1599,6 +1707,26 @@ export async function archiveEmails(
         | undefined;
       const failures = notCreated ? Object.entries(notCreated) : [];
       if (failures.length > 0) {
+        if (mayReadFolders) {
+          stay();
+          // Raw ids, as `existingMailboxes` has them for a shared account too.
+          const folders = (await getMailboxes(accountId)).map((m) => ({
+            ...m,
+            id: m.originalId ?? m.id,
+            parentId: m.parentId ? unprefixMailboxId(m.parentId, accountId) : m.parentId,
+          }));
+          stay();
+          const existsNow = failures.some(([cid]) => {
+            const { name, parentId } = createEntries[cid] ?? {};
+            return folders.some((m) => m.name === name && m.parentId === parentId);
+          });
+          if (existsNow) {
+            // The folders come with the first batch, so nothing after it went
+            // out, and filing a message a second time changes nothing.
+            await archiveInto(emails, archiveMailboxId, mode, folders, accountId, false);
+            return;
+          }
+        }
         const [cid, err] = failures[0];
         const parts = [err.type || 'unknown'];
         if (err.properties?.length) parts.push(`properties=[${err.properties.join(', ')}]`);
@@ -1700,22 +1828,39 @@ export async function getSearchSnippets(
 }
 
 // Cross-mailbox query with an arbitrary JMAP filter (used by contact activity
-// to search "from OR to <addresses>" without picking a specific mailbox).
+// to search "from OR to <addresses>" without picking a specific mailbox, and
+// by the offline sync for all mail of its period). Newest first, up to
+// `limit`; a server may give fewer than asked for, so it is asked on until its
+// total or an empty page.
 export async function queryEmailsByFilter(
   filter: Record<string, unknown>,
   limit = 5,
   accountIdOverride?: string,
 ): Promise<string[]> {
   const accountId = accountIdOverride ?? jmapClient.accountId;
-  const res = await jmapClient.request([
-    ['Email/query', {
-      accountId,
-      filter: accountId === jmapClient.accountId ? filter : withoutNotes(filter),
-      sort: [{ property: 'receivedAt', isAscending: false }],
-      limit,
-    }, '0'],
-  ]);
-  return (requireMethodResult(res, '0', 'Email/query').ids as string[]) ?? [];
+  const request = requestInLogin();
+  // A team's notes are never results.
+  const shown = accountId === jmapClient.accountId ? filter : withoutNotes(filter);
+  const ids = new Set<string>();
+  let position = 0;
+  while (position < limit) {
+    const res = await request([
+      ['Email/query', {
+        accountId,
+        filter: shown,
+        sort: [{ property: 'receivedAt', isAscending: false }],
+        position,
+        limit: limit - position,
+        calculateTotal: true,
+      }, '0'],
+    ]);
+    const query = requireMethodResult(res, '0', 'Email/query');
+    const page = (query.ids as string[]) ?? [];
+    for (const id of page) ids.add(id);
+    position += page.length;
+    if (page.length === 0 || (typeof query.total === 'number' && position >= query.total)) break;
+  }
+  return [...ids];
 }
 
 export interface OutgoingAttachment {
@@ -1762,6 +1907,8 @@ export interface OutgoingEmail {
    * the visible From keeps the alias (webmail #246).
    */
   envelopeMailFrom?: string;
+  /** Plain-text draft marker (`X-Bulwark-Signature`: `end` or `none`). Written on drafts only. */
+  signatureAtEnd?: boolean;
 }
 
 export interface SendEmailResult {
@@ -1779,12 +1926,16 @@ export interface SendEmailResult {
    * RecipientsRefusedError instead.
    */
   refusedRecipients?: RefusedRecipient[];
+  /** The held copies of the Bcc recipients, to cancel or move along with the message. */
+  bccCopies?: HeldBccCopy[];
+  /** Bcc recipients whose copy did not go out (or was not confirmed), while the message did. */
+  missedBcc?: MissedBccCopy[];
 }
 
 function toMessageIdList(value: string[] | string | undefined): string[] | undefined {
   if (!value) return undefined;
   const raw = Array.isArray(value) ? value : value.split(/[\s,]+/);
-  const ids = raw.map(stripMessageIdBrackets).filter(Boolean);
+  const ids = raw.map(stripMessageIdBrackets).filter(isThreadingMessageId);
   return ids.length ? ids : undefined;
 }
 
@@ -1929,10 +2080,18 @@ export interface SendEmailOptions {
   /**
    * A complete message already uploaded as a blob (a signed or encrypted
    * PGP / S/MIME message, #58): it is added with Email/import instead of
-   * built with Email/set, and the envelope always names every recipient,
-   * since Bcc is not in its headers. The webmail's sendRawEmail.
+   * built with Email/set, and the envelope always names its recipients. The
+   * webmail's sendRawEmail.
    */
   rawBlobId?: string;
+  /**
+   * The messages for the Bcc recipients of an encrypted one, who are then
+   * left out of its envelope (api/bcc-copies). They go out once the server
+   * has taken the message itself.
+   */
+  bccCopies?: BccCopy[];
+  /** Runs once the server has taken the message, before the copies go out. */
+  beforeBccCopies?: () => Promise<void>;
 }
 
 export async function sendEmail(
@@ -1946,6 +2105,10 @@ export async function sendEmail(
   opts?: SendEmailOptions,
 ): Promise<SendEmailResult> {
   const accountId = opts?.accountId ?? jmapClient.accountId;
+  // The ids below are this login's: what follows the send is left out once the
+  // app has gone to another account.
+  const login = servedLoginOf(jmapClient);
+  const stay = stayInLogin(jmapClient, login);
   const raw = !!opts?.rawBlobId;
   const emailCreate: Record<string, unknown> = raw ? { blobId: opts!.rawBlobId } : buildEmailCreate(email);
   const viaDrafts = !!opts?.draftsMailboxId;
@@ -1965,6 +2128,7 @@ export async function sendEmail(
     : ['Email/set', { accountId, create: { draft: emailCreate } }, '0'];
 
   const submissionCreate: Record<string, unknown> = { emailId: '#draft', identityId };
+  const ownCopy = new Set((opts?.bccCopies ?? []).map((c) => c.recipient.trim().toLowerCase()));
   // For a deferred send the envelope must be set explicitly so the HOLDFOR
   // mail-from parameter rides along (JMAP §7.3: an omitted envelope makes the
   // server derive mailFrom from the Identity, dropping our parameter). The
@@ -1981,7 +2145,7 @@ export async function sendEmail(
   if (hasMailFromParams || hasRcptToParams || email.envelopeMailFrom || raw) {
     const rcptTo = [...email.to, ...(email.cc ?? []), ...(email.bcc ?? [])]
       .map((r) => r.email.trim())
-      .filter(Boolean)
+      .filter((address) => !!address && !ownCopy.has(address.toLowerCase()))
       .map((address) => (hasRcptToParams ? { email: address, parameters: parameters.rcptTo } : { email: address }));
     const mailFrom: Record<string, unknown> = {
       email: email.envelopeMailFrom || email.from[0]?.email,
@@ -2000,6 +2164,7 @@ export async function sendEmail(
       : { [keywordPointer('$draft')]: null },
   };
 
+  const holdUntil = holdFor > 0 ? Date.now() + holdFor * 1000 : undefined;
   let res = await jmapClient.request(
     [
       createCall,
@@ -2017,7 +2182,9 @@ export async function sendEmail(
   const copyCreated = res.methodResponses.find(([name, , callId]) => (name === 'Email/set' || name === 'Email/import') && callId === '0');
   const copyId = (copyCreated?.[1] as { created?: Record<string, { id?: string }> } | undefined)?.created?.draft?.id;
   if (copyCreated && copyId && submissionCreateError(res, 'sub-1')?.type === 'overQuota') {
+    stay();
     await makeRoomForSubmission(accountId);
+    stay();
     const retry = await jmapClient.request(
       [
         ['EmailSubmission/set', {
@@ -2103,6 +2270,7 @@ export async function sendEmail(
     // previous draft version is untouched.
     if (emailId) {
       try {
+        stay();
         await destroyEmails([emailId], accountId);
       } catch (err) {
         console.warn('[email] failed to remove the unsent copy:', err);
@@ -2121,12 +2289,15 @@ export async function sendEmail(
   if (delivery.all) {
     if (emailId) {
       try {
+        stay();
         await destroyEmails([emailId], accountId);
       } catch (err) {
         console.warn('[email] failed to remove the unsent copy:', err);
       }
     }
-    if (isStalwartAccount(accountId)) await destroyEmailSubmissions([emailSubmissionId!], accountId);
+    if (servedLoginOf(jmapClient) === login && isStalwartAccount(accountId)) {
+      await destroyEmailSubmissions([emailSubmissionId!], accountId);
+    }
     throw new RecipientsRefusedError(delivery.recipients);
   }
 
@@ -2138,7 +2309,8 @@ export async function sendEmail(
   // Other servers are left to the prune. Decided by the request, not by the
   // undoStatus the create returned, which 0.16.10-0.16.16 report as final
   // even for a held send.
-  const recordToDestroy = holdFor === 0 && emailSubmissionId && isStalwartAccount(accountId)
+  const recordToDestroy = holdFor === 0 && emailSubmissionId
+    && servedLoginOf(jmapClient) === login && isStalwartAccount(accountId)
     ? emailSubmissionId
     : undefined;
 
@@ -2149,6 +2321,7 @@ export async function sendEmail(
   if (opts?.draftId && emailSubmissionId) {
     const draftAccountId = opts.draftAccountId ?? accountId;
     try {
+      stay();
       if (recordToDestroy) {
         const cleanup = await jmapClient.request(
           [
@@ -2169,6 +2342,23 @@ export async function sendEmail(
     await destroyEmailSubmissions([recordToDestroy], accountId);
   }
 
+  // After the old draft is gone: with the app killed in between, it would
+  // invite sending the message a second time.
+  let bcc: BccCopyResult | undefined;
+  if (opts?.bccCopies?.length) {
+    await opts.beforeBccCopies?.();
+    bcc = await sendBccCopies(
+      opts.bccCopies.map((copy) => ({
+        ...copy,
+        identityId,
+        mailFrom: email.envelopeMailFrom || email.from[0]?.email,
+        requestDsn: opts.requestDsn,
+        requireTls: opts.requireTls,
+      })),
+      { accountId, mailboxId: opts.draftsMailboxId ?? sentMailboxId, leadEmailId: emailId, holdUntil, stay },
+    );
+  }
+
   return {
     scheduled: !!(holdForSeconds && holdForSeconds > 0),
     sendAt,
@@ -2178,6 +2368,8 @@ export async function sendEmail(
     // Some recipients refused: the others get the message, the caller says
     // who doesn't.
     ...(delivery.recipients.length > 0 ? { refusedRecipients: delivery.recipients } : {}),
+    ...(bcc?.held.length ? { bccCopies: bcc.held } : {}),
+    ...(bcc?.missed.length ? { missedBcc: bcc.missed } : {}),
   };
 }
 
@@ -2191,6 +2383,8 @@ export interface SavedDraftVersion {
    * Empty when the server did not answer the read-back.
    */
   attachments: Attachment[];
+  /** The version before could not be deleted and is still in Drafts. */
+  previousLeft?: true;
 }
 
 const DRAFT_PART_BODY_PROPERTIES = ['partId', 'blobId', 'size', 'name', 'type', 'cid', 'disposition'];
@@ -2216,7 +2410,9 @@ export async function saveDraftVersion(
   previousDraftAccountId?: string,
 ): Promise<SavedDraftVersion> {
   const accountId = accountIdOverride ?? jmapClient.accountId;
+  const stay = stayInLogin(jmapClient);
   const emailCreate = buildEmailCreate(email);
+  Object.assign(emailCreate, draftSignatureProperty(email.signatureAtEnd));
   emailCreate.mailboxIds = { [draftsMailboxId]: true };
   emailCreate.keywords = { ...outgoingTagKeywordMap(email.keywords), $seen: true, $draft: true };
   const res = await jmapClient.request([
@@ -2249,9 +2445,11 @@ export async function saveDraftVersion(
   const previousAccountId = previousDraftAccountId ?? accountId;
   if (previousDraftId && (previousDraftId !== id || previousAccountId !== accountId)) {
     try {
+      stay();
       await destroyEmails([previousDraftId], previousAccountId);
     } catch (err) {
       console.warn('[email] failed to destroy previous draft version:', err);
+      return { id, attachments, previousLeft: true };
     }
   }
   return { id, attachments };
@@ -2280,6 +2478,8 @@ export interface ScheduledEmail {
   to?: EmailAddress[];
   from?: EmailAddress[];
   preview?: string;
+  /** The copies of an encrypted message's Bcc recipients, held along with it. */
+  bccCopies?: HeldBccCopy[];
 }
 
 // List pending (not-yet-delivered, not cancelled) scheduled submissions whose
@@ -2332,20 +2532,13 @@ async function listScheduledEmailsIn(accountId: string): Promise<ScheduledEmail[
   const ids = Array.from(new Set(found));
   if (ids.length === 0) return [];
 
-  const submissions: Array<{
-    id: string;
-    emailId: string;
-    identityId: string;
-    threadId?: string;
-    sendAt?: string;
-    undoStatus?: string;
-  }> = [];
+  const submissions: Array<HeldSubmission & { undoStatus?: string }> = [];
   for (const slice of batched(ids, maxInGet())) {
     const subRes = await jmapClient.request(
       [['EmailSubmission/get', {
         accountId,
         ids: slice,
-        properties: ['id', 'emailId', 'identityId', 'threadId', 'sendAt', 'undoStatus'],
+        properties: ['id', 'emailId', 'identityId', 'threadId', 'sendAt', 'undoStatus', 'envelope'],
       }, '0']],
       [CAPABILITIES.CORE, CAPABILITIES.SUBMISSION],
     );
@@ -2358,14 +2551,14 @@ async function listScheduledEmailsIn(accountId: string): Promise<ScheduledEmail[
   });
   if (pending.length === 0) return [];
 
-  const emailIds = Array.from(new Set(pending.map((s) => s.emailId)));
+  const emailIds = Array.from(new Set(pending.flatMap((s) => [s.emailId, leadEmailIdOf(s) ?? s.emailId])));
   const emailById = new Map<string, Email>();
   for (const slice of batched(emailIds, maxInGet())) {
     const emailRes = await jmapClient.request([
       ['Email/get', {
         accountId,
         ids: slice,
-        properties: ['id', 'subject', 'to', 'from', 'preview', 'threadId'],
+        properties: ['id', 'subject', 'to', 'bcc', 'from', 'preview', 'threadId'],
       }, '0'],
     ]);
     for (const e of (requireMethodResult(emailRes, '0', 'Email/get').list as Email[]) ?? []) {
@@ -2373,9 +2566,9 @@ async function listScheduledEmailsIn(accountId: string): Promise<ScheduledEmail[
     }
   }
 
-  return pending
-    .map((s): ScheduledEmail | null => {
-      const e = emailById.get(s.emailId);
+  return groupBccCopies(pending, emailById)
+    .map(({ submission: s, copies, leadEmailId }): ScheduledEmail | null => {
+      const e = emailById.get(leadEmailId ?? s.emailId);
       if (!s.sendAt) return null;
       return {
         accountId,
@@ -2386,9 +2579,10 @@ async function listScheduledEmailsIn(accountId: string): Promise<ScheduledEmail[
         sendAt: s.sendAt,
         undoStatus: s.undoStatus,
         subject: e?.subject,
-        to: e?.to,
+        to: leadEmailId ? s.envelope?.rcptTo?.map(({ email }) => ({ email: email ?? '' })) : e?.to,
         from: e?.from,
         preview: e?.preview,
+        ...(copies.length > 0 ? { bccCopies: copies } : {}),
       };
     })
     .filter((s): s is ScheduledEmail => s !== null);
@@ -2400,6 +2594,7 @@ async function listScheduledEmailsIn(accountId: string): Promise<ScheduledEmail[
 // the submission (see `ScheduledEmail.accountId`).
 export async function cancelScheduledSend(emailSubmissionId: string, accountIdOverride?: string): Promise<void> {
   const accountId = accountIdOverride ?? jmapClient.accountId;
+  const login = servedLoginOf(jmapClient);
   const res = await jmapClient.request(
     [['EmailSubmission/set', {
       accountId,
@@ -2419,7 +2614,7 @@ export async function cancelScheduledSend(emailSubmissionId: string, accountIdOv
   // limit. It goes in a request of its own, and only once the cancel is
   // confirmed: had the two gone together and the cancel failed, the mail
   // would still be queued with no record left to cancel it through.
-  if (body.updated && emailSubmissionId in body.updated) {
+  if (body.updated && emailSubmissionId in body.updated && servedLoginOf(jmapClient) === login) {
     await destroyEmailSubmissions([emailSubmissionId], accountId);
   }
 }
@@ -2498,6 +2693,8 @@ export async function rescheduleScheduledSend(
     to?: EmailAddress[];
     /** Account holding the submission; the replacement is created there too. */
     accountId?: string;
+    /** Bcc recipients with a message of their own, never recipients of this one. */
+    bccCopies?: HeldBccCopy[];
   },
   holdForSeconds: number,
   recipients?: EmailAddress[],
@@ -2534,7 +2731,9 @@ export async function rescheduleScheduledSend(
   // replacement and the put-back were both refused (webmail parity).
   const identityId = original?.identityId || scheduled.identityId;
   const held = requireMethodResult(lookup, '1', 'Email/get').list as Email[] | undefined;
-  const headerRecipients = [...(held?.[0]?.to ?? []), ...(held?.[0]?.cc ?? []), ...(held?.[0]?.bcc ?? [])];
+  const ownCopy = new Set((scheduled.bccCopies ?? []).map((c) => c.recipient.toLowerCase()));
+  const headerRecipients = [...(held?.[0]?.to ?? []), ...(held?.[0]?.cc ?? []), ...(held?.[0]?.bcc ?? [])]
+    .filter((r) => !ownCopy.has(r.email.trim().toLowerCase()));
   const source = recipients ?? (envelope?.rcptTo?.length ? envelope.rcptTo : headerRecipients);
   // The original's delivery notification (RET / NOTIFY) and REQUIRETLS
   // ride along; dropping them turned a moved send into a plain one.

@@ -4,18 +4,19 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView } from '../../lib/window-controls';
-import { Upload, X, Check, CalendarPlus, AlertTriangle, Clock } from '../icons';
-import { format, parseISO } from 'date-fns';
+import { Upload, X, Check, AlertTriangle, Clock, AlertCircle } from '../icons';
+import { format } from 'date-fns';
 import type { Calendar, CalendarEvent } from '../../api/types';
 import { uploadBlob } from '../../api/blob';
 import { parseCalendarBlob } from '../../api/calendar';
 import Button from '../Button';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors, useCvdColor } from '../../theme/colors';
-import { getCalendarColor } from '../../lib/calendar-utils';
+import { getCalendarColor, getEventStartDate, timePattern, type TimeFormat } from '../../lib/calendar-utils';
 import { isWritableCalendar } from '../../lib/calendar-editability';
 import { ImportRefusedError, type ImportResult } from '../../stores/calendar-store';
 import { useLocaleStore } from '../../stores/locale-store';
+import { useSettingsStore } from '../../stores/settings-store';
 import { useCalendarLocale } from '../../lib/calendar-locale';
 import type { Locale } from 'date-fns';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
@@ -49,13 +50,14 @@ interface Props {
   onImported?: (count: number) => void;
 }
 
-function eventDateLabel(event: Partial<CalendarEvent>, locale: Locale): string | null {
+/** When the event is, as the calendar will show it: in its time zone and time format. */
+function eventDateLabel(event: Partial<CalendarEvent>, locale: Locale, timeFormat: TimeFormat): string | null {
   if (!event.start) return null;
-  const d = parseISO(event.start);
+  const d = getEventStartDate({ ...event, start: event.start });
   if (isNaN(d.getTime())) return null;
   return event.showWithoutTime
     ? format(d, 'EEE, MMM d, yyyy', { locale })
-    : format(d, 'EEE, MMM d · HH:mm', { locale });
+    : format(d, `EEE, MMM d · ${timePattern(timeFormat)}`, { locale });
 }
 
 export function ICalImportSheet({ visible, onClose, calendars, onImport, onImported }: Props) {
@@ -66,6 +68,7 @@ export function ICalImportSheet({ visible, onClose, calendars, onImport, onImpor
   const insets = useSafeAreaInsets();
   const t = useLocaleStore((s) => s.t);
   const { locale } = useCalendarLocale();
+  const timeFormat = useSettingsStore((s) => s.calendarTimeFormat);
 
   const writable = React.useMemo(
     () => calendars.filter((cal) => isWritableCalendar(cal)),
@@ -221,7 +224,7 @@ export function ICalImportSheet({ visible, onClose, calendars, onImport, onImpor
                   </View>
                 ) : (
                   <View style={styles.failBadgeSmall}>
-                    <AlertTriangle size={18} color={c.error} />
+                    <AlertCircle size={18} color={c.error} />
                   </View>
                 )}
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -245,7 +248,7 @@ export function ICalImportSheet({ visible, onClose, calendars, onImport, onImpor
               </View>
               <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
                 {result.refused.map(({ event, reason }, idx) => {
-                  const date = eventDateLabel(event, locale);
+                  const date = eventDateLabel(event, locale, timeFormat);
                   return (
                     <View key={idx} style={styles.row}>
                       <AlertTriangle size={16} color={c.error} />
@@ -267,7 +270,7 @@ export function ICalImportSheet({ visible, onClose, calendars, onImport, onImpor
           ) : result !== null ? (
             <View style={styles.center}>
               <View style={styles.successBadge}>
-                <Check size={26} color={c.primaryForeground} />
+                <Check size={40} color={c.primaryForeground} />
               </View>
               <Text style={styles.successText}>
                 {t(
@@ -338,7 +341,7 @@ export function ICalImportSheet({ visible, onClose, calendars, onImport, onImpor
               <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
                 {parsed.map((event, idx) => {
                   const isSelected = selected.has(idx);
-                  const date = eventDateLabel(event, locale);
+                  const date = eventDateLabel(event, locale, timeFormat);
                   return (
                     <Pressable
                       key={idx}
@@ -346,7 +349,7 @@ export function ICalImportSheet({ visible, onClose, calendars, onImport, onImpor
                       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
                     >
                       <View style={[styles.checkbox, isSelected && styles.checkboxOn]}>
-                        {isSelected && <Check size={13} color={c.primaryForeground} />}
+                        {isSelected && <Check size={14} color={c.primaryForeground} />}
                       </View>
                       <Clock size={16} color={c.textMuted} />
                       <View style={{ flex: 1, minWidth: 0 }}>
@@ -372,7 +375,7 @@ export function ICalImportSheet({ visible, onClose, calendars, onImport, onImpor
                 <Button
                   onPress={() => { void doImport(); }}
                   disabled={importing || selected.size === 0}
-                  icon={importing ? <ActivityIndicator size="small" color={c.primaryForeground} /> : <CalendarPlus size={16} color={c.primaryForeground} />}
+                  icon={importing ? <ActivityIndicator size="small" color={c.primaryForeground} /> : <Upload size={16} color={c.primaryForeground} />}
                 >
                   {importing
                     ? t('calendar.import.importing', 'Importing events...')
@@ -503,7 +506,7 @@ function makeStyles(c: ThemePalette) {
       borderWidth: 1,
       borderColor: c.errorBorder,
     },
-    errorText: { ...typography.caption, color: c.errorForeground, flex: 1 },
+    errorText: { ...typography.caption, color: c.error, flex: 1 },
     footer: {
       flexDirection: 'row',
       justifyContent: 'flex-end',

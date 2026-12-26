@@ -8,10 +8,10 @@ import {
   TextInput,
   ActivityIndicator,
   RefreshControl,
-  ScrollView,
   Alert,
   Share,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { SafeAreaView, useHeaderBesideWindowControls } from '../lib/window-controls';
@@ -21,21 +21,24 @@ import { useTabReselect } from '../lib/use-tab-reselect';
 import { listBackStep } from '../lib/list-back';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
-  Search, Plus, UserCircle, X, Trash2, Tag, FolderInput, Upload, CheckSquare, Share2, Filter, Mail, Users, MoreHorizontal,
+  Search, X, Trash2, Tag, FolderInput, Upload, Check, Filter, Mail, Users, UsersGroup,
+  Download, Plus, UsersPlus, MoreVertical, Globe,
 } from '../components/icons';
-import { HeaderMenuButton, headerLeadingButton, screenHeaderRow } from '../components/ScreenHeader';
+import { HeaderMenuButton, screenHeaderRow } from '../components/ScreenHeader';
 import { ContactFiltersPanel } from '../components/contacts/ContactFiltersPanel';
 import {
   countActiveFilters, EMPTY_CONTACT_FILTERS, matchesContactFilters, type ContactListFilters,
 } from '../lib/contact-list-filters';
 import type { RootStackParamList } from '../navigation/types';
-import type { ContactCard } from '../api/types';
+import type { AddressBook, ContactCard } from '../api/types';
 import {
   useContactsStore,
+  isTrustedSenderOnlyContact,
   sortContactsByName,
   selectCreateTargetBookId,
   selectGroupMembers,
   selectUncategorized,
+  trustedSenderBookIds,
   type ContactCategory,
 } from '../stores/contacts-store';
 import { getContactDisplayName, getContactSortName, isGroup, matchesContactSearch } from '../lib/contact-utils';
@@ -54,6 +57,7 @@ import { toast } from '../stores/toast-store';
 import ContactsSidebarDrawer from '../components/contacts/ContactsSidebarDrawer';
 import { DirectoryBrowser } from '../components/contacts/DirectoryBrowser';
 import { supportsSharing } from '../api/files';
+import { useEmailStore } from '../stores/email-store';
 import { useSettingsStore } from '../stores/settings-store';
 import { useLocaleStore, type TranslateFn } from '../stores/locale-store';
 import { spacing, radius, typography, componentSizes, type ThemePalette } from '../theme/tokens';
@@ -62,6 +66,7 @@ import { useCollectionNames } from '../lib/use-collection-names';
 import { OrgAnnouncementBanner } from '../components/OrgAnnouncementBanner';
 import { withLongPressHaptic } from '../lib/haptics';
 import { showButtonName } from '../lib/button-name';
+import { OfflineBanner } from '../components/OfflineBanner';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -96,16 +101,18 @@ function groupContacts(sorted: ContactCard[], byLastName: boolean): Section[] {
 
 function categoryTitle(
   category: ContactCategory,
-  books: Array<{ id: string; name: string }>,
+  books: AddressBook[],
   groups: ContactCard[],
   t: TranslateFn,
+  formatBookName: (book: AddressBook) => string,
 ): string {
   switch (category.type) {
     case 'all':
       return t('contacts.all_contacts', 'All Contacts');
-    case 'addressBook':
-      return books.find((b) => b.id === category.addressBookId)?.name
-        || t('contacts.address_books.address_book', 'Address Book');
+    case 'addressBook': {
+      const book = books.find((b) => b.id === category.addressBookId);
+      return book ? formatBookName(book) : t('contacts.address_books.address_book', 'Address Book');
+    }
     case 'group': {
       const g = groups.find((c) => c.id === category.groupId);
       return (g && getContactDisplayName(g)) || t('contacts.group', 'Group');
@@ -135,6 +142,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
   const t = useLocaleStore((s) => s.t);
   const contacts = useContactsStore((s) => s.contacts);
   const addressBooks = useContactsStore((s) => s.addressBooks);
+  const trustedSendersBookId = useContactsStore((s) => s.trustedSendersBookId);
   const loading = useContactsStore((s) => s.loading);
   const error = useContactsStore((s) => s.error);
   const selectedCategory = useContactsStore((s) => s.selectedCategory);
@@ -151,6 +159,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
   const getDefaultAddressBookId = useContactsStore((s) => s.getDefaultAddressBookId);
   const groupByLetter = useSettingsStore((s) => s.groupContactsByLetter);
   const sortByLastName = useSettingsStore((s) => s.sortContactsByLastName);
+  const sharedCollectionDefaults = useSettingsStore((s) => s.sharedCollectionDefaults);
 
   const [searchQuery, setSearchQuery] = React.useState('');
   const [filtersOpen, setFiltersOpen] = React.useState(false);
@@ -159,10 +168,14 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
   // The company directory shows in place of the list (#1253). Not a stored
   // category: it is the server's list, not the user's contacts.
   const [showDirectory, setShowDirectory] = React.useState(false);
+  // A pick in the drawer, also of the category it had, shows that list.
+  React.useEffect(() => setShowDirectory(false), [selectedCategory]);
   // Users and admins can turn the Directory entry off (#1457).
   const showContactsDirectory = useSettingsStore((s) => s.showContactsDirectory);
   const directoryAvailable = supportsSharing() && showContactsDirectory;
   const [searchActive, setSearchActive] = React.useState(false);
+  const [headerMenuOpen, setHeaderMenuOpen] = React.useState(false);
+  const insets = useSafeAreaInsets();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [selection, setSelection] = React.useState<Set<string>>(new Set());
   const [confirmBulkDelete, setConfirmBulkDelete] = React.useState(false);
@@ -173,6 +186,21 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
   const [importOpen, setImportOpen] = React.useState(false);
   const [importTargetOpen, setImportTargetOpen] = React.useState(false);
   const [importTargetBookId, setImportTargetBookId] = React.useState<string | null>(null);
+
+  // Contact and address book ids repeat across accounts, so what was ticked
+  // or opened in one account must not carry over to the next. The mail store
+  // follows a switch at once, before the new session is loaded.
+  const mailAccountId = useEmailStore((s) => s.activeAccountId);
+  React.useEffect(() => {
+    setSelection(new Set());
+    setConfirmBulkDelete(false);
+    setGroupSheetOpen(false);
+    setBulkMoreOpen(false);
+    setMoveSheetOpen(false);
+    setTagSheetOpen(false);
+    setImportOpen(false);
+    setImportTargetOpen(false);
+  }, [mailAccountId]);
 
   React.useEffect(() => {
     void hydrate();
@@ -187,12 +215,20 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
 
   const groups = React.useMemo(() => contacts.filter(isGroup), [contacts]);
   const individuals = React.useMemo(() => contacts.filter((c) => !isGroup(c)), [contacts]);
+  const trustedBookIds = React.useMemo(
+    () => trustedSenderBookIds(addressBooks, trustedSendersBookId),
+    [addressBooks, trustedSendersBookId],
+  );
+  const regularIndividuals = React.useMemo(
+    () => individuals.filter((c) => !isTrustedSenderOnlyContact(c, trustedBookIds)),
+    [individuals, trustedBookIds],
+  );
 
   const categoryContacts = React.useMemo(() => {
     let filtered: ContactCard[];
     switch (selectedCategory.type) {
       case 'all':
-        filtered = individuals;
+        filtered = regularIndividuals;
         break;
       case 'addressBook':
         filtered = individuals.filter((c) => c.addressBookIds?.[selectedCategory.addressBookId]);
@@ -204,17 +240,17 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
         ).filter((c) => !isGroup(c));
         break;
       case 'keyword':
-        filtered = individuals.filter((c) => c.keywords?.[selectedCategory.keyword]);
+        filtered = regularIndividuals.filter((c) => c.keywords?.[selectedCategory.keyword]);
         break;
       case 'uncategorized':
         // "No category" = contacts without a keyword, like the webmail.
-        filtered = selectUncategorized(individuals);
+        filtered = selectUncategorized(regularIndividuals);
         break;
       default:
-        filtered = individuals;
+        filtered = regularIndividuals;
     }
     return filtered;
-  }, [contacts, individuals, selectedCategory]);
+  }, [contacts, individuals, regularIndividuals, selectedCategory]);
 
   // Sort once per list or order change; search only filters the sorted list,
   // so typing never re-sorts the address book (PF10).
@@ -224,11 +260,10 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
   );
 
   const visible = React.useMemo(() => {
-    // The filters sit under the search field and apply while it is open.
-    const filtered = searchActive && activeFilterCount > 0 ? sorted.filter((c) => matchesContactFilters(c, filters)) : sorted;
+    const filtered = activeFilterCount > 0 ? sorted.filter((c) => matchesContactFilters(c, filters)) : sorted;
     if (!searchQuery) return filtered;
     return filtered.filter((c) => matchesContactSearch(c, searchQuery));
-  }, [sorted, searchQuery, filters, activeFilterCount, searchActive]);
+  }, [sorted, searchQuery, filters, activeFilterCount]);
 
   const sections = React.useMemo<Section[]>(() => {
     if (groupByLetter) return groupContacts(visible, sortByLastName);
@@ -372,7 +407,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
   const defaultBookId = React.useMemo(() => {
     if (selectedCategory.type === 'addressBook') return selectedCategory.addressBookId;
     return getDefaultAddressBookId();
-  }, [selectedCategory, addressBooks, getDefaultAddressBookId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedCategory, addressBooks, sharedCollectionDefaults, getDefaultAddressBookId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleBulkMove = async (bookId: string) => {
     const ids = Array.from(selection);
@@ -434,175 +469,45 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
     setImportOpen(true);
   };
 
-  const importTargetName = React.useMemo(
-    () => addressBooks.find((b) => b.id === importTargetBookId)?.name,
-    [addressBooks, importTargetBookId],
-  );
+  const importTargetName = React.useMemo(() => {
+    const book = addressBooks.find((b) => b.id === importTargetBookId);
+    return book ? collectionNames.addressBook(book) : undefined;
+  }, [addressBooks, importTargetBookId, collectionNames]);
 
   const title = showDirectory
     ? t('contacts.directory.title', 'Directory')
-    : categoryTitle(selectedCategory, addressBooks, groups, t);
+    : categoryTitle(selectedCategory, addressBooks, groups, t, (book) => collectionNames.addressBook(book));
 
-  // Top chip row: All / per-address-book / Groups
-  const chips = React.useMemo(() => {
-    const items: Array<{ key: string; label: string; category: ContactCategory; active: boolean }> = [
-      {
-        key: 'all',
-        label: t('contacts.tabs.all', 'All'),
-        category: { type: 'all' },
-        active: selectedCategory.type === 'all',
-      },
-    ];
-    for (const book of addressBooks) {
-      items.push({
-        key: `book:${book.id}`,
-        label: collectionNames.addressBook(book),
-        category: { type: 'addressBook', addressBookId: book.id },
-        active: selectedCategory.type === 'addressBook' && selectedCategory.addressBookId === book.id,
-      });
-    }
-    if (groups.length > 0) {
-      items.push({
-        key: 'groups-divider',
-        label: t('contacts.tabs.groups', 'Groups'),
-        category: { type: 'all' },
-        active: false,
-      });
-      for (const g of groups) {
-        items.push({
-          key: `group:${g.id}`,
-          label: getContactDisplayName(g) || t('contacts.group', 'Group'),
-          category: { type: 'group', groupId: g.id },
-          active: selectedCategory.type === 'group' && selectedCategory.groupId === g.id,
-        });
-      }
-    }
-    return items;
-  }, [addressBooks, groups, selectedCategory, t]);
+  const allSelected = visible.length > 0 && visible.every((c) => selection.has(c.id));
+  const showSubheader = showDirectory || selectedCategory.type !== 'all';
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <ContactsSidebarDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
       <View style={besideControls(styles.header)}>
-        {selectionMode ? (
-          <>
-            <Pressable
-              onPress={clearSelection}
-              style={headerLeadingButton}
-              hitSlop={8}
-              accessibilityRole="button"
-              onLongPress={showButtonName}
-              accessibilityLabel={t('contacts.bulk.clear', 'Clear selection')}
-            >
-              <X size={22} color={c.text} />
-            </Pressable>
-            <Text style={styles.headerTitle} numberOfLines={1}>
-              {t('contacts.bulk.selected', '{count, plural, one {1 selected} other {# selected}}', { count: selection.size })}
-            </Text>
-            <View style={styles.headerActions}>
-              <Pressable
-                onPress={selectAllVisible}
-                style={styles.headerIconBtn}
-                hitSlop={8}
-                accessibilityRole="button"
-                onLongPress={showButtonName}
-                accessibilityLabel={t('contacts.bulk.select_all', 'Select all')}
-              >
-                <CheckSquare size={20} color={c.text} />
-              </Pressable>
-              <Pressable
-                onPress={handleBulkCompose}
-                style={styles.headerIconBtn}
-                hitSlop={8}
-                accessibilityRole="button"
-                onLongPress={showButtonName}
-                accessibilityLabel={t('contacts.context_menu.send_email', 'Send email')}
-              >
-                <Mail size={20} color={c.text} />
-              </Pressable>
-              <Pressable
-                onPress={handleBulkAddToGroup}
-                style={styles.headerIconBtn}
-                hitSlop={8}
-                accessibilityRole="button"
-                onLongPress={showButtonName}
-                accessibilityLabel={t('contacts.bulk.add_to_group', 'Add to group')}
-              >
-                <Users size={20} color={c.text} />
-              </Pressable>
-              <Pressable
-                onPress={() => setBulkMoreOpen(true)}
-                style={styles.headerIconBtn}
-                hitSlop={8}
-                accessibilityRole="button"
-                onLongPress={showButtonName}
-                accessibilityLabel={t('contacts.detail.more_actions', 'More actions')}
-              >
-                <MoreHorizontal size={20} color={c.text} />
-              </Pressable>
-              <Pressable
-                onPress={() => setConfirmBulkDelete(true)}
-                style={styles.headerIconBtn}
-                hitSlop={8}
-                accessibilityRole="button"
-                onLongPress={showButtonName}
-                accessibilityLabel={t('contacts.bulk.delete', 'Delete')}
-              >
-                <Trash2 size={20} color={c.error} />
-              </Pressable>
+        <HeaderMenuButton
+          onPress={() => setDrawerOpen(true)}
+          hitSlop={8}
+          accessibilityLabel={t('contacts.open_categories', 'Open categories')}
+        />
+        {selectionMode && (
+          <Pressable
+            onPress={selectAllVisible}
+            style={styles.selectAllBtn}
+            hitSlop={8}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: allSelected }}
+            onLongPress={showButtonName}
+            accessibilityLabel={t('contacts.bulk.select_all', 'Select all')}
+          >
+            <View style={[styles.selectAllBox, allSelected && styles.selectAllBoxChecked]}>
+              {allSelected && <Check size={13} color={c.primaryForeground} />}
             </View>
-          </>
-        ) : (
-          <>
-            <HeaderMenuButton
-              onPress={() => setDrawerOpen(true)}
-              hitSlop={8}
-              accessibilityLabel={t('contacts.open_categories', 'Open categories')}
-            />
-            <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>
-            <Text style={styles.headerCount}>{visible.length}</Text>
-            <View style={styles.headerActions}>
-              <Pressable
-                onPress={() => setSearchActive((v) => !v)}
-                style={styles.headerIconBtn}
-                hitSlop={8}
-                accessibilityRole="button"
-                onLongPress={showButtonName}
-                accessibilityLabel={t('common.search', 'Search')}
-              >
-                <Search size={20} color={c.text} />
-              </Pressable>
-              <Pressable
-                onPress={openImport}
-                style={styles.headerIconBtn}
-                hitSlop={8}
-                accessibilityRole="button"
-                onLongPress={showButtonName}
-                accessibilityLabel={t('contacts.import_vcard', 'Import vCard')}
-              >
-                <Upload size={20} color={c.text} />
-              </Pressable>
-              <Pressable
-                onPress={() => navigation.navigate('ContactForm', { addressBookId: createBookId })}
-                onLongPress={withLongPressHaptic(openNewMenu)}
-                style={styles.addBtn}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={t('contacts.create_new', 'New Contact')}
-                accessibilityHint={t('contacts.create_hint_mobile', 'Long-press to create a group instead')}
-              >
-                <Plus size={18} color={c.primaryForeground} />
-              </Pressable>
-            </View>
-          </>
+          </Pressable>
         )}
-      </View>
-      <OrgAnnouncementBanner />
-
-      {searchActive && (
-        <View style={styles.searchBar}>
-          <Search size={16} color={c.textMuted} />
+        <View style={styles.searchPill}>
+          <Search size={18} color={c.textMuted} />
           <TextInput
             accessibilityLabel={t('contacts.search_placeholder', 'Search contacts...')}
             style={styles.searchInput}
@@ -610,7 +515,8 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
             placeholderTextColor={c.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
-            autoFocus
+            onFocus={() => setSearchActive(true)}
+            onBlur={() => setSearchActive(false)}
           />
           {searchQuery.length > 0 && (
             <Pressable
@@ -625,62 +531,50 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
           )}
           <Pressable
             onPress={() => setFiltersOpen((v) => !v)}
-            hitSlop={8}
+            hitSlop={14}
             accessibilityRole="button"
             onLongPress={showButtonName}
             accessibilityLabel={t('contacts.filters.toggle', 'Filters')}
             accessibilityState={{ expanded: filtersOpen }}
           >
-            <Filter size={16} color={activeFilterCount > 0 ? c.primary : c.textMuted} />
+            <Filter size={16} color={activeFilterCount > 0 || filtersOpen ? c.primary : c.textMuted} />
           </Pressable>
         </View>
-      )}
-      {searchActive && filtersOpen && (
+        <Pressable
+          onPress={() => setHeaderMenuOpen(true)}
+          style={styles.headerIconBtn}
+          hitSlop={8}
+          accessibilityRole="button"
+          onLongPress={showButtonName}
+          accessibilityLabel={t('contacts.detail.more_actions', 'More actions')}
+        >
+          <MoreVertical size={20} color={c.text} />
+        </Pressable>
+      </View>
+      <OfflineBanner />
+      <OrgAnnouncementBanner />
+
+      {filtersOpen && (
         <ContactFiltersPanel filters={filters} onChange={setFilters} onClose={() => setFiltersOpen(false)} />
       )}
 
-      {!selectionMode && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.chipBar}
-          contentContainerStyle={styles.chipBarContent}
-        >
-          {chips.map((chip) =>
-            chip.key === 'groups-divider' ? (
-              <View key={chip.key} style={styles.chipDivider} />
-            ) : (
-              <Pressable
-                key={chip.key}
-                onPress={() => { setShowDirectory(false); setSelectedCategory(chip.category); }}
-                style={[styles.chip, chip.active && !showDirectory && styles.chipActive]}
-                hitSlop={{ top: 6, bottom: 6 }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: chip.active && !showDirectory }}
-              >
-                <Text style={[styles.chipText, chip.active && !showDirectory && styles.chipTextActive]} numberOfLines={1}>
-                  {chip.label}
-                </Text>
-              </Pressable>
-            ),
-          )}
-          {directoryAvailable && (
-            <>
-              <View style={styles.chipDivider} />
-              <Pressable
-                onPress={() => setShowDirectory(true)}
-                style={[styles.chip, showDirectory && styles.chipActive]}
-                hitSlop={{ top: 6, bottom: 6 }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: showDirectory }}
-              >
-                <Text style={[styles.chipText, showDirectory && styles.chipTextActive]} numberOfLines={1}>
-                  {t('contacts.directory.title', 'Directory')}
-                </Text>
-              </Pressable>
-            </>
-          )}
-        </ScrollView>
+      {showSubheader && (
+        <View style={styles.subheader}>
+          <Text style={styles.subheaderTitle} numberOfLines={1}>{title}</Text>
+          <Pressable
+            onPress={() => {
+              setShowDirectory(false);
+              setSelectedCategory({ type: 'all' });
+            }}
+            hitSlop={8}
+            style={styles.subheaderClear}
+            accessibilityRole="button"
+            onLongPress={showButtonName}
+            accessibilityLabel={t('common.close', 'Close')}
+          >
+            <X size={16} color={c.textMuted} />
+          </Pressable>
+        </View>
       )}
 
       {error && (
@@ -692,12 +586,14 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
       {showDirectory && directoryAvailable && !selectionMode ? <DirectoryBrowser query={searchQuery} /> : <SectionList
         ref={contactsListRef}
         sections={sections}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <ContactListRow
             contact={item}
             onPress={() => handleRowPress(item)}
             onLongPress={withLongPressHaptic(() => handleLongPress(item))}
+            onToggleSelect={() => toggleSelect(item.id)}
             selected={selection.has(item.id)}
             active={item.id === activeContactId}
             selectionMode={selectionMode}
@@ -730,7 +626,7 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
             </View>
           ) : (
             <View style={styles.emptyState}>
-              <UserCircle size={48} color={c.surfaceActive} />
+              <Users size={48} color={c.surfaceActive} />
               <Text style={styles.emptyTitle}>
                 {searchQuery
                   ? t('contacts.empty_search', 'No contacts match your search')
@@ -745,6 +641,61 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
           )
         }
       />}
+
+      {!selectionMode && (
+        <Pressable
+          onPress={() => navigation.navigate('ContactForm', { addressBookId: createBookId })}
+          onLongPress={openNewMenu}
+          style={({ pressed }) => [
+            styles.fab,
+            { right: spacing.lg + insets.right },
+            pressed && styles.fabPressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={t('contacts.create_new', 'New Contact')}
+          accessibilityHint={t('contacts.create_hint_mobile', 'Long-press to create a group instead')}
+        >
+          <Plus size={24} color={c.primaryForeground} />
+        </Pressable>
+      )}
+
+      {selectionMode && (
+        <View style={styles.selectionBar}>
+          <Pressable
+            onPress={clearSelection}
+            style={styles.selectionClearBtn}
+            hitSlop={8}
+            accessibilityRole="button"
+            onLongPress={showButtonName}
+            accessibilityLabel={t('contacts.bulk.clear', 'Clear selection')}
+          >
+            <X size={20} color={c.text} />
+          </Pressable>
+          <Text style={styles.selectionCount} numberOfLines={1}>
+            {t('contacts.bulk.selected', '{count, plural, one {1 selected} other {# selected}}', { count: selection.size })}
+          </Text>
+          <Pressable
+            onPress={handleBulkCompose}
+            style={({ pressed }) => [styles.selectionPrimaryBtn, pressed && styles.fabPressed]}
+            accessibilityRole="button"
+          >
+            <Mail size={16} color={c.primaryForeground} />
+            <Text style={styles.selectionPrimaryText}>
+              {t('contacts.context_menu.send_email', 'Send email')}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setBulkMoreOpen(true)}
+            style={styles.headerIconBtn}
+            hitSlop={8}
+            accessibilityRole="button"
+            onLongPress={showButtonName}
+            accessibilityLabel={t('contacts.detail.more_actions', 'More actions')}
+          >
+            <MoreVertical size={20} color={c.text} />
+          </Pressable>
+        </View>
+      )}
 
       <Dialog
         visible={confirmBulkDelete}
@@ -779,7 +730,15 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
         targetBookName={importTargetName}
         onChangeTarget={addressBooks.length > 1 ? () => setImportTargetOpen(true) : undefined}
         onImported={() => { void fetchContacts(); }}
-      />
+      >
+        <AddressBookPickerSheet
+          visible={importTargetOpen}
+          onClose={() => setImportTargetOpen(false)}
+          currentBookId={importTargetBookId}
+          title={t('contacts.import.into_address_book', 'Import into address book')}
+          onPick={(id) => { setImportTargetBookId(id); setImportTargetOpen(false); }}
+        />
+      </ContactImportSheet>
 
       <ActionListSheet
         visible={groupSheetOpen}
@@ -788,17 +747,49 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
         items={[
           ...groups.map((g): ActionListItem => ({
             key: g.id,
-            icon: <Users size={16} color={c.textSecondary} />,
+            icon: <UsersGroup size={16} color={c.textSecondary} />,
             label: getContactDisplayName(g) || t('contacts.group', 'Group'),
             onPress: () => { void handleBulkGroupPick(g.id); },
           })),
           {
             key: 'new-group',
-            icon: <Plus size={16} color={c.primary} />,
+            icon: <UsersPlus size={16} color={c.primary} />,
             label: t('contacts.groups.create_ellipsis', 'New group…'),
             onPress: createGroupFromSelection,
             primary: true,
           },
+        ]}
+      />
+
+      <ActionListSheet
+        visible={headerMenuOpen}
+        onClose={() => setHeaderMenuOpen(false)}
+        title={t('contacts.title', 'Contacts')}
+        items={[
+          {
+            key: 'import',
+            icon: <Upload size={16} color={c.textSecondary} />,
+            label: t('contacts.import_vcard', 'Import vCard'),
+            onPress: openImport,
+          },
+          {
+            key: 'new-group',
+            icon: <UsersPlus size={16} color={c.textSecondary} />,
+            label: t('contacts.groups.create', 'New Group'),
+            onPress: () => navigation.navigate('ContactForm', { asGroup: true, addressBookId: createBookId }),
+          },
+          ...(directoryAvailable ? [{
+            key: 'directory',
+            icon: <Globe size={16} color={c.textSecondary} />,
+            label: t('contacts.directory.title', 'Directory'),
+            onPress: () => setShowDirectory((v) => !v),
+          }] : []),
+          ...(visible.length > 0 ? [{
+            key: 'select-all',
+            icon: <Check size={16} color={c.textSecondary} />,
+            label: t('contacts.bulk.select_all', 'Select all'),
+            onPress: selectAllVisible,
+          }] : []),
         ]}
       />
 
@@ -808,8 +799,20 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
         title={t('contacts.bulk.selected', '{count, plural, one {1 selected} other {# selected}}', { count: selection.size })}
         items={[
           {
+            key: 'add-to-group',
+            icon: <UsersPlus size={16} color={c.textSecondary} />,
+            label: t('contacts.bulk.add_to_group', 'Add to group'),
+            onPress: handleBulkAddToGroup,
+          },
+          {
+            key: 'select-all',
+            icon: <Check size={16} color={c.textSecondary} />,
+            label: t('contacts.bulk.select_all', 'Select all'),
+            onPress: selectAllVisible,
+          },
+          {
             key: 'export',
-            icon: <Share2 size={16} color={c.textSecondary} />,
+            icon: <Download size={16} color={c.textSecondary} />,
             label: t('contacts.bulk.export', 'Export'),
             onPress: () => { void exportSelected(); },
           },
@@ -825,15 +828,14 @@ export default function ContactsScreen({ onOpenContact, activeContactId = null }
             label: t('contacts.bulk.add_tag', 'Add tag'),
             onPress: () => setTagSheetOpen(true),
           },
+          {
+            key: 'delete',
+            icon: <Trash2 size={16} color={c.error} />,
+            label: t('contacts.bulk.delete', 'Delete'),
+            onPress: () => setConfirmBulkDelete(true),
+            destructive: true,
+          },
         ]}
-      />
-
-      <AddressBookPickerSheet
-        visible={importTargetOpen}
-        onClose={() => setImportTargetOpen(false)}
-        currentBookId={importTargetBookId}
-        title={t('contacts.import.into_address_book', 'Import into address book')}
-        onPick={(id) => { setImportTargetBookId(id); setImportTargetOpen(false); }}
       />
     </SafeAreaView>
   );
@@ -846,28 +848,7 @@ function makeStyles(c: ThemePalette) {
 
   header: {
     ...screenHeaderRow,
-    gap: spacing.sm,
-  },
-  headerTitle: { ...typography.h3, color: c.text, flexShrink: 1 },
-  headerCount: {
-    ...typography.small,
-    color: c.textMuted,
-    backgroundColor: c.surface,
-    borderRadius: radius.full,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    overflow: 'hidden',
-  },
-  // Pushed right by the margin and never shrunk, so a long title (an address
-  // book named after its account) truncates instead of running under the icons.
-  headerActions: {
-    marginLeft: 'auto',
-    // Kept off the edge as before the shared header padding.
-    marginRight: spacing.sm,
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   headerIconBtn: {
     width: 40,
@@ -876,62 +857,100 @@ function makeStyles(c: ThemePalette) {
     justifyContent: 'center',
     borderRadius: radius.full,
   },
-  addBtn: {
+  selectAllBtn: {
+    width: 32,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectAllBox: {
+    width: 20,
+    height: 20,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: c.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.background,
+  },
+  selectAllBoxChecked: {
+    backgroundColor: c.primary,
+    borderColor: c.primary,
+  },
+  searchPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 40,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.background,
+    paddingHorizontal: spacing.md,
+    gap: spacing.sm,
+  },
+  searchInput: { flex: 1, ...typography.body, color: c.text, paddingVertical: 0 },
+  subheader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: c.borderLight,
+  },
+  subheaderTitle: { ...typography.captionMedium, color: c.textSecondary, flex: 1 },
+  subheaderClear: { padding: 4 },
+  fab: {
+    position: 'absolute',
+    right: spacing.lg,
+    bottom: spacing.lg,
+    width: componentSizes.fab,
+    height: componentSizes.fab,
+    borderRadius: radius.full,
+    backgroundColor: c.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 6,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  fabPressed: { opacity: 0.85 },
+  selectionBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: c.border,
+    backgroundColor: c.background,
+  },
+  selectionClearBtn: {
     width: 36,
     height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.primary,
-    borderRadius: radius.full,
   },
-
-  searchBar: {
+  selectionCount: {
+    ...typography.bodyMedium,
+    color: c.text,
+    flex: 1,
+  },
+  selectionPrimaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
+    gap: spacing.xs,
+    height: 38,
     paddingHorizontal: spacing.md,
-    height: componentSizes.inputHeight,
-    backgroundColor: c.background,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: c.border,
-    gap: spacing.sm,
-  },
-  searchInput: { flex: 1, ...typography.body, color: c.text, paddingVertical: 0 },
-
-  // flexShrink 0: in a short (landscape) window the column squeezed the
-  // horizontal scroller and cut the chips off at the bottom.
-  chipBar: { flexGrow: 0, flexShrink: 0, marginBottom: 2 },
-  // The vertical padding leaves room for the chips' slop, which makes them
-  // 48 dp targets (they were about 28 dp).
-  chipBarContent: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 6,
-    gap: spacing.sm,
-    alignItems: 'center',
-  },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    minHeight: 36,
-    justifyContent: 'center',
-    borderRadius: radius.full,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-  },
-  chipActive: {
+    borderRadius: radius.md,
     backgroundColor: c.primary,
-    borderColor: c.primary,
   },
-  chipText: { ...typography.captionMedium, color: c.textSecondary },
-  chipTextActive: { color: c.primaryForeground },
-  chipDivider: {
-    width: 1,
-    height: 16,
-    backgroundColor: c.border,
-    marginHorizontal: spacing.xs,
+  selectionPrimaryText: {
+    ...typography.bodyMedium,
+    color: c.primaryForeground,
   },
 
   sectionHeader: {
@@ -955,7 +974,7 @@ function makeStyles(c: ThemePalette) {
     borderWidth: 1,
     borderColor: c.errorBorder,
   },
-  errorText: { ...typography.caption, color: c.errorForeground },
+  errorText: { ...typography.caption, color: c.error },
 
   emptyState: {
     alignItems: 'center',

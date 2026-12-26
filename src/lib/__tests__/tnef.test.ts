@@ -35,6 +35,23 @@ describe('parseTnef', () => {
     expect(res.attachments[0].mimeType).toBe('application/octet-stream');
   });
 
+  it.each([
+    ['Windows-1252 without a code page', null, [0xdc, 0x62, 0x65, 0x72], 'Über'],
+    ['the code page of the file', 1251, [0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2], 'Привет'],
+    ['UTF-8, whatever the code page', 1252, bytes('Über'), 'Über'],
+  ])('reads names and text in %s', (_label, codePage, raw, text) => {
+    const res = parseTnef(new Uint8Array([
+      ...u32(0x223e9f78), 0x00, 0x00,
+      ...(codePage === null ? [] : attr(0x01, 0x00069007, [...u32(codePage), ...u32(0)])),
+      ...attr(0x01, 0x0002800c, raw),
+      ...attr(0x02, 0x00069002, [0, 0]),
+      ...attr(0x02, 0x00018010, [...raw, 0]),
+      ...attr(0x02, 0x0006800f, [1]),
+    ]));
+    expect(res.body).toBe(text);
+    expect(res.attachments[0].name).toBe(text);
+  });
+
   it('reads the HTML body and long filename from MAPI props', () => {
     // One PT_STRING8 property: type 0x001e, id 0x1013 (PR_BODY_HTML), count 1, value.
     const html = [...bytes('<p>hi</p>'), 0];
@@ -65,6 +82,28 @@ describe('parseTnef', () => {
     expect(res.htmlBody).toBe('<p>hi</p>');
     expect(res.attachments[0]).toMatchObject({ name: 'report.pdf', mimeType: 'application/pdf' });
   });
+
+  const textBody = [0x1e, 0x00, 0x00, 0x10, ...u32(1), ...u32(4), ...bytes('Hey'), 0];
+  it.each([
+    ['double', 0x05, [0, 0, 0, 0, 0, 0, 0xf0, 0x3f]],
+    ['currency', 0x06, [0x10, 0x27, 0, 0, 0, 0, 0, 0]],
+    ['application time', 0x07, [0, 0, 0, 0, 0, 0, 0xf0, 0x3f]],
+    ['object', 0x0d, [...u32(1), ...u32(5), 1, 2, 3, 4, 5, 0, 0, 0]],
+  ])('reads what follows a %s property', (_label, propType, value) => {
+    const mapi = [...u32(2), propType, 0x00, 0x01, 0x00, ...value, ...textBody];
+    const res = parseTnef(new Uint8Array([...u32(0x223e9f78), 0, 0, ...attr(0x01, 0x00069003, mapi)]));
+    expect(res.body).toBe('Hey');
+  });
+
+  it('offers an embedded object without the id of its interface', () => {
+    const object = [...new Array(16).fill(9), ...bytes('data')];
+    const attMapi = [...u32(1), 0x0d, 0x00, 0x01, 0x37, ...u32(1), ...u32(object.length), ...object];
+    const res = parseTnef(new Uint8Array([
+      ...u32(0x223e9f78), 0, 0, ...attr(0x02, 0x00069002, [0]), ...attr(0x02, 0x00069005, attMapi),
+    ]));
+    expect(new TextDecoder().decode(res.attachments[0].data)).toBe('data');
+  });
+
   // A sender-chosen value count of 2^32 - 1 over a block with no room for a
   // single value used to spin the JS thread on reads that never advance.
   it('does not spin on a value count the block cannot hold', () => {

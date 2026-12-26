@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expandTaskOccurrences, occurrenceTickPatches, seriesCompletionUpdates, taskChips, visibleTasks } from '../calendar-tasks';
+import { eventGlyphKind } from '../event-glyph';
 import type { CalendarEvent } from '../../api/types';
 
 // #1621: task chips dropped the rules, so a repeating task showed only on its
@@ -24,6 +25,12 @@ describe('repeating tasks on the calendar', () => {
     expect(targets.get(events[1].id)).toEqual({ taskId: 't1', recurrenceId: '2026-11-09T09:00:00', completed: false });
   });
 
+  it('shows a task that is due twice a day at both times', () => {
+    const task = { ...weekly, recurrenceRules: [{ frequency: 'daily', byHour: [9, 17], count: 3 }] } as unknown as CalendarEvent;
+    expect(expandTaskOccurrences([task], ...range).map((o) => o.recurrenceId))
+      .toEqual(['2026-11-02T09:00:00', '2026-11-02T17:00:00', '2026-11-03T09:00:00']);
+  });
+
   it('honours overrides: a moved day, a done day, an excluded day', () => {
     const task = {
       ...weekly,
@@ -37,7 +44,10 @@ describe('repeating tasks on the calendar', () => {
     expect(events.map((e) => e.start)).toEqual([
       '2026-11-02T09:00:00', '2026-11-10T18:00:00', '2026-11-16T09:00:00', '2026-11-30T09:00:00',
     ]);
-    expect(events[2].title).toBe('☑ Bins');
+    // No box character in the title: the views draw the ticked box (lib/event-glyph).
+    expect(events[2].title).toBe('Bins');
+    expect(eventGlyphKind(events[2])).toBe('task-done');
+    expect(eventGlyphKind(events[0])).toBe('task-open');
     expect(targets.get(events[2].id)?.completed).toBe(true);
   });
 

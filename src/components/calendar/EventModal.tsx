@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView } from '../../lib/window-controls';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import {
   X,
   Calendar as CalendarIcon,
@@ -26,25 +25,30 @@ import {
   Trash2,
   AlignLeft,
   AlertTriangle,
+  EyeOff,
 } from '../icons';
 import { addHours, addMinutes, format } from 'date-fns';
 import type {
   Alert,
   Calendar,
   CalendarEvent,
-  EventLocation,
   RecurrenceRule,
-  VirtualLocation,
 } from '../../api/types';
 import { radius, spacing, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors, useCvdColor } from '../../theme/colors';
+import { useAuthStore } from '../../stores/auth-store';
+import { toast } from '../../stores/toast-store';
+import { currentStoreEpoch, isSameLoginEpoch } from '../../lib/store-epoch';
 import {
   getCalendarColor,
   getPrimaryCalendarId,
+  reopenedEdit,
   timePattern,
 } from '../../lib/calendar-utils';
 import { displayNow } from '../../lib/calendar-timezone';
-import { editorTimesChanged, editorTimesFromEvent, eventTimeFieldsToSave } from '../../lib/event-editor-times';
+import { editorTimesChanged, editorTimesFromEvent, endForMovedStart, eventTimeFieldsToSave } from '../../lib/event-editor-times';
+import { detectLocation, detectVideoUrl, locationFieldsToSave } from '../../lib/event-editor-locations';
+import { timesWithoutAllDay, type TimeSpan } from '../../lib/event-editor-all-day';
 import { useSettingsStore } from '../../stores/settings-store';
 import { CalendarAccountChangedError } from '../../stores/calendar-store';
 import { canCreateEventsIn } from '../../lib/calendar-editability';
@@ -53,6 +57,7 @@ import { formatCalendarDay } from '../../lib/calendar-system';
 import {
   alertsToReminders,
   calendarDefaultAlerts,
+  editableReminders,
   reminderFieldsToSave,
   preservedAlerts,
   withOwnAlertIds,
@@ -76,9 +81,11 @@ import {
 import type { SeriesEdit } from '../../lib/recurrence-scope-edit';
 import { Button } from '..';
 import { ParticipantInput } from './ParticipantInput';
+import { attendeesWithTyped } from '../../lib/calendar-participant-suggestions';
 import { ParticipantAvailability } from './ParticipantAvailability';
 import { editorAvailabilityWindow } from '../../lib/calendar-free-busy';
 import { useContactNameResolver } from '../../lib/contact-name-resolver';
+import { DateTimePickerDialog } from './DateTimePickerDialog';
 import { RecurrenceEditor } from './RecurrenceEditor';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { SafeAreaModal } from '../SafeAreaModal';
@@ -103,9 +110,19 @@ const RECURRENCE_OPTIONS: { value: RecurrenceOption; key: string; fallback: stri
   { value: 'custom', key: 'calendar.recurrence.custom', fallback: 'Custom…' },
 ];
 
+/** Unsaved edits of an event the editor opens on again. */
+export interface UnsavedEdits {
+  updates: Partial<CalendarEvent>;
+  sendScheduling?: boolean;
+  edit?: SeriesEdit;
+}
+
 interface EventModalProps {
   visible: boolean;
+  /** The event as stored: what changed is measured against it. */
   event?: CalendarEvent | null;
+  /** Fills the form with these edits of `event`, still unsaved. */
+  edits?: UnsavedEdits | null;
   calendars: Calendar[];
   defaultDate?: Date;
   defaultCalendarId?: string;
@@ -151,32 +168,6 @@ function detectRecurrence(event: CalendarEvent | null | undefined): RecurrenceOp
   return 'custom';
 }
 
-function detectLocation(event: CalendarEvent | null | undefined): string {
-  const locations = event?.locations;
-  if (!locations) return '';
-  const first = Object.values(locations)[0];
-  return first?.name || '';
-}
-
-function detectVideoUrl(event: CalendarEvent | null | undefined): string {
-  const v = event?.virtualLocations;
-  if (!v) return '';
-  const first = Object.values(v)[0];
-  return first?.uri || '';
-}
-
-function buildLocations(name: string): Record<string, EventLocation> | undefined {
-  const trimmed = name.trim();
-  if (!trimmed) return undefined;
-  return { 'loc-1': { '@type': 'Location', name: trimmed } };
-}
-
-function buildVirtualLocations(uri: string): Record<string, VirtualLocation> | undefined {
-  const trimmed = uri.trim();
-  if (!trimmed) return undefined;
-  return { 'vloc-1': { '@type': 'VirtualLocation', name: 'Video call', uri: trimmed } };
-}
-
 function recurrenceFromOption(opt: RecurrenceOption): CalendarEvent['recurrenceRules'] | undefined {
   if (opt === 'none') return undefined;
   return [{ frequency: opt, interval: 1 }];
@@ -185,6 +176,7 @@ function recurrenceFromOption(opt: RecurrenceOption): CalendarEvent['recurrenceR
 export function EventModal({
   visible,
   event,
+  edits,
   calendars,
   defaultDate,
   defaultCalendarId,
@@ -200,6 +192,18 @@ export function EventModal({
   const paint = useCvdColor();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const { locale, t } = useCalendarLocale();
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  const originRef = React.useRef({ login: activeAccountId, epoch: currentStoreEpoch() });
+  const wasVisibleRef = React.useRef(false);
+  React.useEffect(() => {
+    if (visible && !wasVisibleRef.current) {
+      originRef.current = { login: useAuthStore.getState().activeAccountId, epoch: currentStoreEpoch() };
+    } else if (visible && !isSameLoginEpoch(originRef.current.login, originRef.current.epoch, activeAccountId)) {
+      onClose();
+    }
+    wasVisibleRef.current = visible;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, activeAccountId]);
   const timeFormat = useSettingsStore((s) => s.calendarTimeFormat);
   const timeLabelPattern = timePattern(timeFormat);
   const isEdit = !!event;
@@ -229,6 +233,8 @@ export function EventModal({
   const [allDay, setAllDay] = React.useState(false);
   const [start, setStart] = React.useState<Date>(() => nextHalfHour(defaultDate ?? displayNow()));
   const [end, setEnd] = React.useState<Date>(() => addHours(nextHalfHour(defaultDate ?? displayNow()), 1));
+  // The times the form had when All-day was switched on in it.
+  const timedBefore = React.useRef<TimeSpan | null>(null);
   // New events land in the explicitly requested calendar, else the account's
   // default calendar, else the first one.
   // Never default new events into a subscription / read-only calendar (#762).
@@ -241,9 +247,23 @@ export function EventModal({
   const [calendarId, setCalendarId] = React.useState<string>(fallbackCalendarId);
   // Attendee rows only — the organizer participant is rebuilt on save.
   const [attendees, setAttendees] = React.useState<Attendee[]>([]);
+  // The text in the participant field: Save invites an address left there.
+  const [participantDraft, setParticipantDraft] = React.useState('');
   const [recurrence, setRecurrence] = React.useState<RecurrenceOption>('none');
   const [customRule, setCustomRule] = React.useState<RecurrenceRule | null>(null);
   const [recurrenceEditorOpen, setRecurrenceEditorOpen] = React.useState(false);
+  // The rule the custom editor opens on: a daily, monthly... repeat starts as
+  // that, not as the editor's weekly default.
+  const ruleToEdit = React.useMemo(
+    () => (recurrence === 'custom' ? customRule : recurrenceFromOption(recurrence)?.[0] ?? null),
+    [recurrence, customRule],
+  );
+  // What the open custom editor stands for: it counts without Done too,
+  // unless the rule it opened on was only looked at.
+  const [openRule, setOpenRule] = React.useState<RecurrenceRule | null>(null);
+  const editedRule = recurrenceEditorOpen && openRule !== ruleToEdit ? openRule : null;
+  const chosenRecurrence = editedRule ? 'custom' : recurrence;
+  const chosenRule = editedRule ?? customRule;
   const [reminders, setReminders] = React.useState<Reminder[]>([]);
   // A new event starts on its calendar's default reminders (#1209) until
   // the user customizes them.
@@ -259,6 +279,10 @@ export function EventModal({
   const [sendInvitations, setSendInvitations] = React.useState(true);
   const [location, setLocation] = React.useState('');
   const [videoUrl, setVideoUrl] = React.useState('');
+  const [freeBusyStatus, setFreeBusyStatus] = React.useState<'busy' | 'free'>('busy');
+  const [freeBusyTouched, setFreeBusyTouched] = React.useState(false);
+  const [privacy, setPrivacy] = React.useState<'public' | 'private' | 'secret'>('public');
+  const [eventStatus, setEventStatus] = React.useState<'confirmed' | 'tentative' | 'cancelled'>('confirmed');
   const [recurrenceOpen, setRecurrenceOpen] = React.useState(false);
   const [reminderPickerOpen, setReminderPickerOpen] = React.useState(false);
   const [calendarOpen, setCalendarOpen] = React.useState(false);
@@ -277,11 +301,16 @@ export function EventModal({
   // What the form holds against what it opened with: Close and Back ask
   // before they drop changes (webmail 13f9f27c4).
   const formSnapshot = React.useMemo(() => editorFormSnapshot({
-    title, description, times: editorTimesSnapshot({ allDay, start, end }), calendarId, attendees, recurrence, customRule,
-    reminders, useDefaults, preserved, sendInvitations, location, videoUrl,
-  }), [title, description, allDay, start, end, calendarId, attendees, recurrence, customRule,
-    reminders, useDefaults, preserved, sendInvitations, location, videoUrl]);
+    participantDraft: participantDraft.trim(),
+    title, description, times: editorTimesSnapshot({ allDay, start, end }), calendarId, attendees,
+    recurrence: chosenRecurrence, customRule: chosenRule,
+    reminders, useDefaults, preserved, sendInvitations, location, videoUrl, freeBusyStatus, privacy, eventStatus,
+  }), [participantDraft,
+    title, description, allDay, start, end, calendarId, attendees, chosenRecurrence, chosenRule,
+    reminders, useDefaults, preserved, sendInvitations, location, videoUrl, freeBusyStatus, privacy, eventStatus]);
   const [baseline, setBaseline] = React.useState<string | null>(null);
+  // The form as it was before any edit, for when the editor opens on them again.
+  const openedForm = React.useRef<string | null>(null);
   // Before the reset below: the reset clears the baseline after this took
   // the form of the render before it, and the next render takes the
   // seeded form.
@@ -290,8 +319,14 @@ export function EventModal({
       if (baseline !== null) setBaseline(null);
       return;
     }
-    if (baseline === null) setBaseline(formSnapshot);
-  }, [visible, baseline, formSnapshot]);
+    if (baseline === null) {
+      originRef.current = { login: useAuthStore.getState().activeAccountId, epoch: currentStoreEpoch() };
+    }
+    if (baseline === null) {
+      if (!edits || openedForm.current === null) openedForm.current = formSnapshot;
+      setBaseline(openedForm.current);
+    }
+  }, [visible, baseline, formSnapshot, edits]);
   const dirty = visible && editorFormChanged(baseline, formSnapshot);
   const requestClose = () => askBeforeDiscard(dirty, t, onClose);
 
@@ -303,27 +338,32 @@ export function EventModal({
     if (!visible) return;
     setBaseline(null);
     if (event) {
-      setTitle(event.title || '');
+      const shown = edits ? reopenedEdit(event, edits.updates) : event;
+      setTitle(shown.title || '');
       // An HTML description is shown and edited as its text.
-      setDescription(descriptionAsText(event));
+      setDescription(descriptionAsText(shown));
       // In the calendar's time zone, like the grid and the detail sheet.
-      const times = editorTimesFromEvent(event);
+      const times = editorTimesFromEvent(shown);
       setAllDay(times.allDay);
       setStart(times.start);
       setEnd(times.end);
-      setCalendarId(getPrimaryCalendarId(event) || calendars[0]?.id || '');
-      setAttendees(seedAttendees(event, currentUserEmails));
-      const detected = detectRecurrence(event);
+      setCalendarId(getPrimaryCalendarId(shown) || calendars[0]?.id || '');
+      setAttendees(seedAttendees(shown, currentUserEmails));
+      const detected = detectRecurrence(shown);
       setRecurrence(detected);
-      setCustomRule(detected === 'custom' ? event.recurrenceRules?.[0] ?? null : null);
+      setCustomRule(detected === 'custom' ? shown.recurrenceRules?.[0] ?? null : null);
       setRecurrenceEditorOpen(false);
-      setReminders(alertsToReminders(event.alerts));
+      setReminders(editableReminders(shown.alerts));
       setUseDefaults(false);
-      setPreserved(preservedAlerts(event.alerts));
-      setSendInvitations(true);
+      setPreserved(preservedAlerts(shown.alerts));
+      setSendInvitations(!edits || edits.sendScheduling !== false || !edits.edit?.attendees.length);
       setCustomReminderOpen(false);
-      setLocation(detectLocation(event));
-      setVideoUrl(detectVideoUrl(event));
+      setLocation(detectLocation(shown));
+      setVideoUrl(detectVideoUrl(shown));
+      setFreeBusyStatus(shown.freeBusyStatus === 'free' ? 'free' : 'busy');
+      setFreeBusyTouched(true);
+      setPrivacy(shown.privacy === 'private' || shown.privacy === 'secret' ? shown.privacy : 'public');
+      setEventStatus(shown.status === 'tentative' || shown.status === 'cancelled' ? shown.status : 'confirmed');
     } else {
       const d = nextHalfHour(defaultDate ?? displayNow());
       setTitle('');
@@ -343,7 +383,13 @@ export function EventModal({
       setCustomReminderOpen(false);
       setLocation('');
       setVideoUrl('');
+      setFreeBusyStatus('busy');
+      setFreeBusyTouched(false);
+      setPrivacy('public');
+      setEventStatus('confirmed');
     }
+    setParticipantDraft('');
+    timedBefore.current = null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formKey]);
 
@@ -368,13 +414,15 @@ export function EventModal({
       setStart(s);
       setEnd(e);
     }
+    if (!event && !freeBusyTouched) {
+      setFreeBusyStatus(allDay ? 'free' : 'busy');
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allDay]);
 
   const updateStart = (next: Date) => {
-    const diff = end.getTime() - start.getTime();
     setStart(next);
-    setEnd(new Date(next.getTime() + (allDay ? Math.max(diff, 0) : Math.max(diff, 15 * 60_000))));
+    setEnd(endForMovedStart({ allDay, start, end }, next));
   };
 
   const updateEnd = (next: Date) => {
@@ -387,6 +435,18 @@ export function EventModal({
     }
   };
 
+  // Off gives back the times the switch took: all-day sets both to midnight.
+  const switchAllDay = (next: boolean) => {
+    if (next) {
+      timedBefore.current = { start, end };
+    } else {
+      const times = timesWithoutAllDay({ start, end }, timedBefore.current, nextHalfHour(displayNow()));
+      setStart(times.start);
+      setEnd(times.end);
+    }
+    setAllDay(next);
+  };
+
   // An event without an organizer, organized under one of the user's
   // addresses, or the owner's meeting in a calendar shared with the user
   // (isOrigin); not an invitation someone else sent.
@@ -394,6 +454,14 @@ export function EventModal({
 
   const handleSave = async () => {
     if (!title.trim() || !calendarId) return;
+    const invitees = attendeesWithTyped(attendees, participantDraft);
+    if (!invitees) {
+      NativeAlert.alert(
+        t('contacts.form.invalid_email_title', 'Invalid email'),
+        t('contacts.form.invalid_email_message', '"{address}" is not a valid email address.', { address: participantDraft.trim() }),
+      );
+      return;
+    }
     setSaving(true);
     try {
       // JSON drops `undefined`, so a cleared field must be sent as an explicit
@@ -406,11 +474,11 @@ export function EventModal({
         value !== undefined ? value : isEdit && had(key) ? null : undefined;
 
       const recurrenceRules =
-        recurrence === 'custom'
-          ? customRule
-            ? [customRule]
+        chosenRecurrence === 'custom'
+          ? chosenRule
+            ? [chosenRule]
             : undefined
-          : recurrenceFromOption(recurrence);
+          : recurrenceFromOption(chosenRecurrence);
       // The calendars' default alerts: a change of the reminders turns them
       // off for the event, and its alerts must not take their ids.
       const defaultAlertIds = calendars
@@ -432,8 +500,12 @@ export function EventModal({
         ...(onDefaults
           ? { useDefaultAlerts: true }
           : reminderFieldsToSave(event, reminders, preserved, defaultAlertIds)),
-        locations: clearedOr(buildLocations(location), 'locations'),
-        virtualLocations: clearedOr(buildVirtualLocations(videoUrl), 'virtualLocations'),
+        // Only when their text changed: the event can hold more places and
+        // links than the two fields show.
+        ...locationFieldsToSave(event, location, videoUrl),
+        freeBusyStatus,
+        privacy,
+        status: eventStatus,
       };
       // What changes about when the event happens: moved by the user as its
       // organizer, the attendees are asked again. The dates are those of
@@ -443,7 +515,7 @@ export function EventModal({
       const ruleChanged = !!event && !recurrenceRulesEqual(event.recurrenceRules, recurrenceRules);
       // An invitation the user received keeps its organizer; only an event
       // without one is organized by the user.
-      Object.assign(data, participantFieldsToSave(event, attendees, {
+      Object.assign(data, participantFieldsToSave(event, invitees, {
         userEmail: currentUserEmails[0],
         userEmails: currentUserEmails,
         resolveName: resolveContactName,
@@ -459,17 +531,22 @@ export function EventModal({
       }
       // Only the organizer sends: on an invitation someone else sent, a
       // save would reach the organizer as a reply.
-      const send = organizes && attendees.length > 0 && sendInvitations;
+      const send = organizes && invitees.length > 0 && sendInvitations;
       // Invitations are mail too: newly invited people outside the
       // organisation get the same confirm as a message (webmail
       // confirmInvitationRecipients). Back keeps the editor open, nothing saved.
       if (send) {
         const known = new Set((event ? seedAttendees(event, currentUserEmails) : []).map((a) => a.email.trim().toLowerCase()));
-        const invited = attendees.map((a) => a.email).filter((email) => email && !known.has(email.trim().toLowerCase()));
+        const invited = invitees.map((a) => a.email).filter((email) => email && !known.has(email.trim().toLowerCase()));
         const external = invited.length > 0
           ? await recipientsToConfirm({ to: invited, cc: [], bcc: [], identityEmail: currentUserEmails[0] }).catch(() => [])
           : [];
         if (!(await confirmExternalRecipientsAlert(external, t))) return;
+      }
+      if (!isSameLoginEpoch(originRef.current.login, originRef.current.epoch, useAuthStore.getState().activeAccountId)) {
+        toast.error(t('account.not_connected', "This account isn't connected"));
+        onClose();
+        return;
       }
       // A server that refuses to send the invitations refuses the whole
       // save: offer to keep the event without them.
@@ -477,7 +554,7 @@ export function EventModal({
         sendSchedulingMessages,
         // The dates as shown: a series moves by the occurrence's move, on
         // its own clock (lib/recurrence-scope-edit).
-        edit: { attendees, when: { allDay, start, end }, ruleChanged },
+        edit: { attendees: invitees, when: { allDay, start, end }, ruleChanged },
       }), send, t);
       if (!saved) return;
       onClose();
@@ -516,10 +593,10 @@ export function EventModal({
       return true;
     });
   }, [calendars, calendarId, event, isSubscriptionCalendar]);
-  const recurrenceOption = RECURRENCE_OPTIONS.find((o) => o.value === recurrence);
+  const recurrenceOption = RECURRENCE_OPTIONS.find((o) => o.value === chosenRecurrence);
   const recurrenceLabel =
-    recurrence === 'custom'
-      ? (customRule && buildRecurrenceSummary(customRule, t, locale)) || t('calendar.recurrence.custom', 'Custom…')
+    chosenRecurrence === 'custom'
+      ? (chosenRule && buildRecurrenceSummary(chosenRule, t, locale)) || t('calendar.recurrence.custom', 'Custom…')
       : recurrenceOption
         ? t(recurrenceOption.key, recurrenceOption.fallback)
         : t('calendar.recurrence.none', 'Does not repeat');
@@ -552,7 +629,7 @@ export function EventModal({
   );
   // Start the event's own reminders from the defaults, to change them.
   const customizeReminders = () => {
-    setReminders(defaultReminders);
+    setReminders(editableReminders(calendarDefaults));
     // Under ids of their own: Stalwart 1.0 drops an event's alert under a
     // default alert's id.
     const kept = preservedAlerts(calendarDefaults);
@@ -661,7 +738,7 @@ export function EventModal({
               <Text style={styles.fieldText}>{t('calendar.form.all_day_event', 'All-day event')}</Text>
               <ToggleSwitch
                 value={allDay}
-                onValueChange={setAllDay}
+                onValueChange={switchAllDay}
                 accessibilityLabel={t('calendar.form.all_day_event', 'All-day event')}
               />
             </View>
@@ -721,7 +798,7 @@ export function EventModal({
                     key={opt.value}
                     style={[
                       styles.popoverRow,
-                      opt.value === recurrence && styles.popoverRowActive,
+                      opt.value === chosenRecurrence && styles.popoverRowActive,
                     ]}
                     onPress={() => {
                       setRecurrenceOpen(false);
@@ -741,8 +818,9 @@ export function EventModal({
             )}
             {recurrenceEditorOpen && (
               <RecurrenceEditor
-                rule={customRule}
+                rule={ruleToEdit}
                 eventStart={start}
+                onChange={setOpenRule}
                 onSave={(rule) => {
                   setCustomRule(rule);
                   setRecurrence('custom');
@@ -819,6 +897,11 @@ export function EventModal({
             {remindedByCalendarApp && (onDefaults ? defaultReminders : reminders).length > 0 && (
               <Text style={styles.defaultsCaption}>
                 {t('calendar.alerts.by_calendar_app', 'The calendar app on this device shows the reminders.')}
+              </Text>
+            )}
+            {!onDefaults && Object.keys(preserved).length > 0 && (
+              <Text style={styles.defaultsCaption}>
+                {t('calendar.alerts.kept', "{count, plural, one {# more reminder that can't be edited here is kept} other {# more reminders that can't be edited here are kept}}", { count: Object.keys(preserved).length })}
               </Text>
             )}
             {!onDefaults && availablePresets.length > 0 && (
@@ -936,6 +1019,8 @@ export function EventModal({
           >
             <ParticipantInput
               attendees={attendees}
+              draft={participantDraft}
+              onDraftChange={setParticipantDraft}
               onAdd={(a) => setAttendees((prev) => withAttendee(prev, a))}
               onRemove={(email) =>
                 setAttendees((prev) => prev.filter((a) => a.email.toLowerCase() !== email.toLowerCase()))
@@ -971,6 +1056,84 @@ export function EventModal({
             )}
           </Section>
 
+          <Section icon={<EyeOff size={16} color={c.textMuted} />} label={t('calendar.form.visibility', 'Visibility')}>
+            <View style={{ gap: spacing.sm }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+                <Text style={styles.dateLabel}>{t('calendar.form.show_as', 'Show as')}</Text>
+                <View style={{ flexDirection: 'row', gap: spacing.xs }}>
+                  {(['busy', 'free'] as const).map((opt) => (
+                    <Pressable
+                      key={opt}
+                      onPress={() => { setFreeBusyStatus(opt); setFreeBusyTouched(true); }}
+                      style={[
+                        styles.dateBtn,
+                        freeBusyStatus === opt && { borderColor: c.primary, backgroundColor: c.primaryBg },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: freeBusyStatus === opt }}
+                    >
+                      <Text style={[styles.dateText, freeBusyStatus === opt && { color: c.primary }]}>
+                        {opt === 'busy'
+                          ? t('calendar.form.show_as_busy', 'Busy')
+                          : t('calendar.form.show_as_free', 'Free')}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+                <Text style={styles.dateLabel}>{t('calendar.form.visibility', 'Visibility')}</Text>
+                <View style={{ flexDirection: 'row', gap: spacing.xs }}>
+                  {(['public', 'private', 'secret'] as const).map((opt) => (
+                    <Pressable
+                      key={opt}
+                      onPress={() => setPrivacy(opt)}
+                      style={[
+                        styles.dateBtn,
+                        privacy === opt && { borderColor: c.primary, backgroundColor: c.primaryBg },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: privacy === opt }}
+                    >
+                      <Text style={[styles.dateText, privacy === opt && { color: c.primary }]}>
+                        {opt === 'public'
+                          ? t('calendar.form.visibility_public', 'Public')
+                          : opt === 'private'
+                            ? t('calendar.form.visibility_private', 'Private')
+                            : t('calendar.form.visibility_secret', 'Hidden')}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+                <Text style={styles.dateLabel}>{t('calendar.form.status', 'Status')}</Text>
+                <View style={{ flexDirection: 'row', gap: spacing.xs }}>
+                  {(['confirmed', 'tentative', 'cancelled'] as const).map((opt) => (
+                    <Pressable
+                      key={opt}
+                      onPress={() => setEventStatus(opt)}
+                      style={[
+                        styles.dateBtn,
+                        eventStatus === opt && { borderColor: c.primary, backgroundColor: c.primaryBg },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: eventStatus === opt }}
+                    >
+                      <Text style={[styles.dateText, eventStatus === opt && { color: c.primary }]}>
+                        {opt === 'confirmed'
+                          ? t('calendar.form.status_confirmed', 'Confirmed')
+                          : opt === 'tentative'
+                            ? t('calendar.form.status_tentative', 'Tentative')
+                            : t('calendar.form.status_cancelled', 'Cancelled')}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            </View>
+          </Section>
+
           {isEdit && onDelete && (
             <Pressable
               style={({ pressed }) => [
@@ -986,62 +1149,50 @@ export function EventModal({
         </ScrollView>
 
         {showStartDate && (
-          <DateTimePicker
+          <DateTimePickerDialog
             value={start}
             mode="date"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={(_, d) => {
-              setShowStartDate(false);
-              if (d) {
-                const next = new Date(start);
-                next.setFullYear(d.getFullYear(), d.getMonth(), d.getDate());
-                updateStart(next);
-              }
+            onClose={() => setShowStartDate(false)}
+            onPick={(d) => {
+              const next = new Date(start);
+              next.setFullYear(d.getFullYear(), d.getMonth(), d.getDate());
+              updateStart(next);
             }}
           />
         )}
         {showStartTime && (
-          <DateTimePicker
+          <DateTimePickerDialog
             value={start}
             mode="time"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={(_, d) => {
-              setShowStartTime(false);
-              if (d) {
-                const next = new Date(start);
-                next.setHours(d.getHours(), d.getMinutes(), 0, 0);
-                updateStart(next);
-              }
+            onClose={() => setShowStartTime(false)}
+            onPick={(d) => {
+              const next = new Date(start);
+              next.setHours(d.getHours(), d.getMinutes(), 0, 0);
+              updateStart(next);
             }}
           />
         )}
         {showEndDate && (
-          <DateTimePicker
+          <DateTimePickerDialog
             value={end}
             mode="date"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={(_, d) => {
-              setShowEndDate(false);
-              if (d) {
-                const next = new Date(end);
-                next.setFullYear(d.getFullYear(), d.getMonth(), d.getDate());
-                updateEnd(next);
-              }
+            onClose={() => setShowEndDate(false)}
+            onPick={(d) => {
+              const next = new Date(end);
+              next.setFullYear(d.getFullYear(), d.getMonth(), d.getDate());
+              updateEnd(next);
             }}
           />
         )}
         {showEndTime && (
-          <DateTimePicker
+          <DateTimePickerDialog
             value={end}
             mode="time"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={(_, d) => {
-              setShowEndTime(false);
-              if (d) {
-                const next = new Date(end);
-                next.setHours(d.getHours(), d.getMinutes(), 0, 0);
-                updateEnd(next);
-              }
+            onClose={() => setShowEndTime(false)}
+            onPick={(d) => {
+              const next = new Date(end);
+              next.setHours(d.getHours(), d.getMinutes(), 0, 0);
+              updateEnd(next);
             }}
           />
         )}

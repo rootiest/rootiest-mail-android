@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator, Alert } from 'react-native';
 import {
-  Plus, X, Code, AlertTriangle, Filter, RotateCcw, Lock,
-  ChevronUp, ChevronDown, Palmtree, ChevronRight,
+  Plus, Code, AlertTriangle, RotateCcw, Lock,
+  Palmtree, ChevronRight,
+  Trash2, FilterCog,
+  ArrowUp, ArrowDown,
 } from '../icons';
 import { SettingsSection, ToggleSwitch } from './settings-section';
 import Button from '../Button';
@@ -10,6 +12,7 @@ import { spacing, radius, typography, type ThemePalette } from '../../theme/toke
 import { useColors } from '../../theme/colors';
 import { useSettingsStore } from '../../stores/settings-store';
 import { useFilterStore } from '../../stores/filter-store';
+import { useAccountStore } from '../../stores/account-store';
 import { useVacationStore } from '../../stores/vacation-store';
 import { useEmailStore } from '../../stores/email-store';
 import { useManagedAccountStore } from '../../stores/managed-account-store';
@@ -26,6 +29,8 @@ import { supportsRegex } from '../../lib/sieve/regex';
 import { previewRule } from '../../lib/sieve/rule-preview';
 import { applyRuleToScope, type ApplyScope } from '../../lib/sieve/rule-scope';
 import { ownMailTarget } from '../../api/email-fields';
+import { servedLoginOf } from '../../lib/draft-login';
+import { stayInLogin } from '../../lib/login-guard';
 import { jmapClient } from '../../api/jmap-client';
 import { localizeMailboxName } from '../../lib/mailbox-label';
 import { toast } from '../../stores/toast-store';
@@ -89,7 +94,7 @@ function VisualRuleSummary({ rule, t, c }: { rule: FilterRule; t: Translate; c: 
           const action = t(`settings.filters.action_types.${a.type}`, a.type);
           return (
             <React.Fragment key={i}>
-              {i > 0 && <Text style={styles.joiner}>›</Text>}
+              {i > 0 && <ChevronRight size={12} color={c.mutedForeground} />}
               <View style={styles.chip}>
                 <Text style={styles.chipText}>
                   <Text style={[styles.chipKey, { color: c.success }]}>{action}</Text>
@@ -167,8 +172,8 @@ export function FilterSettings({ onOpenVacation }: FilterSettingsProps = {}) {
 
   const {
     rules, isLoading, isSaving, error, isSupported, isOpaque, rawScript, vacationSettings, includeVacation,
-    vacationForward, sieveCapabilities,
-    selectAccount, saveFilters, addRule, updateRule, reorderRules, toggleRule,
+    serverRules, pluginSections, vacationForward, sieveCapabilities,
+    selectAccount, saveFilters, addRule, updateRule, removePluginSection, reorderRules, toggleRule,
     setOpaqueScript, resetToVisualBuilder, validateScript,
   } = useFilterStore();
   const periodsSupported = useFilterStore((s) => supportsPeriods(s.sieveCapabilities?.sieveExtensions));
@@ -199,11 +204,13 @@ export function FilterSettings({ onOpenVacation }: FilterSettingsProps = {}) {
   );
 
   const persist = useCallback(async (rollback: () => void): Promise<boolean> => {
+    const account = useFilterStore.getState().selectedAccountId;
     try {
       await saveFilters();
       return true;
     } catch {
-      rollback();
+      // Another account's filters may show by now.
+      if (useFilterStore.getState().selectedAccountId === account) rollback();
       Alert.alert(t('settings.filters.save_failed', 'Failed to save filters'));
       return false;
     }
@@ -239,17 +246,24 @@ export function FilterSettings({ onOpenVacation }: FilterSettingsProps = {}) {
   );
 
   const handleSaveRule = useCallback((rule: FilterRule, options?: { applyTo: ApplyScope }) => {
-    const previous = useFilterStore.getState().rules;
+    // Existing mail is only sorted in the login the rule was saved in.
+    const stay = stayInLogin(jmapClient, servedLoginOf(jmapClient) ?? useAccountStore.getState().activeAccountId);
+    const previous = editingRule && useFilterStore.getState().rules.find((r) => r.id === rule.id);
     if (editingRule) updateRule(rule.id, rule);
     else addRule(rule);
     setShowRuleModal(false);
     setEditingRule(undefined);
-    void persist(() => useFilterStore.setState({ rules: previous })).then(async (saved) => {
+    // Only this rule goes back: the others may have changed since.
+    void persist(() => useFilterStore.setState((s) => ({
+      rules: previous
+        ? s.rules.map((r) => (r.id === rule.id ? previous : r))
+        : s.rules.filter((r) => r.id !== rule.id),
+    }))).then(async (saved) => {
       const scope = options?.applyTo ?? 'new';
       if (!saved || scope === 'new' || !inboxOffer) return;
       const progress = toast.info(t('settings.filters.editor.applying', undefined, { name: rule.name }));
       try {
-        const count = await applyRuleToScope(inboxOffer.target, rule, scope, inboxOffer.inbox.id);
+        const count = await applyRuleToScope(inboxOffer.target, rule, scope, inboxOffer.inbox.id, stay);
         toast.dismiss(progress);
         toast.success(t('notifications.rule_applied', '{count, plural, =0 {No messages needed changes} one {Rule applied to # message} other {Rule applied to # messages}}', { count }), rule.name);
         void useEmailStore.getState().refreshEmails();
@@ -260,15 +274,16 @@ export function FilterSettings({ onOpenVacation }: FilterSettingsProps = {}) {
     });
   }, [editingRule, updateRule, addRule, persist, inboxOffer, t]);
 
-  const handleSaveSieve = useCallback((content: string) => {
+  const handleSaveSieve = useCallback(async (content: string) => {
     const previous = useFilterStore.getState();
     setOpaqueScript(content);
-    setShowSieveEditor(false);
-    void persist(() => useFilterStore.setState({
+    const saved = await persist(() => useFilterStore.setState({
       isOpaque: previous.isOpaque,
       rules: previous.rules,
       rawScript: previous.rawScript,
     }));
+    // The editor stays open with what was typed when the save fails.
+    if (saved) setShowSieveEditor(false);
   }, [setOpaqueScript, persist]);
 
   const handleResetToVisual = useCallback(() => {
@@ -388,9 +403,23 @@ export function FilterSettings({ onOpenVacation }: FilterSettingsProps = {}) {
           </Pressable>
         )}
 
-        {!isOpaque && rules.length === 0 && !showVacationBanner && (
+        {!isOpaque && !!serverRules.trim() && (
+          <View style={styles.ruleRow}>
+            <Lock size={16} color={c.mutedForeground} style={{ marginTop: 2 }} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={styles.ruleNameRow}>
+                <Text style={styles.ruleName} numberOfLines={1}>
+                  {t('settings.filters.server_rules', 'Server rules')}
+                </Text>
+                <Badge>{t('settings.filters.origin_external', 'External')}</Badge>
+              </View>
+            </View>
+          </View>
+        )}
+
+        {!isOpaque && rules.length === 0 && !showVacationBanner && !serverRules.trim() && (
           <View style={styles.emptyState}>
-            <Filter size={40} color={c.mutedForeground} style={{ opacity: 0.4 }} />
+            <FilterCog size={40} color={c.mutedForeground} style={{ opacity: 0.4 }} />
             <Text style={styles.emptyText}>{t('settings.filters.no_rules', 'No filter rules')}</Text>
           </View>
         )}
@@ -479,7 +508,7 @@ export function FilterSettings({ onOpenVacation }: FilterSettingsProps = {}) {
                       onLongPress={showButtonName}
                       accessibilityLabel={t('settings.appearance.message_list_order.move_up', 'Move up')}
                     >
-                      <ChevronUp size={16} color={c.mutedForeground} />
+                      <ArrowUp size={16} color={c.mutedForeground} />
                     </Pressable>
                     <Pressable
                       onPress={() => moveRule(rule.id, 1)}
@@ -490,7 +519,7 @@ export function FilterSettings({ onOpenVacation }: FilterSettingsProps = {}) {
                       onLongPress={showButtonName}
                       accessibilityLabel={t('settings.appearance.message_list_order.move_down', 'Move down')}
                     >
-                      <ChevronDown size={16} color={c.mutedForeground} />
+                      <ArrowDown size={16} color={c.mutedForeground} />
                     </Pressable>
                   </View>
 
@@ -502,7 +531,7 @@ export function FilterSettings({ onOpenVacation }: FilterSettingsProps = {}) {
                     onLongPress={showButtonName}
                     accessibilityLabel={t('settings.filters.delete_rule', 'Delete Rule')}
                   >
-                    <X size={16} color={c.mutedForeground} />
+                    <Trash2 size={16} color={c.mutedForeground} />
                   </Pressable>
                 </View>
               );
@@ -510,6 +539,36 @@ export function FilterSettings({ onOpenVacation }: FilterSettingsProps = {}) {
           </View>
         )}
       </SettingsSection>
+
+      {!isOpaque && pluginSections.length > 0 && (
+        <SettingsSection title={t('settings.filters.plugin_sections_title', 'Orphaned plugin rules')}>
+          <View style={{ gap: spacing.sm }}>
+            {pluginSections.map((section) => (
+              <View key={section.id} style={styles.ruleRow}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.ruleName} numberOfLines={1}>
+                    {t('settings.filters.plugin_section_label', 'Rules from {id}', { id: section.id })}
+                  </Text>
+                  <Text style={styles.rawBlock} numberOfLines={6}>{section.text}</Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    const prev = useFilterStore.getState().pluginSections;
+                    removePluginSection(section.id);
+                    void persist(() => useFilterStore.setState({ pluginSections: prev }));
+                  }}
+                  hitSlop={6}
+                  style={styles.deleteBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.remove', 'Remove')}
+                >
+                  <Trash2 size={16} color={c.mutedForeground} />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        </SettingsSection>
+      )}
 
       <View style={styles.footer}>
         <View style={styles.footerBtns}>

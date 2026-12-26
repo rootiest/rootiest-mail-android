@@ -50,10 +50,46 @@ describe('attachmentDownloadFilename', () => {
     expect(name).toBe('Rechnung 2026.pdf');
   });
 
+  it('keeps names with combining marks, and composes decomposed accents', () => {
+    for (const name of ['हिन्दी.pdf', 'ภาษาไทย ที่นี่.pdf']) {
+      expect(attachmentDownloadFilename(SAMPLE, { name })).toBe(name);
+      expect(attachmentDownloadFilename(null, { name })).toBe(name);
+    }
+    expect(attachmentDownloadFilename(SAMPLE, { name: 'Re\u0301sume\u0301.pdf' })).toBe('R\u00e9sum\u00e9.pdf');
+    expect(attachmentDownloadFilename(SAMPLE, { name: 'I \u2764\uFE0F you.pdf' })).toBe('I _ you.pdf');
+  });
+
   it('re-appends the extension when the template omits it', () => {
     const name = attachmentDownloadFilename(SAMPLE, attachment, '{date_short} {name}');
     expect(name.endsWith('.pdf')).toBe(true);
     expect(name).toContain('2026-05-22');
+  });
+
+  it('keeps the extension of a name that has to be shortened', () => {
+    const long = { name: `${'Quarterly report '.repeat(15)}final.docx` };
+    for (const email of [SAMPLE, null]) {
+      const name = attachmentDownloadFilename(email, long);
+      expect(name.length).toBeLessThanOrEqual(200);
+      expect(name).toMatch(/^Quarterly report .*\.docx$/);
+    }
+  });
+
+  it('keeps names in any script within the 255 bytes a file system takes', () => {
+    const bytes = (name: string) => new TextEncoder().encode(name).length;
+    for (const email of [SAMPLE, null]) {
+      const name = attachmentDownloadFilename(email, { name: `${'报告'.repeat(90)}.docx` });
+      expect(bytes(name)).toBeLessThanOrEqual(255);
+      expect(name).toMatch(/^报告.*\.docx$/);
+    }
+    const mail = {
+      ...SAMPLE,
+      from: [{ name: 'Александр Константинопольский', email: 'a@example.com' }],
+      to: [{ name: 'Екатерина Владимировна', email: 'e@example.com' }],
+      subject: 'Приглашение на ежегодное собрание '.repeat(3),
+    };
+    const eml = emailExportFilename(mail);
+    expect(bytes(eml)).toBeLessThanOrEqual(255);
+    expect(eml).toMatch(/Приглашение.*\.eml$/);
   });
 
   it('falls back to the raw name when no email is provided', () => {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
-import { CalendarPlus, CircleCheck, Plus } from '../icons';
+import { CalendarPlus, Plus, ListChecks } from '../icons';
 import { componentSizes, radius, spacing, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useAnimDuration } from '../../theme/dynamic';
@@ -79,7 +79,7 @@ export function CalendarFab({ onNewEvent, onNewTask }: CalendarFabProps) {
               onLongPress={showButtonName}
               accessibilityLabel={t('calendar.events.new_task', 'New task')}
             >
-              <CircleCheck size={20} color={c.text} />
+              <ListChecks size={20} color={c.text} />
             </Pressable>
           </Animated.View>
         )}
@@ -97,10 +97,10 @@ export function CalendarFab({ onNewEvent, onNewTask }: CalendarFabProps) {
             accessibilityLabel={t('calendar.events.new_event', 'New event')}
           >
             {open ? (
-              <CalendarPlus size={24} color={c.fabForeground ?? c.background} />
+              <CalendarPlus size={24} color={c.fabForeground ?? c.primaryForeground} />
             ) : (
               <Animated.View style={{ transform: [{ rotate }] }}>
-                <Plus size={26} color={c.fabForeground ?? c.background} />
+                <Plus size={24} color={c.fabForeground ?? c.primaryForeground} />
               </Animated.View>
             )}
           </Pressable>
@@ -141,12 +141,12 @@ function makeStyles(c: ThemePalette) {
       shadowRadius: 4,
       shadowOffset: { width: 0, height: 2 },
     },
-    // Same as the compose button on the mail list (EmailListScreen).
+    // Same primary floating button as the webmail calendar.
     fab: {
       width: componentSizes.fab,
       height: componentSizes.fab,
       borderRadius: radius.full,
-      backgroundColor: c.fab ?? c.text,
+      backgroundColor: c.fab ?? c.primary,
       alignItems: 'center',
       justifyContent: 'center',
       elevation: 6,

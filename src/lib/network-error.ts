@@ -19,6 +19,8 @@ const TRANSIENT_NAMES = new Set([
   'RequestTimeoutError', // no response headers within the deadline
   'RateLimitError',      // 429 - retry after the window
   'AbortError',          // request aborted (e.g. app backgrounded)
+  'SessionSupersededError', // the client went on to another login first; nothing was sent
+  'LoginMovedError',     // the client serves another login now (lib/login-guard)
 ]);
 
 const TERMINAL_NAMES = new Set([

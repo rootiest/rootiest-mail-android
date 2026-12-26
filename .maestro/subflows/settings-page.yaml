@@ -37,31 +37,78 @@ appId: org.bulwarkmail.mobile
       - waitForAnimationToEnd:
           timeout: 3000
       # Type it again, a few times if need be.
-      - repeat:
-          while:
-            notVisible: ${ROW}
-          times: 3
+      - runFlow:
+          when:
+            true: ${!!TAB_ID}
           commands:
-            - runFlow:
-                when:
-                  visible: "Clear search"
+            - repeat:
+                while:
+                  notVisible:
+                    id: settings-tab-${TAB_ID}
+                times: 3
                 commands:
-                  - tapOn: "Clear search"
-            - tapOn: "Search settings"
-            - inputText: ${output.searchHead}
-            - extendedWaitUntil:
-                visible: "Clear search"
-                timeout: 5000
-                optional: true
-            - waitForAnimationToEnd:
-                timeout: 3000
-            - inputText: ${output.searchTail}
-            - waitForAnimationToEnd:
-                timeout: 3000
+                  - runFlow:
+                      when:
+                        visible: "Clear search"
+                      commands:
+                        - tapOn: "Clear search"
+                  - tapOn: "Search settings"
+                  - inputText: ${output.searchHead}
+                  - extendedWaitUntil:
+                      visible: "Clear search"
+                      timeout: 5000
+                      optional: true
+                  - waitForAnimationToEnd:
+                      timeout: 3000
+                  - inputText: ${output.searchTail}
+                  - waitForAnimationToEnd:
+                      timeout: 3000
+      - runFlow:
+          when:
+            true: ${!TAB_ID}
+          commands:
+            - repeat:
+                while:
+                  notVisible: ${ROW}
+                times: 3
+                commands:
+                  - runFlow:
+                      when:
+                        visible: "Clear search"
+                      commands:
+                        - tapOn: "Clear search"
+                  - tapOn: "Search settings"
+                  - inputText: ${output.searchHead}
+                  - extendedWaitUntil:
+                      visible: "Clear search"
+                      timeout: 5000
+                      optional: true
+                  - waitForAnimationToEnd:
+                      timeout: 3000
+                  - inputText: ${output.searchTail}
+                  - waitForAnimationToEnd:
+                      timeout: 3000
 # A tap while the list still coasts from the swipe only stops it.
 - waitForAnimationToEnd:
     timeout: 5000
-- tapOn: ${ROW}
+- runFlow:
+    when:
+      true: ${!!TAB_ID}
+    commands:
+      - tapOn:
+          id: settings-tab-${TAB_ID}
+- runFlow:
+    when:
+      true: ${!TAB_ID && !!Q}
+    commands:
+      - tapOn:
+          text: ${ROW}
+          below: "Clear search"
+- runFlow:
+    when:
+      true: ${!TAB_ID && !Q}
+    commands:
+      - tapOn: ${ROW}
 - waitForAnimationToEnd:
     timeout: 5000
 # On the phone the page replaces the list: make sure it opened before
@@ -74,7 +121,24 @@ appId: org.bulwarkmail.mobile
           when:
             notVisible: "Back"
           commands:
-            - tapOn: ${ROW}
+            - runFlow:
+                when:
+                  true: ${!!TAB_ID}
+                commands:
+                  - tapOn:
+                      id: settings-tab-${TAB_ID}
+            - runFlow:
+                when:
+                  true: ${!TAB_ID && !!Q}
+                commands:
+                  - tapOn:
+                      text: ${ROW}
+                      below: "Clear search"
+            - runFlow:
+                when:
+                  true: ${!TAB_ID && !Q}
+                commands:
+                  - tapOn: ${ROW}
       - extendedWaitUntil:
           visible: "Back"
           timeout: 10000

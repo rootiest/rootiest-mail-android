@@ -75,7 +75,11 @@ export function rebaseDraftPartBlobs(
   sent: readonly OutgoingAttachment[],
   fresh: readonly Pick<Attachment, 'blobId' | 'name' | 'size' | 'cid'>[],
 ): DraftPartBlobState {
-  const pairs = matchDraftParts(sent, fresh);
+  return moveDraftPartBlobs(state, matchDraftParts(sent, fresh));
+}
+
+/** Point the entries sent as one blob at another that holds the same content (sent blobId → new blobId). */
+export function moveDraftPartBlobs(state: DraftPartBlobState, pairs: ReadonlyMap<string, string>): DraftPartBlobState {
   if (pairs.size === 0) return state;
   const live = new Map(state.live);
   const current = new Set(state.live.values());
@@ -107,6 +111,21 @@ export function repointDraftPart(state: DraftPartBlobState, from: string, to: st
   }
   if (!moved) live.set(from, to);
   return { live };
+}
+
+/**
+ * The composer's dirty snapshot with one attachment under another id: a part
+ * copied from another account counts under its blobId from then on, and
+ * having it copied is not an edit.
+ */
+export function withSnapshotAttachment(snapshot: string, from: string, to: string): string {
+  try {
+    const parsed = JSON.parse(snapshot) as Record<string, unknown>;
+    if (!Array.isArray(parsed.att)) return snapshot;
+    return JSON.stringify({ ...parsed, att: parsed.att.map((id) => (id === from ? to : id)) });
+  } catch {
+    return snapshot;
+  }
 }
 
 /**

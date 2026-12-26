@@ -222,6 +222,10 @@
       "created_on": "Aangemaakt op {date}",
       "duplicate_failed": "Dupliceren mislukt",
       "duplicate_no_book": "Kan niet dupliceren zonder adresboek.",
+      "gender_animate": "Bezield",
+      "gender_common": "Gemeenslachtig",
+      "gender_inanimate": "Onbezield",
+      "gender_neuter": "Onzijdig",
       "no_address_book": "Geen adresboek",
       "not_found": "Contact niet gevonden",
       "open_dialer_failed": "Kan telefoon-app niet openen",
@@ -393,6 +397,7 @@
     "save_draft": "Concept opslaan",
     "save_failed_no_drafts": "Er is geen map Concepten om dit concept in op te slaan.",
     "save_failed_no_identity": "Je afzenderidentiteiten konden niet worden geladen, dus dit concept kan niet worden opgeslagen. Controleer je verbinding of kopieer je tekst voordat je sluit.",
+    "save_without_failed_files": "Het concept wordt opgeslagen zonder de bestanden die niet konden worden geüpload.",
     "schedule_custom": "Datum en tijd kiezen…",
     "schedule_in_1h": "Over 1 uur",
     "schedule_in_3h": "Over 3 uur",
@@ -437,6 +442,11 @@
     "recipient_has_key": "Versleutelingssleutel gevonden",
     "secure_no_key": "Er staat geen sleutel voor {email} op dit apparaat. Importeer er een onder Instellingen → Versleuteling.",
     "secure_offline": "Ondertekende of versleutelde berichten kunnen niet in Postvak UIT wachten. Verzend het wanneer je online bent.",
+    "bcc_not_sent": "Niet verzonden naar deze Bcc-ontvangers: {recipients}",
+    "bcc_unconfirmed": "Niet bevestigd voor deze Bcc-ontvangers, die het bericht misschien al hebben: {recipients}",
+    "bcc_not_cancelled": "Deze Bcc-ontvangers krijgen het bericht toch: {recipients}",
+    "draft_encrypted_note": "Versleuteld concept. Open het in Bulwark met je sleutel ontgrendeld.",
+    "readable_draft_left": "Een eerdere versie van dit concept staat nog onversleuteld in Concepten. Verwijder die daar.",
     "secure_unlock_reason": "Je sleutel ondertekent dit bericht.",
     "send_unconfirmed_body": "De server heeft het verzenden niet bevestigd. Controleer je map Verzonden voordat je opnieuw verzendt. Je concept is bewaard.",
     "send_unconfirmed_title": "Verzenden niet bevestigd",
@@ -589,7 +599,12 @@
       "title": "App-pakket uit een e-mail",
       "message": "'{name}' is een Android-app-pakket. Een app die vanuit een e-mail wordt geïnstalleerd, kan dit apparaat overnemen. Ga alleen door als je dit bestand verwachtte.",
       "continue": "Doorgaan"
-    }
+    },
+    "link_actions": {
+      "share": "Link delen",
+      "copy_text": "Tekst kopiëren"
+    },
+    "print_failed": "Dit bericht kon niet worden afgedrukt."
   },
   "files": {
     "delete_cascade_hint": "Mappen worden samen met alles erin verwijderd. Dit kan niet ongedaan worden gemaakt.",
@@ -801,7 +816,10 @@
       "server_cert_active": "Inloggen met het clientcertificaat \"{alias}\". Tik om een ander te kiezen.",
       "server_cert_clear": "Inloggen zonder het certificaat",
       "server_cert_failed": "Kan geen certificaat kiezen",
-      "server_cert_hint": "Vraagt je server om een clientcertificaat? Kies er een dat op dit apparaat is geïnstalleerd."
+      "server_cert_hint": "Vraagt je server om een clientcertificaat? Kies er een dat op dit apparaat is geïnstalleerd.",
+      "client_id_label": "OAuth-client-ID",
+      "client_id_show": "Een specifieke OAuth-client-ID gebruiken",
+      "client_id_hint": "Alleen als je beheerder je er een heeft gegeven. Laat het leeg en Bulwark kiest er een voor je."
     }
   },
   "offline": {
@@ -1082,7 +1100,8 @@
         "description_synced_mobile": "Externe inhoud wordt altijd geladen voor afzenders op deze lijst. {count} gesynchroniseerd via je adresboek.",
         "sync_add_failed": "Kon niet synchroniseren met het adresboek",
         "sync_remove_failed": "Kon niet verwijderen uit het adresboek",
-        "synced_badge": "Gesynchroniseerd via adresboek"
+        "synced_badge": "Gesynchroniseerd via adresboek",
+        "undo_other_account": "Deze afzender stond in het adresboek van een ander account. Ga terug naar dat account om de afzender weer toe te voegen."
       },
       "disable_threading": {
         "description": "Toon e-mails als afzonderlijke berichten in plaats van gegroepeerd op gesprek",
@@ -1397,6 +1416,7 @@
         "disable_hint": "Voer je wachtwoord in om tweefactorauthenticatie uit te schakelen.",
         "enable_error": "Kan tweefactorauthenticatie niet inschakelen.",
         "enabled_message": "De volgende keer dat je inlogt, word je om een code gevraagd.",
+        "enabled_sign_in_again": "Log opnieuw in met je wachtwoord en een code uit je authenticator-app.",
         "enabled_title": "Tweefactorauthenticatie ingeschakeld",
         "enrol_hint": "Voeg dit geheim toe aan je authenticator-app en voer daarna de 6-cijferige code in om te bevestigen.",
         "inactive": "Inactief",
@@ -1419,7 +1439,8 @@
         "description": "Vraag om je vingerafdruk, gezicht of schermvergrendeling als de app opent.",
         "label": "App vergrendelen",
         "no_screen_lock": "Stel eerst een schermvergrendeling, vingerafdruk of gezicht in op dit apparaat.",
-        "title": "App-vergrendeling"
+        "title": "App-vergrendeling",
+        "grace_30s": "30 seconden"
       },
       "restricted": "Je server laat alleen apps die de beheerder heeft goedgekeurd het wachtwoord, tweefactorauthenticatie, app-wachtwoorden en API-sleutels wijzigen. Bulwark is zonder die goedkeuring ingelogd, dus e-mail, contacten, agenda's en bestanden werken, maar deze instellingen niet. Wijzig ze in de webinterface van je server of in de Bulwark-webmail.",
       "restricted_sign_in_again": "Bulwark logde in voordat je server apps deze instellingen liet beheren. Log opnieuw in om hier het wachtwoord, tweefactorauthenticatie, app-wachtwoorden en API-sleutels te beheren.",
@@ -1811,10 +1832,12 @@
       "invalid_reason": "Ongeldige handtekening ({kind}): {reason}",
       "locked": "Versleuteld ({kind}). Ontgrendel je sleutel om het te lezen.",
       "no_key": "Versleuteld ({kind}) voor een sleutel die niet op dit apparaat staat.",
+      "not_downloaded": "Het bericht kon niet worden gedownload, dus de versleuteling en handtekening zijn niet gecontroleerd.",
       "self_signed": "Het certificaat is zelfondertekend en niet uitgegeven door een bekende instantie.",
       "signed": "Geldige handtekening ({kind})",
       "signed_by": "Geldige handtekening ({kind}) van {signer}",
       "signer_mismatch": "De ondertekenaar is niet de afzender die bij Van staat.",
+      "too_large": "Het bericht is groter dan {size}, dus de app ontsleutelt het niet en controleert de handtekening niet.",
       "unknown_key": "Ondertekend ({kind}) met een sleutel die je niet hebt geïmporteerd.",
       "unsupported": "Versleuteld met {algorithm}, dat de app niet kan ontsleutelen.",
       "key_offered": "Het bericht bevat een openbare sleutel voor {email}. Vingerafdruk: {fingerprint}",
@@ -1825,15 +1848,19 @@
       "name_constraints": "Een certificeringsinstantie onderweg beperkt voor welke adressen ze mag instaan (naambeperkingen), en dit certificaat valt daarbuiten, of ze zijn van een soort die de app niet kan controleren. Die instantie telt dus niet mee.",
       "path_limit": "Het bericht bevat meer certificaten dan de app controleert, dus er is geen pad naar een vertrouwde uitgever gevonden.",
       "signer_trusted": "Je vertrouwt dit certificaat",
-      "trust": "Dit certificaat vertrouwen",
-      "trust_confirm": "Vertrouwen",
-      "trust_failed": "Kan het certificaat niet vertrouwen",
-      "trust_message": "Berichten die met dit certificaat zijn ondertekend, worden als geverifieerd getoond als ze van {emails} komen. Vergelijk eerst de vingerafdruk met de afzender. SHA-256: {fingerprint}",
+      "signer_unverified": "Handtekening klopt, ondertekenaar niet geverifieerd",
       "trust_title": "Dit certificaat vertrouwen?",
       "unverified": "Handtekening klopt, ondertekenaar niet geverifieerd",
       "usage": "Het certificaat is niet bedoeld om e-mail te ondertekenen",
       "weak_digest": "Ondertekend met een zwak hash-algoritme (SHA-1 of MD5)",
-      "weak_key": "Een sleutel in de certificaatketen is te kort (RSA onder 2048 bits of een elliptische kromme onder 256 bits)"
+      "weak_key": "Een sleutel in de certificaatketen is te kort (RSA onder 2048 bits of een elliptische kromme onder 256 bits)",
+      "trust_message": "Berichten die met dit certificaat zijn ondertekend, worden als geverifieerd getoond als ze van {emails} komen. De app versleutelt er ook berichten aan deze adressen mee. Vergelijk eerst de vingerafdruk met de afzender.\n\nSHA-256: {fingerprint}",
+      "trust": "Vertrouwen",
+      "trust_confirm": "Vertrouwen",
+      "trust_failed": "Kan het certificaat niet vertrouwen",
+      "signer_unnamed": "De sleutel of het certificaat van de ondertekenaar heeft geen e-mailadres en is daarom niet te koppelen aan de afzender die bij ‘Van’ staat.",
+      "partly_signed": "Slechts een deel van dit bericht is ondertekend; de handtekening geldt niet voor het hele bericht",
+      "cert_expired": "Het certificaat is verlopen nadat het bericht is ontvangen."
     },
     "biometric_prompt": "Ontgrendel je versleutelingssleutel",
     "biometric_save_prompt": "Bewaar je wachtwoordzin achter je vingerafdruk of gezicht",
@@ -1874,11 +1901,14 @@
     "find_key_any": "Een sleutel zoeken",
     "import": "Importeren",
     "import_cert": "Certificaat importeren",
+    "import_p12": "S/MIME-certificaat importeren (.p12)",
+    "import_pgp_file": "PGP-sleutelbestand importeren",
     "import_public_file": "Bestand met openbare sleutel importeren",
     "imported": "{key} geïmporteerd",
     "lock": "Vergrendelen",
     "lock_all": "Alle sleutels vergrendelen",
     "lock_all_keys_description": "Vergrendel alle ontgrendelde sleutels tot ze weer worden ontgrendeld.",
+    "lock_all_description": "De ontgrendelde sleutels vergeten totdat je hun wachtwoordzin opnieuw invoert.",
     "locked": "Vergrendeld",
     "locked_all": "Sleutels vergrendeld",
     "lookup_confirm": "Vergelijk deze vingerafdruk met die van de eigenaar (persoonlijk of telefonisch doorgegeven) voordat je de sleutel importeert.",
@@ -1891,14 +1921,19 @@
     "no_other_keys": "Nog geen.",
     "no_own_keys": "Nog geen sleutels.",
     "not_a_key": "Dit is geen sleutel of certificaat dat de app kan lezen.",
+    "others_description": "Openbare sleutels en certificaten om voor te versleutelen en handtekeningen mee te controleren. Sleutels uit ondertekende e-mail en uit je contacten worden ook gebruikt.",
+    "others_title": "Sleutels van anderen",
+    "own_description": "E-mail ondertekenen en ontsleutelen met OpenPGP of S/MIME. Privésleutels blijven in de beveiligde opslag van dit apparaat en worden één keer per app-sessie ontgrendeld met hun wachtwoordzin.",
     "own_title": "Je sleutels",
     "p12_password_check_message": "Voer het wachtwoord in waarmee het .p12-bestand is geëxporteerd.",
     "p12_opening": "Certificaat openen. Dit kan even duren…",
     "passphrase_checking": "Wachtwoordzin controleren…",
     "backup_restoring": "Je sleutels herstellen…",
+    "p12_password_message": "Voer het wachtwoord in waarmee het .p12-bestand is geëxporteerd. Je hebt het opnieuw nodig om de sleutel te ontgrendelen nadat de app opnieuw is gestart.",
     "p12_password_title": "Certificaatwachtwoord",
     "passphrase": "Wachtwoordzin",
     "passphrase_check_message": "Voer de wachtwoordzin van deze sleutel in. Die wordt nu gecontroleerd.",
+    "passphrase_message": "Voer de wachtwoordzin van deze sleutel in. Die wordt nu gecontroleerd en één keer per app-sessie opnieuw gevraagd.",
     "passphrase_title": "Wachtwoordzin van sleutel",
     "password": "Wachtwoord",
     "paste_pgp": "PGP-sleutel plakken",
@@ -2282,6 +2317,7 @@
     "publish_summary_sent": "{count} verstuurd"
   },
   "notifications": {
+    "none_in_spam": "Niet gewijzigd: geen van deze berichten staat in Spam.",
     "vacation_filters_off": "Afwezigheidsinstellingen opgeslagen, maar je filters staan uit. Sla opnieuw op om ze weer in te schakelen."
   },
   "offlineWipe": {

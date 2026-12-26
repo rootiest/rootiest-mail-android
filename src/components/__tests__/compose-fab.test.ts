@@ -6,11 +6,12 @@ import path from 'node:path';
 
 const SRC = path.resolve(__dirname, '../..');
 const screen = fs.readFileSync(path.join(SRC, 'screens/EmailListScreen.tsx'), 'utf8');
+const button = fs.readFileSync(path.join(SRC, 'components/ComposeFab.tsx'), 'utf8');
 
 describe('the compose button', () => {
   it('extends at the top of the list, and when the list is empty', () => {
     expect(screen).toContain('extended={listAtTop || visibleEmails.length === 0}');
-    expect(screen).toContain("label={t('email_list.new_email', 'New Email')}");
+    expect(button).toContain("label={t('email_list.new_email', 'New Email')}");
     expect(screen).toContain('const atTop = e.nativeEvent.contentOffset.y <= LIST_TOP_SLACK;');
   });
 
@@ -25,6 +26,6 @@ describe('the compose button', () => {
   });
 
   it('keeps its name for TalkBack while folded', () => {
-    expect(screen).toContain("accessibilityLabel={t('sidebar.mobile.compose', 'Compose')}");
+    expect(button).toContain("accessibilityLabel={t('sidebar.mobile.compose', 'Compose')}");
   });
 });

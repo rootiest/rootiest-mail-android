@@ -9,7 +9,8 @@ const { fake } = vi.hoisted(() => ({
     stalwart: true,
     responses: [] as unknown[],
     sent: [] as unknown[][],
-    updatePassword: async (_password: string) => undefined,
+    updatePassword: vi.fn(async (_password: string, _login: unknown) => undefined),
+    login: { serverUrl: 'https://mail.example.org', username: 'u@example.org' },
     usesBearerAuth: false,
     username: 'u@example.org' as string | null,
     serverUrl: 'https://mail.example.org' as string | null,
@@ -37,6 +38,7 @@ vi.mock('../../lib/oauth-native', () => ({
 import {
   AccountSecurityForbiddenError,
   changePassword,
+  createAppPassword,
   createPublicKey,
   disableTotp,
   encryptionDialect,
@@ -45,6 +47,7 @@ import {
   getManagementCapability,
   isLimitedStalwartSignIn,
   isStalwartSupported,
+  refusedGrantPermissions,
   serverOffersSecurityScope,
   signedInWithPassword,
   updateEncryptionAtRest,
@@ -123,6 +126,20 @@ describe('changes that need the current code with TOTP on', () => {
   it('sends no OTP field without TOTP', async () => {
     await changePassword('old', 'new-password');
     expect(singletonSent()).toEqual({ currentSecret: 'old', secret: 'new-password' });
+  });
+
+  it('stores the new password for the account it was changed for', async () => {
+    const { login, request } = fake;
+    fake.request = async function (this: typeof fake, calls: unknown[][]) {
+      fake.login = { serverUrl: 'https://mail.example.net', username: 'other' };
+      return request.call(fake, calls);
+    };
+    try {
+      await changePassword('old', 'new-password');
+    } finally {
+      Object.assign(fake, { login, request });
+    }
+    expect(fake.updatePassword).toHaveBeenLastCalledWith('new-password', login);
   });
 
   it('sends the code when turning TOTP off', async () => {
@@ -374,5 +391,80 @@ describe('public keys for stored mail (rootiest/rootiest-wks#12)', () => {
     expect(fake.sent).toEqual([['x:PublicKey/set', { accountId: 'h', update: { k1: { key: 'renewed' } } }, '0']]);
     fake.responses = [['x:PublicKey/set', { notUpdated: { k1: { type: 'invalidProperties', description: 'The key or certificate has expired.' } } }, '0']];
     await expect(updatePublicKeyText('k1', 'old')).rejects.toThrow('The key or certificate has expired.');
+  });
+});
+
+describe('createAppPassword on a restricted grant', () => {
+  const originalRequest = fake.request;
+  beforeEach(() => { fake.sent = []; });
+  afterEach(() => { fake.request = originalRequest; });
+
+  it('parses Stalwart forbidden permission lists and ignores other messages', () => {
+    expect(refusedGrantPermissions('You are not authorized to grant permissions: a, b and 2 more')).toEqual(['a', 'b']);
+    expect(refusedGrantPermissions('You are not authorized to grant permissions: jmap-core, sieve')).toEqual(['jmap-core', 'sieve']);
+    expect(refusedGrantPermissions('Permission denied')).toBeNull();
+  });
+
+  it('retries omitting only explicitly refused permissions via Disable', async () => {
+    let calls = 0;
+    fake.request = async (reqs) => {
+      fake.sent.push(...reqs);
+      calls += 1;
+      if (calls === 1) {
+        return {
+          methodResponses: [['x:AppPassword/set', {
+            notCreated: {
+              new: {
+                type: 'forbidden',
+                description: 'You are not authorized to grant permissions: admin, tenant-manage and 1 more',
+              },
+            },
+          }, '0']],
+        };
+      }
+      return {
+        methodResponses: [['x:AppPassword/set', { created: { new: { id: 'pw-1', secret: 'sec-1' } } }, '0']],
+      };
+    };
+
+    expect(await createAppPassword({ description: 'Mail app' })).toEqual({ id: 'pw-1', secret: 'sec-1' });
+    expect(fake.sent).toHaveLength(2);
+    const secondPayload = (fake.sent[1][1] as { create: { new: Record<string, unknown> } }).create.new;
+    expect(secondPayload.permissions).toEqual({
+      '@type': 'Disable',
+      permissions: { admin: true, 'tenant-manage': true },
+    });
+  });
+
+  it('does not retry in the account switched to meanwhile', async () => {
+    const { username } = fake;
+    fake.request = async (reqs) => {
+      fake.sent.push(...reqs);
+      fake.username = 'other@example.org';
+      return {
+        methodResponses: [['x:AppPassword/set', {
+          notCreated: { new: { type: 'forbidden', description: 'You are not authorized to grant permissions: admin' } },
+        }, '0']],
+      };
+    };
+    try {
+      await expect(createAppPassword({ description: 'Mail app' })).rejects.toThrow('The account was switched');
+      expect(fake.sent).toHaveLength(1);
+    } finally {
+      fake.username = username;
+    }
+  });
+
+  it('throws immediately on non-permission errors', async () => {
+    fake.request = async (reqs) => {
+      fake.sent.push(...reqs);
+      return {
+        methodResponses: [['x:AppPassword/set', {
+          notCreated: { new: { type: 'forbidden', description: 'Access denied' } },
+        }, '0']],
+      };
+    };
+    await expect(createAppPassword({ description: 'Mail app' })).rejects.toThrow('Access denied');
+    expect(fake.sent).toHaveLength(1);
   });
 });

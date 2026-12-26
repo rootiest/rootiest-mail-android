@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { getDictionary, translate } from '../../i18n';
+import {
+  type SettingsTabId,
+  SETTINGS_SEARCH_PATHS,
+  buildSettingsSearchIndex,
+  normalizeSettingsQuery,
+  subResultsForQuery,
+  tabMatchesQuery,
+} from '../../lib/settings-search';
 
 // The iOS e2e flows (.maestro) and their runner (scripts/e2e/run-flows.sh).
 // They only run on a macOS simulator in CI; this checks the parts that went
@@ -71,13 +80,15 @@ describe('sign-out.yaml survives a keyboard over "Sign out"', () => {
   });
 });
 
-describe('stalwart-login-page.yaml on Stalwart 0.16 and 1.1.0', () => {
+describe('stalwart-login-page.yaml on Stalwart 0.16, 1.1.0 and 1.3', () => {
   const flow = read('.maestro/subflows/stalwart-login-page.yaml');
   // The visible texts of each login page in document order (from /login of
   // stw-v016 and stw-rel). 1.1.0 adds the passkey button under "Sign in".
   const pages = {
     '0.16': ['Sign in', 'Enter your credentials to continue', 'Username', 'you@example.com', 'Password', '••••••••', 'Sign in'],
     '1.1.0': ['Sign in', 'Enter your credentials to continue', 'Username', 'you@example.com', 'Password', '••••••••', 'Sign in', 'Sign in with a passkey'],
+    // The password field lost its placeholder.
+    '1.3': ['Sign in', 'Enter your credentials to continue', 'Username', 'you@example.com', 'Password', 'Sign in', 'Sign in with a passkey'],
   };
   // Maestro matches a text selector against the whole text.
   const matches = (selector: string, text: string) => new RegExp(`^(?:${selector})$`).test(text);
@@ -97,9 +108,49 @@ describe('stalwart-login-page.yaml on Stalwart 0.16 and 1.1.0', () => {
   it('finds the username and password fields by texts the passkey button doesn\'t have', () => {
     for (const texts of Object.values(pages)) {
       expect(texts.filter((t) => matches('you@example.com', t))).toHaveLength(1);
-      expect(texts.filter((t) => matches('••••••••', t))).toHaveLength(1);
+      expect(texts.filter((t) => matches('Password', t))).toHaveLength(1);
     }
     expect(flow).toContain('HINT: "you@example.com"');
-    expect(flow).toContain('- tapOn: "••••••••"');
+    expect(flow).toContain('- tapOn: "Password"');
+  });
+});
+
+describe('boot-sim.sh skips iPhone Duo and empty runtimes on xcode-27', () => {
+  const script = read('scripts/e2e/boot-sim.sh');
+
+  it('excludes Duo devices and requires at least one matching device on the chosen runtime', () => {
+    expect(script).toContain('contains("Duo") | not');
+    expect(script).toContain('select(($matches | length) > 0)');
+    expect(script).toContain('sort_by(.version)');
+  });
+});
+
+describe('tablet landscape calendar and tags Maestro flows', () => {
+  it('returns to the month grid if a notification prompt tap opened a day', () => {
+    const flow = read('.maestro/features/09-calendar.yaml');
+    const backIdx = flow.indexOf('visible: "Back to month"');
+    const tapBackIdx = flow.indexOf('- tapOn: "Back to month"');
+    const shotIdx = flow.indexOf('- takeScreenshot: calendar-01-month');
+    const menuIdx = flow.indexOf('- tapOn: "Open menu"');
+    expect(backIdx).toBeGreaterThan(-1);
+    expect(tapBackIdx).toBeGreaterThan(backIdx);
+    expect(tapBackIdx).toBeLessThan(shotIdx);
+    expect(shotIdx).toBeLessThan(menuIdx);
+  });
+
+  it('searches Tags by a query unique to keywords without matching Email Tags as a sub-result', () => {
+    const flow = read('.maestro/features/13-settings-more.yaml');
+    expect(flow).toContain('TAB_ID: keywords, ROW: "Tags", Q: "Find tags", PROOF: "Email Tags"');
+    expect(flow).not.toContain('TAB_ID: keywords, ROW: "Tags", Q: "Tag"');
+
+    const en = getDictionary('en');
+    const tEn = (key: string) => translate('en', key);
+    const index = buildSettingsSearchIndex(en, tEn);
+    const query = normalizeSettingsQuery('Find tags');
+    const tabs = Object.keys(SETTINGS_SEARCH_PATHS) as SettingsTabId[];
+    const matches = tabs.filter((tab) => tabMatchesQuery(index, tab, tab === 'keywords' ? 'Tags' : tab, query));
+    expect(matches).toEqual(['keywords']);
+    expect(subResultsForQuery(index, 'keywords', query).map((r) => r.label)).not.toContain('Email Tags');
+    expect(subResultsForQuery(index, 'keywords', query).map((r) => r.label)).not.toContain('Email tags');
   });
 });

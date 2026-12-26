@@ -1,40 +1,72 @@
 import React from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { Lock, ShieldCheck, ShieldAlert, Shield } from '../icons';
+import { Lock, RosetteDiscountCheck, CircleDashed, AlertTriangle } from '../icons';
 import Button from '../Button';
 import Dialog from '../Dialog';
 import { UnlockKeyDialog } from '../crypto/UnlockKeyDialog';
 import { unlockWithoutTyping } from '../../lib/crypto/unlock-mode';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
-import { useLocaleStore } from '../../stores/locale-store';
+import { useLocaleStore, type TranslateFn } from '../../stores/locale-store';
+import type { SecureMessageProblem } from './use-secure-message';
+import { formatSize } from '../../lib/attachment-display';
 import type { CryptoKeyRecord } from '../../stores/crypto-keys-store';
 import { useVisibleCryptoKeys } from '../../lib/crypto/key-account';
-import type { OfferedPgpKey, SecureStatus } from '../../lib/crypto/secure-message';
+import type { OfferedCertificate, OfferedPgpKey, SecureStatus } from '../../lib/crypto/secure-message';
 import { canTrustSigner, offeredKeyRow, secureBannerRows, type BannerTone as Tone } from '../../lib/crypto/banner-rows';
+import { formatFingerprint } from '../../lib/crypto/key-labels';
 import { savePgpKeyFor } from '../../lib/crypto/keyring';
 import { trustSignerCertificate } from '../../lib/crypto/smime-trusted';
 import { toast } from '../../stores/toast-store';
+
+function problemText(problem: SecureMessageProblem, t: TranslateFn): string {
+  switch (problem.kind) {
+    case 'too-large':
+      return t('encryption.banner.too_large', 'The message is over {size}, so the app does not decrypt it or check its signature.', { size: formatSize(problem.maxBytes) });
+    case 'download':
+      return t('encryption.banner.not_downloaded', 'The message could not be downloaded, so its encryption and signature were not checked.');
+    case 'failed':
+      return t('encryption.banner.failed', 'Could not decrypt: {reason}', { reason: problem.reason });
+  }
+}
 
 /**
  * Status banner above a PGP / S/MIME message, with Unlock for a locked key,
  * Save for a public key the message carries for its sender, and Trust for
  * an S/MIME signer certificate nobody the member trusts vouches for.
  */
-export function SecureMessageBanner({ status, loading, offeredKey }: { status: SecureStatus | null; loading?: boolean; offeredKey?: OfferedPgpKey }) {
+export function SecureMessageBanner({ status, loading, offeredKey, problem, onRetry }: {
+  status: SecureStatus | null;
+  loading?: boolean;
+  offeredKey?: OfferedPgpKey;
+  /** Why there is no status. */
+  problem?: SecureMessageProblem;
+  onRetry?: () => void;
+}) {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
   const keys = useVisibleCryptoKeys();
   const [unlockRecord, setUnlockRecord] = React.useState<CryptoKeyRecord | null>(null);
   const [saving, setSaving] = React.useState(false);
-  const [confirmTrust, setConfirmTrust] = React.useState(false);
+  const [trusting, setTrusting] = React.useState<OfferedCertificate | null>(null);
 
   if (loading) {
     return (
       <View style={styles.row} accessibilityRole="progressbar">
         <ActivityIndicator size="small" color={c.textMuted} />
         <Text style={[styles.text, { color: c.textMuted }]}>{t('encryption.banner.checking', 'Checking encryption and signature…')}</Text>
+      </View>
+    );
+  }
+  if (problem) {
+    return (
+      <View style={styles.wrap} accessibilityRole="summary">
+        <View style={[styles.row, { borderColor: c.warning }]}>
+          <AlertTriangle size={16} color={c.warning} />
+          <Text style={[styles.text, { color: c.warning }]}>{problemText(problem, t)}</Text>
+          {onRetry && <Button size="sm" variant="outline" onPress={onRetry}>{t('common.retry', 'Retry')}</Button>}
+        </View>
       </View>
     );
   }
@@ -45,73 +77,67 @@ export function SecureMessageBanner({ status, loading, offeredKey }: { status: S
     ? keys.find((k) => k.kind === status.kind && status.lockedKeyIds!.includes(k.id)) ?? null
     : null;
   const offer = offeredKeyRow(offeredKey, keys, t);
-  const trustable = canTrustSigner(status);
   if (rows.length === 0 && !offer) return null;
-  const trustSigner = async () => {
-    setConfirmTrust(false);
-    if (!status.signerCertificate) return;
+  const save = async (store: () => Promise<unknown>, failed: string) => {
     setSaving(true);
     try {
-      // The reader verifies the message again once it is trusted.
-      await trustSignerCertificate(status.signerCertificate);
+      await store();
     } catch (err) {
-      toast.error(t('encryption.banner.trust_failed', 'Could not trust the certificate'), { message: err instanceof Error ? err.message : String(err) });
+      toast.error(failed, { message: err instanceof Error ? err.message : String(err) });
     } finally {
       setSaving(false);
     }
   };
   const saveOffered = async () => {
-    if (!offeredKey) return;
-    setSaving(true);
-    try {
-      await savePgpKeyFor(offeredKey.armored, offeredKey.email);
-    } catch (err) {
-      toast.error(t('encryption.banner.save_key_failed', 'Could not save the key'), { message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setSaving(false);
-    }
+    if (offeredKey) await save(() => savePgpKeyFor(offeredKey.armored, offeredKey.email), t('encryption.banner.save_key_failed', 'Could not save the key'));
+  };
+  // Offered only when trusting it is all that is missing.
+  const offeredCertificate = canTrustSigner(status) ? status.offeredCertificate : undefined;
+  const trustOffered = async () => {
+    setTrusting(null);
+    if (trusting) await save(() => trustSignerCertificate(trusting.certificate, trusting.email), t('encryption.banner.trust_failed', 'Could not trust the certificate'));
   };
 
   return (
     <View style={styles.wrap} accessibilityRole="summary">
       {rows.map((row) => {
-        const Icon = row.key === 'dec' || row.key === 'locked' ? Lock : row.tone === 'ok' ? ShieldCheck : row.tone === 'muted' ? Shield : ShieldAlert;
+        const Icon = row.key === 'dec' || row.key === 'locked' ? Lock : row.tone === 'ok' ? RosetteDiscountCheck : row.tone === 'muted' ? CircleDashed : AlertTriangle;
         return (
           <View key={row.key} style={[styles.row, { borderColor: color(row.tone) }]}>
             <Icon size={16} color={color(row.tone)} />
             <Text style={[styles.text, { color: color(row.tone) }]}>{row.text}</Text>
-            {row.key === 'trust' && trustable && (
-              <Button size="sm" variant="outline" disabled={saving} onPress={() => setConfirmTrust(true)}>{t('encryption.banner.trust', 'Trust this certificate')}</Button>
-            )}
             {row.key === 'locked' && lockedRecord && (
               <Button size="sm" variant="outline" onPress={() => { void unlockWithoutTyping(lockedRecord).then((ok) => { if (!ok) setUnlockRecord(lockedRecord); }); }}>{t('encryption.unlock', 'Unlock')}</Button>
+            )}
+            {row.key === 'trust' && offeredCertificate && (
+              <Button size="sm" variant="outline" disabled={saving} onPress={() => setTrusting(offeredCertificate)}>{t('encryption.banner.trust', 'Trust')}</Button>
             )}
           </View>
         );
       })}
       {offer && (
         <View style={[styles.row, { borderColor: c.border }]}>
-          <Shield size={16} color={c.textMuted} />
+          <Lock size={16} color={c.textMuted} />
           <Text style={[styles.text, { color: c.textMuted }]}>{offer.text}</Text>
           <Button size="sm" variant="outline" disabled={saving} onPress={() => { void saveOffered(); }}>{offer.action}</Button>
         </View>
       )}
-      <Dialog
-        visible={confirmTrust}
-        title={t('encryption.banner.trust_title', 'Trust this certificate?')}
-        message={t('encryption.banner.trust_message', 'Messages signed with this certificate will show as verified when they come from {emails}. Compare the fingerprint with the sender first. SHA-256: {fingerprint}', {
-          emails: (status.signerEmails ?? []).join(', '),
-          fingerprint: status.signerFingerprint ?? '',
-        })}
-        confirmText={t('encryption.banner.trust_confirm', 'Trust')}
-        onConfirm={() => { void trustSigner(); }}
-        onCancel={() => setConfirmTrust(false)}
-      />
       <UnlockKeyDialog
         record={unlockRecord}
         reason={t('encryption.unlock_read_reason', 'The message is encrypted to this key.')}
         onUnlocked={() => setUnlockRecord(null)}
         onCancel={() => setUnlockRecord(null)}
+      />
+      <Dialog
+        visible={!!trusting}
+        title={t('encryption.banner.trust_title', 'Trust this certificate?')}
+        message={trusting ? t('encryption.banner.trust_message', 'Messages signed with this certificate will show as verified when they come from {emails}. The app also encrypts mail to these addresses with it. Compare the fingerprint with the sender first.\n\nSHA-256: {fingerprint}', {
+          emails: trusting.emails.join(', '),
+          fingerprint: formatFingerprint(trusting.fingerprint),
+        }) : undefined}
+        confirmText={t('encryption.banner.trust', 'Trust')}
+        onConfirm={() => { void trustOffered(); }}
+        onCancel={() => setTrusting(null)}
       />
     </View>
   );

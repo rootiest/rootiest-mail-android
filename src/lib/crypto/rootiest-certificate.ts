@@ -237,7 +237,8 @@ export async function getOwnCertificate(
     const meta = await metaFor(certificate, { serial: issued.serial, managed: false, smimea: issued.smimea, addresses: issued.addresses });
     const { buildPkcs12 } = await import('./smime/pkcs12');
     const p12 = await buildPkcs12(pkcs8, certificate, chain, passphrase);
-    return await importPkcs12File(p12, passphrase, { rootiest: meta }) as RootiestCertificate;
+    const [record] = await importPkcs12File(p12, passphrase, { rootiest: meta });
+    return record as RootiestCertificate;
   } finally {
     pkcs8.fill(0);
   }

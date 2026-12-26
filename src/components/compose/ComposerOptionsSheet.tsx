@@ -57,7 +57,7 @@ export function activeComposerOptionCount(options: ComposerOptions): number {
  * address has a key (the PGP and S/MIME plugins' Options entries).
  */
 export function ComposerOptionsSheet({
-  visible, options, dsnAvailable, requireTlsAvailable, secureAvailable, secureHint, labels, onChange, onClose, onSaveAsTemplate,
+  visible, options, dsnAvailable, requireTlsAvailable, secureAvailable, secureHint, labels, onChange, onClose, onSaveAsTemplate, onSenderOptions,
 }: {
   visible: boolean;
   options: ComposerOptions;
@@ -73,6 +73,8 @@ export function ComposerOptionsSheet({
   onClose: () => void;
   /** "Save as template" (webmail #1506); left out when templates are off. */
   onSaveAsTemplate?: () => void;
+  /** Custom-from / sub-addressing options; shown when an identity is available. */
+  onSenderOptions?: () => void;
 }) {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
@@ -160,7 +162,7 @@ export function ComposerOptionsSheet({
               options.requireTls,
               'requireTls',
             )}
-            {secureAvailable && (secureAvailable.pgp || secureAvailable.smime) && (
+            {secureAvailable && (secureAvailable.pgp || secureAvailable.smime || options.sign || options.encrypt) && (
               <>
                 <View style={styles.separator} />
                 <Text style={styles.groupLabel}>{t('email_composer.option_security', 'Signature and encryption')}</Text>
@@ -227,6 +229,14 @@ export function ComposerOptionsSheet({
                 );
               })}
             </View>
+            {onSenderOptions && (
+              <>
+                <View style={styles.separator} />
+                <Pressable style={styles.row} onPress={onSenderOptions} accessibilityRole="button" testID="composer-sender-options">
+                  <Text style={[styles.rowLabel, styles.rowText]}>{t('email_composer.from_options', 'Sender options')}</Text>
+                </Pressable>
+              </>
+            )}
             {onSaveAsTemplate && (
               <>
                 <View style={styles.separator} />

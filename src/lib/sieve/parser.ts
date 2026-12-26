@@ -12,6 +12,18 @@ import type {
 import { isPeriodBoundary } from './period';
 import { VACATION_FORWARD_MARKER_RE, isValidVacationForward } from './vacation-forward';
 import { isValidVacationAudience } from './vacation-audience';
+import { extractServerRules } from './server-rules';
+import { extractPluginSections, type PluginSection } from './plugin-sections';
+import {
+  lineAt,
+  pastLine,
+  skipBlockComment,
+  skipHashComment,
+  skipMultiLineString,
+  skipStringLit,
+  startsMultiLineString,
+  topLevelCommentLines,
+} from './scan';
 // Ported from the webmail's lib/sieve/parser.ts. Parses a Sieve script back
 // into structured rules. Bulwark-authored scripts carry an `@metadata` JSON
 // block we trust directly; foreign scripts (Roundcube, Nextcloud, hand-edited)
@@ -23,8 +35,16 @@ export interface ParseResult {
   isOpaque: boolean;
   vacation?: VacationSieveConfig;
   externalRequires: string[];
-  /** The script runs the server's "vacation" script via `include`. */
+  /** The script runs the server's "vacation" (or Stalwart 1.2 "managed") script via `include`. */
   includeVacation?: boolean;
+  /** The script name that vacation include targets, when parsed from the block. */
+  vacationScriptName?: string;
+  /** True when the include stands outside an audience test (server rules keep running while auto-reply is off). */
+  vacationAudienceIdle?: boolean;
+  /** The host's server rules region, preserved verbatim. */
+  serverRules?: string;
+  /** Plugin-managed sections preserved verbatim and removable when orphaned. */
+  pluginSections?: PluginSection[];
   /** Forwarding from the vacation card, on or off. */
   vacationForward?: VacationForward;
   /** Who gets the auto-reply, when not everyone. */
@@ -37,9 +57,6 @@ const METADATA_BEGIN = '/* @metadata:begin';
 const METADATA_END = '@metadata:end */';
 
 const NEXTCLOUD_BLOCK_MARKER = "### Nextcloud Mail: Filters ### DON'T EDIT ###";
-
-const BULWARK_EXTERNAL_HEADER_RE =
-  /^[ \t]*#[ \t]*---[ \t]*External rules \(managed outside Bulwark\)[ \t]*---[ \t]*\r?\n/m;
 
 const FIELD_FROM_HEADER: Record<string, FilterConditionField> = {
   from: 'from',
@@ -86,79 +103,79 @@ function isValidRule(rule: unknown): rule is FilterRule {
   return r.conditions.every(isValidCondition) && r.actions.every(isValidAction);
 }
 
+/** Requires, one auto-reply with nothing but a subject and a text, and at most a `keep`. */
+const VACATION_ONLY_RE =
+  /^\s*(?:require\s*(?:""|\[[^\]]*\])\s*;\s*)*vacation((?:\s+:mime\b|\s+:subject\s*"")*)\s*""\s*;\s*(?:keep\s*;\s*)?$/;
+
+/** The headers of a reply that says no more than its text. */
+const PLAIN_PART_HEADER_RE =
+  /^(?:MIME-Version:\s*1\.0|Content-Type:\s*text\/plain\s*(?:;.*)?|Content-Transfer-Encoding:\s*(?:7bit|8bit))\s*$/i;
+
 /**
- * Detect Stalwart-generated vacation-only scripts (no metadata).
+ * A script that is nothing but an auto-reply (Stalwart writes one), read as
+ * its subject and text. Anything those two don't hold (another statement or
+ * argument, a comment, a reply that isn't plain text) would be lost on the
+ * next save, so such a script is not read this way and stays as written.
  */
 function detectVacationOnlyScript(content: string): ParseResult | null {
-  if (!/\bvacation\b/.test(content)) return null;
+  const code = withBlankStrings(content);
+  const args = code === null ? null : VACATION_ONLY_RE.exec(code);
+  if (!args) return null;
 
-  const stripped = content
-    .replace(/^\s*require\s+\[[^\]]*\]\s*;/gm, '')
-    .replace(/#[^\n]*/g, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .trim();
-
-  const structural = stripped.replace(/"(?:[^"\\]|\\.)*"/g, '""');
-
-  if (/\b(?:if|elsif|else)\b/.test(structural)) return null;
-  if (!/\bvacation\b/.test(structural)) return null;
-
-  const subjectMatch = stripped.match(/:subject\s+"((?:[^"\\]|\\.)*)"/);
-  const subject = subjectMatch ? unescapeSieveString(subjectMatch[1]) : '';
-
-  let textBody = '';
-  const mimeBodyMatch = stripped.match(/Content-Transfer-Encoding:[^\r\n]*\r?\n\r?\n([\s\S]*?)"[\s\S]*?;/);
-  if (mimeBodyMatch) {
-    textBody = mimeBodyMatch[1].trim();
-  } else {
-    const allQuoted = [...stripped.matchAll(/"((?:[^"\\]|\\.)*)"/g)];
-    const last = allQuoted[allQuoted.length - 1];
-    if (last) textBody = unescapeSieveString(last[1]);
+  // The text comes last, the subject before it.
+  const strings = [...content.matchAll(/"((?:[^"\\]|\\[\s\S])*)"/g)].map((m) => unescapeSieveString(m[1]));
+  const subject = args[1].includes(':subject') ? strings[strings.length - 2] : '';
+  let textBody = strings[strings.length - 1];
+  if (args[1].includes(':mime')) {
+    // With :mime the text is a whole MIME part.
+    const part = /^((?:[^\r\n]+\r?\n)*)\r?\n([\s\S]*)$/.exec(textBody);
+    const headers = part?.[1].split(/\r?\n/).filter(Boolean) ?? [];
+    if (!part || !headers.every((line) => PLAIN_PART_HEADER_RE.test(line))) return null;
+    textBody = part[2].trim();
   }
 
   return {
     rules: [],
     isOpaque: false,
     vacation: { isEnabled: true, subject, textBody },
-    externalRequires: [],
+    // The generator adds "vacation" on its own.
+    externalRequires: scanTopLevel(content)
+      .filter((block) => block.kind === 'require')
+      .flatMap((block) => extractRequireTokens(block.statement))
+      .filter((token) => token !== 'vacation'),
   };
 }
 
-function unescapeSieveString(s: string): string {
-  return s.replace(/\\(.)/g, '$1');
-}
-
-function skipStringLit(s: string, i: number): number {
-  i++;
+/** `s` with every quoted string empty; null when it has a comment or a `text:` string. */
+function withBlankStrings(s: string): string | null {
+  let code = '';
+  let i = 0;
   while (i < s.length) {
-    if (s[i] === '\\') { i += 2; continue; }
-    if (s[i] === '"') return i + 1;
+    if (s[i] === '#' || (s[i] === '/' && s[i + 1] === '*') || startsMultiLineString(s, i)) return null;
+    if (s[i] === '"') {
+      i = skipStringLit(s, i);
+      code += '""';
+      continue;
+    }
+    code += s[i];
     i++;
   }
-  return i;
+  return code;
 }
 
-function skipHashComment(s: string, i: number): number {
-  while (i < s.length && s[i] !== '\n') i++;
-  return i;
+function unescapeSieveString(s: string): string {
+  return s.replace(/\\([\s\S])/g, '$1');
 }
 
-function skipBlockComment(s: string, i: number): number {
-  const end = s.indexOf('*/', i + 2);
-  return end === -1 ? s.length : end + 2;
-}
-
-// Past a `text:` string: every line up to and including the lone ".".
-function skipMultiLineString(s: string, i: number): number {
-  let line = s.indexOf('\n', i) + 1;
-  if (line === 0) return s.length;
-  while (line < s.length) {
-    const nl = s.indexOf('\n', line);
-    const next = nl === -1 ? s.length : nl + 1;
-    if (s.slice(line, next).replace(/\r?\n$/, '') === '.') return next;
-    line = next;
-  }
-  return s.length;
+/**
+ * The text of a `:matches` pattern whose only wildcard is one `*` at its end
+ * or its start, unescaped. Null for any other pattern.
+ */
+function literalAround(pattern: string, side: 'start' | 'end'): string | null {
+  const body = side === 'end'
+    ? /^((?:[^*?\\]|\\[\s\S])*)\*$/.exec(pattern)
+    : /^\*((?:[^*?\\]|\\[\s\S])*)$/.exec(pattern);
+  return body ? body[1].replace(/\\([\s\S])/g, '$1') : null;
 }
 
 function skipStatement(s: string, i: number): number {
@@ -167,6 +184,7 @@ function skipStatement(s: string, i: number): number {
     if (c === '"') { i = skipStringLit(s, i); continue; }
     if (c === '#') { i = skipHashComment(s, i); continue; }
     if (c === '/' && s[i + 1] === '*') { i = skipBlockComment(s, i); continue; }
+    if (startsMultiLineString(s, i)) { i = skipMultiLineString(s, i); continue; }
     if (c === ';') return i + 1;
     i++;
   }
@@ -180,6 +198,7 @@ function skipBalanced(s: string, i: number, open: string, close: string): number
     if (c === '"') { i = skipStringLit(s, i); continue; }
     if (c === '#') { i = skipHashComment(s, i); continue; }
     if (c === '/' && s[i + 1] === '*') { i = skipBlockComment(s, i); continue; }
+    if (startsMultiLineString(s, i)) { i = skipMultiLineString(s, i); continue; }
     if (c === open) { depth++; i++; continue; }
     if (c === close) {
       depth--;
@@ -200,6 +219,7 @@ function skipIfStatement(s: string, i: number): number {
     if (c === '(') { i = skipBalanced(s, i, '(', ')'); continue; }
     if (c === '#') { i = skipHashComment(s, i); continue; }
     if (c === '/' && s[i + 1] === '*') { i = skipBlockComment(s, i); continue; }
+    if (startsMultiLineString(s, i)) { i = skipMultiLineString(s, i); continue; }
     i++;
   }
   if (i >= s.length) return i;
@@ -299,9 +319,9 @@ function scanTopLevel(content: string): TopBlock[] {
 }
 
 function extractRequireTokens(stmt: string): string[] {
-  const mList = /require\s+\[([\s\S]*?)\]\s*;/.exec(stmt);
+  const mList = /require\s*\[([\s\S]*?)\]\s*;/.exec(stmt);
   if (mList) return [...mList[1].matchAll(/"([^"]+)"/g)].map(x => x[1]);
-  const mSingle = /require\s+"([^"]+)"\s*;/.exec(stmt);
+  const mSingle = /require\s*"([^"]+)"\s*;/.exec(stmt);
   return mSingle ? [mSingle[1]] : [];
 }
 
@@ -440,21 +460,11 @@ function parseAtom(raw: string): FilterCondition | null {
     values: string | string[],
   ): { comparator: 'starts_with' | 'ends_with' | 'matches'; stripped: string | string[] } => {
     const arr = Array.isArray(values) ? values : [values];
-    const isTrailing = (v: string) => {
-      const stars = [...v].filter((c) => c === '*').length;
-      return stars === 1 && v.endsWith('*');
-    };
-    const isLeading = (v: string) => {
-      const stars = [...v].filter((c) => c === '*').length;
-      return stars === 1 && v.startsWith('*');
-    };
-    if (arr.every(isTrailing)) {
-      const stripped = arr.map((v) => v.slice(0, -1));
-      return { comparator: 'starts_with', stripped: Array.isArray(values) ? stripped : stripped[0] };
-    }
-    if (arr.every(isLeading)) {
-      const stripped = arr.map((v) => v.slice(1));
-      return { comparator: 'ends_with', stripped: Array.isArray(values) ? stripped : stripped[0] };
+    for (const [side, comparator] of [['end', 'starts_with'], ['start', 'ends_with']] as const) {
+      const literals = arr.map((v) => literalAround(v, side)).filter((v): v is string => v !== null);
+      if (literals.length === arr.length) {
+        return { comparator, stripped: Array.isArray(values) ? literals : literals[0] };
+      }
     }
     return { comparator: 'matches', stripped: values };
   };
@@ -462,8 +472,10 @@ function parseAtom(raw: string): FilterCondition | null {
   // Match attachment-aware :mime :anychild tests before the generic header
   // pattern - emitted by our own generator for field === 'attachment'.
   // has_any: ":contains Content-Disposition attachment"
+  // The builder has no "not" for attachment and size tests.
   let m = /^header\s+:mime\s+:anychild\s+:contains\s+"Content-Disposition"\s+"attachment"$/.exec(s);
   if (m) {
+    if (negated) return null;
     return { field: 'attachment', comparator: 'has_any', value: '' };
   }
   // has_type: ":matches <headers> <value-tail>"
@@ -506,7 +518,7 @@ function parseAtom(raw: string): FilterCondition | null {
     return { field: 'attachment', comparator: 'has_type', value: exts.length === 1 ? exts[0] : exts };
   };
   m = /^header\s+:mime\s+:anychild\s+:matches\s+(\[[\s\S]+?\]|"[^"]+")\s+([\s\S]+)$/.exec(s);
-  if (m) {
+  if (m && !negated) {
     const result = tryHasType(m[1], m[2]);
     if (result) return result;
   }
@@ -589,7 +601,7 @@ function parseAtom(raw: string): FilterCondition | null {
   }
 
   m = /^size\s+:(over|under)\s+(\d+)$/.exec(s);
-  if (m) {
+  if (m && !negated) {
     return { field: 'size', comparator: m[1] === 'over' ? 'greater_than' : 'less_than', value: m[2] };
   }
 
@@ -776,23 +788,9 @@ function extractNextcloudRegions(content: string): {
   // Only a comment line counts. The same text inside a string (a rule's value,
   // an auto-reply) is data, and taken for a region it would be written back
   // as live Sieve.
-  const positions: number[] = [];
-  let i = 0;
-  while (i < content.length) {
-    const c = content[i];
-    if (c === '"') { i = skipStringLit(content, i); continue; }
-    if (c === '/' && content[i + 1] === '*') { i = skipBlockComment(content, i); continue; }
-    if (c === '#') {
-      if ((i === 0 || content[i - 1] === '\n') && content.startsWith(marker, i)) positions.push(i);
-      i = skipHashComment(content, i);
-      continue;
-    }
-    if (content.slice(i, i + 5).toLowerCase() === 'text:' && !/\w/.test(content[i - 1] ?? '')) {
-      i = skipMultiLineString(content, i);
-      continue;
-    }
-    i++;
-  }
+  const positions = topLevelCommentLines(content).filter((start) =>
+    lineAt(content, start).trimStart().startsWith(marker),
+  );
 
   if (positions.length < 2) {
     return { cleaned: content, rules: [], requires: [] };
@@ -854,15 +852,108 @@ function extractNextcloudRegions(content: string): {
 }
 
 function stripBulwarkExternalHeader(content: string): string {
-  return content.replace(BULWARK_EXTERNAL_HEADER_RE, '');
+  const lines = topLevelCommentLines(content);
+  const ranges: Array<[number, number]> = [];
+  for (const start of lines) {
+    const line = lineAt(content, start);
+    if (/^[ \t]*#[ \t]*---[ \t]*External rules \(managed outside Bulwark\)[ \t]*---[ \t]*$/.test(line)) {
+      ranges.push([start, pastLine(content, start)]);
+    }
+  }
+  if (ranges.length === 0) return content;
+  let out = '';
+  let cursor = 0;
+  for (const [start, end] of ranges) {
+    out += content.slice(cursor, start);
+    cursor = end;
+  }
+  return out + content.slice(cursor);
+}
+
+/** The comments around a statement, without the `marker` line Bulwark wrote above it. */
+function commentsAround(block: TopBlock, marker?: string): string {
+  const lines = block.leading.split('\n');
+  const at = lines.map((line) => line.trim()).lastIndexOf(marker ?? '');
+  const leading = lines.filter((_line, i) => marker === undefined || i !== at).join('\n');
+  const trailing = block.raw.slice(block.leading.length + block.statement.length);
+  return [leading, trailing].map((text) => text.trim()).filter(Boolean).join('\n\n');
+}
+
+/**
+ * Comments that belong to no kept block (above the `require`, around
+ * Bulwark's own rules, or all there is in the script), as one read-only rule,
+ * so that a save writes them back: a rule may be commented out in them.
+ */
+function commentRule(comments: string[], idPrefix: string): FilterRule[] {
+  const text = comments.filter(Boolean).join('\n\n');
+  if (!text) return [];
+  return [{
+    id: `${idPrefix}-comments`,
+    name: 'Comments',
+    enabled: true,
+    matchType: 'all',
+    conditions: [],
+    actions: [],
+    stopProcessing: false,
+    origin: 'opaque',
+    originLabel: 'External',
+    rawBlock: text,
+  }];
+}
+
+/**
+ * The comment line that marks a block as one the generator writes again from
+ * the metadata: "# Rule: <name>", "# Vacation auto-reply" or the forwarding
+ * one, in the comments right above it. Null for a block of someone else.
+ * It counts regardless of whether the block would parse as a structured rule:
+ * one Bulwark wrote may not (e.g. a value with literal braces).
+ */
+function bulwarkMarkerOf(block: TopBlock, metadata: FilterMetadata): string | null {
+  const chunk = lastCommentChunk(block.leading);
+  // The generator writes the name on one line, its whitespace runs
+  // collapsed; compared as written, "Foo  Bar" would come back as
+  // someone else's rule, and as one more copy on every save.
+  const oneLine = (name: string) => name.replace(/\s+/g, ' ').trim();
+  for (const line of topLevelCommentLines(chunk).map((start) => lineAt(chunk, start))) {
+    // The name ends with its line, and may be empty.
+    const match = line.match(/#\s*Rule:[ \t]*(.*?)[ \t]*$/);
+    if (match) {
+      const name = oneLine(match[1]);
+      if (metadata.rules.some((rule) => oneLine(rule.name) === name)) return line.trim();
+    }
+    // Only what the metadata holds is written again: the include of the
+    // server's script, or the auto-reply itself.
+    if (/#\s*Vacation auto-reply/i.test(line)) {
+      const ours = block.kind === 'vacation'
+        ? !!metadata.vacation?.isEnabled
+        : metadata.includeVacation === true && /\binclude\b/.test(block.statement);
+      if (ours) return line.trim();
+    }
+    // The generator writes the forwarding block from the metadata again.
+    // Only written while switched on, so only then is such a block Bulwark's.
+    if (metadata.vacationForward?.enabled && VACATION_FORWARD_MARKER_RE.test(line)) return line.trim();
+  }
+  return null;
 }
 
 function parseExternalRules(
   content: string,
   idPrefix: string,
-): { rules: FilterRule[]; externalRequires: string[]; hasContent: boolean } {
+  metadata?: FilterMetadata,
+): {
+  /** What a save has to write back as it is. */
+  rules: FilterRule[];
+  /** The blocks the generator writes again from the metadata. */
+  bulwarkBlocks: string[];
+  /** The comments no rule carries. */
+  comments: string[];
+  externalRequires: string[];
+  hasContent: boolean;
+} {
   const blocks = scanTopLevel(content);
   const rules: FilterRule[] = [];
+  const bulwarkBlocks: string[] = [];
+  const comments: string[] = blocks.length === 0 ? [content.trim()] : [];
   const externalRequires: string[] = [];
   let index = 0;
   let sawAnyStatement = false;
@@ -873,6 +964,15 @@ function parseExternalRules(
       for (const tok of extractRequireTokens(block.statement)) {
         if (!externalRequires.includes(tok)) externalRequires.push(tok);
       }
+      comments.push(commentsAround(block));
+      continue;
+    }
+
+    const marker = metadata ? bulwarkMarkerOf(block, metadata) : null;
+    if (marker !== null) {
+      sawAnyStatement = true;
+      bulwarkBlocks.push(block.raw);
+      comments.push(commentsAround(block, marker));
       continue;
     }
 
@@ -890,7 +990,7 @@ function parseExternalRules(
     index++;
   }
 
-  return { rules, externalRequires, hasContent: sawAnyStatement };
+  return { rules, bulwarkBlocks, comments, externalRequires, hasContent: sawAnyStatement };
 }
 
 export function parseScript(content: string): ParseResult {
@@ -927,15 +1027,18 @@ export function parseScript(content: string): ParseResult {
       return OPAQUE;
     }
 
-    // Scan the portion AFTER the metadata block for external rules. A prior
+    // Scan what is around the metadata block for external rules: a plugin or
+    // another program may have put its lines above it. A prior
     // Bulwark save may have emitted its "External rules" header here; strip
     // it so it does not get re-attached to the first external rule's rawBlock
     // and written out twice on the next save.
-    const afterMetadata = stripBulwarkExternalHeader(
-      content.slice(endIdx + METADATA_END.length),
+    const aroundMetadata = stripBulwarkExternalHeader(
+      `${content.slice(0, beginIdx)}\n${content.slice(endIdx + METADATA_END.length)}`,
     );
-    const nextcloud = extractNextcloudRegions(afterMetadata);
-    const external = parseExternalRules(nextcloud.cleaned, 'ext');
+    const server = extractServerRules(aroundMetadata);
+    const plugins = extractPluginSections(server.cleaned);
+    const nextcloud = extractNextcloudRegions(plugins.cleaned);
+    const external = parseExternalRules(nextcloud.cleaned, 'ext', metadata);
 
     // Parsed bulwark rules intentionally omit an explicit `origin` field so
     // round-trip equality with metadata-only callers holds. Absence of origin
@@ -947,36 +1050,27 @@ export function parseScript(content: string): ParseResult {
       ...nextcloud.requires.filter(r => !external.externalRequires.includes(r)),
     ];
 
-    // Drop any external "rules" that are really the bulwark-managed if-blocks or vacation.
-    // Recognizable by the leading comment "# Rule: <name>" or "# Vacation auto-reply".
-    // This applies regardless of whether the block parsed as a structured rule or
-    // fell back to opaque - a Bulwark-emitted block may fail to round-trip cleanly
-    // (e.g. a value with literal braces) but the `# Rule: <name>` marker still
-    // identifies it as ours.
-    const filteredExternal = external.rules.filter(r => {
-      const raw = r.rawBlock || '';
-      // The name ends with its line, and may be empty.
-      const match = raw.match(/#\s*Rule:[ \t]*(.*?)[ \t]*$/m);
-      if (match) {
-        // The generator writes the name on one line, its whitespace runs
-        // collapsed; compared as written, "Foo  Bar" would come back as
-        // someone else's rule, and as one more copy on every save.
-        const oneLine = (name: string) => name.replace(/\s+/g, ' ').trim();
-        const name = oneLine(match[1]);
-        if (bulwarkRules.some(b => oneLine(b.name) === name)) return false;
+    let vacationScriptName: string | undefined;
+    let vacationAudienceIdle = false;
+    if (metadata.includeVacation === true) {
+      for (const raw of external.bulwarkBlocks) {
+        const commentLines = topLevelCommentLines(raw).map((start) => lineAt(raw, start));
+        if (!commentLines.some((line) => /#\s*Vacation auto-reply/i.test(line))) continue;
+        const statement = raw.match(/^[ \t]*include\b[^;"]*"((?:[^"\\]|\\.)*)"[ \t]*;/m);
+        if (statement?.[1]) {
+          vacationScriptName = unescapeSieveString(statement[1]);
+          vacationAudienceIdle = !!metadata.vacationAudience && !/^[ \t]*if\b/m.test(raw);
+          break;
+        }
       }
-      if (/#\s*Vacation auto-reply/i.test(raw)) return false;
-      // The generator writes the forwarding block from the metadata again.
-      // Only written while switched on, so only then is such a block Bulwark's.
-      if (metadata.vacationForward?.enabled && VACATION_FORWARD_MARKER_RE.test(raw)) return false;
-      return true;
-    });
+    }
 
-    // "include" belongs to the vacation include, which the generator adds
-    // back on its own; keep it only if an external rule uses it too, so that
-    // turning the auto-reply off drops it from the script.
-    const otherRules = [...nextcloud.rules, ...filteredExternal];
-    if (!otherRules.some(r => /\binclude\b/.test(r.rawBlock || ''))) {
+    // "include" belongs to the vacation include and the server rules, which
+    // the generator adds back on its own; keep it only if an external rule
+    // uses it too, so that turning the auto-reply off drops it from the
+    // script.
+    const otherRules = [...nextcloud.rules, ...external.rules, ...commentRule(external.comments, 'ext')];
+    if (!otherRules.some(r => /\binclude\b/.test(r.rawBlock || '')) && !/\binclude\b/.test(server.serverRules)) {
       externalRequires = externalRequires.filter(r => r !== 'include');
     }
 
@@ -985,7 +1079,13 @@ export function parseScript(content: string): ParseResult {
       isOpaque: false,
       vacation: metadata.vacation,
       externalRequires,
-      ...(metadata.includeVacation === true ? { includeVacation: true } : {}),
+      ...(metadata.includeVacation === true ? {
+        includeVacation: true,
+        ...(vacationScriptName ? { vacationScriptName } : {}),
+      } : {}),
+      ...(vacationAudienceIdle ? { vacationAudienceIdle: true } : {}),
+      ...(server.serverRules ? { serverRules: server.serverRules } : {}),
+      ...(plugins.sections.length > 0 ? { pluginSections: plugins.sections } : {}),
       ...(metadata.vacationForward ? { vacationForward: metadata.vacationForward } : {}),
       ...(metadata.vacationAudience ? { vacationAudience: metadata.vacationAudience } : {}),
     };
@@ -998,26 +1098,33 @@ export function parseScript(content: string): ParseResult {
   // Extract Nextcloud-managed marker regions first so their interior is not
   // parsed as a series of loose if-blocks (which would lose the outer markers
   // and mis-label later blocks as generic "External").
-  const nextcloud = extractNextcloudRegions(content);
+  const server = extractServerRules(content);
+  const plugins = extractPluginSections(server.cleaned);
+  const nextcloud = extractNextcloudRegions(plugins.cleaned);
   const external = parseExternalRules(nextcloud.cleaned, 'ext');
 
   const allRules = [...nextcloud.rules, ...external.rules];
+  const comments = commentRule(external.comments, 'ext');
   const allRequires = [
     ...external.externalRequires,
     ...nextcloud.requires.filter(r => !external.externalRequires.includes(r)),
   ];
+  const serverPart = {
+    ...(server.serverRules ? { serverRules: server.serverRules } : {}),
+    ...(plugins.sections.length > 0 ? { pluginSections: plugins.sections } : {}),
+  };
 
   if (!external.hasContent && allRules.length === 0) {
-    // Entirely empty or whitespace/comments only - treat as empty, editable.
+    // Entirely empty or whitespace/comments only - editable.
     // Preserve any require tokens lifted out of Nextcloud marker regions so
     // they can be re-emitted in the top-level require line.
-    return { rules: [], isOpaque: false, externalRequires: allRequires };
+    return { rules: comments, isOpaque: false, externalRequires: allRequires, ...serverPart };
   }
 
   // If at least one block parsed into a structured rule, expose them as external.
   const anyParsed = external.rules.some(r => r.origin === 'external');
   if (anyParsed || allRules.length > 0) {
-    return { rules: allRules, isOpaque: false, externalRequires: allRequires };
+    return { rules: [...allRules, ...comments], isOpaque: false, externalRequires: allRequires, ...serverPart };
   }
 
   return OPAQUE;

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator, Alert } from 'react-native';
-import { Download, Eye, ExternalLink, Save, Share2, FolderArchive, FolderOpen } from '../icons';
+import { Download, Eye, ExternalLink, Save, Share2, CloudUpload } from '../icons';
 import type { Attachment, Email } from '../../api/types';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
@@ -14,6 +14,7 @@ import {
 } from '../../lib/attachment-display';
 import { emailExportFilename } from '../../lib/download-filename';
 import { attachmentKind } from '../../lib/list-attachments';
+import { createUniqueZipPath } from '../../lib/zip-names';
 import { ATTACHMENT_ICONS, attachmentIconColor } from './attachment-icons';
 import { ActionSheet, type ActionSheetItem } from './ActionSheet';
 import { RenameAttachmentPrompt } from './RenameAttachmentPrompt';
@@ -29,7 +30,8 @@ import { withLongPressHaptic } from '../../lib/haptics';
 interface Props {
   email: Email;
   jmapAccountId?: string;
-  calendarBannerShown: boolean;
+  /** The calendar part the invitation banner shows; it gets no chip. */
+  bannerPart: Attachment | null;
   tnefUnpacked?: boolean;
   /** Parts extracted client-side (TNEF / embedded message). */
   extracted?: ExtractedAttachment[];
@@ -53,7 +55,7 @@ const MAX_BUNDLE_BYTES = 100 * 1024 * 1024;
  * save), long-press opens Preview / Open / Save / Share, and "Download all"
  * bundles every part into a zip named by the export template.
  */
-export function AttachmentChips({ email, jmapAccountId, calendarBannerShown, tnefUnpacked, extracted, hidePart, plainView, linksOff }: Props) {
+export function AttachmentChips({ email, jmapAccountId, bannerPart, tnefUnpacked, extracted, hidePart, plainView, linksOff }: Props) {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
@@ -85,7 +87,7 @@ export function AttachmentChips({ email, jmapAccountId, calendarBannerShown, tne
   const preview = useFilePreview();
 
   const items = React.useMemo<Item[]>(() => {
-    const blobs = visibleAttachments(email, { hideInlineImageAttachments, calendarBannerShown, tnefUnpacked, plainText: plainView })
+    const blobs = visibleAttachments(email, { hideInlineImageAttachments, bannerPart, tnefUnpacked, plainText: plainView })
       .filter((att) => !hidePart?.(att))
       .map<Item>((att, i) => ({
         key: att.blobId || `att-${i}`,
@@ -104,7 +106,7 @@ export function AttachmentChips({ email, jmapAccountId, calendarBannerShown, tne
       size: part.size,
     }));
     return [...blobs, ...extra];
-  }, [email, hideInlineImageAttachments, calendarBannerShown, tnefUnpacked, extracted, hidePart, plainView]);
+  }, [email, hideInlineImageAttachments, bannerPart, tnefUnpacked, extracted, hidePart, plainView]);
 
   if (items.length === 0) return null;
 
@@ -190,14 +192,9 @@ export function AttachmentChips({ email, jmapAccountId, calendarBannerShown, tne
     if (total > MAX_BUNDLE_BYTES) throw new Error(t('email_viewer.bundle_too_large', 'The attachments are too large to bundle.'));
     const { default: JSZip } = await import('jszip');
     const zip = new JSZip();
-    const used = new Set<string>();
+    const uniquePath = createUniqueZipPath();
     for (const item of items) {
-      let name = item.name;
-      if (used.has(name)) {
-        const dot = name.lastIndexOf('.');
-        name = dot > 0 ? `${name.slice(0, dot)} (${used.size})${name.slice(dot)}` : `${name} (${used.size})`;
-      }
-      used.add(name);
+      const name = uniquePath(item.name);
       const bytes = item.kind === 'blob'
         ? await fetchBlobBytes(item.att.blobId, item.att.name, item.att.type, jmapAccountId)
         : item.part.bytes;
@@ -243,7 +240,7 @@ export function AttachmentChips({ email, jmapAccountId, calendarBannerShown, tne
     ...(sheetItem.kind === 'blob' && supportsFiles() ? [{
       key: 'save_to_files',
       label: t('email_viewer.save_to_files.title', 'Save to Files'),
-      icon: <FolderOpen size={18} color={c.textSecondary} />,
+      icon: <CloudUpload size={18} color={c.textSecondary} />,
       onPress: () => {
         const it = sheetItem;
         setSheetItem(null);
@@ -289,7 +286,7 @@ export function AttachmentChips({ email, jmapAccountId, calendarBannerShown, tne
         )}
         {items.length > 1 && (
           <Pressable onPress={downloadAll} style={styles.link} hitSlop={6} disabled={!!busyKey}>
-            {busyKey === '__all__' ? <ActivityIndicator size="small" color={c.primary} /> : <FolderArchive size={14} color={c.primary} />}
+            {busyKey === '__all__' ? <ActivityIndicator size="small" color={c.primary} /> : <Download size={14} color={c.primary} />}
             <Text style={styles.linkText}>{t('email_viewer.download_all', 'Download all')}</Text>
           </Pressable>
         )}

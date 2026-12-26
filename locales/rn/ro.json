@@ -222,6 +222,10 @@
       "created_on": "Creat la {date}",
       "duplicate_failed": "Duplicarea a eșuat",
       "duplicate_no_book": "Nu se poate duplica fără o agendă.",
+      "gender_animate": "Animat",
+      "gender_common": "Comun",
+      "gender_inanimate": "Inanimat",
+      "gender_neuter": "Neutru",
       "no_address_book": "Nicio agendă",
       "not_found": "Contactul nu a fost găsit",
       "open_dialer_failed": "Aplicația de apelare nu poate fi deschisă",
@@ -393,6 +397,7 @@
     "save_draft": "Salvați ciorna",
     "save_failed_no_drafts": "Nu există un folder Ciorne în care să fie salvată această ciornă.",
     "save_failed_no_identity": "Identitățile dvs. de expeditor nu au putut fi încărcate, așa că această ciornă nu poate fi salvată. Verificați conexiunea sau copiați textul înainte de a închide.",
+    "save_without_failed_files": "Ciorna este salvată fără fișierele care nu au putut fi încărcate.",
     "schedule_custom": "Alegeți data și ora…",
     "schedule_in_1h": "Peste 1 oră",
     "schedule_in_3h": "Peste 3 ore",
@@ -437,6 +442,11 @@
     "recipient_has_key": "Cheie de criptare găsită",
     "secure_no_key": "Pe acest dispozitiv nu există nicio cheie pentru {email}. Importați una din Setări → Criptare.",
     "secure_offline": "Mesajele semnate sau criptate nu pot aștepta în Căsuța de ieșire. Trimiteți mesajul când sunteți online.",
+    "bcc_not_sent": "Netrimis către acești destinatari Bcc: {recipients}",
+    "bcc_unconfirmed": "Neconfirmat pentru acești destinatari Bcc, care poate au deja mesajul: {recipients}",
+    "bcc_not_cancelled": "Acești destinatari Bcc primesc totuși mesajul: {recipients}",
+    "draft_encrypted_note": "Ciornă criptată. Deschideți-o în Bulwark cu cheia deblocată.",
+    "readable_draft_left": "O versiune anterioară a acestei ciorne este încă în Ciorne, necriptată. Ștergeți-o de acolo.",
     "secure_unlock_reason": "Cheia dvs. semnează acest mesaj.",
     "send_unconfirmed_body": "Serverul nu a confirmat trimiterea. Verificați folderul Trimise înainte de a trimite din nou. Ciorna dvs. a fost păstrată.",
     "send_unconfirmed_title": "Trimitere neconfirmată",
@@ -589,7 +599,12 @@
       "title": "Pachet de aplicație dintr-un e-mail",
       "message": "„{name}” este un pachet de aplicație Android. O aplicație instalată dintr-un e-mail poate prelua controlul acestui dispozitiv. Continuați doar dacă vă așteptați la acest fișier.",
       "continue": "Continuați"
-    }
+    },
+    "link_actions": {
+      "share": "Distribuie linkul",
+      "copy_text": "Copiază textul"
+    },
+    "print_failed": "Mesajul nu a putut fi tipărit."
   },
   "files": {
     "delete_cascade_hint": "Folderele sunt șterse împreună cu tot conținutul lor. Această acțiune nu poate fi anulată.",
@@ -801,7 +816,10 @@
       "server_cert_active": "Autentificare cu certificatul de client „{alias}”. Atingeți pentru a alege altul.",
       "server_cert_clear": "Autentificare fără certificat",
       "server_cert_failed": "Nu s-a putut alege un certificat",
-      "server_cert_hint": "Serverul dvs. cere un certificat de client? Alegeți unul instalat pe acest dispozitiv."
+      "server_cert_hint": "Serverul dvs. cere un certificat de client? Alegeți unul instalat pe acest dispozitiv.",
+      "client_id_label": "ID client OAuth",
+      "client_id_show": "Folosește un anumit ID client OAuth",
+      "client_id_hint": "Doar dacă ți-a dat administratorul unul. Lasă gol și Bulwark îl alege pentru tine."
     }
   },
   "offline": {
@@ -1082,7 +1100,8 @@
         "description_synced_mobile": "Conținutul extern se încarcă întotdeauna pentru expeditorii din această listă. {count, plural, one {# expeditor sincronizat} few {# expeditori sincronizați} other {# de expeditori sincronizați}} prin agenda dvs.",
         "sync_add_failed": "Nu s-a putut sincroniza cu agenda",
         "sync_remove_failed": "Nu s-a putut elimina din agendă",
-        "synced_badge": "Sincronizat prin agendă"
+        "synced_badge": "Sincronizat prin agendă",
+        "undo_other_account": "Acest expeditor era în agenda altui cont. Reveniți la acel cont pentru a-l adăuga din nou."
       },
       "disable_threading": {
         "description": "Afișați e-mailurile ca mesaje individuale, în loc să le grupați pe conversații",
@@ -1396,6 +1415,7 @@
         "disable_hint": "Introduceți parola pentru a dezactiva autentificarea în doi pași.",
         "enable_error": "Nu s-a putut activa autentificarea în doi pași.",
         "enabled_message": "La următoarea autentificare vi se va cere un cod.",
+        "enabled_sign_in_again": "Autentificați-vă din nou cu parola și un cod din aplicația de autentificare.",
         "enabled_title": "Autentificarea în doi pași este activată",
         "enrol_hint": "Adăugați acest secret în aplicația de autentificare, apoi introduceți codul de 6 cifre pentru confirmare.",
         "inactive": "Inactivă",
@@ -1418,7 +1438,8 @@
         "description": "Solicită amprenta, fața sau blocarea ecranului la deschiderea aplicației.",
         "label": "Blocați aplicația",
         "no_screen_lock": "Configurați mai întâi o blocare a ecranului, o amprentă sau fața pe acest dispozitiv.",
-        "title": "Blocarea aplicației"
+        "title": "Blocarea aplicației",
+        "grace_30s": "30 de secunde"
       },
       "restricted": "Serverul dvs. permite doar aplicațiilor aprobate de administrator să schimbe parola, autentificarea în doi pași, parolele pentru aplicații și cheile API. Bulwark s-a autentificat fără această aprobare, așa că e-mailul, contactele, calendarele și fișierele funcționează, dar aceste setări nu. Modificați-le în interfața web a serverului sau în webmailul Bulwark.",
       "restricted_sign_in_again": "Bulwark s-a autentificat înainte ca serverul dvs. să permită aplicațiilor să gestioneze aceste setări. Autentificați-vă din nou pentru a gestiona aici parola, autentificarea în doi pași, parolele pentru aplicații și cheile API.",
@@ -1810,10 +1831,12 @@
       "invalid_reason": "Semnătură nevalidă ({kind}): {reason}",
       "locked": "Criptat ({kind}). Deblocați cheia pentru a-l citi.",
       "no_key": "Criptat ({kind}) pentru o cheie care nu se află pe acest dispozitiv.",
+      "not_downloaded": "Mesajul nu a putut fi descărcat, așa că criptarea și semnătura lui nu au fost verificate.",
       "self_signed": "Certificatul este autosemnat, nu este emis de o autoritate cunoscută.",
       "signed": "Semnătură validă ({kind})",
       "signed_by": "Semnătură validă ({kind}) de la {signer}",
       "signer_mismatch": "Semnatarul nu este expeditorul afișat în câmpul „De la”.",
+      "too_large": "Mesajul depășește {size}, așa că aplicația nu îl decriptează și nu îi verifică semnătura.",
       "unknown_key": "Semnat ({kind}) cu o cheie pe care nu ați importat-o.",
       "unsupported": "Criptat cu {algorithm}, pe care aplicația nu îl poate decripta.",
       "key_offered": "Mesajul conține o cheie publică pentru {email}. Amprentă: {fingerprint}",
@@ -1824,15 +1847,19 @@
       "name_constraints": "O autoritate de certificare din lanț limitează adresele pe care le poate garanta (restricții de nume), iar acest certificat iese din ele sau sunt de un tip pe care aplicația nu îl poate verifica. Așa că acea autoritate nu contează.",
       "path_limit": "Mesajul conține mai multe certificate decât verifică aplicația, așa că nu s-a găsit nicio cale către un emitent de încredere.",
       "signer_trusted": "Aveți încredere în acest certificat",
-      "trust": "Am încredere în acest certificat",
-      "trust_confirm": "Am încredere",
-      "trust_failed": "Certificatul nu a putut fi marcat ca de încredere",
-      "trust_message": "Mesajele semnate cu acest certificat vor apărea ca verificate când vin de la {emails}. Comparați mai întâi amprenta cu expeditorul. SHA-256: {fingerprint}",
-      "trust_title": "Aveți încredere în acest certificat?",
+      "signer_unverified": "Semnătura corespunde, semnatar neverificat",
+      "trust_title": "Ai încredere în acest certificat?",
       "unverified": "Semnătura corespunde, semnatar neverificat",
       "usage": "Certificatul nu este destinat semnării e-mailurilor",
       "weak_digest": "Semnat cu un algoritm hash slab (SHA-1 sau MD5)",
-      "weak_key": "O cheie din lanțul de certificate este prea scurtă (RSA sub 2048 de biți sau curbă eliptică sub 256 de biți)"
+      "weak_key": "O cheie din lanțul de certificate este prea scurtă (RSA sub 2048 de biți sau curbă eliptică sub 256 de biți)",
+      "trust_message": "Mesajele semnate cu acest certificat vor apărea ca verificate când vin de la {emails}. Aplicația îl folosește și pentru a cripta mesajele către aceste adrese. Compară mai întâi amprenta cu expeditorul.\n\nSHA-256: {fingerprint}",
+      "trust": "Am încredere",
+      "trust_confirm": "Am încredere",
+      "trust_failed": "Certificatul nu a putut fi marcat ca de încredere",
+      "signer_unnamed": "Cheia sau certificatul semnatarului nu are o adresă de e-mail, așa că nu poate fi asociat cu expeditorul afișat la „De la”.",
+      "partly_signed": "Doar o parte din acest mesaj este semnată; semnătura nu acoperă întregul mesaj",
+      "cert_expired": "Certificatul a expirat după primirea mesajului."
     },
     "biometric_prompt": "Deblocați cheia de criptare",
     "biometric_save_prompt": "Protejați fraza de acces cu amprenta sau fața",
@@ -1873,11 +1900,14 @@
     "find_key_any": "Căutați o cheie",
     "import": "Import",
     "import_cert": "Importați un certificat",
+    "import_p12": "Importați un certificat S/MIME (.p12)",
+    "import_pgp_file": "Importați un fișier de cheie PGP",
     "import_public_file": "Importați un fișier de cheie publică",
     "imported": "Importat: {key}",
     "lock": "Blocați",
     "lock_all": "Blocați toate cheile",
     "lock_all_keys_description": "Blochează toate cheile deblocate până când sunt deblocate din nou.",
+    "lock_all_description": "Uitați cheile deblocate până când introduceți din nou fraza lor de acces.",
     "locked": "Blocată",
     "locked_all": "Chei blocate",
     "lookup_confirm": "Înainte de import, comparați această amprentă cu cea primită de la proprietar (în persoană, la telefon).",
@@ -1890,14 +1920,19 @@
     "no_other_keys": "Niciuna încă.",
     "no_own_keys": "Nicio cheie încă.",
     "not_a_key": "Aceasta nu este o cheie sau un certificat pe care aplicația îl poate citi.",
+    "others_description": "Chei publice și certificate pentru criptare și verificarea semnăturilor. Sunt folosite și cheile din e-mailurile semnate și cele din contactele dvs.",
+    "others_title": "Cheile altor persoane",
+    "own_description": "Semnați și decriptați e-mailuri cu OpenPGP sau S/MIME. Cheile private rămân în spațiul de stocare securizat al acestui dispozitiv și se deblochează cu fraza lor de acces o dată pe sesiune a aplicației.",
     "own_title": "Cheile dvs.",
     "p12_password_check_message": "Introduceți parola cu care a fost exportat fișierul .p12.",
     "p12_opening": "Se deschide certificatul. Poate dura puțin…",
     "passphrase_checking": "Se verifică fraza de acces…",
     "backup_restoring": "Se restaurează cheile dvs.…",
+    "p12_password_message": "Introduceți parola cu care a fost exportat fișierul .p12. Veți avea nevoie de ea din nou pentru a debloca cheia după repornirea aplicației.",
     "p12_password_title": "Parola certificatului",
     "passphrase": "Frază de acces",
     "passphrase_check_message": "Introduceți fraza de acces a acestei chei. Este verificată acum.",
+    "passphrase_message": "Introduceți fraza de acces a acestei chei. Este verificată acum și cerută din nou o dată pe sesiune a aplicației.",
     "passphrase_title": "Fraza de acces a cheii",
     "password": "Parolă",
     "paste_pgp": "Lipiți cheia PGP",
@@ -2281,6 +2316,7 @@
     "publish_summary_sent": "{count} trimise"
   },
   "notifications": {
+    "none_in_spam": "Nicio modificare: niciunul dintre aceste mesaje nu se află în Spam.",
     "vacation_filters_off": "Setările de absență au fost salvate, dar filtrele dvs. sunt dezactivate. Salvați din nou pentru a le reactiva."
   },
   "offlineWipe": {

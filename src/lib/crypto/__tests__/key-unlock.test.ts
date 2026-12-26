@@ -8,7 +8,7 @@ import {
   importPgpKey, lockAll, isUnlocked, deleteKey, rememberPassphrase, unlockWithSaved, changeUnlockMode, forgetPassphrase, unlock,
 } from '../keyring';
 import { useCryptoKeysStore, type PgpKeyRecord } from '../../../stores/crypto-keys-store';
-import { lockDue } from '../../app-lock';
+import { shouldLockAfterBackground } from '../../app-lock';
 import { makePgpKey, useNodeCrypto } from './helpers';
 
 // Values stored with requireAuthentication sit apart and need the "fingerprint" (`bio.answer`) to be read or written.
@@ -39,8 +39,6 @@ vi.mock('expo-secure-store', () => {
     }),
   };
 });
-
-vi.mock('expo-local-authentication', () => ({ SecurityLevel: { NONE: 0 }, getEnrolledLevelAsync: vi.fn(), authenticateAsync: vi.fn() }));
 
 beforeAll(() => {
   useNodeCrypto();
@@ -166,9 +164,9 @@ describe('the unlock mode', () => {
 
 describe('App lock', () => {
   it('asks again once the app was in the background long enough', () => {
-    expect(lockDue(null, 10_000, 0)).toBe(false);
-    expect(lockDue(1_000, 1_000, 0)).toBe(true);
-    expect(lockDue(1_000, 60_000, 60)).toBe(false);
-    expect(lockDue(1_000, 61_000, 60)).toBe(true);
+    expect(shouldLockAfterBackground(true, 0, null, 10_000)).toBe(false);
+    expect(shouldLockAfterBackground(true, 0, 1_000, 1_000)).toBe(true);
+    expect(shouldLockAfterBackground(true, 60, 1_000, 60_000)).toBe(false);
+    expect(shouldLockAfterBackground(true, 60, 1_000, 61_000)).toBe(true);
   });
 });

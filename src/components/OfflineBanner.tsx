@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { CloudOff, Send } from './icons';
+import { CloudOff, MailUp } from './icons';
 import { useNetworkStore } from '../stores/network-store';
 import { useOutboxStore } from '../stores/outbox-store';
 import { useLocaleStore } from '../stores/locale-store';
@@ -25,7 +25,7 @@ export function OfflineBanner({ hint }: OfflineBannerProps) {
   // Messages sent while offline (the Outbox). Counted outside the selector:
   // a selector must not build a new value on every call.
   const sends = useOutboxStore((s) => s.sends);
-  const waitingSends = sends.filter((s) => s.status !== 'failed').length;
+  const waitingSends = sends.filter((s) => s.status !== 'failed' || s.takingBack).length;
   const failedSends = sends.length - waitingSends;
   const [outboxOpen, setOutboxOpen] = React.useState(false);
   const offlineLabel = t('offline.banner', 'You are offline');
@@ -59,7 +59,7 @@ export function OfflineBanner({ hint }: OfflineBannerProps) {
           accessibilityLiveRegion="polite"
         >
           {online
-            ? <Send size={14} color={failedSends > 0 ? c.error : c.textSecondary} />
+            ? <MailUp size={14} color={failedSends > 0 ? c.error : c.textSecondary} />
             : <CloudOff size={14} color={c.warningForeground} />}
           <Text style={[styles.text, online && styles.textOutbox, online && failedSends > 0 && styles.textFailed]} numberOfLines={1}>
             {text}

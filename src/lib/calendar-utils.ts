@@ -6,21 +6,22 @@ import {
   subMilliseconds,
 } from 'date-fns';
 import type { Calendar, CalendarEvent } from '../api/types';
-import { colors } from '../theme/tokens';
+import { CALENDAR_FALLBACK_COLORS } from '../theme/data-palettes';
+import { parseColor } from './event-colors';
 import type { TranslateFn } from '../stores/locale-store';
 import { zonedWallTimeToUtc } from './recurrence-expansion';
 import { getEffectiveTimeZone, localDateTimeToInstant, toDisplayDate } from './calendar-timezone';
 
 // ─── Duration ────────────────────────────────────────────
-// Parse an ISO 8601 duration ("PT1H30M", "P2D", "PT45M") to milliseconds.
+// Parse an ISO 8601 duration ("PT1H30M", "P2D", "P1W") to milliseconds.
 // Mobile's webmail equivalent lives in components/calendar/event-card; we
 // inline it here so this lib has no UI deps.
 export function parseDuration(iso: string | undefined): number {
   if (!iso) return 0;
-  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(iso);
+  const match = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(iso);
   if (!match) return 0;
-  const [, d, h, m, s] = match;
-  const days = d ? parseInt(d, 10) : 0;
+  const [, w, d, h, m, s] = match;
+  const days = (w ? parseInt(w, 10) * 7 : 0) + (d ? parseInt(d, 10) : 0);
   const hours = h ? parseInt(h, 10) : 0;
   const minutes = m ? parseInt(m, 10) : 0;
   const seconds = s ? parseFloat(s) : 0;
@@ -122,6 +123,10 @@ export function getEventEndDate(event: CalendarEvent): Date {
     if (!isNaN(utc.getTime())) return toDisplayDate(utc);
   }
   const start = getEventStartDate(event);
+  // An all-day event ends at a midnight, whole calendar days later: a day on
+  // which the clocks change has 23 or 25 hours. Without a duration it lasts
+  // its one day (RFC 5545, 3.6.1).
+  if (event.showWithoutTime) return startOfDay(addDays(start, allDayCount(event.duration)));
   if (!event.duration) return start;
   return new Date(start.getTime() + parseDuration(event.duration));
 }
@@ -163,7 +168,7 @@ export function eventsOnDay(events: CalendarEvent[], day: Date): CalendarEvent[]
   return events.filter((event) => {
     const start = getEventStartDate(event);
     const end = getEventDisplayEndDate(event);
-    return end > dayStart && start < nextDayStart;
+    return (end > dayStart || start >= dayStart) && start < nextDayStart;
   });
 }
 
@@ -188,12 +193,14 @@ export function buildEventDayIndex(events: CalendarEvent[]): EventDayIndex {
   for (const event of events) {
     const start = getEventStartDate(event);
     const end = getEventDisplayEndDate(event);
+    if (isNaN(start.getTime())) continue;
     let day = startOfDay(start);
-    // Cap at 366 days: matches the original semantics (end > dayStart) - we
-    // include day while day < end. Safety bound guards against malformed
-    // multi-year events that would otherwise blow up the loop.
+    // The start day always counts, also for an event of no length at
+    // midnight; the days after it while they begin before the end. Safety
+    // bound of 366 days guards against malformed multi-year events that
+    // would otherwise blow up the loop.
     let safety = 0;
-    while (day < end && safety < 366) {
+    while ((safety === 0 || day < end) && safety < 366) {
       const key = dayKey(day);
       const arr = idx.get(key);
       if (arr) arr.push(event);
@@ -240,11 +247,14 @@ export function getEventDayBounds(event: CalendarEvent): { startDay: Date; endDa
 }
 
 // ─── All-day duration helpers ────────────────────────────
+/** The days an all-day event of `duration` covers: at least one, a part of a day as a whole one. */
+function allDayCount(duration: string | undefined): number {
+  return Math.max(1, Math.ceil(parseDuration(duration) / (24 * 60 * 60 * 1000)));
+}
+
 export function normalizeAllDayDuration(duration: string | undefined): string | undefined {
   if (!duration) return undefined;
-  const totalMs = parseDuration(duration);
-  const totalDays = Math.max(1, Math.ceil(totalMs / (24 * 60 * 60 * 1000)));
-  return `P${totalDays}D`;
+  return `P${allDayCount(duration)}D`;
 }
 
 export function buildAllDayDuration(start: Date, inclusiveEnd: Date): string {
@@ -283,7 +293,10 @@ export function getTimedEventBoundsForDay(
   const dayStart = startOfDay(day);
   const nextDayStart = addDays(dayStart, 1);
 
-  if (eventEnd <= dayStart || eventStart >= nextDayStart) return null;
+  // An end at midnight closes the day before; an event of no length there
+  // is on the day it starts.
+  if (eventEnd < dayStart || eventStart >= nextDayStart) return null;
+  if (eventEnd <= dayStart && eventStart < dayStart) return null;
 
   // Wall-clock minutes, not elapsed time since midnight: on a DST change day
   // the day has 23 or 25 hours, and elapsed time would shift every event
@@ -604,16 +617,7 @@ export function layoutOverlappingEvents(
 // ─── Calendar color resolution ───────────────────────────
 // Falls back to a deterministic palette slice when `color` is missing,
 // mirroring webmail's behavior.
-const CALENDAR_PALETTE = [
-  colors.calendar.blue,
-  colors.calendar.green,
-  colors.calendar.purple,
-  colors.calendar.orange,
-  colors.calendar.red,
-  colors.calendar.pink,
-  colors.calendar.teal,
-  colors.calendar.indigo,
-] as const;
+const CALENDAR_PALETTE = CALENDAR_FALLBACK_COLORS;
 
 export const CALENDAR_COLOR_PALETTE = CALENDAR_PALETTE;
 
@@ -670,16 +674,26 @@ export function changedCalendarFields(
   return changes;
 }
 
+/**
+ * An event's own colour, or null without one the app can draw: an imported
+ * or invited event may name something that is no colour (`COLOR:custom`).
+ */
+export function ownEventColor(event: Pick<CalendarEvent, 'color'>): string | null {
+  const color = event.color?.trim();
+  return color && (parseColor(color) || /^hsla?\([^)]*\)$/i.test(color)) ? color : null;
+}
+
 export function getEventColor(
   event: Pick<CalendarEvent, 'calendarIds' | 'color'>,
   calendars: Calendar[],
 ): string {
   const calendarId = Object.keys(event.calendarIds || {})[0];
   const cal = calendars.find((c) => c.id === calendarId);
-  // A local color override on a shared calendar wins over per-event colors,
-  // so the whole shared calendar paints uniformly in the viewer's chosen hue.
+  // An event's own colour wins over its calendar's, a shared calendar's local
+  // colour included (webmail #2072).
+  const own = ownEventColor(event);
+  if (own) return own;
   if (cal?.colorIsLocalOverride && cal.color) return cal.color;
-  if (event.color) return event.color;
   return getCalendarColor(cal);
 }
 
@@ -774,7 +788,8 @@ export function getPrimaryCalendarId(
 /**
  * The event as the editor last had it: the stored event with the unsaved
  * edits on top, a field cleared in the editor (sent as `null`) removed. Used
- * to reopen the editor when the recurrence-scope question is cancelled.
+ * to fill the form when the recurrence-scope question is cancelled; what the
+ * user changed is still measured against the stored event.
  */
 export function reopenedEdit(event: CalendarEvent, updates: Partial<CalendarEvent>): CalendarEvent {
   const merged: Record<string, unknown> = { ...event };
@@ -782,5 +797,39 @@ export function reopenedEdit(event: CalendarEvent, updates: Partial<CalendarEven
     if (value === null) delete merged[key];
     else if (value !== undefined) merged[key] = value;
   }
+  // The server's instants are those of the stored time.
+  if ((['start', 'duration', 'timeZone', 'showWithoutTime'] as const).some((key) => key in updates && updates[key] !== event[key])) {
+    delete merged.utcStart;
+    delete merged.utcEnd;
+  }
   return merged as unknown as CalendarEvent;
+}
+
+/** What a copy of an event keeps as it is, besides its time, its privacy and its reminders. */
+const DUPLICATED_KEYS = [
+  'title', 'description', 'descriptionContentType', 'duration', 'timeZone', 'showWithoutTime', 'freeBusyStatus',
+  'color', 'keywords', 'categories', 'locations', 'virtualLocations',
+] as const;
+
+/**
+ * The copy "Duplicate" makes of `event`: a day later at the same wall clock
+ * in the event's own zone, confirmed, without the attendees. It is as private
+ * as the original. In a calendar someone else shares, only the owner may set
+ * that: a private event is still sent as one there, so that the server refuses
+ * the copy rather than show it to everyone. An event on its calendar's default reminders gives a
+ * copy on them: the server fills them in, and sending them as alerts too
+ * would double them.
+ */
+export function duplicateEventData(event: CalendarEvent): Partial<CalendarEvent> {
+  const data: Record<string, unknown> = { start: addDaysToLocalDateTime(event.start, 1), status: 'confirmed' };
+  for (const key of DUPLICATED_KEYS) {
+    if (event[key] !== undefined && event[key] !== null) data[key] = JSON.parse(JSON.stringify(event[key]));
+  }
+  // An all-day event has no zone, said with null.
+  if (event.timeZone === null) data.timeZone = null;
+  if (event.recurrenceRules?.length) data.recurrenceRules = JSON.parse(JSON.stringify(event.recurrenceRules));
+  if (event.privacy && (event.privacy !== 'public' || !event.isShared)) data.privacy = event.privacy;
+  if (event.useDefaultAlerts) data.useDefaultAlerts = true;
+  else if (event.alerts) data.alerts = JSON.parse(JSON.stringify(event.alerts));
+  return data as Partial<CalendarEvent>;
 }

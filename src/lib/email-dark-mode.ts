@@ -86,6 +86,12 @@ export interface EmailDarkModeOptions {
    */
   remoteContentAllowed?: boolean;
   canvas?: Rgba;
+  /**
+   * The mail has dark styles of its own and they are on. Dark fills right on
+   * its page are then its dark page, and stay one colour with the dark tables
+   * inside them.
+   */
+  ownDarkStyles?: boolean;
 }
 
 /** What EMAIL_DARK_MODE_LIB evaluates to. */
@@ -282,7 +288,7 @@ export const EMAIL_DARK_MODE_LIB = String.raw`(function () {
 
   function shadowPaints(value) {
     var v = (value || 'none').trim();
-    return v !== 'none' && !/^rgba\([^()]*,\s*0\)$/.test(v) && v !== 'transparent';
+    return v !== 'none' && !/\bnone$/.test(v) && !/^rgba\([^()]*,\s*0\)$/.test(v) && v !== 'transparent';
   }
 
   function outOfFlow(cs) {
@@ -449,6 +455,7 @@ export const EMAIL_DARK_MODE_LIB = String.raw`(function () {
     var under = fallback || WHITE;
     outer: for (var n = el; n && win; n = n.parentElement) {
       var cs = win.getComputedStyle(n);
+      if (!cs) continue;
       var own = [averageGradient(cs.backgroundImage, doc), parseColor(cs.backgroundColor, doc)];
       for (var i = 0; i < own.length; i++) {
         if (!own[i] || own[i].a === 0) continue;
@@ -460,22 +467,60 @@ export const EMAIL_DARK_MODE_LIB = String.raw`(function () {
     return { r: under.r, g: under.g, b: under.b, a: 1 };
   }
 
+  function topSum(counts, k) {
+    var top = [];
+    for (var i = 0; i < counts.length; i++) {
+      var n = counts[i];
+      if (!n) continue;
+      if (top.length < k || n > top[top.length - 1]) {
+        var j = top.length < k ? top.length : k - 1;
+        while (j > 0 && n > top[j - 1]) { top[j] = top[j - 1]; j--; }
+        top[j] = n;
+      }
+    }
+    var sum = 0;
+    for (var t = 0; t < top.length; t++) sum += top[t];
+    return sum;
+  }
+
   function judgeImagePixels(data, bg) {
-    var clear = 0, drawn = 0, hidden = 0, white = 0, dark = 0, colourful = 0;
+    var clear = 0, drawn = 0, hidden = 0, bright = 0, washed = 0, white = 0, dark = 0, colourful = 0;
+    var rgbBins = new Uint32Array(4096);
+    var lumBins = new Uint32Array(64);
+    var frK = 2 - bg.r / 255, fgK = 2 - bg.g / 255, fbK = 2 - bg.b / 255;
     for (var i = 0; i < data.length; i += 4) {
       var a = data[i + 3] / 255;
       if (a < 0.5) { clear++; continue; }
       drawn++;
       var R = data[i], G = data[i + 1], B = data[i + 2];
-      if (contrastRatio(composite({ r: R, g: G, b: B, a: a }, bg), bg) < 2) hidden++;
-      var Y = (0.2126 * R + 0.7152 * G + 0.0722 * B) / 255;
+      var isHidden = contrastRatio(composite({ r: R, g: G, b: B, a: a }, bg), bg) < 2;
+      if (isHidden) hidden++;
+      var y255 = 0.2126 * R + 0.7152 * G + 0.0722 * B;
+      var Y = y255 / 255;
       var spread = Math.max(R, G, B) - Math.min(R, G, B);
       if (spread > 30) colourful++;
+      if (Y > 0.75) bright++;
+      if (!isHidden && spread > 50) {
+        var fr = Math.min(255, Math.max(0, R - frK * y255 + 255));
+        var fg = Math.min(255, Math.max(0, G - fgK * y255 + 255));
+        var fb = Math.min(255, Math.max(0, B - fbK * y255 + 255));
+        if (Math.max(fr, fg, fb) - Math.min(fr, fg, fb) < spread * 0.55) washed++;
+      }
       if (Y > 0.92 && spread < 12) white++;
       else if (Y < 0.3) dark++;
+      rgbBins[((R >> 4) << 8) | ((G >> 4) << 4) | (B >> 4)]++;
+      lumBins[Math.min(63, (y255 | 0) >> 2)]++;
     }
     if (drawn === 0) return 'fine';
-    if (clear / (data.length / 4) >= 0.02) return hidden / drawn > 0.15 ? 'flip' : 'fine';
+    if (clear / (data.length / 4) >= 0.02) {
+      return hidden / drawn > 0.15 &&
+        bright / drawn < 0.03 &&
+        washed / drawn < 0.15 &&
+        topSum(rgbBins, 5) / drawn >= 0.8 &&
+        topSum(lumBins, 5) / drawn >= 0.8
+        ? 'flip'
+        : 'fine';
+    }
     var ink = drawn - white;
     var flat = (white + dark) / drawn > 0.85 && (ink ? (ink - dark) / ink : 0) < 0.3;
     return flat && white / drawn > 0.1 && colourful / drawn < 0.05 ? 'flip' : 'fine';
@@ -488,6 +533,56 @@ export const EMAIL_DARK_MODE_LIB = String.raw`(function () {
       return [(own === 0 ? 1 : 0) - f * Y[0], (own === 1 ? 1 : 0) - f * Y[1], (own === 2 ? 1 : 0) - f * Y[2], 0, 1];
     }
     return row(canvas.r / 255, 0).concat(row(canvas.g / 255, 1), row(canvas.b / 255, 2), [0, 0, 0, 1, 0]);
+  }
+
+  // Every property the pass wrote, per document, with the value the mail had
+  // before. A copy puts the selection's colours into the clipboard, and the
+  // reader's dark ones would go into a reply (#1948): showAsSent takes the
+  // mail's own values back for that moment.
+  var darkWrites = new WeakMap();
+
+  function setDark(el, prop, value) {
+    var doc = el.ownerDocument;
+    var written = darkWrites.get(doc);
+    if (!written) {
+      written = new Map();
+      darkWrites.set(doc, written);
+    }
+    var props = written.get(el);
+    if (!props) {
+      props = {};
+      written.set(el, props);
+    }
+    if (!Object.prototype.hasOwnProperty.call(props, prop)) {
+      props[prop] = { value: el.style.getPropertyValue(prop), priority: el.style.getPropertyPriority(prop) };
+    }
+    el.style.setProperty(prop, value, 'important');
+  }
+
+  function putStyle(el, prop, was) {
+    if (was.value) el.style.setProperty(prop, was.value, was.priority);
+    else el.style.removeProperty(prop);
+  }
+
+  /**
+   * Puts the mail's own values back on everything the pass changed. Returns
+   * a function that brings the dark ones back.
+   */
+  function showAsSent(doc) {
+    var undo = [];
+    var written = darkWrites.get(doc);
+    if (written) {
+      written.forEach(function (props, el) {
+        Object.keys(props).forEach(function (prop) {
+          var now = { value: el.style.getPropertyValue(prop), priority: el.style.getPropertyPriority(prop) };
+          putStyle(el, prop, props[prop]);
+          undo.push(function () { putStyle(el, prop, now); });
+        });
+      });
+    }
+    return function () {
+      undo.forEach(function (fn) { fn(); });
+    };
   }
 
   var flipFilters = new WeakMap();
@@ -575,8 +670,25 @@ export const EMAIL_DARK_MODE_LIB = String.raw`(function () {
     });
   }
 
+  // The document's own origin: the webmail's, for the message frame (a
+  // srcdoc frame with allow-same-origin). Null when it can't be told.
+  function ownOrigin(doc) {
+    var view = docPart(doc, 'defaultView');
+    var origin = view && typeof view.origin === 'string' ? view.origin : '';
+    if (origin && origin !== 'null') return origin;
+    try { return new URL(docPart(doc, 'baseURI')).origin; } catch (e) { return null; }
+  }
+
+  // A copy whose pixels can be read: only from the webmail's own origin,
+  // where remote pictures come from while the admin's proxy is on. A copy
+  // from the sender's server needed it to send CORS headers, which few do,
+  // and the browser logged an error for every other picture.
   function loadCorsCopy(src, doc) {
     if (!/^https?:/i.test(src)) return Promise.resolve(null);
+    var origin = ownOrigin(doc);
+    var url;
+    try { url = new URL(src, origin || undefined); } catch (e) { return Promise.resolve(null); }
+    if (!origin || url.origin !== origin) return Promise.resolve(null);
     var copy = docCall(doc, 'createElement', ['img']);
     copy.crossOrigin = 'anonymous';
     copy.referrerPolicy = 'no-referrer';
@@ -596,7 +708,8 @@ export const EMAIL_DARK_MODE_LIB = String.raw`(function () {
     var job = imageJobs.get(img);
     if (!job) {
       var view = docPart(doc, 'defaultView');
-      var computed = view ? view.getComputedStyle(img).filter : '';
+      var imgStyle = view ? view.getComputedStyle(img) : null;
+      var computed = imgStyle ? imgStyle.filter : '';
       job = {
         sender: computed && computed !== 'none' ? computed : '',
         inline: img.style.getPropertyValue('filter'),
@@ -615,11 +728,11 @@ export const EMAIL_DARK_MODE_LIB = String.raw`(function () {
     }).then(function (pixels) {
       if (!loaded || !img.isConnected || job.turn !== turn) return;
       if (!pixels) {
-        img.style.setProperty('background-color', formatColor(original), 'important');
+        setDark(img, 'background-color', formatColor(original));
         return;
       }
       var id = judgeImagePixels(pixels, bg) === 'flip' ? flipFilterId(doc, bg) : null;
-      if (id) img.style.setProperty('filter', (job.sender ? job.sender + ' ' : '') + 'url(#' + id + ')', 'important');
+      if (id) setDark(img, 'filter', (job.sender ? job.sender + ' ' : '') + 'url(#' + id + ')');
       else if (job.inline) img.style.setProperty('filter', job.inline, job.priority);
       else img.style.removeProperty('filter');
     });
@@ -667,6 +780,14 @@ export const EMAIL_DARK_MODE_LIB = String.raw`(function () {
     var holdReveal = false;
     try {
       if (!win || !body || !html) return imagePass;
+      // Firefox returns null from getComputedStyle while an iframe (or an
+      // ancestor) is display:none (Gecko bug 548397). Wait until the frame has
+      // a presentation instead of recording it as converted and dropping
+      // PENDING_CLASS, which would reveal unpainted dark text on a dark canvas.
+      if (!win.getComputedStyle(html)) {
+        holdReveal = true;
+        return imagePass;
+      }
       converted.set(doc, imagePass);
       var given = typeof options.canvas === 'string' ? parseColor(options.canvas, doc) : options.canvas;
       var canvas = given && given.a > 0 ? given : DEFAULT_CANVAS;
@@ -674,9 +795,16 @@ export const EMAIL_DARK_MODE_LIB = String.raw`(function () {
 
       html.classList.remove(PENDING_CLASS);
       var htmlStyle = win.getComputedStyle(html);
+      if (!htmlStyle) {
+        converted.delete(doc);
+        holdReveal = true;
+        html.classList.add(PENDING_CLASS);
+        return imagePass;
+      }
       var painted = parseColor(htmlStyle.backgroundColor, doc);
       var mailCanvas = painted && painted.a === 1 ? painted : null;
       var base = mailCanvas ? darken(mailCanvas) : canvas;
+      var ownDarkPage = !!options.ownDarkStyles && !mailCanvas;
 
       var elements = [body];
       var all = body.querySelectorAll('*');
@@ -813,7 +941,7 @@ export const EMAIL_DARK_MODE_LIB = String.raw`(function () {
 
       var writes = [];
       var set = function (el, prop, value) {
-        writes.push(function () { el.style.setProperty(prop, value, 'important'); });
+        writes.push(function () { setDark(el, prop, value); });
       };
       var rootImage = htmlStyle.backgroundImage;
       var root = { bg: base, original: mailCanvas || WHITE, onImage: false, clear: rootClear };
@@ -868,7 +996,10 @@ export const EMAIL_DARK_MODE_LIB = String.raw`(function () {
             var original = composite(snap.bg, parent.original);
             var keptDark = snap.bg.a >= 0.9 && toLch(original).l <= DARK_L;
             var framed = snap.borders.some(function (b) { return !!b && b.a > 0; });
-            if (keptDark && !framed && contrastRatio(original, parent.original) >= 3) next = liftApart(next, parent.bg, SEPARATION);
+            // With the mail's own dark styles on, a dark fill right on the
+            // page is that mail's dark page, not a dark block on a white one.
+            var ownPage = ownDarkPage && parent === root;
+            if (keptDark && !framed && !ownPage && contrastRatio(original, parent.original) >= 3) next = liftApart(next, parent.bg, SEPARATION);
             var clear = mayClear && landsOnCanvas(next, parent.bg);
             surface = {
               bg: clear ? parent.bg : composite(next, parent.bg), original: original, onImage: false, clear: clear, kept: keptDark,
@@ -989,7 +1120,8 @@ export const EMAIL_DARK_MODE_LIB = String.raw`(function () {
     judgeImagePixels: judgeImagePixels,
     flipFilterMatrix: flipFilterMatrix,
     hasImage: hasImage,
-    apply: apply
+    apply: apply,
+    showAsSent: showAsSent
   };
 })`;
 
@@ -1002,16 +1134,35 @@ export function buildEmailDarkModeScript(options: EmailDarkModeOptions = {}): st
   const opts = JSON.stringify({
     remoteContentAllowed: !!options.remoteContentAllowed,
     canvas: options.canvas ?? emailDarkCanvas(),
+    ownDarkStyles: !!options.ownDarkStyles,
   });
   return `
 (function () {
   ${PAGE_DOM_SOURCE}
   if (!pagePart(document, 'body') || !pageOnce(document, 'darkRecolor')) return;
+  var engine = null;
   try {
-    (${EMAIL_DARK_MODE_LIB})().apply(document, ${opts});
+    engine = (${EMAIL_DARK_MODE_LIB})();
+    engine.apply(document, ${opts});
   } catch (e) {
     pagePart(document, 'documentElement').classList.remove('${DARK_PENDING_CLASS}');
   }
+  // Copied text takes the mail's own colours, not the dark ones, or a paste
+  // into a reply is light grey for a reader in light mode. The WebView copies
+  // right after the listener returns; the dark colours come back before the
+  // next paint, not in a microtask, which would run before the copy.
+  var copying = false;
+  try {
+    pageCall(document, 'addEventListener', ['copy', function () {
+      if (!engine || copying) return;
+      copying = true;
+      var restore = engine.showAsSent(document);
+      requestAnimationFrame(function () {
+        copying = false;
+        restore();
+      });
+    }, true]);
+  } catch (e) {}
   var report = pageGlobal(window, '__rnReport');
   if (typeof report === 'function') setTimeout(report, 0);
 })();

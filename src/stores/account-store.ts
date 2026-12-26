@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { createPersistStorage } from './persist-storage';
 import { AccountLimitError, generateAccountId, MAX_ACCOUNTS, setKnownAccounts } from '../lib/account-utils';
 import { automaticAccountColor, isAccountColor } from '../lib/account-color';
+import { setActiveIdentityLogin } from '../lib/identity-cache';
 
 export interface AccountEntry {
   id: string;
@@ -219,7 +220,26 @@ export const useAccountStore = create<AccountState>()(
   ),
 );
 
+/**
+ * Resolves once the registry was read from storage. It waits for the read
+ * under way: a second one could put an older registry over a change made
+ * right after the first.
+ */
+export function accountsLoaded(): Promise<void> {
+  if (useAccountStore.persist.hasHydrated()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const off = useAccountStore.persist.onFinishHydration(() => {
+      off();
+      resolve();
+    });
+  });
+}
+
 // generateAccountId keeps the ids accounts were signed in under, which it
 // reads from the registry (see lib/account-utils).
 setKnownAccounts(useAccountStore.getState().accounts);
-useAccountStore.subscribe((state) => setKnownAccounts(state.accounts));
+setActiveIdentityLogin(useAccountStore.getState().activeAccountId);
+useAccountStore.subscribe((state) => {
+  setKnownAccounts(state.accounts);
+  setActiveIdentityLogin(state.activeAccountId);
+});

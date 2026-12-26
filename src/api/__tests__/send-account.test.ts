@@ -57,6 +57,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   resetSendIdentities();
   client.getSubmissionAccountIds.mockReturnValue(['me', 'team']);
+  client.getMaxCallsInRequest.mockReturnValue(16);
   client.request.mockImplementation(async (calls) => identitiesAnswer(calls));
 });
 
@@ -87,6 +88,21 @@ describe('resolveSendAccountId', () => {
     expect(client.request).toHaveBeenCalledTimes(1);
   });
 
+  it('finds the group among more accounts than the server takes calls in one request', async () => {
+    client.getMaxCallsInRequest.mockReturnValue(2);
+    client.getSubmissionAccountIds.mockReturnValue(['me', 'g1', 'g2', 'g3', 'team']);
+    client.request.mockImplementation(async (calls) => {
+      if (calls.length > 2) throw new Error('JMAP request failed: 400');
+      const answer = identitiesAnswer(calls);
+      // The other groups have no identity of their own.
+      for (const [, body] of answer.methodResponses as Array<[string, { accountId: string; list: Identity[] }, string]>) {
+        if (body.accountId.startsWith('g')) body.list = [];
+      }
+      return answer;
+    });
+    await expect(resolveSendAccountId('team@example.com')).resolves.toBe('team');
+  });
+
   it("names the group account's own identity for the address", async () => {
     await expect(sendIdentityIn('team', 'team@example.com')).resolves.toMatchObject({ id: 'i-team' });
   });
@@ -106,6 +122,33 @@ describe('sendTargetFor', () => {
     client.request.mockRejectedValue(new Error('Network request failed'));
     try {
       await expect(sendTargetFor(MIRRORED, 'team@example.com', MAILBOXES)).resolves.toEqual({
+        identityId: 'i-me-team', draftsMailboxId: 'own-drafts', sentMailboxId: 'own-sent',
+      });
+    } finally {
+      accounts.team.name = 'Team';
+    }
+  });
+
+  it('says so instead for a queued message, which has to be looked for where it was sent', async () => {
+    const failing = (type: string) => client.request.mockResolvedValueOnce({
+      methodResponses: [['error', { type }, '0'], ['Identity/get', { list: [ME, MIRRORED] }, '1']],
+    });
+    failing('serverUnavailable');
+    await expect(sendTargetFor(MIRRORED, 'team@example.com', MAILBOXES, { strict: true }))
+      .rejects.toMatchObject({ type: 'serverUnavailable' });
+    // The next try reads them again.
+    await expect(sendTargetFor(MIRRORED, 'team@example.com', MAILBOXES, { strict: true }))
+      .resolves.toMatchObject({ accountId: 'team' });
+  });
+
+  it('sends a queued message from the own account when the other one keeps its identities to itself', async () => {
+    const accounts = client.currentSession.accounts as Record<string, { name: string }>;
+    accounts.team.name = 'team@example.com';
+    client.getSubmissionAccountIds.mockReturnValue(['me']);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    client.request.mockResolvedValue({ methodResponses: [['error', { type: 'accountNotSupportedByMethod' }, '0']] });
+    try {
+      await expect(sendTargetFor(MIRRORED, 'team@example.com', MAILBOXES, { strict: true })).resolves.toEqual({
         identityId: 'i-me-team', draftsMailboxId: 'own-drafts', sentMailboxId: 'own-sent',
       });
     } finally {

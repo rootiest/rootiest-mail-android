@@ -1,3 +1,5 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
   stripSubjectPrefixes,
@@ -32,6 +34,10 @@ describe('stripSubjectPrefixes', () => {
     expect(stripSubjectPrefixes('Re：foo')).toBe('foo');
   });
 
+  it('keeps "PR:", which starts ordinary subjects', () => {
+    expect(stripSubjectPrefixes('Re: PR: press release for Friday')).toBe('PR: press release for Friday');
+  });
+
   it('still does not strip a bare single-letter "R:"', () => {
     expect(stripSubjectPrefixes('R: budget 2024')).toBe('R: budget 2024');
   });
@@ -53,6 +59,17 @@ describe('buildReplySubject / buildForwardSubject', () => {
   it('prepends to a clean subject and returns the bare prefix for empty input', () => {
     expect(buildReplySubject('foo', 'AW:')).toBe('AW: foo');
     expect(buildReplySubject('', 'AW:')).toBe('AW:');
+  });
+});
+
+describe('every language\'s own prefixes', () => {
+  const dir = join(__dirname, '../../../locales');
+  const locales = readdirSync(dir).filter((locale) => existsSync(join(dir, locale, 'common.json')));
+
+  it.each(locales)('%s: a reply or forward again adds no second one', (locale) => {
+    const { reply, forward } = JSON.parse(readFileSync(join(dir, locale, 'common.json'), 'utf8')).email_composer.prefix;
+    expect(buildReplySubject(`${reply} foo`, reply)).toBe(`${reply} foo`);
+    expect(buildForwardSubject(`${forward} foo`, forward)).toBe(`${forward} foo`);
   });
 });
 

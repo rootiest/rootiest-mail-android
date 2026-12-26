@@ -20,6 +20,7 @@ export const SIGNATURE_RANGE_MARKER = 'data-signature-block';
 const SIGNATURE_ALLOWED_TAGS = new Set([
   'p', 'br', 'b', 'strong', 'i', 'em', 'u', 'a', 'span', 'div', 'img',
   'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th',
+  'ul', 'ol', 'li',
 ]);
 const SIGNATURE_ALLOWED_ATTRS = new Set([
   'href', 'style', 'class', 'src', 'alt', 'width', 'height', 'title',
@@ -30,7 +31,7 @@ const SIGNATURE_ALLOWED_ATTRS = new Set([
 /**
  * Sanitize an HTML signature for storage and for the outgoing message. A
  * regex allowlist stands in for the webmail's DOMPurify config
- * (SIGNATURE_SANITIZE_CONFIG): formatting, links, images and tables only; no
+ * (SIGNATURE_SANITIZE_CONFIG): formatting, lists, links, images and tables only; no
  * script, no event handlers, no external URI schemes; images only over https:
  * or as a base64 raster data: URI.
  */
@@ -193,6 +194,62 @@ export function plainTextBodyWithoutSignature(
   return normalized
     .slice(0, normalized.length - plainTextSignature.length)
     .replace(/\n*(?:-- ?)?\n*$/, '');
+}
+
+/**
+ * Where a plain-text body carries the signature, its separator included: the
+ * last place it stands as a block of its own. Null when it doesn't.
+ */
+function plainTextSignatureRange(body: string, signature?: SignatureSource): { start: number; end: number } | null {
+  const text = getPlainTextSignature(signature);
+  if (!text) return null;
+  for (let at = body.lastIndexOf(text); at !== -1; at = at > 0 ? body.lastIndexOf(text, at - 1) : -1) {
+    const end = at + text.length;
+    const lead = /\n{0,2}(?:-- ?\n)?$/.exec(body.slice(0, at))?.[0].length ?? 0;
+    if ((lead >= 2 || at === lead) && (end === body.length || body[end] === '\n')) return { start: at - lead, end };
+  }
+  return null;
+}
+
+/** Where the quote that opens with `firstLine` starts, the blank lines above it included; -1 without one. */
+function plainTextQuoteStart(body: string, firstLine?: string | null): number {
+  if (!firstLine) return -1;
+  let at = body.indexOf(firstLine);
+  if (at > 0 && body[at - 1] !== '\n') return -1;
+  while (at > 0 && body[at - 1] === '\n') at -= 1;
+  return at;
+}
+
+/**
+ * A plain-text body with the signature of `previous` replaced by that of
+ * `next`, where it stands; without one, `next`'s goes in at the end, or in
+ * front of the quote whose first line is `aboveQuote`. Everything else stays
+ * as written.
+ */
+export function swapPlainTextSignature(
+  body: string,
+  previous: SignatureSource,
+  next: SignatureSource,
+  options: { separator?: boolean; aboveQuote?: string | null } = {},
+): string {
+  const quoteAt = plainTextQuoteStart(body, options.aboveQuote);
+  const own = quoteAt === -1 ? body : body.slice(0, quoteAt);
+  const tail = quoteAt === -1 ? '' : body.slice(quoteAt);
+  const quote = tail && !tail.startsWith('\n') ? `\n\n${tail}` : tail;
+  const range = plainTextSignatureRange(own, previous);
+  if (range) {
+    return `${own.slice(0, range.start)}${appendPlainTextSignature('', next, options)}${own.slice(range.end)}${quote}`;
+  }
+  const text = plainTextBodyHasSignature(own, previous) ? plainTextBodyWithoutSignature(own, previous) : own;
+  const signed = appendPlainTextSignature(text, next, options);
+  return signed ? `${signed}${quote}` : tail;
+}
+
+/** `text` added to a plain-text body, in front of the signature it ends with. */
+export function insertBeforePlainTextSignature(body: string, text: string, signature?: SignatureSource): string {
+  const range = plainTextSignatureRange(body, signature);
+  if (!range || body.slice(range.end).trim()) return `${body}${text}`;
+  return `${body.slice(0, range.start)}${text}${body.slice(range.start)}`;
 }
 
 function escapeText(text: string): string {

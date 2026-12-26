@@ -32,11 +32,13 @@ export function ComposingSettings() {
   // Catch-all matching only rewrites From, which the organisation can turn
   // off (webmail composing-settings.tsx customFromEnabled).
   const customFromEnabled = usePolicyFeature('customFromEnabled');
+  const subAddressingEnabled = usePolicyFeature('subAddressingEnabled');
   const signaturePosition = useSettingsStore((s) => s.signaturePosition);
   const signatureSeparatorEnabled = useSettingsStore((s) => s.signatureSeparatorEnabled);
   const signatureNewMailEnabled = useSettingsStore((s) => s.signatureNewMailEnabled);
   const signatureReplyForwardEnabled = useSettingsStore((s) => s.signatureReplyForwardEnabled);
   const requestReadReceiptDefault = useSettingsStore((s) => s.requestReadReceiptDefault);
+  const requestDsnDefault = useSettingsStore((s) => s.requestDsnDefault);
   const emptySubjectWarningEnabled = useSettingsStore((s) => s.emptySubjectWarningEnabled);
   const placeholderWarningEnabled = useSettingsStore((s) => s.placeholderWarningEnabled);
   const recipientMentionsEnabled = useSettingsStore((s) => s.recipientMentionsEnabled);
@@ -191,6 +193,13 @@ export function ComposingSettings() {
       </SettingItem>
 
       <SettingItem
+        label={t('settings.email_behavior.request_dsn.label', "Request delivery notifications by default")}
+        description={t('settings.email_behavior.request_dsn.description', "Turn on Delivery notification for every message you write, where your mail server offers it.")}
+      >
+        <ToggleSwitch checked={requestDsnDefault} onChange={(v) => updateSetting('requestDsnDefault', v)} />
+      </SettingItem>
+
+      <SettingItem
         label={t('settings.email_behavior.empty_subject_warning.label', "Empty subject warning")}
         description={t('settings.email_behavior.empty_subject_warning.description', "Ask for confirmation before sending a message with no subject.")}
       >
@@ -241,17 +250,19 @@ export function ComposingSettings() {
         {segmented(AUTOSAVE_OPTIONS, autoSaveDraftInterval, (v) => updateSetting('autoSaveDraftInterval', v))}
       </View>
 
-      <View style={styles.subBlock}>
-        <Text style={styles.subLabel}>{t('settings.email_behavior.sub_address_delimiter.label', "Sub-Address Delimiter")}</Text>
-        <Text style={styles.subDescription}>
-          {t('settings.email_behavior.sub_address_delimiter.description', "Character separating your username from a sub-address tag. Match the delimiter your mail server uses (e.g. user{delimiter}tag@domain.com).", { delimiter: subAddressDelimiter })}
-        </Text>
-        {segmented(
-          SUPPORTED_SUB_ADDRESS_DELIMITERS.map((d) => ({ label: `user${d}tag`, value: d as string })),
-          subAddressDelimiter,
-          (v) => updateSetting('subAddressDelimiter', v),
-        )}
-      </View>
+      {subAddressingEnabled && (
+        <View style={styles.subBlock}>
+          <Text style={styles.subLabel}>{t('settings.email_behavior.sub_address_delimiter.label', "Sub-Address Delimiter")}</Text>
+          <Text style={styles.subDescription}>
+            {t('settings.email_behavior.sub_address_delimiter.description', "Character separating your username from a sub-address tag. Match the delimiter your mail server uses (e.g. user{delimiter}tag@domain.com).", { delimiter: subAddressDelimiter })}
+          </Text>
+          {segmented(
+            SUPPORTED_SUB_ADDRESS_DELIMITERS.map((d) => ({ label: `user${d}tag`, value: d as string })),
+            subAddressDelimiter,
+            (v) => updateSetting('subAddressDelimiter', v),
+          )}
+        </View>
+      )}
 
       <View style={styles.subBlock}>
         <Text style={styles.subLabel}>{t('settings.email_behavior.send_delay.label', "Undo send / send delay")}</Text>

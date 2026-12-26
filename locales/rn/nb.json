@@ -47,7 +47,11 @@
     "form": {
       "description_placeholder": "Notater, agenda…",
       "location_placeholder": "Sted eller adresse",
-      "time": "Klokkeslett"
+      "time": "Klokkeslett",
+      "status": "Status",
+      "status_cancelled": "Avlyst",
+      "status_confirmed": "Bekreftet",
+      "status_tentative": "Foreløpig"
     },
     "import": {
       "file_too_large_max": "Filen er for stor (maks. {size} MB).",
@@ -86,7 +90,9 @@
       "cancel_outdated": "Kalenderen din har en nyere versjon av denne hendelsen enn denne avlysningen.",
       "remove_error": "Kunne ikke fjerne hendelsen",
       "remove_from_calendar": "Fjern fra kalenderen",
-      "removed_from_calendar": "Fjernet fra kalenderen din."
+      "removed_from_calendar": "Fjernet fra kalenderen din.",
+      "cancel_not_organizer": "Bare {organizer} kan avlyse denne hendelsen (sendt av {sender}).",
+      "cancel_unverified": "Kunne ikke bekrefte at denne avlysningen kommer fra arrangøren."
     },
     "management": {
       "clear_confirm": "Fjern alle",
@@ -132,7 +138,9 @@
       "time_zone": "Tidssone",
       "time_zone_auto": "Enhetens tidssone",
       "time_zone_auto_zone": "Enhetens tidssone ({zone})",
-      "time_zone_desc": "Tidssonen som brukes for nye hendelser og for visning av kalenderen. «Enhetens tidssone» følger denne enheten."
+      "time_zone_desc": "Tidssonen som brukes for nye hendelser og for visning av kalenderen. «Enhetens tidssone» følger denne enheten.",
+      "maps_provider": "Karttjeneste for adresser",
+      "maps_provider_system": "Systemstandard"
     },
     "share": {
       "add_people": "Legg til personer",
@@ -222,6 +230,10 @@
       "created_on": "Opprettet {date}",
       "duplicate_failed": "Kunne ikke duplisere",
       "duplicate_no_book": "Kan ikke duplisere uten en adressebok.",
+      "gender_animate": "Levende",
+      "gender_common": "Felleskjønn",
+      "gender_inanimate": "Ikke-levende",
+      "gender_neuter": "Intetkjønn",
       "no_address_book": "Ingen adressebok",
       "not_found": "Fant ikke kontakten",
       "open_dialer_failed": "Kan ikke åpne telefonappen",
@@ -286,7 +298,8 @@
       "not_found": "Fant ikke gruppen",
       "remove_member": "Fjern medlem",
       "remove_member_confirm": "Vil du fjerne «{name}» fra denne gruppen?",
-      "remove_member_failed": "Kunne ikke fjerne medlemmet"
+      "remove_member_failed": "Kunne ikke fjerne medlemmet",
+      "title": "Grupper"
     },
     "import": {
       "change_target": "Endre",
@@ -314,7 +327,8 @@
     "directory": {
       "restricted_hint": "E-postserveren din viser bare kontoene du allerede jobber med, for eksempel gruppene dine og personene som deler med deg.",
       "restricted_queries_off": "E-postserveren din viser bare kontoene du allerede jobber med, for eksempel gruppene dine og personene som deler med deg. En administrator kan slå på katalogsøk slik at alle vises."
-    }
+    },
+    "deselect_contact": "Fjern valget av {name}"
   },
   "context_menu": {
     "color_tag": "Etikett",
@@ -390,6 +404,7 @@
     "save_draft": "Lagre utkast",
     "save_failed_no_drafts": "Det finnes ingen Utkast-mappe å lagre dette utkastet i.",
     "save_failed_no_identity": "Avsenderidentitetene dine kunne ikke lastes inn, så dette utkastet kan ikke lagres. Sjekk tilkoblingen, eller kopier teksten før du lukker.",
+    "save_without_failed_files": "Utkastet lagres uten filene som ikke kunne lastes opp.",
     "schedule_custom": "Velg dato og klokkeslett…",
     "schedule_in_1h": "Om 1 time",
     "schedule_in_3h": "Om 3 timer",
@@ -434,6 +449,11 @@
     "recipient_has_key": "Fant krypteringsnøkkel",
     "secure_no_key": "Det finnes ingen nøkkel for {email} på denne enheten. Importer en under Innstillinger → Kryptering.",
     "secure_offline": "Signerte eller krypterte meldinger kan ikke vente i Utboks. Send meldingen når du er på nett.",
+    "bcc_not_sent": "Ikke sendt til disse blindkopimottakerne: {recipients}",
+    "bcc_unconfirmed": "Ikke bekreftet for disse blindkopimottakerne, som kanskje allerede har meldingen: {recipients}",
+    "bcc_not_cancelled": "Disse blindkopimottakerne får meldingen likevel: {recipients}",
+    "draft_encrypted_note": "Kryptert utkast. Åpne det i Bulwark med nøkkelen din låst opp.",
+    "readable_draft_left": "En tidligere versjon av dette utkastet ligger fortsatt i Utkast, ukryptert. Slett den der.",
     "secure_unlock_reason": "Nøkkelen din signerer denne meldingen.",
     "send_unconfirmed_body": "Serveren bekreftet ikke sendingen. Sjekk Sendt-mappen før du sender på nytt. Utkastet ditt er beholdt.",
     "send_unconfirmed_title": "Sendingen er ikke bekreftet",
@@ -447,7 +467,9 @@
     "draft_kept_title": "Lagret på denne enheten",
     "draft_kept_body": "Den havner i Utkast når du er logget inn og på nett igjen.",
     "rescued_draft_title": "Lagret i Utkast",
-    "rescued_draft_body": "En melding du skrev, kunne ikke lagres tidligere. Den ligger nå i Utkast."
+    "rescued_draft_body": "En melding du skrev, kunne ikke lagres tidligere. Den ligger nå i Utkast.",
+    "different_account_body": "Denne meldingen kom til {origin}, og du svarer fra {sender}.",
+    "different_account_title": "Vil du sende fra en annen konto?"
   },
   "email_list": {
     "cross_account_move_offline": "Du må være tilkoblet for å flytte mellom kontoer",
@@ -494,7 +516,9 @@
     "swipe_spam": "Søppelpost",
     "total": "totalt",
     "undo_failed": "Kunne ikke angre",
-    "unknown_tag": "ikke definert her"
+    "unknown_tag": "ikke definert her",
+    "removed_from_folder": "Fjernet fra mappen",
+    "removed_from_folder_count": "{count, plural, one {# e-post} other {# e-poster}} fjernet fra mappen"
   },
   "email_viewer": {
     "add_sender_to_contacts": "Legg til avsender som kontakt",
@@ -586,7 +610,19 @@
       "title": "Apppakke fra en e-post",
       "message": "«{name}» er en Android-apppakke. En app som installeres fra en e-post, kan ta over denne enheten. Fortsett bare hvis du ventet denne filen.",
       "continue": "Fortsett"
-    }
+    },
+    "delete_conversation": "Slett samtalen",
+    "load_failed_retry": "Kunne ikke laste inn denne meldingen. Kontroller tilkoblingen og prøv igjen.",
+    "move_conversation": "Flytt samtalen til…",
+    "offline_uncached": "Du er frakoblet. Denne meldingen er ikke lastet ned ennå. Koble til igjen og prøv på nytt.",
+    "verification_code": {
+      "copy_short": "Kopier kode"
+    },
+    "link_actions": {
+      "share": "Del lenke",
+      "copy_text": "Kopier tekst"
+    },
+    "print_failed": "Kunne ikke skrive ut denne meldingen."
   },
   "files": {
     "delete_cascade_hint": "Mapper slettes sammen med alt innholdet. Dette kan ikke angres.",
@@ -798,7 +834,10 @@
       "server_cert_active": "Logger på med klientsertifikatet «{alias}». Trykk for å velge et annet.",
       "server_cert_clear": "Logg på uten sertifikatet",
       "server_cert_failed": "Kunne ikke velge et sertifikat",
-      "server_cert_hint": "Ber serveren din om et klientsertifikat? Velg et som er installert på denne enheten."
+      "server_cert_hint": "Ber serveren din om et klientsertifikat? Velg et som er installert på denne enheten.",
+      "client_id_label": "OAuth-klient-ID",
+      "client_id_show": "Bruk en bestemt OAuth-klient-ID",
+      "client_id_hint": "Bare hvis administratoren har gitt deg en. La feltet stå tomt, så velger Bulwark for deg."
     }
   },
   "offline": {
@@ -815,7 +854,8 @@
       "title": "Synkronisering uten nett",
       "unable_to_download": "Kan ikke laste ned",
       "up_to_date": "Allerede oppdatert"
-    }
+    },
+    "load_failed": "Du er frakoblet. Koble til igjen og prøv på nytt."
   },
   "org_templates": {
     "personal_in_account": "Malene dine lagres i kontoen din, så du har dem på alle enheter du logger på. Alle du deler innboksen din med, kan lese dem.",
@@ -897,7 +937,17 @@
       "accessibility_link": {
         "description_mobile": "Tekststørrelse, redusert bevegelse og forhåndsvalgene for tilgjengelighet finner du på siden Tilgjengelighet."
       },
-      "description_mobile": "Tilpass hvordan appen ser ut"
+      "description_mobile": "Tilpass hvordan appen ser ut",
+      "widget_opacity": {
+        "default": "Standard",
+        "description": "Gjør bakgrunnen mindre dekkende, slik at bakgrunnsbildet vises gjennom widgetene på startskjermen.",
+        "label": "Dekkevne for widgetbakgrunn",
+        "opaque": "100 % (dekkende)",
+        "per_widget": "Dekkevne for hver widget",
+        "per_widget_description": "Velg ulik dekkevne for de enkelte widgetene.",
+        "title": "Widgeter på startskjermen",
+        "transparent": "0 % (gjennomsiktig)"
+      }
     },
     "badges": {
       "experimental": "Eksperimentell",
@@ -1013,7 +1063,8 @@
       "turn_off_title": "Vil du slå av likevel?",
       "turn_off_unknown": "Bulwark kunne ikke sjekke om endringer som er gjort på denne enheten, har nådd serveren. De går tapt hvis du slår av synkronisering nå.",
       "turning_off": "Laster opp endringer og fjerner deretter dataene fra denne enheten…",
-      "turning_on": "Konfigurerer…"
+      "turning_on": "Konfigurerer…",
+      "read_only_on_device": "Skrivebeskyttet på denne enheten"
     },
     "downloads": {
       "attachment_template": {
@@ -1079,7 +1130,8 @@
         "description_synced_mobile": "Eksternt innhold lastes alltid inn for avsendere på denne listen. {count} synkronisert via adresseboken din.",
         "sync_add_failed": "Kunne ikke synkronisere til adresseboken",
         "sync_remove_failed": "Kunne ikke fjerne fra adresseboken",
-        "synced_badge": "Synkronisert via adresseboken"
+        "synced_badge": "Synkronisert via adresseboken",
+        "undo_other_account": "Denne avsenderen sto i adresseboken til en annen konto. Bytt tilbake til den kontoen for å legge til avsenderen igjen."
       },
       "disable_threading": {
         "description": "Vis e-poster som individuelle meldinger i stedet for gruppert etter samtale",
@@ -1087,6 +1139,19 @@
       },
       "recipient_mentions": {
         "description_mobile": "Når du skriver @ i meldingen, foreslås mottakerne, og fornavnet til den du velger, settes inn."
+      },
+      "mark_read_on_reply": {
+        "description": "En melding du svarer på eller videresender, merkes som lest, også når meldinger aldri merkes som lest ved åpning.",
+        "label": "Merk som lest etter svar eller videresending"
+      },
+      "message_zoom": {
+        "default": "100 % (standard)",
+        "description": "Standardzoom for meldingsinnhold på denne enheten.",
+        "label": "Zoom i meldinger"
+      },
+      "request_dsn": {
+        "description": "Slå på Leveringsvarsel for alle meldinger du skriver, der e-postserveren tilbyr det.",
+        "label": "Be om leveringsvarsel som standard"
       }
     },
     "experimental": {
@@ -1101,7 +1166,10 @@
         "confirm_save": "Bekreft lagring",
         "save_warning": "Lagring overskriver eventuelle visuelle regler. Dette kan ikke angres. Klikk på «Lagre» igjen for å bekrefte."
       },
-      "validation_header_name": "Skriv inn et navn på meldingshode som bare bruker bokstavene A–Z, sifre, bindestreker og understreker, for eksempel X-Spam-Flag."
+      "validation_header_name": "Skriv inn et navn på meldingshode som bare bruker bokstavene A–Z, sifre, bindestreker og understreker, for eksempel X-Spam-Flag.",
+      "plugin_section_label": "Regler fra {id}",
+      "plugin_sections_title": "Etterlatte regler fra tillegg",
+      "server_rules": "Serverregler"
     },
     "folders": {
       "account": "Konto",
@@ -1192,7 +1260,15 @@
         "reveal": "Vis (sveip, og trykk deretter)"
       },
       "unified_cross_account": "Samlede visninger på tvers av kontoer",
-      "unified_cross_account_description": "Slå sammen alle påloggede kontoer i «Samlet innboks». Når dette er av, holdes de samlede visningene innenfor den aktive kontoen og dens delte mapper."
+      "unified_cross_account_description": "Slå sammen alle påloggede kontoer i «Samlet innboks». Når dette er av, holdes de samlede visningene innenfor den aktive kontoen og dens delte mapper.",
+      "open_at_start": {
+        "description": "Velg hvilken fane som åpnes når appen starter på nytt. Trykk på varsler og lenker åpner fortsatt innholdet direkte.",
+        "label": "Åpne ved oppstart"
+      },
+      "visible_tabs": {
+        "description": "Velg hvilke faner som er synlige på denne enheten. E-post og Innstillinger er alltid synlige.",
+        "title": "Navigasjon"
+      }
     },
     "message_list_order": {
       "description": "Hvilke meldinger som kommer først i listen. Innenfor hver gruppe kommer nyeste først; bryteren i overskriften veksler fortsatt mellom eldste og nyeste.",
@@ -1213,7 +1289,13 @@
         "app_icon_badge_desc": "Vis antall uleste i innboksen som et merke på appikonet.",
         "sound_channel_hint": "Lyd og vibrering for e-postvarsler styres av Android-varslingskanalen: Trykk lenge på et varsel, eller åpne appinnstillingene i systemet.",
         "mute_account": "Demp denne kontoen",
-        "mute_account_desc": "Ingen varsler om ny e-post på denne kontoen. Trykk lenge på en mappe i sidepanelet for å dempe den eller slå på varsler for den alene."
+        "mute_account_desc": "Ingen varsler om ny e-post på denne kontoen. Trykk lenge på en mappe i sidepanelet for å dempe den eller slå på varsler for den alene.",
+        "do_not_disturb": "Sett varsler på pause",
+        "do_not_disturb_desc": "Demp e-postvarsler og kalenderpåminnelser til du slår av dette",
+        "quiet_hours": "Stille timer",
+        "quiet_hours_desc": "Demp e-postvarsler på denne enheten i et fast tidsrom hver dag",
+        "quiet_hours_end": "Slutt",
+        "quiet_hours_start": "Start"
       },
       "push": {
         "confirm_disable_message_mobile": "Denne enheten slutter å motta varsler om ny e-post for denne kontoen.",
@@ -1260,7 +1342,9 @@
         "err_apns_empty": "iOS returnerte et tomt push-token.",
         "err_apns_token": "iOS kunne ikke utstede et push-token ({detail}).",
         "err_relay_no_apns": "Push-reléet på {url} leverer ikke til iPhone og iPad ennå.",
-        "err_url_refused": "E-postserveren nekter å sende varsler til reléet på {url}. Den godtar bare https-adresser på et offentlig domenenavn, ikke en privat IP-adresse eller et lokalt navn som localhost, .local eller .lan. Bruk det driftede reléet, eller gi reléet ditt et offentlig domenenavn."
+        "err_url_refused": "E-postserveren nekter å sende varsler til reléet på {url}. Den godtar bare https-adresser på et offentlig domenenavn, ikke en privat IP-adresse eller et lokalt navn som localhost, .local eller .lan. Bruk det driftede reléet, eller gi reléet ditt et offentlig domenenavn.",
+        "err_fcm_play_services": "Google Play-tjenester er ikke tilgjengelig på denne enheten, så Firebase-push kan ikke slås på. Installer en UnifiedPush-distributør, for eksempel ntfy, og bytt Leveringsmetode til UnifiedPush.",
+        "err_fcm_play_services_up": "Google Play-tjenester er ikke tilgjengelig på denne enheten. Bytt Leveringsmetode til UnifiedPush i stedet."
       },
       "calendar": {
         "invitation_parsing": "Les kalenderinvitasjoner i e-post",
@@ -1393,6 +1477,7 @@
         "disable_hint": "Skriv inn passordet ditt for å slå av tofaktorautentisering.",
         "enable_error": "Kunne ikke aktivere tofaktorautentisering.",
         "enabled_message": "Du blir bedt om en kode neste gang du logger på.",
+        "enabled_sign_in_again": "Logg på igjen med passordet og en kode fra autentiseringsappen.",
         "enabled_title": "Tofaktorautentisering aktivert",
         "enrol_hint": "Legg til denne hemmeligheten i autentiseringsappen, og skriv deretter inn den 6-sifrede koden for å bekrefte.",
         "inactive": "Inaktiv",
@@ -1405,6 +1490,13 @@
         "section_title": "Tofaktorautentisering",
         "disable_hint_code": "Skriv inn passordet og en kode fra autentiseringsappen for å slå av tofaktorautentisering."
       },
+      "restricted": "Serveren din lar bare apper som administratoren har godkjent, endre passord, tofaktorautentisering, app-passord og API-nøkler. Bulwark logget på uten den godkjenningen, så e-post, kontakter, kalendere og filer fungerer, men disse innstillingene gjør det ikke. Endre dem i serverens nettgrensesnitt eller i Bulwark-nettposten.",
+      "restricted_sign_in_again": "Bulwark logget på før serveren din lot apper administrere disse innstillingene. Logg på igjen for å administrere passord, tofaktorautentisering, app-passord og API-nøkler her.",
+      "screen_privacy": {
+        "block_screenshots": "Blokker skjermbilder",
+        "block_screenshots_description": "Hindrer skjermbilder og skjermopptak av appen og skjuler innholdet i oversikten over nylige apper.",
+        "title": "Skjermpersonvern"
+      },
       "app_lock": {
         "after": "Lås igjen",
         "after_description": "Hvor lenge appen kan være i bakgrunnen før den spør igjen.",
@@ -1413,16 +1505,24 @@
         "after_minutes": "{count, plural, one {Etter # minutt} other {Etter # minutter}}",
         "confirm_prompt": "Bekreft for å slå på applås",
         "description": "Be om fingeravtrykk, ansikt eller skjermlås når appen åpnes.",
+        "disable_title": "Slå av skjermlås",
+        "enable_title": "Slå på skjermlås",
+        "failed": "Kunne ikke bekrefte identiteten din på enheten.",
+        "grace_15m": "15 minutter",
+        "grace_1m": "1 minutt",
+        "grace_30s": "30 sekunder",
+        "grace_5m": "5 minutter",
+        "grace_description": "Hvor lenge Bulwark kan være i bakgrunnen før appen låses igjen.",
+        "grace_immediate": "Umiddelbart",
+        "grace_label": "Lås etter",
         "label": "Lås appen",
         "no_screen_lock": "Konfigurer skjermlås, fingeravtrykk eller ansikt på denne enheten først.",
-        "title": "Applås"
-      },
-      "restricted": "Serveren din lar bare apper som administratoren har godkjent, endre passord, tofaktorautentisering, app-passord og API-nøkler. Bulwark logget på uten den godkjenningen, så e-post, kontakter, kalendere og filer fungerer, men disse innstillingene gjør det ikke. Endre dem i serverens nettgrensesnitt eller i Bulwark-nettposten.",
-      "restricted_sign_in_again": "Bulwark logget på før serveren din lot apper administrere disse innstillingene. Logg på igjen for å administrere passord, tofaktorautentisering, app-passord og API-nøkler her.",
-      "screen_privacy": {
-        "block_screenshots": "Blokker skjermbilder",
-        "block_screenshots_description": "Hindrer skjermbilder og skjermopptak av appen og skjuler innholdet i oversikten over nylige apper.",
-        "title": "Skjermpersonvern"
+        "locked_title": "Bulwark er låst",
+        "prompt_subtitle": "Bekreft identiteten din med skjermlåsen på enheten for å fortsette.",
+        "prompt_title": "Lås opp Bulwark",
+        "title": "Applås",
+        "unavailable": "Sett først opp PIN-kode, mønster, fingeravtrykk eller ansiktsopplåsing i innstillingene på enheten.",
+        "unlock": "Lås opp"
       }
     },
     "sidebar_apps": {
@@ -1601,7 +1701,9 @@
         "touch": "Berøring"
       },
       "text_size": {
-        "description_mobile": "Skalerer teksten i appen i tillegg til enhetens tekststørrelse. 100 % er enhetens størrelse."
+        "description_mobile": "Skalerer teksten i appen i tillegg til enhetens tekststørrelse. 100 % er enhetens størrelse.",
+        "description_mobile_device": "Velger du en størrelse, gjelder den bare på denne enheten. Standard følger den synkroniserte størrelsen for kontoen din, i tillegg til tekststørrelsen på enheten.",
+        "follow_account": "Standard ({size})"
       },
       "toast_duration": {
         "automatic": "Automatisk (lenger med skjermleser)"
@@ -1807,10 +1909,12 @@
       "invalid_reason": "Ugyldig signatur ({kind}): {reason}",
       "locked": "Kryptert ({kind}). Lås opp nøkkelen for å lese meldingen.",
       "no_key": "Kryptert ({kind}) til en nøkkel som ikke finnes på denne enheten.",
+      "not_downloaded": "Meldingen kunne ikke lastes ned, så krypteringen og signaturen er ikke sjekket.",
       "self_signed": "Sertifikatet er selvsignert og ikke utstedt av en kjent utsteder.",
       "signed": "Gyldig signatur ({kind})",
       "signed_by": "Gyldig signatur ({kind}) fra {signer}",
       "signer_mismatch": "Den som har signert, er ikke avsenderen som vises i Fra.",
+      "too_large": "Meldingen er større enn {size}, så appen dekrypterer den ikke og sjekker ikke signaturen.",
       "unknown_key": "Signert ({kind}) med en nøkkel du ikke har importert.",
       "unsupported": "Kryptert med {algorithm}, som appen ikke kan dekryptere.",
       "key_offered": "Meldingen inneholder en offentlig nøkkel for {email}. Fingeravtrykk: {fingerprint}",
@@ -1821,15 +1925,19 @@
       "name_constraints": "En sertifiseringsinstans på veien begrenser hvilke adresser den kan gå god for (navnebegrensninger), og dette sertifikatet er utenfor dem, eller de er av en type appen ikke kan kontrollere. Så den instansen teller ikke.",
       "path_limit": "Meldingen har flere sertifikater enn appen kontrollerer, så ingen vei til en klarert utsteder ble funnet.",
       "signer_trusted": "Du stoler på dette sertifikatet",
-      "trust": "Stol på dette sertifikatet",
-      "trust_confirm": "Stol på",
-      "trust_failed": "Kunne ikke stole på sertifikatet",
-      "trust_message": "Meldinger som er signert med dette sertifikatet, vises som bekreftet når de kommer fra {emails}. Sammenlign fingeravtrykket med avsenderen først. SHA-256: {fingerprint}",
+      "signer_unverified": "Signaturen stemmer, underskriver ikke bekreftet",
       "trust_title": "Stole på dette sertifikatet?",
       "unverified": "Signaturen stemmer, underskriver ikke bekreftet",
       "usage": "Sertifikatet er ikke ment for å signere e-post",
       "weak_digest": "Signert med en svak hashalgoritme (SHA-1 eller MD5)",
-      "weak_key": "En nøkkel i sertifikatkjeden er for kort (RSA under 2048 bit eller en elliptisk kurve under 256 bit)"
+      "weak_key": "En nøkkel i sertifikatkjeden er for kort (RSA under 2048 bit eller en elliptisk kurve under 256 bit)",
+      "trust_message": "Meldinger som er signert med dette sertifikatet, vises som bekreftet når de kommer fra {emails}. Appen bruker det også til å kryptere meldinger til disse adressene. Sammenlign fingeravtrykket med avsenderen først.\n\nSHA-256: {fingerprint}",
+      "trust": "Stol på",
+      "trust_confirm": "Stol på",
+      "trust_failed": "Kunne ikke stole på sertifikatet",
+      "signer_unnamed": "Nøkkelen eller sertifikatet til underskriveren har ingen e-postadresse og kan derfor ikke knyttes til avsenderen som vises under Fra.",
+      "partly_signed": "Bare en del av denne meldingen er signert; signaturen dekker ikke hele meldingen",
+      "cert_expired": "Sertifikatet har utløpt etter at meldingen ble mottatt."
     },
     "biometric_prompt": "Lås opp krypteringsnøkkelen",
     "biometric_save_prompt": "Beskytt passordfrasen med fingeravtrykk eller ansikt",
@@ -1870,11 +1978,14 @@
     "find_key_any": "Finn en nøkkel",
     "import": "Importer",
     "import_cert": "Importer sertifikat",
+    "import_p12": "Importer S/MIME-sertifikat (.p12)",
+    "import_pgp_file": "Importer PGP-nøkkelfil",
     "import_public_file": "Importer fil med offentlig nøkkel",
     "imported": "{key} er importert",
     "lock": "Lås",
     "lock_all": "Lås alle nøkler",
     "lock_all_keys_description": "Lås alle opplåste nøkler til de låses opp igjen.",
+    "lock_all_description": "Glem de opplåste nøklene til du skriver inn passordfrasen deres på nytt.",
     "locked": "Låst",
     "locked_all": "Nøklene er låst",
     "lookup_confirm": "Sammenlign dette fingeravtrykket med det eieren ga deg (personlig eller på telefon) før du importerer nøkkelen.",
@@ -1887,14 +1998,19 @@
     "no_other_keys": "Ingen ennå.",
     "no_own_keys": "Ingen nøkler ennå.",
     "not_a_key": "Dette er ikke en nøkkel eller et sertifikat appen kan lese.",
+    "others_description": "Offentlige nøkler og sertifikater du krypterer til og sjekker signaturer med. Nøkler fra signert e-post og nøkler i kontaktene dine brukes også.",
+    "others_title": "Andres nøkler",
+    "own_description": "Signer og dekrypter e-post med OpenPGP eller S/MIME. Private nøkler blir værende i enhetens sikre lagring og låses opp med passordfrasen én gang per appøkt.",
     "own_title": "Nøklene dine",
     "p12_password_check_message": "Skriv inn passordet .p12-filen ble eksportert med.",
     "p12_opening": "Åpner sertifikatet. Dette kan ta litt tid…",
     "passphrase_checking": "Kontrollerer passordfrasen…",
     "backup_restoring": "Gjenoppretter nøklene dine…",
+    "p12_password_message": "Skriv inn passordet .p12-filen ble eksportert med. Du trenger det igjen for å låse opp nøkkelen etter at appen starter på nytt.",
     "p12_password_title": "Sertifikatpassord",
     "passphrase": "Passordfrase",
     "passphrase_check_message": "Skriv inn passordfrasen til denne nøkkelen. Den sjekkes med en gang.",
+    "passphrase_message": "Skriv inn passordfrasen til denne nøkkelen. Den sjekkes nå, og du blir spurt om den igjen én gang per appøkt.",
     "passphrase_title": "Passordfrase for nøkkelen",
     "password": "Passord",
     "paste_pgp": "Lim inn PGP-nøkkel",
@@ -2278,7 +2394,11 @@
     "publish_summary_sent": "{count} sendt"
   },
   "notifications": {
-    "vacation_filters_off": "Fraværsinnstillingene er lagret, men filtrene dine er slått av. Lagre på nytt for å slå dem på igjen."
+    "none_in_spam": "Ikke endret: Ingen av disse meldingene ligger i Søppelpost.",
+    "vacation_filters_off": "Fraværsinnstillingene er lagret, men filtrene dine er slått av. Lagre på nytt for å slå dem på igjen.",
+    "archive_own_copies": "{count, plural, one {Ikke arkivert: Du sendte denne meldingen, så den blir liggende i Sendt.} other {Ikke arkivert: Du sendte disse meldingene, så de blir liggende i Sendt.}}",
+    "row_only_drafts": "{count, plural, one {Ikke endret: Dette er et utkast. Åpne Utkast for å endre det.} other {Ikke endret: Dette er utkast. Åpne Utkast for å endre dem.}}",
+    "spam_own_copies": "{count, plural, one {Ikke rapportert som søppelpost: Du sendte denne meldingen.} other {Ikke rapportert som søppelpost: Du sendte disse meldingene.}}"
   },
   "offlineWipe": {
     "hidden_until_sign_in": "Serveren godtar ikke lenger den lagrede påloggingen for {account}. E-posten for kontoen forblir skjult på denne enheten til du logger på igjen."
@@ -2507,9 +2627,29 @@
     "unreachable": "Får ikke kontakt med {host}. Ny e-post kommer kanskje ikke fram.",
     "server_error": "{host} har problemer. Ny e-post kommer kanskje ikke fram.",
     "rate_limited": "{host} begrenser antall forespørsler. Ny e-post kan bli forsinket.",
-    "sign_in_failing": "Påloggingen til {host} kan ikke fornyes. Ny e-post kommer ikke fram før den er fornyet."
+    "sign_in_failing": "Påloggingen til {host} kan ikke fornyes. Ny e-post kommer ikke fram før den er fornyet.",
+    "reconnecting": "Kobler til på nytt…"
   },
   "mailbox_context_menu": {
     "import_mail": "Importer e-post (.eml eller .zip)"
+  },
+  "account": {
+    "not_connected": "Denne kontoen er ikke tilkoblet"
+  },
+  "classification": {
+    "encryption_required": "Denne klassifiseringen krever kryptering. Slå på S/MIME- eller OpenPGP-kryptering i meldingsvinduet."
+  },
+  "mail_p2_folders": {
+    "empty_folder_confirm_delete": "Slette {count, plural, one {meldingen} other {alle # meldingene}} i {folder} for godt? Dette kan ikke angres.",
+    "empty_folder_confirm_trash": "Flytte {count, plural, one {meldingen} other {alle # meldingene}} i {folder} til papirkurven?",
+    "empty_folder_delete": "Slett for godt",
+    "empty_folder_move": "Flytt til papirkurven",
+    "empty_folder_title": "Vil du tømme {folder}?"
+  },
+  "remove_questions": {
+    "delete_conversation_forever_message": "{count, plural, one {Du kan ikke få tilbake meldingen i samtalen.} other {Du kan ikke få tilbake de # meldingene i samtalen.}}",
+    "delete_conversation_forever_title": "Slette denne samtalen for godt?",
+    "delete_conversation_message": "Meldingene i samtalen flyttes til papirkurven.",
+    "delete_conversation_title": "Slette denne samtalen?"
   }
 }

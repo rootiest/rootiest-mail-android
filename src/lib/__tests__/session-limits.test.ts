@@ -18,6 +18,7 @@ import {
   SESSION_END_RETRY_MS,
   endSessionForLimit,
   forgetActivity,
+  keepNotingActivity,
   lastActivity,
   noteActivity,
   noteSignedIn,
@@ -96,6 +97,25 @@ describe('a start after the app was away', () => {
     // Signed in again: the activity before the sign-out no longer counts.
     noteSignedIn(ADA, NOW);
     expect(await sessionEndedWhileAway(NOW + MIN)).toBeNull();
+  });
+
+  it('counts an idle limit set later from the last use, not from the sign-in', async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setInterval', 'clearInterval'] });
+    let foreground = true;
+    const stop = keepNotingActivity(() => foreground);
+    try {
+      givenPolicy(null);
+      noteSignedIn(ADA, NOW);
+      vi.advanceTimersByTime(5 * HOUR);
+      givenPolicy({ organisation: { session: { idleMinutes: 30 } } });
+      expect(await sessionEndedWhileAway()).toBeNull();
+      foreground = false;
+      vi.advanceTimersByTime(HOUR);
+      expect(await sessionEndedWhileAway()).toMatchObject({ kind: 'idle' });
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
   });
 
   it('forgets the activity at a sign-out, on the device too', async () => {
@@ -178,7 +198,7 @@ describe('endSessionForLimit', () => {
 describe('wiring', () => {
   it('checks the limits before a start restores the session, and notes each sign-in', () => {
     const auth = readFileSync(join(__dirname, '../../stores/auth-store.ts'), 'utf8');
-    expect(auth).toMatch(/const ended = await limits\.sessionEndedWhileAway\(\)[\s\S]{0,120}if \(await get\(\)\.logoutAll\(\)\) \{\s*limits\.announceSessionEnd/);
+    expect(auth).toMatch(/const ended = await limits\.sessionEndedWhileAway\(\)[\s\S]{0,120}if \(await get\(\)\.logoutAll\(\{ keepUnsent: true \}\)\) \{\s*limits\.announceSessionEnd/);
     expect(auth).toContain("m.noteSignedIn(signedIn!.accountId)");
     const app = readFileSync(join(__dirname, '../../../App.tsx'), 'utf8');
     expect(app).toContain('<SessionTimeoutGuard />');

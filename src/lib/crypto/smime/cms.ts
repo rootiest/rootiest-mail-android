@@ -145,6 +145,13 @@ function keyTransInfo(ri: pkijs.RecipientInfo): pkijs.KeyTransRecipientInfo | nu
 
 type RecipientId = pkijs.IssuerAndSerialNumber | asn1js.OctetString;
 
+/** The certificate's subjectKeyIdentifier extension, or null. */
+function subjectKeyIdOf(cert: pkijs.Certificate): Uint8Array | null {
+  const ski = cert.extensions?.find((e) => e.extnID === '2.5.29.14');
+  const v = ski ? asn1js.fromBER(ski.extnValue.valueBlock.valueHexView) : undefined;
+  return v && v.offset !== -1 && v.result instanceof asn1js.OctetString ? new Uint8Array(v.result.valueBlock.valueHexView) : null;
+}
+
 function matchesRecipient(rid: RecipientId, certificate: Uint8Array): boolean {
   try {
     const cert = parseCertificateDer(certificate);
@@ -153,11 +160,8 @@ function matchesRecipient(rid: RecipientId, certificate: Uint8Array): boolean {
       return bytesEqual(new Uint8Array(rid.issuer.toSchema().toBER(false)), new Uint8Array(cert.issuer.toSchema().toBER(false)));
     }
     if (rid instanceof asn1js.OctetString) {
-      const ski = cert.extensions?.find((e) => e.extnID === '2.5.29.14');
-      if (!ski) return false;
-      const v = asn1js.fromBER(ski.extnValue.valueBlock.valueHexView);
-      if (v.offset === -1) return false;
-      return bytesEqual(new Uint8Array((v.result as asn1js.OctetString).valueBlock.valueHexView), new Uint8Array(rid.valueBlock.valueHexView));
+      const ski = subjectKeyIdOf(cert);
+      return !!ski && bytesEqual(ski, new Uint8Array(rid.valueBlock.valueHexView));
     }
   } catch {
     // unparsable certificate: no match
@@ -336,13 +340,14 @@ export interface SmimeSignatureStatus {
   cryptoValid: boolean;
   signerEmail?: string;
   signerEmailMatch?: boolean;
+  /** Every address the certificate names. */
+  signerEmails?: string[];
   selfSigned?: boolean;
+  /** The certificate was valid when the message arrived and has expired since. */
   certExpired?: boolean;
   signerFingerprint?: string;
   signerSubject?: string;
-  /** Every address the signer's certificate names, lower case. */
-  signerEmails?: string[];
-  /** The signer's certificate, to remember as a recipient certificate. */
+  /** The signer's certificate, for the user to trust. */
   signerCertificate?: Uint8Array;
   /**
    * A trusted issuer or a trusted certificate vouches for the signer, and the
@@ -365,15 +370,25 @@ function extractSignedData(ci: pkijs.ContentInfo): pkijs.SignedData {
 function extractInnerContent(sd: pkijs.SignedData): Uint8Array {
   const eContent = sd.encapContentInfo?.eContent;
   if (!eContent) throw new Error('No encapsulated content in SignedData');
-  if (eContent instanceof asn1js.OctetString) {
-    const children = eContent.valueBlock.value as asn1js.OctetString[] | undefined;
-    if (children?.length) return concatBytes(...children.map((c) => new Uint8Array(c.valueBlock.valueHexView)));
-    return new Uint8Array(eContent.valueBlock.valueHexView);
-  }
+  // The same bytes pkijs checks the signature over.
+  if (eContent instanceof asn1js.OctetString) return new Uint8Array(eContent.getValue());
   throw new Error('Unable to extract content from SignedData');
 }
 
-function extractSignerCertificate(sd: pkijs.SignedData): pkijs.Certificate | null {
+/** The bytes of a SignerIdentifier's subjectKeyIdentifier, the [0] alternative, or null. */
+function subjectKeyIdentifier(sid: unknown): Uint8Array | null {
+  if (!isContext(sid, 0)) return null;
+  const el = sid as asn1js.BaseBlock;
+  const block = (el.idBlock.isConstructed ? (el as asn1js.Constructed).valueBlock.value[0]?.valueBlock : el.valueBlock) as { valueHexView?: Uint8Array } | undefined;
+  return block?.valueHexView ? new Uint8Array(block.valueHexView) : null;
+}
+
+/**
+ * The certificate the first SignerInfo names: by issuer and serial number, or
+ * by subject key identifier (RFC 5652 §5.3): the SHA-1 of the certificate's
+ * public key, or what the certificate's own extension says.
+ */
+async function extractSignerCertificate(sd: pkijs.SignedData): Promise<pkijs.Certificate | null> {
   if (!sd.signerInfos?.length || !sd.certificates?.length) return null;
   const sid = sd.signerInfos[0].sid;
   if (sid instanceof pkijs.IssuerAndSerialNumber) {
@@ -382,13 +397,39 @@ function extractSignerCertificate(sd: pkijs.SignedData): pkijs.Certificate | nul
       if (!bytesEqual(new Uint8Array(sid.serialNumber.valueBlock.valueHexView), new Uint8Array(c.serialNumber.valueBlock.valueHexView))) continue;
       if (bytesEqual(new Uint8Array(sid.issuer.toSchema().toBER(false)), new Uint8Array(c.issuer.toSchema().toBER(false)))) return c;
     }
+  } else {
+    const keyId = subjectKeyIdentifier(sid);
+    for (const c of keyId ? sd.certificates : []) {
+      if (!(c instanceof pkijs.Certificate)) continue;
+      const digest = await webCrypto().subtle.digest('SHA-1', toArrayBuffer(c.subjectPublicKeyInfo.subjectPublicKey.valueBlock.valueHexView));
+      if (keyId && bytesEqual(new Uint8Array(digest), keyId)) return c;
+    }
+    for (const c of keyId ? sd.certificates : []) {
+      if (!(c instanceof pkijs.Certificate)) continue;
+      const ski = subjectKeyIdOf(c);
+      if (!keyId || !ski || !bytesEqual(ski, keyId)) continue;
+      // pkijs knows a key id only as that SHA-1, so it gets the other name.
+      sd.signerInfos[0].sid = new pkijs.IssuerAndSerialNumber({ issuer: c.issuer, serialNumber: c.serialNumber });
+      return c;
+    }
   }
   if (sd.certificates.length === 1 && sd.certificates[0] instanceof pkijs.Certificate) return sd.certificates[0];
   return null;
 }
 
-async function verifyStatus(sd: pkijs.SignedData, data: ArrayBuffer | undefined, fromEmail?: string, trust?: SmimeTrust): Promise<SmimeSignatureStatus> {
-  const signer = extractSignerCertificate(sd);
+/**
+ * `receivedAt` is when the message arrived (now when unknown): the signer's
+ * certificate has to be valid then, not each time the message is opened.
+ * `trust` is whom the app trusts to vouch for signers; without it nobody is
+ * verified.
+ */
+export interface VerifyContext {
+  receivedAt?: string;
+  trust?: SmimeTrust;
+}
+
+async function verifyStatus(sd: pkijs.SignedData, data: ArrayBuffer | undefined, fromEmail?: string, { receivedAt, trust }: VerifyContext = {}): Promise<SmimeSignatureStatus> {
+  const signer = await extractSignerCertificate(sd);
   if (!signer) return { signatureValid: false, cryptoValid: false, signatureError: 'Signer certificate not found in CMS structure' };
   let cryptoValid = false;
   let signatureError: string | undefined;
@@ -407,20 +448,31 @@ async function verifyStatus(sd: pkijs.SignedData, data: ArrayBuffer | undefined,
     // The path to a trusted issuer is built from all of them.
     sd.certificates = messageCertificates;
   }
-  const der = new Uint8Array(signer.toSchema(true).toBER(false));
+  // The certificate as sent: its fingerprint is the one its owner sees.
+  const der = new Uint8Array(signer.toSchema().toBER(false));
   const info = await extractCertificateInfo(signer, der);
   const now = Date.now();
-  const certExpired = now > Date.parse(info.notAfter);
+  const expired = now > Date.parse(info.notAfter);
+  // The certificate has to be valid when the message arrives, not each time
+  // it is opened.
+  const expiredOnArrival = expired && !(Date.parse(receivedAt ?? '') <= Date.parse(info.notAfter));
   const certNotYetValid = now < Date.parse(info.notBefore);
   if (!cryptoValid && !signatureError) signatureError = 'Signature does not match the message content';
-  if (certExpired && !signatureError) signatureError = 'Signer certificate has expired';
+  if (expiredOnArrival && !signatureError) signatureError = 'Signer certificate has expired';
   if (certNotYetValid && !signatureError) signatureError = 'Signer certificate is not yet valid';
+  // Every address the certificate names is the signer's; the one in From is the one to show.
   const addresses = [...new Set(info.emailAddresses.map((e) => e.toLowerCase()))];
-  const signerEmail = addresses[0];
   const from = fromEmail?.trim().toLowerCase();
-  const intact = cryptoValid && !certExpired && !certNotYetValid;
+  const named = from && addresses.includes(from) ? from : undefined;
+  const signerEmail = named ?? addresses[0];
+  const intact = cryptoValid && !expiredOnArrival && !certNotYetValid;
+  const certExpired = expired && !expiredOnArrival;
+  // Whoever vouches had to do so when the message arrived, as the certificate itself.
   const verdict = intact
-    ? await evaluateSigner({ signedData: sd, signerCert: signer, fingerprint: info.fingerprint, addresses, fromEmail: from, trust })
+    ? await evaluateSigner({
+      signedData: sd, signerCert: signer, fingerprint: info.fingerprint, addresses, fromEmail: from, trust,
+      ...(certExpired ? { now: new Date(receivedAt!) } : {}),
+    })
     : { verified: false, via: undefined, anchor: undefined, reasons: [] };
   return {
     signatureValid: intact,
@@ -429,7 +481,7 @@ async function verifyStatus(sd: pkijs.SignedData, data: ArrayBuffer | undefined,
     signerEmail,
     signerEmails: addresses,
     // Any address the certificate names counts, not only the first.
-    signerEmailMatch: from && signerEmail ? addresses.includes(from) : undefined,
+    signerEmailMatch: from && signerEmail ? !!named : undefined,
     selfSigned: bytesEqual(new Uint8Array(signer.issuer.toSchema().toBER(false)), new Uint8Array(signer.subject.toSchema().toBER(false))),
     certExpired,
     signerFingerprint: info.fingerprint,
@@ -452,9 +504,9 @@ export function isSignedData(cms: Uint8Array): boolean {
 }
 
 /** Verify opaque SignedData and return the content it wraps. */
-export async function smimeVerifyOpaque(cms: Uint8Array, fromEmail?: string, trust?: SmimeTrust): Promise<{ mimeBytes: Uint8Array; status: SmimeSignatureStatus }> {
+export async function smimeVerifyOpaque(cms: Uint8Array, fromEmail?: string, context?: VerifyContext): Promise<{ mimeBytes: Uint8Array; status: SmimeSignatureStatus }> {
   const sd = extractSignedData(parseContentInfo(cms));
-  return { mimeBytes: extractInnerContent(sd), status: await verifyStatus(sd, undefined, fromEmail, trust) };
+  return { mimeBytes: extractInnerContent(sd), status: await verifyStatus(sd, undefined, fromEmail, context) };
 }
 
 function lfToCrlf(bytes: Uint8Array): Uint8Array | null {
@@ -471,16 +523,16 @@ function lfToCrlf(bytes: Uint8Array): Uint8Array | null {
 }
 
 /** Verify a detached signature over the signed entity's exact bytes. */
-export async function smimeVerifyDetached(signatureDer: Uint8Array, entity: Uint8Array, fromEmail?: string, trust?: SmimeTrust): Promise<SmimeSignatureStatus> {
+export async function smimeVerifyDetached(signatureDer: Uint8Array, entity: Uint8Array, fromEmail?: string, context?: VerifyContext): Promise<SmimeSignatureStatus> {
   const sd = extractSignedData(parseContentInfo(signatureDer));
   // pkijs prefers embedded content over the data passed in, so a CMS with its
   // own content would vouch for that instead of the part shown.
   if (sd.encapContentInfo?.eContent) throw new Error('Detached signature carries its own content');
-  let status = await verifyStatus(sd, toArrayBuffer(entity), fromEmail, trust);
+  let status = await verifyStatus(sd, toArrayBuffer(entity), fromEmail, context);
   // A relay may have stripped the CRs: retry in canonical form.
   const canonical = lfToCrlf(entity);
   if (!status.cryptoValid && canonical) {
-    const retry = await verifyStatus(sd, toArrayBuffer(canonical), fromEmail, trust);
+    const retry = await verifyStatus(sd, toArrayBuffer(canonical), fromEmail, context);
     if (retry.cryptoValid) status = retry;
   }
   return status;
@@ -599,4 +651,71 @@ export async function smimeEncrypt(mime: Uint8Array, recipientCerts: Uint8Array[
   for (const der of unique) env.addRecipientByCertificate(parseCertificateDer(der), { oaepHashAlgorithm: 'SHA-256' }, undefined, engine);
   await env.encrypt({ name: 'AES-CBC', length: 256 } as AesKeyAlgorithm, toArrayBuffer(mime), engine);
   return new Uint8Array(new pkijs.ContentInfo({ contentType: OID_ENVELOPED_DATA, content: env.toSchema() }).toSchema().toBER(false));
+}
+
+const OID_AES_256_GCM = '2.16.840.1.101.3.4.1.46';
+const GCM_TAG_BYTES = 16;
+
+/** Whether the CMS is AuthEnvelopedData, which doesn't open once anyone changed it. */
+export function isAuthEnvelopedData(cms: Uint8Array): boolean {
+  try {
+    return parseContentInfo(cms).contentType === OID_AUTH_ENVELOPED_DATA;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * AuthEnvelopedData (RFC 5083) with AES-256-GCM (RFC 5084) to one
+ * certificate: what the user keeps for themselves (drafts), as the webmail's
+ * S/MIME plugin writes it. pkijs has no class for it, but the recipients are
+ * EnvelopedData's: that wraps the content key made here, around an empty
+ * content which is dropped.
+ */
+export async function smimeAuthEncrypt(content: Uint8Array, certificate: Uint8Array): Promise<Uint8Array> {
+  const engine = smimeEngine();
+  const { subtle } = webCrypto();
+  const algorithm = { name: 'AES-GCM', length: 256 };
+  const contentKey = await subtle.generateKey(algorithm, true, ['encrypt']) as CryptoKey;
+  const nonce = webCrypto().getRandomValues(new Uint8Array(12));
+  const sealed = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: nonce, tagLength: GCM_TAG_BYTES * 8 }, contentKey, toArrayBuffer(content)));
+
+  // The key agreement for a curve makes its own key through the same call.
+  const keyEngine = Object.create(engine, {
+    generateKey: {
+      value: (alg: { name?: string }, ...args: [boolean, KeyUsage[]]) => (alg?.name === 'AES-GCM'
+        ? Promise.resolve(contentKey)
+        : engine.generateKey(alg as RsaHashedKeyGenParams, ...args)),
+    },
+  }) as pkijs.CryptoEngine;
+  const env = new pkijs.EnvelopedData();
+  env.addRecipientByCertificate(parseCertificateDer(certificate), { oaepHashAlgorithm: 'SHA-256' }, undefined, engine);
+  await env.encrypt(algorithm as AesKeyAlgorithm, new ArrayBuffer(0), keyEngine);
+  // pkijs leaves the key empty when wrapping it failed: nobody could open it.
+  const [info] = env.recipientInfos;
+  const wrapped = info?.value instanceof pkijs.KeyTransRecipientInfo
+    ? info.value.encryptedKey
+    : (info?.value as pkijs.KeyAgreeRecipientInfo | undefined)?.recipientEncryptedKeys.encryptedKeys[0]?.encryptedKey;
+  if (!wrapped?.valueBlock.valueHexView.byteLength) throw new Error('Could not encrypt to the certificate');
+
+  const contentInfo = new pkijs.EncryptedContentInfo({
+    contentType: OID_DATA,
+    contentEncryptionAlgorithm: new pkijs.AlgorithmIdentifier({
+      algorithmId: OID_AES_256_GCM,
+      algorithmParams: new asn1js.Sequence({
+        value: [new asn1js.OctetString({ valueHex: toArrayBuffer(nonce) }), new asn1js.Integer({ value: GCM_TAG_BYTES })],
+      }),
+    }),
+    encryptedContent: new asn1js.OctetString({ valueHex: toArrayBuffer(sealed.subarray(0, sealed.byteLength - GCM_TAG_BYTES)) }),
+    disableSplit: true,
+  });
+  const authEnveloped = new asn1js.Sequence({
+    value: [
+      new asn1js.Integer({ value: 0 }),
+      new asn1js.Set({ value: env.recipientInfos.map((r) => r.toSchema()) }),
+      contentInfo.toSchema(),
+      new asn1js.OctetString({ valueHex: toArrayBuffer(sealed.subarray(sealed.byteLength - GCM_TAG_BYTES)) }),
+    ],
+  });
+  return new Uint8Array(new pkijs.ContentInfo({ contentType: OID_AUTH_ENVELOPED_DATA, content: authEnveloped }).toSchema().toBER(false));
 }

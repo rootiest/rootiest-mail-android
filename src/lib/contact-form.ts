@@ -3,12 +3,13 @@
 import type {
   ContactCard, ContactEmail, ContactPhone, ContactAddress, ContactOrganization,
   ContactAnniversary, ContactNote, ContactOnlineService, ContactPersonalInfo, ContactNickname,
-  AddressComponent,
+  AddressComponent, NameComponent,
 } from '../api/types';
 import {
   partialDateToString, stringToPartialDate, deriveFullName, getCustomFullName,
 } from './contact-utils';
 import type { PhotoEdit } from './contact-media';
+import { cardsForMemberKey, memberKeyFor } from './contact-related';
 import { linksToPatch } from './contact-wire';
 
 // A row read from a card carries the `key` of the entry it came from (and an
@@ -259,19 +260,6 @@ export function contactToForm(contact: ContactCard, memberIds: string[]): FormSt
   };
 }
 
-/** Group-membership key for a card (RFC 9553 members are keyed by UID). */
-function memberKey(contact: ContactCard): string {
-  return contact.uid || contact.originalId || contact.id;
-}
-
-function memberKeyMatches(key: string, contact: ContactCard): boolean {
-  const bare = key.startsWith('urn:uuid:') ? key.slice(9) : key;
-  const bareUid = contact.uid?.startsWith('urn:uuid:') ? contact.uid.slice(9) : contact.uid;
-  return key === contact.id || bare === contact.id
-    || (!!contact.originalId && (key === contact.originalId || bare === contact.originalId))
-    || (!!contact.uid && (key === contact.uid || bare === bareUid));
-}
-
 /** Deep equality that ignores the order of object keys. */
 function same(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -354,6 +342,15 @@ const ADDRESS_FIELDS: Array<{ field: 'street' | 'locality' | 'region' | 'postcod
 ];
 
 /**
+ * A removed part leaves its separator behind: keep one between two parts and
+ * none at either end.
+ */
+function withoutStraySeparators<C extends { kind: string }>(components: C[]): C[] {
+  return components.filter((c, i) => c.kind !== 'separator'
+    || (i > 0 && i < components.length - 1 && components[i + 1].kind !== 'separator'));
+}
+
+/**
  * An edited address's components. A field the user left alone keeps the
  * card's components for it, and so do the parts the form has no field for
  * (apartment, floor, PO box); a changed field replaces its own, in place.
@@ -377,10 +374,50 @@ function addressComponentsToSave(
     }
     out.splice(at < 0 ? out.length : at, 0, { kind, value: row[field].trim() });
   });
-  // A removed part leaves its separator behind: keep one between two parts
-  // and none at either end.
-  return out.filter((c, i) => c.kind !== 'separator'
-    || (i > 0 && i < out.length - 1 && out[i + 1].kind !== 'separator'));
+  return withoutStraySeparators(out);
+}
+
+// The name fields of the form, in display order, each with the component kinds
+// it reads and the kind it writes. The kinds without a field are listed where
+// they stand in the name.
+const NAME_PARTS: Array<{ field?: 'prefix' | 'given' | 'middle' | 'surname' | 'suffix'; shows: string[]; kind: string }> = [
+  { field: 'prefix', shows: ['title', 'prefix'], kind: 'title' },
+  { field: 'given', shows: ['given'], kind: 'given' },
+  { field: 'middle', shows: ['given2', 'additional', 'middle'], kind: 'given2' },
+  { field: 'surname', shows: ['surname'], kind: 'surname' },
+  { shows: ['surname2'], kind: 'surname2' },
+  { field: 'suffix', shows: ['generation', 'suffix'], kind: 'generation' },
+  { shows: ['credential'], kind: 'credential' },
+];
+
+/**
+ * An edited name's components. A field shows the first component of its kind,
+ * so a changed field replaces, adds or removes only that one; a second middle
+ * name or surname and the credentials stay.
+ */
+function nameComponentsToSave(
+  form: FormState,
+  before: FormState | undefined,
+  previous: NameComponent[] | undefined,
+): NameComponent[] {
+  const kept = before && previous && previous.length > 0;
+  const out: NameComponent[] = kept ? [...previous] : [];
+  NAME_PARTS.forEach(({ field, shows, kind }, i) => {
+    if (!field || (kept && before[field] === form[field])) return;
+    const value = form[field].trim();
+    const at = out.findIndex((c) => shows.includes(c.kind));
+    if (at >= 0) {
+      out.splice(at, 1, ...(value ? [{ kind: out[at].kind, value }] : []));
+      return;
+    }
+    if (!value) return;
+    // A part the name didn't have goes after the last part that precedes it.
+    const earlier = NAME_PARTS.slice(0, i).flatMap((p) => p.shows);
+    let after = out.length - 1;
+    while (after >= 0 && !earlier.includes(out[after].kind)) after--;
+    out.splice(after + 1, 0, { kind, value });
+  });
+  return withoutStraySeparators(out);
 }
 
 /**
@@ -407,14 +444,12 @@ export function formToPatch(
 
   // Organization cards carry no personal name components; the org name goes
   // into `name.full` below. A group name lives in `given`.
-  const components: Array<{ kind: string; value: string }> = [];
-  if (!form.isOrg) {
-    if (form.prefix.trim()) components.push({ kind: 'title', value: form.prefix.trim() });
-    if (form.given.trim()) components.push({ kind: 'given', value: form.given.trim() });
-    if (form.middle.trim()) components.push({ kind: 'given2', value: form.middle.trim() });
-    if (form.surname.trim()) components.push({ kind: 'surname', value: form.surname.trim() });
-    if (form.suffix.trim()) components.push({ kind: 'generation', value: form.suffix.trim() });
-  }
+  const storedName = form.isOrg ? undefined : existing?.name;
+  const components = form.isOrg ? [] : nameComponentsToSave(form, initial, storedName?.components);
+  // Stored components keep their order, so also what the card says about it.
+  const ordering = storedName?.components?.length
+    ? compact({ isOrdered: storedName.isOrdered, defaultSeparator: storedName.defaultSeparator })
+    : { isOrdered: true };
 
   // Always send `name.full`: the vCard FN is built from it and is mandatory
   // (#430). Without personal name components, carry the organization name
@@ -428,7 +463,7 @@ export function formToPatch(
     initial && existing?.name && same(nameFields(form), nameFields(initial))
       ? { ...existing.name, ...(full ? { full } : {}) }
       : components.length > 0 || full
-        ? { ...(components.length > 0 ? { components, isOrdered: true } : {}), ...(full ? { full } : {}) }
+        ? { ...(components.length > 0 ? { components, ...ordering } : {}), ...(full ? { full } : {}) }
         : undefined;
 
   const nicknames = entriesToSave<NicknameDraft, ContactNickname>(
@@ -519,12 +554,15 @@ export function formToPatch(
     if (before && previousOrg && before.name === o.name && before.department === o.department) {
       organizations[o.key!] = previousOrg;
     } else if (name || department) {
-      // Further units stay until the department, the first one, is edited.
-      const unitsKept = !!before && before.department === o.department;
+      // The form shows the first unit; the further ones stay.
+      const [firstUnit, ...furtherUnits] = previousOrg?.units ?? [];
+      const units = before && before.department === o.department
+        ? previousOrg?.units
+        : department ? [{ ...firstUnit, name: department }, ...furtherUnits] : furtherUnits;
       organizations[previousOrg ? o.key! : orgKey()] = compact({
         ...previousOrg,
         name: name || undefined,
-        units: unitsKept ? previousOrg?.units : department ? [{ name: department }] : undefined,
+        units: units?.length ? units : undefined,
       });
     }
 
@@ -655,18 +693,18 @@ export function formToPatch(
   if (asGroup) {
     // Start from the stored map so members we cannot resolve locally survive;
     // drop the resolved ones that were deselected and add the new picks.
+    const group = existing ?? {};
     const members: Record<string, boolean> = { ...(existing?.members || {}) };
     const selected = form.members
       .map((id) => allContacts.find((c) => c.id === id))
       .filter((c): c is ContactCard => !!c);
     for (const key of Object.keys(members)) {
-      const owner = allContacts.find((c) => memberKeyMatches(key, c));
-      if (owner && !selected.some((s) => s.id === owner.id)) delete members[key];
+      const named = cardsForMemberKey(key, group, allContacts);
+      if (named.length > 0 && !named.some((c) => selected.some((s) => s.id === c.id))) delete members[key];
     }
+    const listed = new Set(Object.keys(members).flatMap((key) => cardsForMemberKey(key, group, allContacts)).map((c) => c.id));
     for (const contact of selected) {
-      if (!Object.keys(members).some((key) => memberKeyMatches(key, contact))) {
-        members[memberKey(contact)] = true;
-      }
+      if (!listed.has(contact.id)) members[memberKeyFor(contact, existing)] = true;
     }
     patch.members = members;
   }

@@ -11,7 +11,8 @@
  */
 
 import type { Email } from '../api/types';
-import { decodeEntities } from './verification-code';
+import { stripBidiControls } from './bidi';
+import { decodeCharacterReferences } from './structured-mail/html-parser';
 
 export interface SnippetSegment {
   text: string;
@@ -38,13 +39,13 @@ export function parseSearchSnippet(snippet: string): SnippetSegment[] {
   let match: RegExpExecArray | null;
   while ((match = re.exec(snippet)) !== null) {
     if (match.index > last) {
-      segments.push({ text: decodeEntities(snippet.slice(last, match.index)), marked });
+      segments.push({ text: decodeCharacterReferences(snippet.slice(last, match.index)), marked });
     }
     marked = match[0] === '<mark>';
     last = match.index + match[0].length;
   }
   if (last < snippet.length) {
-    segments.push({ text: decodeEntities(snippet.slice(last)), marked });
+    segments.push({ text: decodeCharacterReferences(snippet.slice(last)), marked });
   }
   return segments;
 }
@@ -52,10 +53,10 @@ export function parseSearchSnippet(snippet: string): SnippetSegment[] {
 /**
  * The segments of a snippet as one line of a list row: whitespace runs
  * (line breaks of the body excerpt) become one space, the ends are trimmed
- * and empty segments dropped, like `singleLine` does for the plain preview.
+ * and empty segments dropped, like `subjectLine` and `singleLine` do for the plain text.
  */
 export function snippetLineSegments(snippet: string): SnippetSegment[] {
-  const segments = parseSearchSnippet(snippet).map((s) => ({ ...s, text: s.text.replace(/\s+/g, ' ') }));
+  const segments = parseSearchSnippet(snippet).map((s) => ({ ...s, text: stripBidiControls(s.text).replace(/\s+/g, ' ') }));
   if (segments.length > 0) {
     segments[0].text = segments[0].text.trimStart();
     segments[segments.length - 1].text = segments[segments.length - 1].text.trimEnd();

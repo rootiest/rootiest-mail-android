@@ -6,6 +6,7 @@ import {
   FlatList,
   Image,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,16 +19,18 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import {
-  ChevronLeft, FileText, Folder, FolderPlus, HardDrive, FileImage, FileVideo,
-  FileAudio, FileArchive, FileSpreadsheet, FileCode2, LayoutGrid, List as ListIcon,
-  MoreVertical, Pencil, Share2, Trash2, Upload, Users, X, Download, Search,
-  ArrowUpDown, ArrowUp, ArrowDown, FolderInput, Copy, Check, Eye, ExternalLink, FileSymlink, RotateCcw, Star, Clock,
-  FolderOpen, type AppIcon,
+  ChevronLeft, FileText, Folder, FolderPlus, FileImage, FileVideo,
+  FileAudio, FileArchive, FileSpreadsheet, FileCode2, LayoutGrid,
+  MoreVertical, Trash2, Upload, X, Download, Search,
+  ArrowUpDown, FolderInput, Copy, Check, Eye, ExternalLink, FileSymlink, Star,
+  FolderOpen, Plus, type AppIcon,
+  TrashX, Restore,
+  History,
+  CursorText, Share, ArrowDownWideNarrow, ArrowUpNarrowWide, LayoutList,
 } from '../components/icons';
+import ActionListSheet, { type ActionListItem } from '../components/contacts/ActionListSheet';
 import { useFocusEffect } from '@react-navigation/native';
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
-import JSZip from 'jszip';
+import { File } from 'expo-file-system';
 
 // expo-document-picker is loaded lazily on first upload. Its native module
 // is registered at app launch via Expo autolinking; on builds that predate
@@ -60,10 +63,11 @@ import {
   TRASH_FOLDER_NAME, takesTrashName, trashOriginPath, trashPlaces, trashedItems, withoutTrash, type TrashedItem,
 } from '../lib/files-trash';
 import { toast } from '../stores/toast-store';
-import { jmapClient } from '../api/jmap-client';
-import { downloadAttachment, shareAttachment } from '../lib/email-export';
+import { jmapClient, SessionSupersededError } from '../api/jmap-client';
+import { downloadAttachment, shareAttachment, shareBytes } from '../lib/email-export';
 import { assertCanDownload } from '../lib/download-guard';
-import { secureFetch } from '../lib/client-cert';
+import { loginMovedFrom } from '../lib/compose-login';
+import { zipFiles } from '../lib/files-zip';
 import { getUniqueName } from '../lib/filenode-name';
 import { fileNameProblem, type FileNameProblem } from '../lib/file-name-rules';
 import { fileErrorMessage } from '../lib/file-errors';
@@ -99,9 +103,14 @@ import {
 import { NO_FILES_PLACES, useFilesPlacesStore } from '../stores/files-places-store';
 import { usePendingFilesLink, type FilesLink } from '../navigation/pending-files-link';
 import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
+import { createAfterDismissQueue } from '../lib/after-modal-dismiss';
 import { OrgAnnouncementBanner } from '../components/OrgAnnouncementBanner';
 import { withLongPressHaptic } from '../lib/haptics';
 import { showButtonName } from '../lib/button-name';
+import { OfflineBanner } from '../components/OfflineBanner';
+import { friendlyLoadError } from '../lib/friendly-error';
+import { useNetworkStore } from '../stores/network-store';
+import { onStateChangeType } from '../lib/state-change-bus';
 import { useHeaderBesideWindowControls } from '../lib/window-controls';
 
 // A file row carries the display name alongside the rest of the node.
@@ -161,12 +170,13 @@ export function formatFileSize(bytes?: number): string {
  */
 function useFormatModified(): (iso?: string) => string {
   const dateFormat = useSettingsStore((s) => s.dateFormat);
+  const dateLocale = useSettingsStore((s) => s.dateLocale);
   const timeFormat = useSettingsStore((s) => s.timeFormat);
   const locale = useLocaleStore((s) => s.locale);
   const t = useLocaleStore((s) => s.t);
   return React.useCallback(
-    (iso?: string) => (iso ? formatListDate(iso, { dateFormat, timeFormat, locale, t }) : ''),
-    [dateFormat, timeFormat, locale, t],
+    (iso?: string) => (iso ? formatListDate(iso, { dateFormat, dateLocale, timeFormat, locale, t }) : ''),
+    [dateFormat, dateLocale, timeFormat, locale, t],
   );
 }
 
@@ -259,6 +269,8 @@ export default function FilesScreen() {
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   // A name the upload would take is there already: Replace, Keep both or Skip.
   const [conflictQuestion, setConflictQuestion] = useState<UploadConflictQuestion | null>(null);
+  const conflictQuestionRef = useRef(conflictQuestion);
+  conflictQuestionRef.current = conflictQuestion;
   const uploadAbortRef = useRef<AbortController | null>(null);
   const [batchBusy, setBatchBusy] = useState<string | null>(null);
 
@@ -282,6 +294,9 @@ export default function FilesScreen() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortSheetOpen, setSortSheetOpen] = useState(false);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const [createSheetOpen, setCreateSheetOpen] = useState(false);
+  const [selectionMenuOpen, setSelectionMenuOpen] = useState(false);
 
   const showIcons = useSettingsStore((s) => s.filesShowIcons);
   const coloredIcons = useSettingsStore((s) => s.filesColoredIcons);
@@ -318,7 +333,7 @@ export default function FilesScreen() {
   // go to that account, and only where its rights allow them. Nothing is
   // added to the trash other than by deleting.
   const canCreateHere = !inTrash && mayCreateIn(currentParentId, driveNodes);
-  const rootLabel = t('files.title', 'Files');
+  const rootLabel = t('files.my_files', 'My files');
   const trashLabel = t('files.trash', 'Trash');
   const headerName = inTrash ? trashLabel : path.length === 0 ? rootLabel : path[path.length - 1].name;
   const sharingEnabled = supportsSharing();
@@ -326,8 +341,12 @@ export default function FilesScreen() {
   // Only the latest read is shown: one started before an account switch or a
   // write may finish after the next one.
   const loadSeqRef = useRef(0);
+  // Whether the drive on screen has been read. Until then there is nothing a
+  // quiet read could keep, so it shows its spinner and its error.
+  const driveReadRef = useRef(false);
   const loadFiles = useCallback(
-    async (mode: 'initial' | 'refresh' | 'quiet' = 'initial') => {
+    async (requested: 'initial' | 'refresh' | 'quiet' = 'initial') => {
+      const mode = requested === 'quiet' && !driveReadRef.current ? 'initial' : requested;
       const seq = ++loadSeqRef.current;
       const account = useAuthStore.getState().activeAccountId;
       if (mode === 'refresh') setRefreshing(true);
@@ -338,6 +357,8 @@ export default function FilesScreen() {
         // principals shared with us (tagged isShared, ids namespaced).
         const nodes = await getAllFileNodesAcrossAccounts();
         if (seq === loadSeqRef.current) {
+          driveReadRef.current = true;
+          setError(null);
           setAllNodes(nodes);
           // Recent files that are gone or in the trash drop off.
           if (account && account === useAuthStore.getState().activeAccountId) {
@@ -347,7 +368,11 @@ export default function FilesScreen() {
       } catch (e) {
         // A quiet read keeps what is on screen.
         if (mode !== 'quiet' && seq === loadSeqRef.current) {
-          setError(e instanceof Error ? e.message : t('files.download_error', 'Failed to load files'));
+          setError(friendlyLoadError(
+            e,
+            { online: useNetworkStore.getState().online, fallback: t('files.download_error', 'Failed to load files') },
+            t,
+          ));
         }
       } finally {
         if (seq === loadSeqRef.current) {
@@ -360,6 +385,25 @@ export default function FilesScreen() {
   );
   const loadFilesRef = useRef(loadFiles);
   loadFilesRef.current = loadFiles;
+
+  // Refresh quietly when FileNode changes arrive over the live push stream,
+  // preserving the current folder path and selection (#2087).
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const off = onStateChangeType('FileNode', () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        if (useAuthStore.getState().activeAccountId) {
+          void loadFilesRef.current('quiet');
+        }
+      }, 250);
+    });
+    return () => {
+      off();
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 
   // Load on mount and reset the whole drive whenever the active account, or
   // the server behind it, changes: the node cache, folder stack and
@@ -378,6 +422,7 @@ export default function FilesScreen() {
       // The last delete's Undo belongs to the previous drive.
       if (undoToastRef.current) toast.dismiss(undoToastRef.current);
       undoToastRef.current = null;
+      driveReadRef.current = false;
       setAllNodes([]);
       setPath([]);
       setInTrash(false);
@@ -385,6 +430,15 @@ export default function FilesScreen() {
       setActionsTarget(null);
       setShareTarget(null);
       setMoveTarget(null);
+      // Confirming would act in the drive signed in now.
+      setConfirmDelete(null);
+      setConfirmEmptyTrash(false);
+      setRenameTarget(null);
+      setRenameValue('');
+      setNewFolderOpen(false);
+      setNewFolderName('');
+      setPlaceMenu(null);
+      conflictQuestionRef.current?.answer(null);
       setPreviewTarget(null);
       setSearchQuery('');
     }
@@ -392,6 +446,15 @@ export default function FilesScreen() {
     if (action !== 'load' && !activeAccountId) return;
     void loadFiles(action === 'reload' ? 'refresh' : 'initial');
   }, [activeAccountId, session, loadFiles]);
+
+  // Node ids repeat across logins. The client serves the next account a
+  // moment before the drive on screen is reset, so a write checks that it
+  // still reaches the drive it was asked for in.
+  const refuseOtherLogin = useCallback((owner = driveRef.current?.account) => {
+    if (!loginMovedFrom(owner)) return false;
+    Alert.alert(t('email_composer.login_switched_title', 'Account switched'));
+    return true;
+  }, [t]);
 
   // Read the drive again when the tab comes back into view or the app to the
   // foreground: another device may have restored, moved or emptied what the
@@ -586,27 +649,13 @@ export default function FilesScreen() {
     setBatchBusy(`0/${entries.length}`);
     try {
       assertCanDownload();
-      const zip = new JSZip();
-      const header = { Authorization: jmapClient.authHeader };
-      for (let i = 0; i < entries.length; i++) {
-        const { node, path: rel } = entries[i];
-        setBatchBusy(`${i + 1}/${entries.length}`);
-        const res = await secureFetch(getFileNodeDownloadUrl(node), { headers: header });
-        if (!res.ok) throw new Error(`${node.name}: ${res.status}`);
-        zip.file(rel, await res.arrayBuffer());
-      }
-      const bytes = await zip.generateAsync({ type: 'uint8array' });
+      const bytes = await zipFiles(entries, (count) => setBatchBusy(`${count}/${entries.length}`));
       const baseName = rows.length === 1 ? rows[0].name : (path[path.length - 1]?.name ?? rootLabel);
-      const dest = new File(Paths.cache, `${baseName.replace(/[\\/:*?"<>|]/g, '_')}.zip`);
-      if (dest.exists) dest.delete();
-      dest.create();
-      dest.write(bytes);
-      if (!(await Sharing.isAvailableAsync())) {
-        throw new Error(t('files.share_unavailable', 'Sharing is not available on this device'));
-      }
-      await Sharing.shareAsync(dest.uri, { mimeType: 'application/zip', dialogTitle: dest.name });
+      // Cut before the extension: a name made shorter later would lose it.
+      await shareBytes(bytes, `${baseName.slice(0, 100)}.zip`, 'application/zip', { forceSheet: true });
     } catch (e) {
-      Alert.alert(t('files.download_error', 'Failed to download'), e instanceof Error ? e.message : String(e));
+      const detail = e instanceof SessionSupersededError ? undefined : e instanceof Error ? e.message : String(e);
+      Alert.alert(t('files.download_error', 'Failed to download'), detail);
     } finally {
       setBatchBusy(null);
     }
@@ -717,6 +766,7 @@ export default function FilesScreen() {
     const name = newFolderName.trim();
     if (!name) return;
     if (!checkName(name, currentParentId)) return;
+    if (refuseOtherLogin()) return;
     setNewFolderOpen(false);
     setNewFolderName('');
     try {
@@ -725,7 +775,7 @@ export default function FilesScreen() {
     } catch (e) {
       Alert.alert(t('files.create_folder_error', 'Failed to create folder'), fileErrorMessage(e, t));
     }
-  }, [newFolderName, currentParentId, loadFiles, checkName, t]);
+  }, [newFolderName, currentParentId, loadFiles, checkName, refuseOtherLogin, t]);
 
   const submitRename = useCallback(async () => {
     if (!renameTarget) return;
@@ -735,6 +785,7 @@ export default function FilesScreen() {
       return;
     }
     if (!checkName(name, renameTarget.parentId ?? null, renameTarget.id)) return;
+    if (refuseOtherLogin()) return;
     const target = renameTarget;
     setRenameTarget(null);
     setRenameValue('');
@@ -750,11 +801,12 @@ export default function FilesScreen() {
     } catch (e) {
       Alert.alert(t('files.rename_error', 'Failed to rename'), fileErrorMessage(e, t));
     }
-  }, [renameTarget, renameValue, loadFiles, checkName, folderPathFor, t]);
+  }, [renameTarget, renameValue, loadFiles, checkName, folderPathFor, refuseOtherLogin, t]);
 
   const duplicateFile = useCallback(async (row: FileRow) => {
     // A folder is copied with everything in it (webmail copyFileNode).
     if (isSymlink(row) || !fileNodeAccess(row, allNodes).duplicate) return;
+    if (refuseOtherLogin()) return;
     setBusyId(row.id);
     try {
       const siblings = new Set(
@@ -767,11 +819,12 @@ export default function FilesScreen() {
     } finally {
       setBusyId(null);
     }
-  }, [allNodes, loadFiles, t]);
+  }, [allNodes, loadFiles, refuseOtherLogin, t]);
 
   const performMove = useCallback(async (row: FileRow, destinationId: string | null) => {
     setMoveTarget(null);
     if ((row.parentId ?? null) === destinationId) return;
+    if (refuseOtherLogin()) return;
     if (takesTrashName(row.name, destinationId, row.id)) {
       Alert.alert(t('files.move_error', 'Failed to move'), trashNameText(t));
       return;
@@ -792,7 +845,7 @@ export default function FilesScreen() {
     } finally {
       setBusyId(null);
     }
-  }, [loadFiles, folderPathFor, t]);
+  }, [loadFiles, folderPathFor, refuseOtherLogin, t]);
 
   // Stars of deleted folders, and of those below them, go (webmail
   // deleteNode / trashResources); recent files drop off with the next
@@ -817,6 +870,7 @@ export default function FilesScreen() {
       );
       return;
     }
+    const owner = driveRef.current?.account;
     let result;
     try {
       result = await picker.getDocumentAsync({
@@ -828,6 +882,7 @@ export default function FilesScreen() {
       return;
     }
     if (result.canceled || result.assets.length === 0) return;
+    if (refuseOtherLogin(owner)) return;
 
     // Skip anything over the server's advertised ceiling up front instead of
     // letting the upload endpoint answer with an opaque 4xx.
@@ -868,6 +923,7 @@ export default function FilesScreen() {
     if (!plan) return;
     const toUpload = accepted.filter((a) => !plan.skip.has(a.name));
     if (toUpload.length === 0) return;
+    if (refuseOtherLogin(owner)) return;
 
     const controller = new AbortController();
     uploadAbortRef.current = controller;
@@ -895,7 +951,7 @@ export default function FilesScreen() {
         uploadFailureDetail(failed, t),
       );
     }
-  }, [uploading, currentParentId, allNodes, loadFiles, t]);
+  }, [uploading, currentParentId, allNodes, loadFiles, refuseOtherLogin, t]);
 
   // Undo of a delete: the items go back from the trash the way Restore puts
   // them back, judged against the drive as it is by then. Nothing happens
@@ -916,6 +972,7 @@ export default function FilesScreen() {
   // question, like the webmail. A drive someone shared has no trash of the
   // user's, and in the trash a delete is for good: those ask first.
   const trashRows = useCallback(async (rows: FileRow[]) => {
+    if (refuseOtherLogin()) return;
     clearSelection();
     const listing = allNodes;
     const folderPaths = new Map(rows.filter((r) => isFolder(r)).map((r) => [r.id, folderPathFor(r.id)]));
@@ -938,7 +995,7 @@ export default function FilesScreen() {
       else Alert.alert(t('files.delete_error', 'Failed to delete'), fileErrorMessage(e, t));
       await loadFiles('refresh');
     }
-  }, [allNodes, clearSelection, loadFiles, undoTrash, folderPathFor, dropStarsOf, t]);
+  }, [allNodes, clearSelection, loadFiles, undoTrash, folderPathFor, dropStarsOf, refuseOtherLogin, t]);
 
   const requestDelete = useCallback((rows: FileRow[]) => {
     if (rows.length === 0) return;
@@ -950,6 +1007,7 @@ export default function FilesScreen() {
     if (!confirmDelete) return;
     const targets = confirmDelete.rows;
     setConfirmDelete(null);
+    if (refuseOtherLogin()) return;
     clearSelection();
     try {
       const fromTrash = targets.flatMap((r) => (r.trash ? [r.trash] : []));
@@ -971,11 +1029,12 @@ export default function FilesScreen() {
       Alert.alert(t('files.delete_error', 'Failed to delete'), fileErrorMessage(e, t));
     }
     await loadFiles('refresh');
-  }, [confirmDelete, clearSelection, loadFiles, folderPathFor, dropStarsOf, t]);
+  }, [confirmDelete, clearSelection, loadFiles, folderPathFor, dropStarsOf, refuseOtherLogin, t]);
 
   const restoreRows = useCallback(async (rows: FileRow[]) => {
     const items = rows.flatMap((r) => (r.trash ? [r.trash] : []));
     if (items.length === 0) return;
+    if (refuseOtherLogin()) return;
     clearSelection();
     try {
       const { done, refused } = await restoreFromTrash(items);
@@ -989,10 +1048,11 @@ export default function FilesScreen() {
       Alert.alert(t('files.restore_error', "Couldn't restore"), fileErrorMessage(e, t));
     }
     await loadFiles('refresh');
-  }, [clearSelection, loadFiles, t]);
+  }, [clearSelection, loadFiles, refuseOtherLogin, t]);
 
   const performEmptyTrash = useCallback(async () => {
     setConfirmEmptyTrash(false);
+    if (refuseOtherLogin()) return;
     clearSelection();
     try {
       await emptyTrash();
@@ -1001,76 +1061,20 @@ export default function FilesScreen() {
       Alert.alert(t('files.empty_trash_error', "Couldn't empty the trash"), fileErrorMessage(e, t));
     }
     await loadFiles('refresh');
-  }, [clearSelection, loadFiles, t]);
+  }, [clearSelection, loadFiles, refuseOtherLogin, t]);
 
   const sortLabel = t(`files.${sortKey}`, sortKey);
-  const SortDirIcon = sortDir === 'desc' ? ArrowDown : ArrowUp;
+  const SortDirIcon = sortDir === 'desc' ? ArrowDownWideNarrow : ArrowUpNarrowWide;
+  // Rows another account shared stay out, as in toggleSelect.
+  const selectable = visibleFiles.filter((r) => !r.isShared);
+  const allVisibleSelected = selectable.length > 0 && selectable.every((r) => selection.has(r.id));
+  const toggleSelectAll = () => {
+    setSelection(allVisibleSelected ? new Set() : new Set(selectable.map((r) => r.id)));
+  };
 
   const renderHeader = () => {
     const canBack = path.length > 0 || inTrash;
-    const ToggleIcon = viewMode === 'list' ? LayoutGrid : ListIcon;
-    if (selectionMode) {
-      const selectedRows = visibleFiles.filter((r) => selection.has(r.id));
-      return (
-        <View style={besideControls([styles.header, headerInsets])}>
-          <View style={styles.headerRow}>
-            <Pressable
-              onPress={clearSelection}
-              hitSlop={8}
-              style={styles.headerBtn}
-              accessibilityRole="button"
-              onLongPress={showButtonName}
-              accessibilityLabel={t('email_list.batch_actions.clear_selection', 'Clear selection')}
-            >
-              <X size={22} color={c.text} />
-            </Pressable>
-            <Text style={styles.title}>
-              {t('files.selected_count', '{count, plural, one {# selected} other {# selected}}', { count: selection.size })}
-            </Text>
-            <View style={styles.headerActions}>
-              {inTrash ? (
-                <Pressable
-                  onPress={() => void restoreRows(selectedRows)}
-                  hitSlop={8}
-                  style={styles.headerBtn}
-                  onLongPress={showButtonName}
-                  accessibilityLabel={t('files.restore', 'Restore')}
-                >
-                  <RotateCcw size={20} color={c.text} />
-                </Pressable>
-              ) : (
-                <Pressable
-                  onPress={() => void downloadSelection(selectedRows)}
-                  hitSlop={8}
-                  style={styles.headerBtn}
-                  onLongPress={showButtonName}
-                  accessibilityLabel={t('files.download', 'Download')}
-                  disabled={batchBusy != null}
-                >
-                  {batchBusy != null ? (
-                    <ActivityIndicator size="small" color={c.text} />
-                  ) : (
-                    <Download size={20} color={c.text} />
-                  )}
-                </Pressable>
-              )}
-              <Pressable
-                onPress={() => requestDelete(selectedRows)}
-                hitSlop={8}
-                style={styles.headerBtn}
-                onLongPress={showButtonName}
-                accessibilityLabel={inTrash ? t('files.delete_forever', 'Delete permanently') : t('files.delete', 'Delete')}
-              >
-                <Trash2 size={20} color={c.error} />
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      );
-    }
-    // Search and view toggle; New folder and Upload; Trash at the top level.
-    // Only the list column next to the docked preview is that narrow.
-    const headerButtons = 2 + (canCreateHere ? 2 : 0) + (path.length === 0 && !inTrash ? 1 : 0);
+    const headerButtons = 2;
     const titleOwnRow = isSplit && previewTarget != null && filesTitleOnOwnRow(headerWidth, headerButtons, canBack);
     return (
       <View style={besideControls([styles.header, headerInsets])} onLayout={(e) => setHeaderWidth(e.nativeEvent.layout.width)}>
@@ -1102,59 +1106,22 @@ export default function FilesScreen() {
               }}
               hitSlop={8}
               style={[styles.headerBtn, searchOpen && styles.headerBtnActive]}
+              accessibilityRole="button"
               onLongPress={showButtonName}
               accessibilityLabel={t('files.search_placeholder', 'Search files...')}
             >
               <Search size={20} color={c.text} />
             </Pressable>
-            {canCreateHere ? (
-              <Pressable
-                onPress={() => setNewFolderOpen(true)}
-                hitSlop={8}
-                style={styles.headerBtn}
-                onLongPress={showButtonName}
-                accessibilityLabel={t('files.new_folder', 'New Folder')}
-              >
-                <FolderPlus size={20} color={c.text} />
-              </Pressable>
-            ) : null}
-            {canCreateHere ? (
-              <Pressable
-                onPress={() => void startUpload()}
-                hitSlop={8}
-                style={styles.headerBtn}
-                onLongPress={showButtonName}
-                accessibilityLabel={t('files.upload', 'Upload')}
-                disabled={uploading}
-              >
-                {uploading ? (
-                  <ActivityIndicator size="small" color={c.text} />
-                ) : (
-                  <Upload size={20} color={c.text} />
-                )}
-              </Pressable>
-            ) : null}
             <Pressable
-              onPress={toggleView}
+              onPress={() => setHeaderMenuOpen(true)}
               hitSlop={8}
               style={styles.headerBtn}
+              accessibilityRole="button"
               onLongPress={showButtonName}
-              accessibilityLabel={viewMode === 'list' ? t('files.grid_view', 'Grid view') : t('files.list_view', 'List view')}
+              accessibilityLabel={t('files.context_menu', 'Actions')}
             >
-              <ToggleIcon size={20} color={c.text} />
+              <MoreVertical size={20} color={c.text} />
             </Pressable>
-            {path.length === 0 && !inTrash ? (
-              <Pressable
-                onPress={openTrash}
-                hitSlop={8}
-                style={styles.headerBtn}
-                accessibilityRole="button"
-                onLongPress={showButtonName}
-                accessibilityLabel={trashLabel}
-              >
-                <Trash2 size={20} color={c.text} />
-              </Pressable>
-            ) : null}
           </View>
         </View>
         {titleOwnRow ? (
@@ -1169,42 +1136,73 @@ export default function FilesScreen() {
         ) : null}
         <View style={styles.toolbarRow}>
           {searchOpen ? (
-            <TextInput
-              accessibilityLabel={t('files.search_placeholder', 'Search files...')}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder={t('files.search_placeholder', 'Search files...')}
-              placeholderTextColor={c.textMuted}
-              style={styles.searchInput}
-              autoFocus
-              autoCapitalize="none"
-              autoCorrect={false}
-              clearButtonMode="while-editing"
-            />
-          ) : <View style={{ flex: 1 }} />}
-          {inTrash ? (
-            <Pressable
-              onPress={() => setConfirmEmptyTrash(true)}
-              hitSlop={6}
-              style={[styles.sortChip, trashItems.length === 0 && { opacity: 0.5 }]}
-              disabled={trashItems.length === 0}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: trashItems.length === 0 }}
-            >
-              <Trash2 size={13} color={c.error} />
-              <Text style={[styles.sortChipText, { color: c.error }]}>{t('files.empty_trash', 'Empty trash')}</Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            onPress={() => setSortSheetOpen(true)}
-            hitSlop={6}
-            style={styles.sortChip}
-            accessibilityLabel={t('files.settings_default_sort', 'Default sort')}
-          >
-            <ArrowUpDown size={13} color={c.textMuted} />
-            <Text style={styles.sortChipText}>{sortLabel}</Text>
-            <SortDirIcon size={12} color={c.textMuted} />
-          </Pressable>
+            <View style={styles.searchRow}>
+              <TextInput
+                accessibilityLabel={t('files.search_placeholder', 'Search files...')}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder={t('files.search_placeholder', 'Search files...')}
+                placeholderTextColor={c.textMuted}
+                style={styles.searchInput}
+                autoFocus
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <Pressable
+                onPress={() => {
+                  setSearchQuery('');
+                  setSearchOpen(false);
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+                onLongPress={showButtonName}
+                accessibilityLabel={t('files.clear_search', 'Clear search')}
+              >
+                <X size={18} color={c.textMuted} />
+              </Pressable>
+            </View>
+          ) : (
+            <>
+              <View style={styles.toolbarLeft}>
+                <Pressable
+                  onPress={toggleSelectAll}
+                  hitSlop={10}
+                  style={[styles.selectAllBtn, selectable.length === 0 && { opacity: 0.5 }]}
+                  disabled={selectable.length === 0}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: allVisibleSelected, disabled: selectable.length === 0 }}
+                  accessibilityLabel={t('files.select_all', 'Select all')}
+                >
+                  <View style={[styles.checkbox, allVisibleSelected && styles.checkboxSelected]}>
+                    {allVisibleSelected ? <Check size={13} color={c.primaryForeground} /> : null}
+                  </View>
+                </Pressable>
+                <Pressable
+                  onPress={() => setSortSheetOpen(true)}
+                  hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                  style={styles.sortTrigger}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('files.settings_default_sort', 'Default sort')}
+                >
+                  <Text style={styles.sortTriggerText}>{sortLabel}</Text>
+                  <SortDirIcon size={14} color={c.textMuted} />
+                </Pressable>
+              </View>
+              {inTrash ? (
+                <Pressable
+                  onPress={() => setConfirmEmptyTrash(true)}
+                  hitSlop={6}
+                  style={[styles.emptyTrashBtn, trashItems.length === 0 && { opacity: 0.5 }]}
+                  disabled={trashItems.length === 0}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: trashItems.length === 0 }}
+                >
+                  <TrashX size={14} color={c.error} />
+                  <Text style={styles.emptyTrashText}>{t('files.empty_trash', 'Empty trash')}</Text>
+                </Pressable>
+              ) : null}
+            </>
+          )}
         </View>
         {uploadProgress ? (
           <View style={styles.progressRow}>
@@ -1275,21 +1273,22 @@ export default function FilesScreen() {
         delayLongPress={300}
         style={({ pressed }) => [
           styles.fileRow,
-          selected && { backgroundColor: c.primaryBg },
+          selected && { backgroundColor: c.selection },
           pressed && !selected && { backgroundColor: c.surfaceHover },
         ]}
       >
+        {selectionMode ? (
+          <View style={[styles.checkbox, selected && styles.checkboxSelected]}>
+            {selected ? <Check size={13} color={c.primaryForeground} /> : null}
+          </View>
+        ) : null}
         {renderIcon(item, showThumbnails && !isDir && isImageName(item.displayName) ? 36 : 20)}
         <View style={styles.fileInfo}>
           <View style={styles.fileNameRow}>
             <Text style={styles.fileName} numberOfLines={1}>
               {item.displayName}
             </Text>
-            {item.isShared ? (
-              <Share2 size={13} color={c.primary} />
-            ) : sharedOut ? (
-              <Users size={13} color={c.primary} />
-            ) : null}
+            {item.isShared || sharedOut ? <Share size={14} color={c.primary} /> : null}
           </View>
           <View style={styles.fileMetaRow}>
             {origin ? (
@@ -1352,11 +1351,7 @@ export default function FilesScreen() {
           <Text style={styles.gridName} numberOfLines={2}>
             {item.displayName}
           </Text>
-          {item.isShared ? (
-            <Share2 size={12} color={c.primary} />
-          ) : sharedOut ? (
-            <Users size={12} color={c.primary} />
-          ) : null}
+          {item.isShared || sharedOut ? <Share size={12} color={c.primary} /> : null}
         </View>
         {item.isShared && item.accountName ? (
           <Text style={styles.gridMeta} numberOfLines={1}>
@@ -1485,7 +1480,7 @@ export default function FilesScreen() {
           >
             {showIcons ? (
               <Icon size={20} color={coloredIcons ? fileIconColor(entry.name, c) : c.textMuted} />
-            ) : <Clock size={20} color={c.textMuted} />}
+            ) : <History size={20} color={c.textMuted} />}
             <Text style={[styles.fileName, styles.placeName]} numberOfLines={1}>{entry.name}</Text>
             <Pressable
               onPress={() => recentActions(entry.id, entry.name)}
@@ -1582,7 +1577,7 @@ export default function FilesScreen() {
   } else if (visibleFiles.length === 0) {
     body = (
       <View style={styles.center}>
-        <HardDrive size={48} color={c.textMuted} />
+        <Folder size={48} color={c.textMuted} />
         <Text style={styles.emptyText}>
           {searchQuery.trim()
             ? t('files.no_results', 'No files match your search')
@@ -1621,6 +1616,7 @@ export default function FilesScreen() {
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => renderRow(item)}
         ListHeaderComponent={placesHeader}
+        contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.primary} />
@@ -1648,8 +1644,79 @@ export default function FilesScreen() {
     >
       <View style={[styles.listColumn, previewDocked && { flex: 0, width: filesListWidth(contentWidth) }]}>
         {renderHeader()}
+        <OfflineBanner />
         <OrgAnnouncementBanner />
         {body}
+        {canCreateHere && !selectionMode ? (
+          <Pressable
+            onPress={() => setCreateSheetOpen(true)}
+            style={({ pressed }) => [
+              styles.fab,
+              { right: spacing.lg + insets.right },
+              pressed && styles.fabPressed,
+            ]}
+            accessibilityRole="button"
+            onLongPress={showButtonName}
+            accessibilityLabel={t('files.new', 'New')}
+          >
+            <Plus size={24} color={c.primaryForeground} />
+          </Pressable>
+        ) : null}
+        {selectionMode ? (() => {
+          const selectedRows = visibleFiles.filter((r) => selection.has(r.id));
+          return (
+            <View style={styles.selectionBar}>
+              <Pressable
+                onPress={clearSelection}
+                hitSlop={8}
+                style={styles.selectionClearBtn}
+                accessibilityRole="button"
+                onLongPress={showButtonName}
+                accessibilityLabel={t('files.clear_selection', 'Clear selection')}
+              >
+                <X size={20} color={c.text} />
+              </Pressable>
+              <Text style={styles.selectionCount} numberOfLines={1}>
+                {t('files.selected_count', '{count, plural, one {1 selected} other {# selected}}', { count: selection.size })}
+              </Text>
+              {inTrash ? (
+                <Pressable
+                  onPress={() => void restoreRows(selectedRows)}
+                  style={({ pressed }) => [styles.selectionPrimaryBtn, pressed && styles.fabPressed]}
+                  accessibilityRole="button"
+                >
+                  <Restore size={16} color={c.primaryForeground} />
+                  <Text style={styles.selectionPrimaryText}>{t('files.restore', 'Restore')}</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={() => void downloadSelection(selectedRows)}
+                  disabled={batchBusy != null}
+                  style={({ pressed }) => [styles.selectionPrimaryBtn, pressed && styles.fabPressed]}
+                  accessibilityRole="button"
+                >
+                  {batchBusy != null ? (
+                    <ActivityIndicator size="small" color={c.primaryForeground} />
+                  ) : (
+                    <Download size={16} color={c.primaryForeground} />
+                  )}
+                  <Text style={styles.selectionPrimaryText}>{t('files.download', 'Download')}</Text>
+                </Pressable>
+              )}
+              <Pressable
+                testID="files-selection-actions"
+                onPress={() => setSelectionMenuOpen(true)}
+                hitSlop={8}
+                style={styles.headerBtn}
+                accessibilityRole="button"
+                onLongPress={showButtonName}
+                accessibilityLabel={t('files.context_menu', 'Actions')}
+              >
+                <MoreVertical size={20} color={c.text} />
+              </Pressable>
+            </View>
+          );
+        })() : null}
       </View>
       {previewDocked && (
         <View style={styles.previewPane}>
@@ -1699,50 +1766,22 @@ export default function FilesScreen() {
         sharingEnabled={sharingEnabled}
         t={t}
         onClose={() => setActionsTarget(null)}
-        onPreview={(r) => {
-          setActionsTarget(null);
-          openPreview(r);
-        }}
-        onOpenWith={(r) => {
-          setActionsTarget(null);
-          void openFileWith(r);
-        }}
-        onDownload={(r) => {
-          setActionsTarget(null);
-          void downloadFile(r);
-        }}
-        onShare={(r) => {
-          setActionsTarget(null);
-          setShareTarget(r);
-        }}
-        onMove={(r) => {
-          setActionsTarget(null);
-          setMoveTarget(r);
-        }}
-        onDuplicate={(r) => {
-          setActionsTarget(null);
-          void duplicateFile(r);
-        }}
+        onPreview={openPreview}
+        onOpenWith={(r) => void openFileWith(r)}
+        onDownload={(r) => void downloadFile(r)}
+        onShare={setShareTarget}
+        onMove={setMoveTarget}
+        onDuplicate={(r) => void duplicateFile(r)}
         onRename={(r) => {
-          setActionsTarget(null);
           setRenameTarget(r);
           setRenameValue(r.displayName);
         }}
-        onDelete={(r) => {
-          setActionsTarget(null);
-          requestDelete([r]);
-        }}
-        onRestore={(r) => {
-          setActionsTarget(null);
-          void restoreRows([r]);
-        }}
+        onDelete={(r) => requestDelete([r])}
+        onRestore={(r) => void restoreRows([r])}
         starred={actionsTarget && isFolder(actionsTarget) && !actionsTarget.trash
           ? places.favorites.includes(folderPathFor(actionsTarget.id) ?? '')
           : null}
-        onToggleStar={(r) => {
-          setActionsTarget(null);
-          toggleStar(r);
-        }}
+        onToggleStar={toggleStar}
       />
 
       <FolderPickerSheet
@@ -1755,6 +1794,81 @@ export default function FilesScreen() {
       />
 
       <PlaceActionsSheet menu={placeMenu} t={t} onClose={() => setPlaceMenu(null)} />
+
+      <ActionListSheet
+        visible={headerMenuOpen}
+        onClose={() => setHeaderMenuOpen(false)}
+        title={headerName}
+        items={[
+          ...(canCreateHere ? [
+            {
+              key: 'new-folder',
+              icon: <FolderPlus size={16} color={c.textSecondary} />,
+              label: t('files.new_folder', 'New Folder'),
+              onPress: () => setNewFolderOpen(true),
+            },
+            {
+              key: 'upload',
+              icon: <Upload size={16} color={c.textSecondary} />,
+              label: t('files.upload', 'Upload'),
+              onPress: () => { void startUpload(); },
+            },
+          ] satisfies ActionListItem[] : []),
+          {
+            key: 'toggle-view',
+            icon: viewMode === 'list' ? <LayoutGrid size={16} color={c.textSecondary} /> : <LayoutList size={16} color={c.textSecondary} />,
+            label: viewMode === 'list' ? t('files.grid_view', 'Grid view') : t('files.list_view', 'List view'),
+            onPress: toggleView,
+          },
+          ...(path.length === 0 && !inTrash ? [{
+            key: 'trash',
+            icon: <Trash2 size={16} color={c.textSecondary} />,
+            label: trashLabel,
+            onPress: openTrash,
+          }] : []),
+        ]}
+      />
+
+      <ActionListSheet
+        visible={createSheetOpen}
+        onClose={() => setCreateSheetOpen(false)}
+        title={t('files.new', 'New')}
+        items={[
+          {
+            key: 'upload',
+            icon: <Upload size={16} color={c.textSecondary} />,
+            label: t('files.upload', 'Upload'),
+            onPress: () => { void startUpload(); },
+          },
+          {
+            key: 'new-folder',
+            icon: <FolderPlus size={16} color={c.textSecondary} />,
+            label: t('files.new_folder', 'New Folder'),
+            onPress: () => setNewFolderOpen(true),
+          },
+        ]}
+      />
+
+      <ActionListSheet
+        visible={selectionMenuOpen}
+        onClose={() => setSelectionMenuOpen(false)}
+        title={t('files.selected_count', '{count, plural, one {1 selected} other {# selected}}', { count: selection.size })}
+        items={[
+          ...(!allVisibleSelected ? [{
+            key: 'select-all',
+            icon: <Check size={16} color={c.textSecondary} />,
+            label: t('files.select_all', 'Select all'),
+            onPress: toggleSelectAll,
+          }] : []),
+          {
+            key: 'delete',
+            icon: <Trash2 size={16} color={c.error} />,
+            label: inTrash ? t('files.delete_forever', 'Delete permanently') : t('files.delete', 'Delete'),
+            onPress: () => requestDelete(visibleFiles.filter((r) => selection.has(r.id))),
+            destructive: true,
+          },
+        ]}
+      />
 
       <SortSheet
         visible={sortSheetOpen}
@@ -1905,17 +2019,50 @@ interface ActionsSheetProps {
   onToggleStar: (r: FileRow) => void;
 }
 
+/**
+ * What a menu shows: the last value it was opened with, kept while the menu
+ * slides out.
+ */
+function useLastShown<T>(value: T | null): T | null {
+  const last = useRef(value);
+  if (value) last.current = value;
+  return last.current;
+}
+
+/**
+ * What a menu does once it is gone, unless another account was opened while
+ * it slid out: the row is one of the drive the menu was opened in.
+ */
+function inThisAccount(action: () => void): () => void {
+  const account = useAuthStore.getState().activeAccountId;
+  return () => {
+    if (useAuthStore.getState().activeAccountId === account) action();
+  };
+}
+
+/**
+ * The menu of a row. It closes first and then runs what was picked: a dialog
+ * or sheet the action opens only shows on iOS once this one is gone.
+ */
 function ActionsSheet({
-  target, access, sharingEnabled, t, onClose, onPreview, onOpenWith, onDownload, onShare, onMove, onDuplicate, onRename, onDelete,
-  onRestore, starred, onToggleStar,
+  target: openTarget, access: openAccess, sharingEnabled, t, onClose, onPreview, onOpenWith, onDownload, onShare, onMove, onDuplicate,
+  onRename, onDelete, onRestore, starred: openStarred, onToggleStar,
 }: ActionsSheetProps) {
+  const visible = openTarget != null;
+  const shown = useLastShown(openTarget && openAccess ? { target: openTarget, access: openAccess, starred: openStarred } : null);
+  const afterDismiss = useRef(createAfterDismissQueue(Platform.OS)).current;
   // Centred on a wide window, clear of side insets in landscape.
   const sheetInsets = useSheetInsets();
-  const bottomInset = useSheetBottomInset(!!target);
+  const bottomInset = useSheetBottomInset(visible);
   const formatModified = useFormatModified();
   const c = useColors();
   const styles = React.useMemo(() => makeSheetStyles(c), [c]);
-  if (!target || !access) return null;
+  if (!shown) return null;
+  const { target, access, starred } = shown;
+  const pick = (action: (r: FileRow) => void) => () => {
+    onClose();
+    afterDismiss.run(inThisAccount(() => action(target)));
+  };
   const isDir = isFolder(target);
   // A symlink (Stalwart 1.0) has no content: it can be renamed, moved and
   // deleted, but not previewed, opened, downloaded, duplicated or shared.
@@ -1929,7 +2076,7 @@ function ActionsSheet({
   // A deleted item can be restored, looked at or deleted for good, nothing else.
   if (target.trash) {
     return (
-      <Modal supportedOrientations={MODAL_ORIENTATIONS} visible transparent animationType="slide" onRequestClose={onClose}>
+      <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={afterDismiss.flush}>
         <TouchableWithoutFeedback accessible={false} onPress={onClose}>
           <View style={[styles.backdrop, { paddingLeft: sheetInsets.left, paddingRight: sheetInsets.right }]}>
             <TouchableWithoutFeedback accessible={false}>
@@ -1944,23 +2091,23 @@ function ActionsSheet({
                     modified ? `${t('files.deleted', 'Deleted')} ${formatModified(modified)}` : null,
                   ].filter(Boolean).join(' · ')}
                 </Text>
-                <Pressable style={styles.action} onPress={() => onRestore(target)}>
-                  <RotateCcw size={18} color={c.text} />
+                <Pressable style={styles.action} onPress={pick(onRestore)}>
+                  <Restore size={18} color={c.text} />
                   <Text style={styles.actionLabel}>{t('files.restore', 'Restore')}</Text>
                 </Pressable>
                 {isFile && canPreviewInApp(target) ? (
-                  <Pressable style={styles.action} onPress={() => onPreview(target)}>
+                  <Pressable style={styles.action} onPress={pick(onPreview)}>
                     <Eye size={18} color={c.text} />
                     <Text style={styles.actionLabel}>{t('files.preview', 'Preview')}</Text>
                   </Pressable>
                 ) : null}
                 {isFile ? (
-                  <Pressable style={styles.action} onPress={() => onDownload(target)}>
+                  <Pressable style={styles.action} onPress={pick(onDownload)}>
                     <Download size={18} color={c.text} />
                     <Text style={styles.actionLabel}>{t('files.download', 'Download')}</Text>
                   </Pressable>
                 ) : null}
-                <Pressable style={styles.action} onPress={() => onDelete(target)}>
+                <Pressable style={styles.action} onPress={pick(onDelete)}>
                   <Trash2 size={18} color={c.error} />
                   <Text style={[styles.actionLabel, { color: c.error }]}>{t('files.delete_forever', 'Delete permanently')}</Text>
                 </Pressable>
@@ -1972,7 +2119,7 @@ function ActionsSheet({
     );
   }
   return (
-    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible transparent animationType="slide" onRequestClose={onClose}>
+    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={afterDismiss.flush}>
       <TouchableWithoutFeedback accessible={false} onPress={onClose}>
         <View style={[styles.backdrop, { paddingLeft: sheetInsets.left, paddingRight: sheetInsets.right }]}>
           <TouchableWithoutFeedback accessible={false}>
@@ -1990,55 +2137,55 @@ function ActionsSheet({
                 ].filter(Boolean).join(' · ')}
               </Text>
               {isFile && canPreviewInApp(target) ? (
-                <Pressable style={styles.action} onPress={() => onPreview(target)}>
+                <Pressable style={styles.action} onPress={pick(onPreview)}>
                   <Eye size={18} color={c.text} />
                   <Text style={styles.actionLabel}>{t('files.preview', 'Preview')}</Text>
                 </Pressable>
               ) : null}
               {isFile ? (
-                <Pressable style={styles.action} onPress={() => onOpenWith(target)}>
+                <Pressable style={styles.action} onPress={pick(onOpenWith)}>
                   <ExternalLink size={18} color={c.text} />
                   <Text style={styles.actionLabel}>{t('files.open_with', 'Open with…')}</Text>
                 </Pressable>
               ) : null}
               {isFile ? (
-                <Pressable style={styles.action} onPress={() => onDownload(target)}>
+                <Pressable style={styles.action} onPress={pick(onDownload)}>
                   <Download size={18} color={c.text} />
                   <Text style={styles.actionLabel}>{t('files.download', 'Download')}</Text>
                 </Pressable>
               ) : null}
               {starred !== null ? (
-                <Pressable style={styles.action} onPress={() => onToggleStar(target)}>
+                <Pressable style={styles.action} onPress={pick(onToggleStar)}>
                   <Star size={18} color={starred ? c.starred : c.text} fill={starred ? c.starred : 'transparent'} />
                   <Text style={styles.actionLabel}>{starred ? t('files.unstar', 'Remove star') : t('files.star', 'Star')}</Text>
                 </Pressable>
               ) : null}
               {canShare ? (
-                <Pressable style={styles.action} onPress={() => onShare(target)}>
-                  <Users size={18} color={c.text} />
+                <Pressable style={styles.action} onPress={pick(onShare)}>
+                  <Share size={18} color={c.text} />
                   <Text style={styles.actionLabel}>{t('files.sharing_access', 'Sharing & access')}</Text>
                 </Pressable>
               ) : null}
               {access.move ? (
-                <Pressable style={styles.action} onPress={() => onMove(target)}>
+                <Pressable style={styles.action} onPress={pick(onMove)}>
                   <FolderInput size={18} color={c.text} />
                   <Text style={styles.actionLabel}>{t('files.move_to', 'Move to…')}</Text>
                 </Pressable>
               ) : null}
               {access.duplicate && !isSymlink(target) ? (
-                <Pressable style={styles.action} onPress={() => onDuplicate(target)}>
+                <Pressable style={styles.action} onPress={pick(onDuplicate)}>
                   <Copy size={18} color={c.text} />
                   <Text style={styles.actionLabel}>{t('files.duplicate', 'Duplicate')}</Text>
                 </Pressable>
               ) : null}
               {access.rename ? (
-                <Pressable style={styles.action} onPress={() => onRename(target)}>
-                  <Pencil size={18} color={c.text} />
+                <Pressable style={styles.action} onPress={pick(onRename)}>
+                  <CursorText size={18} color={c.text} />
                   <Text style={styles.actionLabel}>{t('files.rename', 'Rename')}</Text>
                 </Pressable>
               ) : null}
               {access.delete ? (
-                <Pressable style={styles.action} onPress={() => onDelete(target)}>
+                <Pressable style={styles.action} onPress={pick(onDelete)}>
                   <Trash2 size={18} color={c.error} />
                   <Text style={[styles.actionLabel, { color: c.error }]}>{t('files.delete', 'Delete')}</Text>
                 </Pressable>
@@ -2065,30 +2212,33 @@ interface PlaceMenu {
 
 /**
  * The actions of a starred folder or a recent file, with a Cancel row. Back
- * and a tap outside close it too.
+ * and a tap outside close it too. As in ActionsSheet, it closes before the
+ * action runs.
  */
 function PlaceActionsSheet({ menu, t, onClose }: { menu: PlaceMenu | null; t: Translate; onClose: () => void }) {
   // Centred on a wide window, clear of side insets in landscape.
   const sheetInsets = useSheetInsets();
   const bottomInset = useSheetBottomInset(!!menu);
+  const shown = useLastShown(menu);
+  const afterDismiss = useRef(createAfterDismissQueue(Platform.OS)).current;
   const c = useColors();
   const styles = React.useMemo(() => makeSheetStyles(c), [c]);
-  if (!menu) return null;
+  if (!shown) return null;
   return (
-    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible transparent animationType="slide" onRequestClose={onClose}>
+    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={!!menu} transparent animationType="slide" onRequestClose={onClose} onDismiss={afterDismiss.flush}>
       <TouchableWithoutFeedback accessible={false} onPress={onClose}>
         <View style={[styles.backdrop, { paddingLeft: sheetInsets.left, paddingRight: sheetInsets.right }]}>
           <TouchableWithoutFeedback accessible={false}>
             <View style={[styles.sheet, { paddingBottom: spacing.xxl + bottomInset }]}>
-              <Text style={styles.sheetTitle} numberOfLines={1}>{menu.title}</Text>
-              {menu.actions.map((a) => {
+              <Text style={styles.sheetTitle} numberOfLines={1}>{shown.title}</Text>
+              {shown.actions.map((a) => {
                 const Icon = a.icon;
                 return (
                   <Pressable
                     key={a.key}
                     style={styles.action}
                     accessibilityRole="button"
-                    onPress={() => { onClose(); a.onPress(); }}
+                    onPress={() => { onClose(); afterDismiss.run(inThisAccount(a.onPress)); }}
                   >
                     <Icon size={18} color={c.text} />
                     <Text style={styles.actionLabel}>{a.label}</Text>
@@ -2180,7 +2330,7 @@ function FolderPickerSheet({ target, allNodes, rootLabel, t, onClose, onPick }: 
                       disabled={isCurrent}
                     >
                       {opt.id === null ? (
-                        <HardDrive size={18} color={c.text} />
+                        <Folder size={18} color={c.text} />
                       ) : (
                         <Folder size={18} color={c.calendar.blue} />
                       )}
@@ -2236,7 +2386,7 @@ function SortSheet({ visible, sortKey, sortDir, t, onClose, onChangeKey, onChang
               <View style={styles.sheetDivider} />
               {(['asc', 'desc'] as FilesSortDir[]).map((d) => (
                 <Pressable key={d} style={styles.action} {...radioOptionA11y(sortDir === d)} onPress={() => { onChangeDir(d); onClose(); }}>
-                  {d === 'asc' ? <ArrowUp size={18} color={c.text} /> : <ArrowDown size={18} color={c.text} />}
+                  {d === 'asc' ? <ArrowUpNarrowWide size={18} color={c.text} /> : <ArrowDownWideNarrow size={18} color={c.text} />}
                   <Text style={[styles.actionLabel, sortDir === d && { color: c.primary, fontWeight: '600' }]}>
                     {d === 'asc'
                       ? t('files.settings_ascending', 'Ascending')
@@ -2263,10 +2413,13 @@ function makeStyles(c: ThemePalette) {
     listColumn: { flex: 1 },
     // The rest of the row; the list column gets filesListWidth.
     previewPane: { flex: 1, borderLeftWidth: 1, borderLeftColor: c.border },
+    listContent: {
+      paddingBottom: 80,
+    },
     header: {
-      paddingBottom: spacing.sm,
-      borderBottomWidth: 1,
-      borderBottomColor: c.border,
+      paddingBottom: 4,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.borderLight,
     },
     headerRow: {
       flexDirection: 'row',
@@ -2309,33 +2462,122 @@ function makeStyles(c: ThemePalette) {
     toolbarRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'space-between',
       gap: spacing.sm,
-      marginTop: spacing.sm,
+      minHeight: 40,
+      marginTop: 2,
+    },
+    toolbarLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    selectAllBtn: {
+      width: 28,
+      height: 32,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkbox: {
+      width: 20,
+      height: 20,
+      borderRadius: 4,
+      borderWidth: 1.5,
+      borderColor: c.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.background,
+    },
+    checkboxSelected: {
+      backgroundColor: c.primary,
+      borderColor: c.primary,
+    },
+    searchRow: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
     },
     searchInput: {
       flex: 1,
-      borderWidth: 1,
-      borderColor: c.border,
-      borderRadius: radius.md,
-      paddingHorizontal: spacing.md,
-      paddingVertical: 6,
+      paddingVertical: 4,
       color: c.text,
       fontSize: typography.body.fontSize,
-      backgroundColor: c.surface,
     },
-    sortChip: {
+    sortTrigger: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      paddingHorizontal: spacing.sm,
       paddingVertical: 4,
-      borderRadius: radius.full,
-      borderWidth: 1,
-      borderColor: c.border,
+      paddingHorizontal: 4,
     },
-    sortChipText: {
+    sortTriggerText: {
       fontSize: typography.caption.fontSize,
-      color: c.textMuted,
+      fontWeight: '500' as const,
+      color: c.text,
+    },
+    emptyTrashBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingVertical: 4,
+      paddingHorizontal: 4,
+    },
+    emptyTrashText: {
+      fontSize: typography.caption.fontSize,
+      fontWeight: '500' as const,
+      color: c.error,
+    },
+    fab: {
+      position: 'absolute',
+      right: spacing.lg,
+      bottom: spacing.lg,
+      width: componentSizes.fab,
+      height: componentSizes.fab,
+      borderRadius: radius.full,
+      backgroundColor: c.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      elevation: 6,
+      shadowColor: '#000',
+      shadowOpacity: 0.25,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 3 },
+    },
+    fabPressed: { opacity: 0.85 },
+    selectionBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.border,
+      backgroundColor: c.background,
+    },
+    selectionClearBtn: {
+      width: 36,
+      height: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    selectionCount: {
+      ...typography.bodyMedium,
+      color: c.text,
+      flex: 1,
+    },
+    selectionPrimaryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      height: 38,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.md,
+      backgroundColor: c.primary,
+    },
+    selectionPrimaryText: {
+      ...typography.bodyMedium,
+      color: c.primaryForeground,
     },
     progressRow: {
       flexDirection: 'row',

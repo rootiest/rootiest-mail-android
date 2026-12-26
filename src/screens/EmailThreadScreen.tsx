@@ -1,18 +1,20 @@
 import React from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator,
-  Modal, useWindowDimensions, Animated, Easing, Alert, FlatList,
-  Keyboard, Dimensions, Platform,
+  Modal, useWindowDimensions, Animated, Easing, Alert,
+  Keyboard, Dimensions, Platform, PixelRatio, I18nManager,
 } from 'react-native';
 import type { LayoutChangeEvent, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView, useHeaderBesideWindowControls, useHeaderLeading } from '../lib/window-controls';
+import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   ArrowLeft, Star, Trash2, MoreVertical, Reply, ReplyAll, Forward,
-  ChevronLeft, ChevronRight, Archive, Mail, MailOpen,
+  ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Archive, Mail, MailOpen,
   FolderInput, ShieldAlert, ShieldCheck, X, Check,
-  Code, Download, Tag, Sun, Moon, FileInput, UserRoundPlus, Filter, FileText, Type, RotateCcw,
+  Code, Download, Tag, Sun, Moon, FileText, Type,
+  MailForward, Printer, FishHook, FilterCog, User, Restore,
 } from '../components/icons';
 import { pickEmailBody } from '../lib/email-body';
 import { confirmMailRemoval } from '../lib/mail-removal-confirm';
@@ -21,6 +23,7 @@ import { cardReplyActions } from '../lib/thread-card-actions';
 import { NewTagRow } from '../components/NewTagRow';
 import { QuickRuleSheet } from '../components/filters/QuickRuleSheet';
 import { isSieveSupported } from '../api/sieve';
+import { assertSignedIn, signedInLogin, type SignedInLogin } from '../api/signed-in-login';
 import { spacing, radius, typography, typography as tokenTypography, componentSizes, type ThemePalette } from '../theme/tokens';
 import { useTypography } from '../theme/dynamic';
 // The user's text size (Settings > Accessibility), as the list has it.
@@ -30,7 +33,15 @@ import { MoveSheet } from '../components/MoveSheet';
 import { ThreadMessageCard, ThreadCardPlaceholder } from '../components/email/ThreadMessageCard';
 import { QuickReplyBox } from '../components/email/QuickReplyBox';
 import { AddressActionSheet } from '../components/email/AddressActionSheet';
-import { useEmailStore, listRowsOfAccount } from '../stores/email-store';
+import Button from '../components/Button';
+import { OfflineBanner } from '../components/OfflineBanner';
+import { useAccountStore } from '../stores/account-store';
+import { useAuthStore } from '../stores/auth-store';
+import { useNetworkStore } from '../stores/network-store';
+import { viewerLoadFailure } from '../lib/friendly-error';
+import { cleanPreview } from '../lib/preview-text';
+import { formatListDate } from '../lib/date-format';
+import { useEmailStore, effectiveFolderScope, listRowsOfAccount } from '../stores/email-store';
 import { toast } from '../stores/toast-store';
 import {
   useSettingsStore,
@@ -42,25 +53,38 @@ import { isReportable, phishingReportSetup } from '../lib/phishing-report';
 import { reportEmailAsPhishing } from '../lib/phishing-report-flow';
 import { loadTrashOrigins, restoreTarget } from '../lib/trash-origin';
 import { bottomQuickActionsFor } from '../lib/swipe-actions';
-import { patchKeywordsForEmails } from '../api/email';
 import {
-  loadDetail, loadDetails, loadThread, patchDetail, peekDetail, peekRow, peekThread, subscribeEmailCache,
+  destroyEmails as apiDestroyEmails,
+  markAsSpam as apiMarkAsSpam,
+  patchKeywordsForEmails,
+  restoreEmailMailboxes,
+  undoSpam as apiUndoSpam,
+} from '../api/email';
+import {
+  holdDetails, loadDetail, loadDetails, loadThread, patchDetail, peekDetail, peekRow, peekThread, subscribeEmailCache,
   EmailNotFoundError, type FlagsHint,
 } from '../lib/email-detail-cache';
 import { shareEmailEml } from '../lib/email-export';
+import { buildPrintDocument, isPrintingAllowed, printableBody, printDocument } from '../lib/print-message';
+import { formatFullDateTime } from '../lib/email-date';
 import { useKeywordsStore, useAccountKeywordDefs, keywordToken, type KeywordDef } from '../stores/keywords-store';
 import { useSheetDrag } from '../lib/use-sheet-drag';
 import { useKeyboardObstruction } from '../lib/use-keyboard-obstruction';
-import { useLayout } from '../lib/use-layout';
+import { layoutFor, useLayout, useMeasuredMailContentWidth } from '../lib/use-layout';
+import { READING_CARD_GUTTER, mailTextFactor, readingLayout } from '../lib/mail-reading';
 import { useLocaleStore } from '../stores/locale-store';
 import {
   findArchiveMailbox, findTrashMailbox, mailboxAccountId, mailboxesOfAccount, mailboxOfEmail,
 } from '../lib/mailbox-tree';
+import { deletePolicyFor, destroysOnDelete, partitionDelete } from '../lib/delete-messages';
+import { listFolder, rowMessages } from '../lib/conversation-row';
 import { replyComposeParams } from '../lib/reply-compose';
 import { heldReplyDraftContext, prepareReplyDrafts, resumableReplyDraftIds } from '../lib/reply-draft-resume';
-import { singleLine } from '../lib/single-line';
+import { singleLine, subjectLine } from '../lib/single-line';
+import { shownName } from '../lib/bidi';
 import { buildForwardAsAttachmentPayload } from '../lib/forward-as-attachment';
-import { viewerInstance, viewerPages, type ViewerInstance } from '../lib/viewer-pages';
+import { replyActionToHandBack, useReplyAction } from '../lib/reply-action';
+import { PAGER_SETTLE_MS, pageAfterScroll, pagerWindow, viewerInstance, viewerPages, type ViewerInstance } from '../lib/viewer-pages';
 import { accountScopedId, quickReplyTarget } from '../lib/thread-utils';
 import { TeamLine } from '../components/team/TeamLine';
 import { NotesAfter } from '../components/team/NoteCards';
@@ -71,6 +95,8 @@ import { scheduledEmailIdsInThread } from '../api/thread-scheduled';
 import { useProtectedSubject } from '../components/email/use-secure-message';
 import type { Email, EmailAddress, Identity } from '../api/types';
 import type { RootStackParamList } from '../navigation/types';
+import { mailSplitFit, paneFitToRemember, returnsToPane } from '../navigation/open-message';
+import { setPendingMailMessage } from '../navigation/pending-mail-message';
 import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
 import { useSheetInsets } from '../lib/use-layout';
 import { useSheetBottomInset } from '../lib/sheet-bottom-inset';
@@ -87,7 +113,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'EmailThread'> & {
   /** Shown in a split view's detail pane: no back button. */
   embedded?: boolean;
   /** The pager moved to another message (the list highlights it). */
-  onActiveChange?: (emailId: string) => void;
+  onActiveChange?: (emailId: string, threadId?: string) => void;
 };
 
 // How much of the card above the opened one stays in view when a long
@@ -193,9 +219,8 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
   const [activeEmailId, setActiveEmailId] = React.useState(route.params.emailId);
   const onActiveChangeRef = React.useRef(onActiveChange);
   onActiveChangeRef.current = onActiveChange;
-  React.useEffect(() => { onActiveChangeRef.current?.(activeEmailId); }, [activeEmailId]);
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   // Pages are as wide as the pager itself, which is the window on a phone
   // but only the detail pane in a split view. Measured, so a rotation or a
   // pane resize re-sizes them. The pages render only once it is measured:
@@ -205,6 +230,7 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
   // reopened.
   const [measuredWidth, setMeasuredWidth] = React.useState(0);
   const pageWidth = measuredWidth || windowWidth;
+  const wideWindow = useLayout().isSplit;
   const markRead = useEmailStore((s) => s.markRead);
   const setKeywordForEmails = useEmailStore((s) => s.setKeywordForEmails);
   const deleteEmail = useEmailStore((s) => s.deleteEmail);
@@ -260,12 +286,43 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
   const currentIndex = emails.findIndex((e) => e.id === activeEmailId);
   const prevEmail = currentIndex > 0 ? emails[currentIndex - 1] : null;
   const nextEmail = currentIndex >= 0 && currentIndex < emails.length - 1 ? emails[currentIndex + 1] : null;
+  const paged = emails.length > 1;
   const prevId = prevEmail?.id;
   const nextId = nextEmail?.id;
 
-  const [error, setError] = React.useState<string | null>(null);
+  const readingPane = useSettingsStore((s) => s.readingPane);
+  const paneFit = mailSplitFit(windowWidth, windowHeight, useMeasuredMailContentWidth(windowWidth, layoutFor(windowWidth, windowHeight).isSplit));
+  const lastPaneFit = React.useRef(paneFit);
+  const focused = useIsFocused();
+  const openedAccount = React.useRef(useAuthStore.getState().activeAccountId);
+  React.useEffect(() => {
+    const before = lastPaneFit.current;
+    lastPaneFit.current = paneFitToRemember({ last: before, now: paneFit, focused });
+    if (embedded) return;
+    const stack = navigation.getState().routes.map((r) => r.name);
+    const sameAccount = useAuthStore.getState().activeAccountId === openedAccount.current;
+    if (!returnsToPane({ fromPane: route.params.fromPane === true, before, now: paneFit, readingPane, stack, focused, sameAccount })) return;
+    const page = emails.find((e) => e.id === activeEmailId);
+    setPendingMailMessage(
+      {
+        ...route.params,
+        emailId: activeEmailId,
+        threadId: page?.threadId ?? route.params.threadId,
+        subject: activeEmailId === route.params.emailId ? route.params.subject : undefined,
+        fromPane: undefined,
+        action: replyActionToHandBack({ action: route.params.action, opened: reply.opened.current, samePage: activeEmailId === route.params.emailId }),
+      },
+      openedAccount.current,
+    );
+    reply.handBack();
+    navigation.goBack();
+  }, [paneFit, focused, embedded, navigation, route.params, readingPane, emails, activeEmailId]);
+
+  const [error, setError] = React.useState<{ message: string; canRetry: boolean } | null>(null);
+  const [retryNonce, setRetryNonce] = React.useState(0);
   const [moreMenuOpen, setMoreMenuOpen] = React.useState(false);
   const [moveMenuOpen, setMoveMenuOpen] = React.useState(false);
+  const [moveTargetMode, setMoveTargetMode] = React.useState<'message' | 'conversation'>('message');
   const [tagMenuOpen, setTagMenuOpen] = React.useState(false);
   // Tag changes made in the sheet get one Undo, shown once it closes.
   const tagUndoGroup = useTagUndoGroup(tagMenuOpen);
@@ -298,17 +355,21 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [activeEmailId, cacheVersion, detailOf],
   );
+  const activeThreadId = email?.threadId ?? emails[currentIndex]?.threadId;
+  React.useEffect(() => { onActiveChangeRef.current?.(activeEmailId, activeThreadId); }, [activeEmailId, activeThreadId]);
   // Conversations whose fetch failed with nothing held: shown as one message.
   const failedThreads = React.useRef(new Set<string>()).current;
 
   // --- Pager -------------------------------------------------------------
-  // A horizontal, page-snapping FlatList over `emails`. Native scroll provides
-  // the swipe + snap; Prev/Next scroll programmatically. When scrolling
-  // settles, the centred page's id becomes `activeEmailId`, which is what the
-  // toolbar and action handlers operate on.
-  const listRef = React.useRef<FlatList<Email>>(null);
-  const initialIndexRef = React.useRef(
-    Math.max(0, emails.findIndex((e) => e.id === route.params.emailId)),
+  // A 3-page windowed horizontal ScrollView in explicit LTR layout coordinates
+  // so total width stays <= 3 viewports and RN VirtualizedList RTL offset math
+  // is never invoked (#243).
+  const pagerRef = React.useRef<ScrollView>(null);
+  const isRtl = I18nManager.isRTL;
+  const activeLogicalIndex = Math.max(0, emails.findIndex((e) => e.id === activeEmailId));
+  const windowState = React.useMemo(
+    () => pagerWindow(emails, activeLogicalIndex, isRtl),
+    [emails, activeLogicalIndex, isRtl],
   );
 
   // What each page's list row said about its message the first time it is
@@ -327,9 +388,10 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
   // checked one (which mark-as-read goes by). Concurrent loads share a request.
   // `onGone` hears when the server has no such message any more.
   const ensureDetail = React.useCallback(
-    (id: string, onGone?: () => void): Promise<Email | null> =>
+    (id: string, onGone?: () => void, onError?: (err: unknown) => void): Promise<Email | null> =>
       loadDetail(id, ownerAccountId, hintFor(id)).catch((err) => {
         if (err instanceof EmailNotFoundError) onGone?.();
+        else onError?.(err);
         return peekDetail(id, ownerAccountId) ?? null;
       }),
     [ownerAccountId, hintFor],
@@ -342,14 +404,16 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
   // The conversation's members without bodies; the cards fetch bodies only
   // when opened (ensureDetails). The neighbouring pages ask in the same tick
   // once they are let go, which the cache sends as one Thread/get.
-  const ensureThread = React.useCallback((threadId: string): void => {
-    void loadThread(threadId, ownerAccountId).catch((err) => {
+  // Settles once the conversation was checked against the server (or that
+  // failed): what its pages decide from its members' read state waits for it.
+  const ensureThread = React.useCallback((threadId: string): Promise<void> => (
+    loadThread(threadId, ownerAccountId).then(() => undefined, (err) => {
       console.warn('[thread] fetch failed', err);
       // Show the single message instead of a spinner that never ends.
       failedThreads.add(threadId);
       bumpCache();
-    });
-  }, [ownerAccountId, failedThreads, bumpCache]);
+    })
+  ), [ownerAccountId, failedThreads, bumpCache]);
   const threadIdsOf = React.useCallback((threadId: string): string[] | null => {
     const view = peekThread(threadId, ownerAccountId);
     if (view) return view.ids;
@@ -394,39 +458,43 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
   const goToIndex = React.useCallback((index: number) => {
     if (index < 0 || index >= emails.length) return;
     releaseNeighbours();
-    listRef.current?.scrollToOffset({ offset: index * pageWidth, animated: true });
     const target = emails[index];
     if (target) setActiveEmailId(target.id);
-  }, [emails, pageWidth, releaseNeighbours]);
+  }, [emails, releaseNeighbours]);
 
+  const settleUntil = React.useRef(0);
+  const onDragBegin = React.useCallback(() => {
+    settleUntil.current = 0;
+    releaseNeighbours();
+  }, [releaseNeighbours]);
   const onMomentumEnd = React.useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const index = Math.round(e.nativeEvent.contentOffset.x / pageWidth);
-    const target = emails[index];
+    const settling = Date.now() < settleUntil.current;
+    const slot = pageAfterScroll({ settling, offset: e.nativeEvent.contentOffset.x, pageWidth, count: windowState.pages.length });
+    if (slot === null) {
+      if (Math.abs(e.nativeEvent.contentOffset.x - windowState.activeSlot * pageWidth) > 1) {
+        pagerRef.current?.scrollTo({ x: windowState.activeSlot * pageWidth, y: 0, animated: false });
+      }
+      return;
+    }
+    const target = windowState.pages[slot];
     if (target && target.id !== activeEmailId) setActiveEmailId(target.id);
-  }, [emails, pageWidth, activeEmailId]);
+  }, [windowState, pageWidth, activeEmailId]);
 
-  // A width change (rotation, split-screen, pane resize) leaves the native
-  // scroll offset where it was in pixels, so the pager would show half of a
-  // neighbour. Snap back to the open message once the pages have their new
-  // width, which is when the content size changes; the layout effect covers
-  // a width change that doesn't change the content size.
   const snapToActive = React.useCallback(() => {
-    const index = emails.findIndex((e) => e.id === activeEmailId);
-    if (index >= 0) listRef.current?.scrollToOffset({ offset: index * pageWidth, animated: false });
-  }, [emails, activeEmailId, pageWidth]);
+    pagerRef.current?.scrollTo({ x: windowState.activeSlot * pageWidth, y: 0, animated: false });
+  }, [windowState.activeSlot, pageWidth]);
   React.useLayoutEffect(() => {
+    settleUntil.current = Date.now() + PAGER_SETTLE_MS;
     snapToActive();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageWidth]);
+  React.useLayoutEffect(() => {
+    snapToActive();
+  }, [activeEmailId, snapToActive]);
   const onPagerLayout = React.useCallback((e: LayoutChangeEvent) => {
-    const width = Math.round(e.nativeEvent.layout.width);
-    if (width > 0) setMeasuredWidth((prev) => (prev === width ? prev : width));
+    const width = e.nativeEvent.layout.width;
+    if (width > 0) setMeasuredWidth((prev) => (Math.abs(prev - width) < 0.01 ? prev : width));
   }, []);
-
-  const pagerExtraData = React.useMemo(
-    () => [cacheVersion, neighboursReady, pageWidth],
-    [cacheVersion, neighboursReady, pageWidth],
-  );
 
   // While the body is pinch-zoomed the pager must not treat horizontal
   // gestures as page swipes.
@@ -514,15 +582,13 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
     setError(null);
     void (async () => {
       let gone = false;
-      const fetched = await ensureDetail(activeEmailId, () => { gone = true; });
+      let loadError: unknown = null;
+      const fetched = await ensureDetail(activeEmailId, () => { gone = true; }, (err) => { loadError = err; });
       if (cancelled) return;
       if (!fetched) {
         if (!detailOf(activeEmailId)) {
-          // Deleted or moved elsewhere: say so (webmail deep_link
-          // message_not_found) and let the list drop its row.
-          setError(gone
-            ? t('deep_link.message_not_found', 'This message is no longer available.')
-            : t('email_viewer.load_failed', 'Failed to load email'));
+          // Deleted or moved elsewhere, offline with no cached body, or transport error.
+          setError(viewerLoadFailure({ gone, online: useNetworkStore.getState().online, error: loadError }, t));
           if (gone) void useEmailStore.getState().refreshEmails();
         }
         return;
@@ -533,7 +599,7 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
       cancelled = true;
       cancelRead?.();
     };
-  }, [activeEmailId, ensureDetail, scheduleMarkRead, detailOf, t]);
+  }, [activeEmailId, ensureDetail, scheduleMarkRead, detailOf, t, retryNonce]);
 
   const starred = !!email?.keywords?.$flagged;
   const unread = !!email && !email.keywords?.$seen;
@@ -570,9 +636,13 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
     [scopedMailboxes, email, currentMailboxId],
   );
   const isInTrash = !!(trashMailbox && sourceMailbox?.id === trashMailbox.id);
-  // Restore: back where this device saw it come from, else the Inbox (webmail e8d8486b8).
+  // Restore: back where this device saw it come from, else Drafts, Sent or
+  // the Inbox by what it is (webmail e8d8486b8, 10d6bb0c2).
   React.useEffect(() => { void loadTrashOrigins(); }, []);
-  const restoreTo = isInTrash && email && trashMailbox ? restoreTarget(email.id, trashMailbox.id, scopedMailboxes) : undefined;
+  const listLogin = useEmailStore((s) => s.activeAccountId);
+  const restoreTo = isInTrash && email && trashMailbox
+    ? restoreTarget(email, trashMailbox.id, scopedMailboxes, identities.map((i) => i.email), listLogin)
+    : undefined;
   // Without an Archive folder the store makes one (webmail #1176).
   const canArchive = archiveEnabled && (!archiveMailbox || sourceMailbox?.id !== archiveMailbox.id);
   // Not spam files back into the Inbox, so it needs one.
@@ -637,9 +707,15 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
     patchDetail(patched.id, ownerAccountId, { keywords: patched.keywords });
   }, [ownerAccountId]);
 
-  const performDelete = () => {
+  // `login`: the one the delete was asked for in; a switch of accounts leaves
+  // the question open.
+  const performDelete = (login: SignedInLogin) => {
     if (!email || !sourceMailbox || !trashMailbox) return;
-    deleteEmail(email.id, trashMailbox.id, sourceMailbox.id, { email, accountId: ownerAccountId })
+    const work = async () => {
+      assertSignedIn(login);
+      await deleteEmail(email.id, trashMailbox.id, sourceMailbox.id, { email, accountId: ownerAccountId });
+    };
+    work()
       .catch((err) => toastFailure(t('notifications.error_deleting', 'Failed to delete email'), err));
     navigation.goBack();
   };
@@ -653,23 +729,28 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
       );
       return;
     }
+    const login = signedInLogin();
     // The store destroys (instead of moving) in trash, for junk when the user
     // opted to skip the trash, and when the delete action is "permanent" -
     // none of those can be undone, so confirm first.
-    const permanent = isInTrash || deleteAction === 'permanent' || (permanentlyDeleteJunk && isInJunk);
+    const permanent = destroysOnDelete(email, deletePolicyFor(scopedMailboxes, {
+      viewedMailboxId: sourceMailbox.originalId ?? sourceMailbox.id,
+      deleteAction,
+      permanentlyDeleteJunk,
+    }));
     if (permanent) {
       Alert.alert(
         t('email_viewer.delete_permanently_title', 'Delete permanently?'),
         t('email_viewer.delete_permanently_message', 'This message will be deleted permanently and cannot be recovered.'),
         [
           { text: t('common.cancel', 'Cancel'), style: 'cancel' },
-          { text: t('common.delete', 'Delete'), style: 'destructive', onPress: performDelete },
+          { text: t('common.delete', 'Delete'), style: 'destructive', onPress: () => performDelete(login) },
         ],
       );
       return;
     }
     // "Confirm before deleting" (webmail lib/mail-removal-confirm.ts).
-    void confirmMailRemoval('delete', 1, t).then((ok) => { if (ok) performDelete(); });
+    void confirmMailRemoval('delete', 1, t).then((ok) => { if (ok) performDelete(login); });
   };
 
   const onArchive = () => {
@@ -682,12 +763,90 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
     });
   };
 
+  // Report spam in the reader toolbar of an open conversation moves the whole
+  // conversation (#2178); drafts and Sent copies stay out outside Drafts/Sent.
+  const activeThreadIds = React.useMemo(
+    () => (!disableThreading && activeThreadId ? (threadIdsOf(activeThreadId) ?? []) : []),
+    [disableThreading, activeThreadId, threadIdsOf, cacheVersion],
+  );
+  const hasConversation = activeThreadIds.length > 1;
+  const conversationWhere = React.useCallback(() => {
+    const sentIds = new Set(scopedMailboxes.filter((m) => m.role === 'sent').map((m) => m.originalId ?? m.id));
+    const draftIds = new Set(scopedMailboxes.filter((m) => m.role === 'drafts').map((m) => m.originalId ?? m.id));
+    const junkIds = new Set(scopedMailboxes.filter((m) => m.role === 'junk' || m.role === 'spam').map((m) => m.originalId ?? m.id));
+    // The list's folder counts only when the message is filed in it: opened
+    // from a notification, the Unified Inbox or a search, it can be anywhere.
+    const { searchQuery, filters } = useEmailStore.getState();
+    const shownFolder = listFolder(effectiveFolderScope(searchQuery, filters, currentMailboxRole), currentMailboxId, mailboxes);
+    return {
+      folderRole: shownFolder && shownFolder.id === sourceMailbox?.id ? shownFolder.role : null,
+      inSent: (e: Email) => Object.keys(e.mailboxIds ?? {}).some((id) => e.mailboxIds[id] && sentIds.has(id)),
+      inDrafts: (e: Email) => Object.keys(e.mailboxIds ?? {}).some((id) => e.mailboxIds[id] && draftIds.has(id)),
+      inJunk: (e: Email) => Object.keys(e.mailboxIds ?? {}).some((id) => e.mailboxIds[id] && junkIds.has(id)),
+    };
+  }, [scopedMailboxes, mailboxes, currentMailboxId, currentMailboxRole, sourceMailbox]);
+  const conversationMembers = React.useCallback((): Email[] => {
+    if (!activeThreadId) return email ? [email] : [];
+    const members: Email[] = [];
+    for (const id of activeThreadIds) {
+      const m = memberOf(activeThreadId, id);
+      if (m) members.push(m);
+    }
+    if (members.length === 0 && email) return [email];
+    return members;
+  }, [activeThreadId, activeThreadIds, memberOf, email]);
+  const sayNothingTaken = React.useCallback((action: 'spam' | 'notSpam' | 'archive' | 'delete' | 'move', members: Email[]) => {
+    const where = conversationWhere();
+    const onlyDrafts = members.length > 0 && members.every((e) => e.keywords?.$draft === true || where.inDrafts(e));
+    if (onlyDrafts) {
+      toast.info(t('notifications.row_only_drafts', '{count, plural, one {Not changed: this is a draft. Open Drafts to change it.} other {Not changed: these are drafts. Open Drafts to change them.}}', { count: members.length }));
+    } else if (action === 'spam') {
+      toast.info(t('notifications.spam_own_copies', '{count, plural, one {Not reported as spam: you sent this message.} other {Not reported as spam: you sent these messages.}}', { count: members.length }));
+    } else if (action === 'archive') {
+      toast.info(t('notifications.archive_own_copies', '{count, plural, one {Not archived: you sent this message, so it stays in Sent.} other {Not archived: you sent these messages, so they stay in Sent.}}', { count: members.length }));
+    } else if (action === 'notSpam') {
+      toast.info(t('notifications.none_in_spam', 'Not changed: none of these messages is in Spam.'));
+    }
+  }, [conversationWhere, t]);
+  const refreshAfterConversationAction = () => {
+    const store = useEmailStore.getState();
+    void store.refreshEmails();
+    void store.fetchMailboxes();
+  };
+
   // The same store path as the list and swipe actions: files into the
   // message's own Junk or Inbox, flips `$junk`/`$notjunk` and honours
-  // trash-and-read (#695).
+  // trash-and-read (#695). In an open conversation it acts on every eligible
+  // message (#2178).
   const onToggleSpam = () => {
     if (!email || !canToggleSpam) return;
     setMoreMenuOpen(false);
+    if (hasConversation) {
+      const members = conversationMembers();
+      const action = isInJunk ? 'notSpam' : 'spam';
+      const targets = rowMessages(members, action, conversationWhere());
+      if (targets.length === 0) {
+        sayNothingTaken(action, members);
+        return;
+      }
+      const ids = targets.map((m) => m.id);
+      const dest = isInJunk ? inboxMailbox : junkMailbox;
+      if (!dest) return;
+      const destId = dest.originalId ?? dest.id;
+      const work = isInJunk
+        ? apiUndoSpam(ids, destId, ownerAccountId)
+        : apiMarkAsSpam(ids, destId, ownerAccountId, { markRead: deleteAction === 'trash-and-read' });
+      work
+        .then(refreshAfterConversationAction)
+        .catch((err) => toastFailure(
+          isInJunk
+            ? t('email_viewer.spam.error_not_spam', 'Failed to restore email')
+            : t('email_viewer.spam.error', 'Failed to report spam'),
+          err,
+        ));
+      navigation.goBack();
+      return;
+    }
     const viewed = { email, accountId: ownerAccountId };
     if (isInJunk) {
       unmarkSpam([email.id], viewed)
@@ -740,11 +899,105 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
 
   const onMoveToMailbox = (toId: string) => {
     if (!email || !sourceMailbox || toId === sourceMailbox.id) return;
+    const isConversation = moveTargetMode === 'conversation' && hasConversation;
     setMoveMenuOpen(false);
+    setMoveTargetMode('message');
     setMoreMenuOpen(false);
+    if (isConversation) {
+      const members = conversationMembers();
+      const targets = rowMessages(members, 'move', conversationWhere());
+      if (targets.length === 0) {
+        sayNothingTaken('move', members);
+        return;
+      }
+      const dest = scopedMailboxes.find((m) => m.id === toId);
+      const destRawId = dest?.originalId ?? toId;
+      restoreEmailMailboxes(targets.map((m) => ({ id: m.id, mailboxIds: { [destRawId]: true } })), ownerAccountId)
+        .then(refreshAfterConversationAction)
+        .catch((err) => toastFailure(t('notifications.move_failed', 'Move failed'), err));
+      navigation.goBack();
+      return;
+    }
     moveToMailbox(email.id, sourceMailbox.id, toId, { email, accountId: ownerAccountId })
       .catch((err) => toastFailure(t('notifications.move_failed', 'Move failed'), err));
     navigation.goBack();
+  };
+
+  const onDeleteConversation = () => {
+    if (!email || !hasConversation) return;
+    setMoreMenuOpen(false);
+    if (!trashMailbox || !sourceMailbox) {
+      Alert.alert(
+        t('email_list.error', 'Error'),
+        t('email_list.no_trash_folder', 'Could not find a Trash folder on the server. Please check your mailbox configuration.'),
+      );
+      return;
+    }
+    const members = conversationMembers();
+    const targets = rowMessages(members, 'delete', conversationWhere());
+    if (targets.length === 0) {
+      sayNothingTaken('delete', members);
+      return;
+    }
+    const policy = deletePolicyFor(scopedMailboxes, {
+      viewedMailboxId: sourceMailbox.originalId ?? sourceMailbox.id,
+      deleteAction,
+      permanentlyDeleteJunk,
+    });
+    const plan = partitionDelete(targets, policy);
+    const trashRawId = trashMailbox.originalId ?? trashMailbox.id;
+    // A switch of accounts leaves the question open.
+    const login = signedInLogin();
+    const run = async () => {
+      assertSignedIn(login);
+      if (plan.forever.length > 0) {
+        await apiDestroyEmails(plan.forever.map((m) => m.id), ownerAccountId);
+      }
+      const toMove = [
+        ...plan.trash.map((m) => ({ id: m.id, mailboxIds: { [trashRawId]: true } })),
+        ...plan.leave.map(({ email: m, leaveMailboxId }) => {
+          const next = { ...m.mailboxIds };
+          delete next[leaveMailboxId];
+          return { id: m.id, mailboxIds: next };
+        }),
+      ];
+      if (toMove.length > 0) {
+        assertSignedIn(login);
+        await restoreEmailMailboxes(toMove, ownerAccountId);
+        assertSignedIn(login);
+        if (deleteAction === 'trash-and-read' && plan.trash.length > 0) {
+          await patchKeywordsForEmails(plan.trash.map((m) => m.id), { $seen: true }, ownerAccountId).catch(() => undefined);
+        }
+      }
+      refreshAfterConversationAction();
+    };
+    const execute = () => {
+      run().catch((err) => toastFailure(t('notifications.error_deleting', 'Failed to delete email'), err));
+      navigation.goBack();
+    };
+    if (plan.forever.length > 0) {
+      Alert.alert(
+        t('remove_questions.delete_conversation_forever_title', 'Delete this conversation forever?'),
+        t(
+          'remove_questions.delete_conversation_forever_message',
+          "{count, plural, one {You can't get its message back.} other {You can't get its # messages back.}}",
+          { count: plan.forever.length },
+        ),
+        [
+          { text: t('common.cancel', 'Cancel'), style: 'cancel' },
+          { text: t('common.delete', 'Delete'), style: 'destructive', onPress: execute },
+        ],
+      );
+      return;
+    }
+    Alert.alert(
+      t('remove_questions.delete_conversation_title', 'Delete this conversation?'),
+      t('remove_questions.delete_conversation_message', 'Its messages move to the trash.'),
+      [
+        { text: t('common.cancel', 'Cancel'), style: 'cancel' },
+        { text: t('common.delete', 'Delete'), style: 'destructive', onPress: execute },
+      ],
+    );
   };
 
   // The conversation's saved replies are read as the message opens (webmail
@@ -765,6 +1018,7 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
   const navigateCompose = React.useCallback((mode: 'reply' | 'replyAll' | 'forward', target?: Email, typed?: string) => {
     const source = target ?? email;
     if (!source) return;
+    if (mode !== 'forward' && source.id === route.params.emailId) reply.settle();
     if (mode !== 'forward' && !typed?.trim()) {
       const draft = heldReplyDraftContext(mode, source, ownerAccountId, scopedMailboxes);
       if (draft) {
@@ -774,23 +1028,47 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
     }
     const params = replyComposeParams(mode, source, ownerAccountId, typed);
     if (params) navigation.navigate('Compose', params);
-  }, [email, navigation, ownerAccountId, scopedMailboxes]);
+  }, [email, navigation, ownerAccountId, scopedMailboxes, route.params.emailId]);
 
   // Opened to reply (a widget's Reply): the composer follows as soon as the
   // message is here, once. If it never loads, the reader's error says why.
   // The saved reply has only just started loading then, so it gets a moment.
-  const replyPending = React.useRef(route.params.action === 'reply');
-  React.useEffect(() => {
-    if (!replyPending.current || email?.id !== route.params.emailId) return;
-    replyPending.current = false;
-    const prepared = email.threadId
-      ? prepareReplyDrafts(email.threadId, ownerAccountId, scopedMailboxes)
-      : Promise.resolve();
-    void Promise.race([prepared, new Promise((r) => setTimeout(r, REPLY_DRAFT_WAIT_MS))])
-      .then(() => navigateCompose('reply', email));
-  }, [email, route.params.emailId, navigateCompose, ownerAccountId, scopedMailboxes]);
+  const reply = useReplyAction({
+    wanted: route.params.action === 'reply',
+    message: email && email.id === route.params.emailId ? email : null,
+    focused,
+    waitMs: REPLY_DRAFT_WAIT_MS,
+    start: (source) => ({
+      prepared: source.threadId ? prepareReplyDrafts(source.threadId, ownerAccountId, scopedMailboxes) : Promise.resolve(),
+      open: () => navigateCompose('reply', source),
+    }),
+  });
 
   // Forward the raw message as a message/rfc822 attachment (webmail 1.8.1).
+  const printingAllowed = isPrintingAllowed(policy);
+  const printMessage = (message: Email) => {
+    const failed = () => Alert.alert(t('common.error', 'Error'), t('email_viewer.print_failed', 'Could not print this message.'));
+    const body = printableBody(message.id, ownerAccountId);
+    if (body === null) {
+      failed();
+      return;
+    }
+    const html = buildPrintDocument(
+      body,
+      message,
+      formatFullDateTime(message.receivedAt, useSettingsStore.getState().timeFormat, useLocaleStore.getState().locale),
+      {
+        from: t('email_viewer.from', 'From'),
+        to: t('email_viewer.to', 'To'),
+        cc: t('email_viewer.cc', 'CC'),
+        date: t('email_viewer.date', 'Date'),
+        noSubject: t('email_viewer.no_subject', '(No Subject)'),
+      },
+    );
+    // iOS shows its print sheet only once the menu is gone.
+    setTimeout(() => { void printDocument(html).catch(failed); }, Platform.OS === 'ios' ? 350 : 0);
+  };
+
   const onForwardAsAttachment = () => {
     setMoreMenuOpen(false);
     if (!email) return;
@@ -923,93 +1201,184 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
           </Pressable>
         )}
         <View style={styles.toolbarActions}>
-          {relocatedActions.map((id) => {
-            const def = quickActionRegistry[id];
-            return (
+          {!wideWindow ? (
+            <>
+              {canArchive && (
+                <ToolbarButton
+                  icon={<Archive size={18} color={c.textSecondary} />}
+                  label={t('email_viewer.archive', 'Archive')}
+                  onPress={onArchive}
+                />
+              )}
               <ToolbarButton
-                key={id}
-                icon={def.icon(18, c.textSecondary)}
-                label={def.label}
-                onPress={def.onPress}
+                icon={<Trash2 size={18} color={c.textSecondary} />}
+                label={t('email_viewer.delete', 'Delete')}
+                onPress={onDelete}
               />
-            );
-          })}
-          <ToolbarButton
-            icon={<Trash2 size={18} color={c.textSecondary} />}
-            label={t('email_viewer.delete', 'Delete')}
-            onPress={onDelete}
-          />
-          {showArchive && (
-            <ToolbarButton
-              icon={<Archive size={18} color={c.textSecondary} />}
-              label={t('email_viewer.archive', 'Archive')}
-              onPress={onArchive}
-            />
-          )}
-          {showMarkUnread && (
-            <ToolbarButton
-              icon={
-                unread ? (
-                  <MailOpen size={18} color={c.textSecondary} />
-                ) : (
-                  <Mail size={18} color={c.textSecondary} />
-                )
-              }
-              label={unread ? t('email_viewer.read', 'Read') : t('email_viewer.unread', 'Unread')}
-              onPress={onToggleUnread}
-            />
-          )}
-          <ToolbarButton
-            icon={
-              <Star
-                size={18}
-                color={starred ? c.starred : c.textSecondary}
-                fill={starred ? c.starred : 'transparent'}
+              {!!sourceMailbox && (
+                <ToolbarButton
+                  icon={<FolderInput size={18} color={c.textSecondary} />}
+                  label={t('email_viewer.move', 'Move')}
+                  onPress={() => setMoveMenuOpen(true)}
+                />
+              )}
+              {canToggleSpam && (
+                <ToolbarButton
+                  icon={isInJunk ? <ShieldCheck size={18} color={c.success} /> : <ShieldAlert size={18} color={c.error} />}
+                  label={isInJunk ? t('email_viewer.not_spam_short', 'Not spam') : t('email_viewer.spam.button_title', 'Report spam')}
+                  onPress={onToggleSpam}
+                />
+              )}
+              <ToolbarButton
+                icon={
+                  unread ? (
+                    <MailOpen size={18} color={c.textSecondary} />
+                  ) : (
+                    <Mail size={18} color={c.textSecondary} />
+                  )
+                }
+                label={unread ? t('email_viewer.read', 'Read') : t('email_viewer.unread', 'Unread')}
+                onPress={onToggleUnread}
               />
-            }
-            label={starred ? t('email_viewer.unstar', 'Unstar') : t('email_viewer.star', 'Star')}
-            onPress={onToggleStar}
-          />
-          <ToolbarButton
-            icon={<MoreVertical size={18} color={c.textSecondary} />}
-            label={t('email_viewer.more', 'More')}
-            onPress={() => setMoreMenuOpen(true)}
-          />
+              <ToolbarButton
+                icon={<MoreVertical size={18} color={c.textSecondary} />}
+                label={t('email_viewer.more', 'More')}
+                onPress={() => setMoreMenuOpen(true)}
+              />
+            </>
+          ) : (
+            <>
+              {relocatedActions.map((id) => {
+                const def = quickActionRegistry[id];
+                return (
+                  <ToolbarButton
+                    key={id}
+                    icon={def.icon(18, c.textSecondary)}
+                    label={def.label}
+                    onPress={def.onPress}
+                  />
+                );
+              })}
+              <ToolbarButton
+                icon={<Trash2 size={18} color={c.textSecondary} />}
+                label={t('email_viewer.delete', 'Delete')}
+                onPress={onDelete}
+              />
+              {showArchive && (
+                <ToolbarButton
+                  icon={<Archive size={18} color={c.textSecondary} />}
+                  label={t('email_viewer.archive', 'Archive')}
+                  onPress={onArchive}
+                />
+              )}
+              {showMarkUnread && (
+                <ToolbarButton
+                  icon={
+                    unread ? (
+                      <MailOpen size={18} color={c.textSecondary} />
+                    ) : (
+                      <Mail size={18} color={c.textSecondary} />
+                    )
+                  }
+                  label={unread ? t('email_viewer.read', 'Read') : t('email_viewer.unread', 'Unread')}
+                  onPress={onToggleUnread}
+                />
+              )}
+              <ToolbarButton
+                icon={
+                  <Star
+                    size={18}
+                    color={starred ? c.starred : c.textSecondary}
+                    fill={starred ? c.starred : 'transparent'}
+                  />
+                }
+                label={starred ? t('email_viewer.unstar', 'Unstar') : t('email_viewer.star', 'Star')}
+                onPress={onToggleStar}
+              />
+              <ToolbarButton
+                icon={<MoreVertical size={18} color={c.textSecondary} />}
+                label={t('email_viewer.more', 'More')}
+                onPress={() => setMoreMenuOpen(true)}
+              />
+            </>
+          )}
         </View>
       </View>
 
-      {error && !email ? (
-        <View style={styles.centered}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      ) : (
+      {error && !email ? (() => {
+        const activeRow = emails.find((e) => e.id === activeEmailId);
+        const cachedSubject = subjectLine(activeRow?.subject || route.params.subject);
+        const cachedSender = activeRow?.from?.[0];
+        const cachedName = shownName(cachedSender);
+        const cachedPreview = activeRow?.preview ? cleanPreview(activeRow.preview) : '';
+        return (
+          <View style={styles.pagerViewport}>
+            <OfflineBanner />
+            {(cachedSubject || cachedSender || cachedPreview) ? (
+              <View style={styles.errorHeaderCard}>
+                {cachedSubject ? (
+                  <Text style={styles.errorSubject}>{cachedSubject}</Text>
+                ) : null}
+                {cachedSender ? (
+                  <View style={styles.errorSenderRow}>
+                    <SenderAvatar name={cachedSender.name} email={cachedSender.email} size={36} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.errorSenderName} numberOfLines={1}>
+                        {cachedName || cachedSender.email}
+                      </Text>
+                      {cachedName && cachedSender.email ? (
+                        <Text style={styles.errorSenderEmail} numberOfLines={1}>
+                          {cachedSender.email}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                ) : null}
+                {cachedPreview ? (
+                  <Text style={styles.errorPreview} numberOfLines={3}>{cachedPreview}</Text>
+                ) : null}
+              </View>
+            ) : null}
+            <View style={styles.centered}>
+              <Text style={styles.errorText}>{error.message}</Text>
+              {error.canRetry ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => {
+                    setError(null);
+                    setRetryNonce((n) => n + 1);
+                  }}
+                >
+                  {t('common.retry', 'Retry')}
+                </Button>
+              ) : null}
+            </View>
+          </View>
+        );
+      })() : (
         <>
           <View style={styles.pagerViewport} onLayout={onPagerLayout}>
           {measuredWidth > 0 && (
-          <FlatList
-            ref={listRef}
-            style={styles.pagerViewport}
-            onContentSizeChange={snapToActive}
-            data={emails}
-            extraData={pagerExtraData}
-            keyExtractor={(item) => item.id}
+          <ScrollView
+            ref={pagerRef}
+            style={[styles.pagerViewport, isRtl && styles.pagerLtr]}
             horizontal
             pagingEnabled
             // Else the first tap on the quick reply's Send only closes the keyboard.
             keyboardShouldPersistTaps="handled"
             showsHorizontalScrollIndicator={false}
-            initialScrollIndex={initialIndexRef.current}
-            getItemLayout={(_, index) => ({ length: pageWidth, offset: pageWidth * index, index })}
-            windowSize={3}
-            initialNumToRender={1}
-            maxToRenderPerBatch={2}
-            // Not removeClippedSubviews: with three pages it saves nothing,
-            // and Android can leave the open page detached after a resize.
+            contentOffset={{ x: windowState.activeSlot * pageWidth, y: 0 }}
+            onLayout={snapToActive}
+            onContentSizeChange={snapToActive}
             scrollEnabled={!pagerLocked && kbObstruction === 0}
-            onScrollBeginDrag={releaseNeighbours}
+            onScrollBeginDrag={onDragBegin}
             onMomentumScrollEnd={onMomentumEnd}
-            renderItem={({ item, index }) => (
-              <View style={{ width: pageWidth }}>
+          >
+            {windowState.pages.map((item, slotIdx) => {
+              const logicalIndex = windowState.logicalIndices[slotIdx];
+              return (
+              <View key={item.id} style={{ width: pageWidth, ...(isRtl ? styles.paneRtl : null) }}>
                 <EmailPane
                   id={item.id}
                   active={item.id === activeEmailId}
@@ -1038,29 +1407,33 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
                   scheduleMarkRead={scheduleMarkRead}
                   styles={styles}
                   bottomBarHeight={bottomBarHeight}
+                  subjectStar={!wideWindow}
                   kbObstruction={item.id === activeEmailId ? kbObstruction : 0}
                   onToggleStar={toggleStarFor}
                   onAddressPress={setAddressSheet}
                   onEmailPatched={onEmailPatched}
                   onReply={navigateCompose}
-                  onSwipe={(dir) => goToIndex(dir === 'next' ? index + 1 : index - 1)}
+                  onSwipe={(dir) => goToIndex(logicalIndex + ((isRtl ? dir === 'prev' : dir === 'next') ? 1 : -1))}
                   onZoomChange={(z) => setPagerLocked(z.pinching || z.zoomed)}
                 />
               </View>
-            )}
-          />
+              );
+            })}
+          </ScrollView>
           )}
           </View>
 
           {/* Bottom action bar (hidden while keyboard is up so quick reply stays visible) */}
           {kbObstruction === 0 && (
             <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 4), paddingLeft: insets.left, paddingRight: insets.right }]}>
-              <BottomBarButton
-                icon={<ChevronLeft size={20} color={c.textMuted} />}
-                label={t('email_viewer.previous', 'Prev')}
-                onPress={prevEmail ? () => goToIndex(currentIndex - 1) : undefined}
-                disabled={!prevEmail}
-              />
+              {paged && (
+                <BottomBarButton
+                  icon={<ChevronLeft size={20} color={c.textMuted} />}
+                  label={t('email_viewer.previous', 'Prev')}
+                  onPress={prevEmail ? () => goToIndex(currentIndex - 1) : undefined}
+                  disabled={!prevEmail}
+                />
+              )}
               {bottomActions.map((id) => {
                 const def = quickActionRegistry[id];
                 return (
@@ -1073,12 +1446,14 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
                   />
                 );
               })}
-              <BottomBarButton
-                icon={<ChevronRight size={20} color={c.textMuted} />}
-                label={t('email_viewer.next', 'Next')}
-                onPress={nextEmail ? () => goToIndex(currentIndex + 1) : undefined}
-                disabled={!nextEmail}
-              />
+              {paged && (
+                <BottomBarButton
+                  icon={<ChevronRight size={20} color={c.textMuted} />}
+                  label={t('email_viewer.next', 'Next')}
+                  onPress={nextEmail ? () => goToIndex(currentIndex + 1) : undefined}
+                  disabled={!nextEmail}
+                />
+              )}
             </View>
           )}
         </>
@@ -1108,7 +1483,9 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
         hasSender={!!email?.from?.[0]?.email}
         onArchive={() => { setMoreMenuOpen(false); onArchive(); }}
         onToggleUnread={() => { setMoreMenuOpen(false); onToggleUnread(); }}
-        onMove={() => { setMoreMenuOpen(false); setMoveMenuOpen(true); }}
+        onMove={() => { setMoveTargetMode('message'); setMoreMenuOpen(false); setMoveMenuOpen(true); }}
+        onMoveConversation={hasConversation && !!sourceMailbox ? () => { setMoveTargetMode('conversation'); setMoreMenuOpen(false); setMoveMenuOpen(true); } : undefined}
+        onDeleteConversation={hasConversation && !!sourceMailbox ? onDeleteConversation : undefined}
         onTag={() => { setMoreMenuOpen(false); setTagMenuOpen(true); }}
         onToggleSpam={onToggleSpam}
         onToggleTheme={() => {
@@ -1135,6 +1512,7 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
             });
           }
         }}
+        onPrint={printingAllowed && email ? () => { setMoreMenuOpen(false); printMessage(email); } : undefined}
         onExport={async () => {
           setMoreMenuOpen(false);
           if (!email?.blobId) return;
@@ -1153,9 +1531,9 @@ function EmailViewer({ route, navigation, embedded = false, onActiveChange }: Pr
 
       <MoveSheet
         visible={moveMenuOpen}
-        onClose={() => setMoveMenuOpen(false)}
+        onClose={() => { setMoveMenuOpen(false); setMoveTargetMode('message'); }}
         mailboxes={scopedMailboxes}
-        currentMailboxId={sourceMailbox?.id ?? null}
+        currentMailboxId={moveTargetMode === 'conversation' ? null : (sourceMailbox?.id ?? null)}
         onPick={onMoveToMailbox}
       />
 
@@ -1201,10 +1579,11 @@ interface EmailPaneProps {
   onShowFormatted: (email: Email) => void;
   ensureDetail: (id: string) => Promise<Email | null>;
   ensureDetails: (ids: string[]) => void;
-  ensureThread: (threadId: string) => void;
+  ensureThread: (threadId: string) => Promise<void>;
   scheduleMarkRead: (email: Email) => () => void;
   styles: ReturnType<typeof makeStyles>;
   bottomBarHeight: number;
+  subjectStar: boolean;
   kbObstruction: number;
   onToggleStar: (email: Email) => void;
   onAddressPress: (address: EmailAddress) => void;
@@ -1225,13 +1604,37 @@ function EmailPane({
   id, active, bodyEnabled, onBodySettled, threadIdHint, email, row, threadIds, memberOf, threadSizeHint,
   threading, jmapAccountId, currentMailboxRole, identities, themeOverrides, plainOverrides, onShowFormatted,
   ensureDetail, ensureDetails,
-  ensureThread, scheduleMarkRead, styles, bottomBarHeight, kbObstruction, onToggleStar, onAddressPress,
+  ensureThread, scheduleMarkRead, styles, bottomBarHeight, subjectStar, kbObstruction, onToggleStar, onAddressPress,
   onEmailPatched, onReply, onSwipe, onZoomChange,
 }: EmailPaneProps) {
   const c = useColors();
   const t = useLocaleStore((s) => s.t);
   // The quick reply box can be turned off (webmail #1370).
   const quickReplyEnabled = useSettingsStore((s) => s.quickReplyEnabled);
+  const readingWidth = useSettingsStore((s) => s.readingWidth);
+  const dateFormat = useSettingsStore((s) => s.dateFormat);
+  const dateLocale = useSettingsStore((s) => s.dateLocale);
+  const timeFormat = useSettingsStore((s) => s.timeFormat);
+  const locale = useLocaleStore((s) => s.locale);
+  const authAccountId = useAuthStore((s) => s.activeAccountId);
+  const persistedAccountId = useAccountStore((s) => s.activeAccountId);
+  const activeAccountId = authAccountId ?? persistedAccountId;
+  const authUsername = useAuthStore((s) => s.username);
+  const accounts = useAccountStore((s) => s.accounts);
+  const activeAccount = accounts.find((a) => a.id === activeAccountId);
+  const activeAccountName = activeAccount?.displayName || activeAccount?.email || authUsername || '';
+  const activeAccountEmail = activeAccount?.email || authUsername || '';
+  // The message the open quick reply answers, null while none is open.
+  const [replyStartedOn, setReplyStartedOn] = React.useState<string | null>(null);
+  const [showDockedMessage, setShowDockedMessage] = React.useState(false);
+  React.useEffect(() => {
+    setReplyStartedOn(null);
+    setShowDockedMessage(false);
+  }, [id]);
+  const layout = useLayout();
+  const scaledType = useTypography();
+  const textFactor = mailTextFactor(scaledType.body.fontSize / tokenTypography.body.fontSize, PixelRatio.getFontScale());
+  const reading = readingLayout(readingWidth, layout, textFactor);
   // An encrypted message whose sender obscured the subject (RFC 9788).
   const protectedSubject = useProtectedSubject(email);
   // Freeze the pane's vertical scroll while a pinch is in flight so a two-
@@ -1250,14 +1653,22 @@ function EmailPane({
   // Also run for a conversation already held: it is checked against the
   // account's Email state (and refetched only when that moved on).
   const threadId = email?.threadId ?? threadIdHint;
+  // The conversation this page has seen loaded from the server for this open.
+  const [freshThreadId, setFreshThreadId] = React.useState<string | null>(null);
   React.useEffect(() => {
-    if (threading && threadId && bodyEnabled) ensureThread(threadId);
+    if (!threading || !threadId || !bodyEnabled) return;
+    let gone = false;
+    void ensureThread(threadId).then(() => { if (!gone) setFreshThreadId(threadId); });
+    return () => { gone = true; };
   }, [threading, threadId, bodyEnabled, ensureThread]);
 
   // Seeded once the message itself is known: before that `threadId` may be
-  // a guess (a page handed over by id only carries the opened one's).
+  // a guess (a page handed over by id only carries the opened one's). And
+  // once the conversation was read from the server for this open: a copy
+  // held from an earlier one shows at once, but with the read state of then,
+  // so messages marked unread elsewhere since stayed closed (and unread).
   React.useEffect(() => {
-    if (!email || !threadIds || !threadId || expanded) return;
+    if (!email || !threadIds || !threadId || expanded || freshThreadId !== threadId) return;
     const seed = new Set<string>();
     for (const mid of threadIds) {
       const m = memberOf(threadId, mid);
@@ -1266,16 +1677,42 @@ function EmailPane({
     seed.add(id);
     if (threadIds.length > 0) seed.add(threadIds[threadIds.length - 1]);
     setExpanded(seed);
-  }, [email, threadIds, threadId, expanded, memberOf, id]);
+  }, [email, threadIds, threadId, expanded, freshThreadId, memberOf, id]);
 
-  // Bodies of the open cards, in one request.
+  // Bodies of the open cards, in one request, and kept while the cards are open.
   React.useEffect(() => {
-    if (bodyEnabled && expanded && threadIds && threadIds.length > 1) {
-      ensureDetails(threadIds.filter((mid) => expanded.has(mid)));
-    }
-  }, [bodyEnabled, expanded, threadIds, ensureDetails]);
+    if (!bodyEnabled || !expanded || !threadIds || threadIds.length < 2) return;
+    const open = threadIds.filter((mid) => expanded.has(mid));
+    const release = holdDetails(open, jmapAccountId);
+    ensureDetails(open);
+    return release;
+  }, [bodyEnabled, expanded, threadIds, ensureDetails, jmapAccountId]);
 
   React.useEffect(() => () => { readTimers.forEach((cancel) => cancel()); readTimers.clear(); }, [readTimers]);
+
+  // The unread cards the conversation opens with are read like a card opened
+  // by hand (webmail autoMarkExpandedThreadAsRead): after the "Mark as read"
+  // delay, and not when the card is closed first. Only on the page shown:
+  // the pager keeps its neighbours mounted, and swiping away before the
+  // delay is up leaves them unread, as it does a single message. Without
+  // this they showed open but stayed unread, and the folder kept counting
+  // them while the list, one row per conversation, showed none.
+  const openCardsScheduled = React.useRef(false);
+  React.useEffect(() => {
+    if (!active) {
+      readTimers.forEach((cancel) => cancel());
+      readTimers.clear();
+      openCardsScheduled.current = false;
+      return;
+    }
+    if (!expanded || !threadId || openCardsScheduled.current) return;
+    openCardsScheduled.current = true;
+    for (const mid of expanded) {
+      if (mid === id || readTimers.has(mid)) continue;
+      const m = memberOf(threadId, mid);
+      if (m && !m.keywords?.$seen) readTimers.set(mid, scheduleMarkRead(m));
+    }
+  }, [active, expanded, threadId, id, memberOf, scheduleMarkRead, readTimers]);
 
   // Members waiting for a scheduled send: no Reply on them, and the quick
   // reply answers the newest message that is neither one nor a draft (#1404).
@@ -1296,6 +1733,7 @@ function EmailPane({
   const scrollRef = React.useRef<ScrollView>(null);
   const isInputFocused = React.useRef(false);
   const cardsTopRef = React.useRef(0);
+  const cardFrameTopRef = React.useRef(0);
   // The cards above the open one settle over a few frames (their rows fill
   // in), so the reveal waits until the open card stops moving, gives up
   // after a moment, and never fights a scroll the user started.
@@ -1311,7 +1749,7 @@ function EmailPane({
       // Only when the card starts low on the screen (a short conversation
       // is fine as it is); keep the bottom of the previous card in sight so
       // it reads as a thread.
-      const top = cardsTopRef.current + cardY;
+      const top = cardFrameTopRef.current + cardsTopRef.current + cardY;
       if (top < viewportHeightRef.current * 0.6) return;
       scrollRef.current?.scrollTo({ y: top - OPENED_CARD_PEEK, animated: false });
     }, 250);
@@ -1325,10 +1763,21 @@ function EmailPane({
   // on iOS the drag moves the body under the finger, so the body can't tell
   // the two apart itself (#185).
   const [swipeGuard] = React.useState(createPaneSwipeGuard);
+  const lastScrollYRef = React.useRef(0);
   const onPaneDragBegin = React.useCallback(() => {
     swipeGuard.noteDrag();
     stopReveal();
   }, [swipeGuard, stopReveal]);
+  const onPaneDragEnd = React.useCallback(() => {
+    swipeGuard.noteDragEnd();
+  }, [swipeGuard]);
+  const onPaneScroll = React.useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
+    const y = e.nativeEvent.contentOffset.y;
+    if (Math.abs(y - lastScrollYRef.current) > 0.5) {
+      lastScrollYRef.current = y;
+      swipeGuard.noteScroll();
+    }
+  }, [swipeGuard]);
   const onBodySwipe = React.useCallback((dir: 'prev' | 'next', durationMs?: number) => {
     if (swipeGuard.accept(durationMs)) onSwipe(dir);
   }, [swipeGuard, onSwipe]);
@@ -1372,7 +1821,8 @@ function EmailPane({
     const first = teamMessages.find((m) => team?.byMessage.get(m.id)?.some((n) => n.kind === 'note'));
     if (!first) return;
     stopReveal();
-    const top = cardsTopRef.current + (slotTops.get(first.id) ?? 0) + (notesTops.get(first.id) ?? 0);
+    const top = cardFrameTopRef.current + cardsTopRef.current
+      + (slotTops.get(first.id) ?? 0) + (notesTops.get(first.id) ?? 0);
     scrollRef.current?.scrollTo({ y: Math.max(0, top - OPENED_CARD_PEEK), animated: true });
   };
 
@@ -1384,7 +1834,7 @@ function EmailPane({
     return <EmailPaneSkeleton styles={styles} />;
   }
 
-  const subject = singleLine(protectedSubject ?? shown.subject) || t('email_viewer.no_subject', '(No Subject)');
+  const subject = subjectLine(protectedSubject ?? shown.subject) || t('email_viewer.no_subject', '(No Subject)');
   const conversation = threading && threadId && threadIds && threadIds.length > 1
     ? threadIds.map((mid) => memberOf(threadId, mid)).filter((m): m is Email => !!m)
     : null;
@@ -1399,7 +1849,10 @@ function EmailPane({
   // and WebView stay mounted when a conversation arrives around it.
   const members = conversation ?? [shown];
   const firstOpenId = conversation?.find((m) => expanded?.has(m.id) ?? m.id === id)?.id;
-  const newest = quickReplyTarget(conversation ?? (email ? [email] : []), scheduledIds);
+  const newest = quickReplyTarget(conversation ?? (email ? [email] : []), scheduledIds, replyStartedOn);
+  // Closed when its message left the conversation, so the text never goes to
+  // another one unasked.
+  const replyDocked = !!newest && newest.id === replyStartedOn;
   // The quick reply quotes the message, so it waits for the newest one's body.
   const newestLoaded = !!newest && !!peekDetail(newest.id, jmapAccountId);
   const onPaneZoom = (z: { pinching: boolean; zoomed: boolean }) => {
@@ -1422,20 +1875,16 @@ function EmailPane({
     isInputFocused.current = false;
   };
 
-  return (
-    <ScrollView
-      ref={scrollRef}
-      style={styles.scroll}
-      // At least a page tall: a single message's body takes the space below
-      // its header, and the quick reply stays at the bottom however the body
-      // grows or shrinks once it has measured itself.
-      contentContainerStyle={[styles.paneContent, { paddingBottom: bottomPadding }]}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      onScrollBeginDrag={onPaneDragBegin}
-      onLayout={(e) => { viewportHeightRef.current = e.nativeEvent.layout.height; }}
-      scrollEnabled={!pinching}
-    >
+  const canQuickReply = quickReplyEnabled && !!newest && newestLoaded && !newest.keywords?.$draft && !!newest.from?.[0]?.email;
+  const hideMessagesForDock = canQuickReply && replyDocked && !showDockedMessage;
+  const replySenderName = shownName(newest?.from?.[0]) || newest?.from?.[0]?.email || '';
+  const replyExcerpt = singleLine(cleanPreview(newest?.preview)) || subject;
+  const replyDate = newest?.receivedAt
+    ? formatListDate(newest.receivedAt, { dateFormat, dateLocale, timeFormat, locale, t })
+    : '';
+
+  const paneBody = (
+    <>
       {/* Subject block */}
       <View style={styles.subjectBlock}>
         <View style={styles.subjectRow}>
@@ -1453,7 +1902,7 @@ function EmailPane({
             <View style={styles.threadCount}>
               <Text style={styles.threadCountText}>{conversation ? conversation.length : threadSizeHint}</Text>
             </View>
-          ) : (
+          ) : subjectStar && (
             <Pressable
               onPress={email ? () => onToggleStar(email) : undefined}
               hitSlop={8}
@@ -1473,8 +1922,22 @@ function EmailPane({
         {team && <TeamLine conversation={team} onShowNotes={showNotes} />}
       </View>
 
+      {hideMessagesForDock && (
+        <Pressable
+          onPress={() => setShowDockedMessage(true)}
+          style={styles.dockedMessageBar}
+          accessibilityRole="button"
+          accessibilityLabel={t('mail_p2_conv.show_message', 'Show the message')}
+        >
+          <Text style={styles.dockedMessageSender} numberOfLines={1}>{replySenderName}</Text>
+          <Text style={styles.dockedMessageExcerpt} numberOfLines={1}>{replyExcerpt}</Text>
+          {!!replyDate && <Text style={styles.dockedMessageDate}>{replyDate}</Text>}
+          <ChevronDown size={16} color={c.textMuted} />
+        </Pressable>
+      )}
+
       <View
-        style={asConversation ? undefined : styles.paneFill}
+        style={[asConversation ? undefined : styles.paneFill, hideMessagesForDock && styles.hidden]}
         onLayout={(e) => { cardsTopRef.current = e.nativeEvent.layout.y; }}
       >
         {Array.from({ length: pendingCards }, (_, i) => <ThreadCardPlaceholder key={`pending-${i}`} />)}
@@ -1486,10 +1949,11 @@ function EmailPane({
             <ThreadMessageCard
               bare={!asConversation}
               fill={!asConversation}
+              readingColumn={reading?.column}
               email={full ?? m}
               expanded={open}
               replyActions={cardReplyActions(m, !!full, scheduledIds)}
-              deferBody={!full || !bodyEnabled}
+              deferBody={!full || !bodyEnabled || (Platform.OS === 'android' && !active)}
               onBodySettled={onBodySettled}
               onToggleExpanded={() => toggleCard(m.id)}
               onReply={onReply}
@@ -1539,8 +2003,8 @@ function EmailPane({
         })}
       </View>
 
-      <View style={styles.quickReplySlot}>
-        {team && (
+      <View style={[styles.quickReplySlot, hideMessagesForDock && styles.quickReplySlotDocked]}>
+        {team && !hideMessagesForDock && (
           <NoteArea
             conversation={team}
             text={noteDraft}
@@ -1549,17 +2013,88 @@ function EmailPane({
             onBlur={handleQuickReplyBlur}
           />
         )}
-        {quickReplyEnabled && newest && newestLoaded && (
-          <QuickReplyBox
-            email={newest}
-            jmapAccountId={jmapAccountId}
-            // The text typed so far moves into the full composer.
-            onMoreOptions={(draft) => onReply('reply', newest, draft)}
-            onSent={onEmailPatched}
-            onFocus={handleQuickReplyFocus}
-            onBlur={handleQuickReplyBlur}
-          />
+        {canQuickReply && newest && !replyDocked && (
+          <Pressable
+            onPress={() => {
+              setReplyStartedOn(newest.id);
+              setShowDockedMessage(false);
+            }}
+            style={styles.replyPromptBar}
+            accessibilityRole="button"
+            accessibilityLabel={t('compose_words.quick_reply_to', 'Reply to {names}…', { names: replySenderName })}
+          >
+            <SenderAvatar name={activeAccountName} email={activeAccountEmail} size={32} disableImages />
+            <View style={styles.replyPromptField}>
+              <Text style={styles.replyPromptText} numberOfLines={1}>
+                {t('compose_words.quick_reply_to', 'Reply to {names}…', { names: replySenderName })}
+              </Text>
+            </View>
+          </Pressable>
         )}
+        {canQuickReply && newest && replyDocked && showDockedMessage && (
+          <Pressable
+            onPress={() => setShowDockedMessage(false)}
+            style={styles.dockBackBar}
+            accessibilityRole="button"
+            accessibilityLabel={t('mail_p2_conv.back_to_reply', 'Back to your reply')}
+          >
+            <ChevronUp size={16} color={c.textMuted} />
+            <Text style={styles.dockBackText}>{t('mail_p2_conv.back_to_reply', 'Back to your reply')}</Text>
+          </Pressable>
+        )}
+        {canQuickReply && newest && replyDocked && (
+          <View style={showDockedMessage ? styles.hidden : styles.paneFill}>
+            <QuickReplyBox
+              email={newest}
+              jmapAccountId={jmapAccountId}
+              autoFocus={!showDockedMessage}
+              docked
+              onCancel={() => {
+                setReplyStartedOn(null);
+                setShowDockedMessage(false);
+              }}
+              // The text typed so far moves into the full composer.
+              onMoreOptions={(draft) => {
+                setReplyStartedOn(null);
+                setShowDockedMessage(false);
+                onReply('reply', newest, draft);
+              }}
+              onSent={(sent) => {
+                setReplyStartedOn(null);
+                setShowDockedMessage(false);
+                onEmailPatched(sent);
+              }}
+              onFocus={handleQuickReplyFocus}
+              onBlur={handleQuickReplyBlur}
+            />
+          </View>
+        )}
+      </View>
+    </>
+  );
+
+  return (
+    <ScrollView
+      ref={scrollRef}
+      style={[styles.scroll, reading && styles.readingCardPage]}
+      // At least a page tall: a single message's body takes the space below
+      // its header, and the quick reply stays at the bottom however the body
+      // grows or shrinks once it has measured itself.
+      contentContainerStyle={[styles.paneContent, reading && styles.readingCardPageContent, { paddingBottom: bottomPadding }]}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      onScrollBeginDrag={onPaneDragBegin}
+      onScrollEndDrag={onPaneDragEnd}
+      onScroll={onPaneScroll}
+      scrollEventThrottle={16}
+      onLayout={(e) => { viewportHeightRef.current = e.nativeEvent.layout.height; }}
+      scrollEnabled={!pinching}
+    >
+      <View
+        style={reading ? [styles.readingCard, { maxWidth: reading.cardWidth }] : styles.paneFill}
+        onLayout={(e) => { cardFrameTopRef.current = e.nativeEvent.layout.y; }}
+      >
+        {paneBody}
       </View>
       <Watermark />
     </ScrollView>
@@ -1626,6 +2161,8 @@ interface MoreMenuSheetProps {
   onArchive: () => void;
   onToggleUnread: () => void;
   onMove: () => void;
+  onMoveConversation?: () => void;
+  onDeleteConversation?: () => void;
   onTag: () => void;
   onToggleSpam: () => void;
   /** Report phishing; absent while the organisation set no report address. */
@@ -1638,14 +2175,16 @@ interface MoreMenuSheetProps {
   /** Make a filter rule from the message; absent where none can be made. */
   onRules?: () => void;
   onViewSource: () => void;
+  /** Absent while the organisation doesn't allow printing. */
+  onPrint?: () => void;
   onExport: () => void;
 }
 
 function MoreMenuSheet({
   visible, onClose, unread, canArchive, canMarkUnread, canMove, canTag,
   showSpam, isInJunk, canViewSource, canExport, renderDark, plainView, onTogglePlainView, hasSender,
-  onArchive, onToggleUnread, onMove, onTag, onToggleSpam, onReportPhishing, onRestore, onToggleTheme, onSenderActions,
-  onForwardAsAttachment, onRules, onViewSource, onExport,
+  onArchive, onToggleUnread, onMove, onMoveConversation, onDeleteConversation, onTag, onToggleSpam, onReportPhishing, onRestore, onToggleTheme, onSenderActions,
+  onForwardAsAttachment, onRules, onViewSource, onPrint, onExport,
 }: MoreMenuSheetProps) {
   const c = useColors();
   const scaledType = useTypography();
@@ -1729,6 +2268,21 @@ function MoreMenuSheet({
               trailing={<ChevronRight size={16} color={c.textMuted} />}
             />
           )}
+          {onMoveConversation && (
+            <MoreMenuItem
+              icon={<FolderInput size={18} color={c.textSecondary} />}
+              label={t('email_viewer.move_conversation', 'Move conversation to…')}
+              onPress={onMoveConversation}
+              trailing={<ChevronRight size={16} color={c.textMuted} />}
+            />
+          )}
+          {onDeleteConversation && (
+            <MoreMenuItem
+              icon={<Trash2 size={18} color={c.error} />}
+              label={t('email_viewer.delete_conversation', 'Delete conversation')}
+              onPress={onDeleteConversation}
+            />
+          )}
           {canTag && (
             <MoreMenuItem
               icon={<Tag size={18} color={c.textSecondary} />}
@@ -1752,14 +2306,14 @@ function MoreMenuSheet({
           )}
           {onRestore && (
             <MoreMenuItem
-              icon={<RotateCcw size={18} color={c.textSecondary} />}
+              icon={<Restore size={18} color={c.textSecondary} />}
               label={t('recover_deleted.restore', 'Restore')}
               onPress={onRestore}
             />
           )}
           {onReportPhishing && (
             <MoreMenuItem
-              icon={<ShieldAlert size={18} color={c.error} />}
+              icon={<FishHook size={18} color={c.error} />}
               label={t('phishing_report.action', 'Report phishing…')}
               onPress={onReportPhishing}
             />
@@ -1778,7 +2332,7 @@ function MoreMenuSheet({
           />
           {hasSender && (
             <MoreMenuItem
-              icon={<UserRoundPlus size={18} color={c.textSecondary} />}
+              icon={<User size={18} color={c.textSecondary} />}
               label={t('email_viewer.sender_actions', 'Sender…')}
               onPress={onSenderActions}
               trailing={<ChevronRight size={16} color={c.textMuted} />}
@@ -1786,7 +2340,7 @@ function MoreMenuSheet({
           )}
           {onRules && (
             <MoreMenuItem
-              icon={<Filter size={18} color={c.textSecondary} />}
+              icon={<FilterCog size={18} color={c.textSecondary} />}
               label={t('context_menu.rules.title', 'Rules')}
               onPress={onRules}
               trailing={<ChevronRight size={16} color={c.textMuted} />}
@@ -1794,7 +2348,7 @@ function MoreMenuSheet({
           )}
           {canExport && (
             <MoreMenuItem
-              icon={<FileInput size={18} color={c.textSecondary} />}
+              icon={<MailForward size={18} color={c.textSecondary} />}
               label={t('email_viewer.forward_as_attachment', 'Forward as attachment')}
               onPress={onForwardAsAttachment}
             />
@@ -1804,6 +2358,13 @@ function MoreMenuSheet({
               icon={<Code size={18} color={c.textSecondary} />}
               label={t('email_viewer.view_source', 'View source')}
               onPress={onViewSource}
+            />
+          )}
+          {onPrint && (
+            <MoreMenuItem
+              icon={<Printer size={18} color={c.textSecondary} />}
+              label={t('email_viewer.print', 'Print')}
+              onPress={onPrint}
             />
           )}
           {canExport && (
@@ -2036,9 +2597,24 @@ function makeStyles(c: ThemePalette, typography: ScaledTypography = tokenTypogra
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.lg,
+    gap: spacing.md,
   },
   errorText: { ...typography.body, color: c.error, textAlign: 'center' },
+  errorHeaderCard: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: c.border,
+    gap: spacing.sm,
+  },
+  errorSubject: { ...typography.h3, color: c.text },
+  errorSenderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  errorSenderName: { ...typography.bodyMedium, color: c.text },
+  errorSenderEmail: { ...typography.caption, color: c.textSecondary },
+  errorPreview: { ...typography.body, color: c.textSecondary },
   pagerViewport: { flex: 1, backgroundColor: c.background },
+  pagerLtr: { direction: 'ltr' },
+  paneRtl: { direction: 'rtl' },
   scroll: { flex: 1, backgroundColor: c.background },
 
   // Subject block
@@ -2081,7 +2657,83 @@ function makeStyles(c: ThemePalette, typography: ScaledTypography = tokenTypogra
   subjectSpinner: { marginTop: 6 },
   paneContent: { flexGrow: 1 },
   paneFill: { flexGrow: 1 },
+  readingCardPage: { backgroundColor: c.surface },
+  readingCardPageContent: { paddingHorizontal: READING_CARD_GUTTER, paddingTop: READING_CARD_GUTTER },
+  readingCard: {
+    width: '100%',
+    alignSelf: 'center',
+    backgroundColor: c.background,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+  },
   quickReplySlot: { marginTop: 'auto' },
+  quickReplySlotDocked: { flex: 1, marginTop: 0 },
+  hidden: { display: 'none' },
+  replyPromptBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: c.border,
+    backgroundColor: c.background,
+  },
+  replyPromptField: {
+    flex: 1,
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.background,
+  },
+  replyPromptText: {
+    ...typography.body,
+    color: c.mutedForeground,
+  },
+  dockedMessageBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    height: 44,
+    paddingHorizontal: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: c.border,
+    backgroundColor: c.background,
+  },
+  dockedMessageSender: {
+    ...typography.bodySemibold,
+    color: c.text,
+    maxWidth: '38%',
+  },
+  dockedMessageExcerpt: {
+    ...typography.body,
+    color: c.mutedForeground,
+    flex: 1,
+    minWidth: 0,
+  },
+  dockedMessageDate: {
+    ...typography.caption,
+    color: c.mutedForeground,
+  },
+  dockBackBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    height: 44,
+    paddingHorizontal: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: c.border,
+    backgroundColor: c.surface,
+  },
+  dockBackText: {
+    ...typography.bodyMedium,
+    color: c.textSecondary,
+  },
 
   // The preview the card shows while it grows out of the row (ReaderPreview).
   previewToolbarFill: { minHeight: 44 },

@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { SettingsSection, SettingItem, RadioGroup, ToggleSwitch } from './settings-section';
+import { Platform, View, Text, StyleSheet } from 'react-native';
+import { SettingsSection, SettingItem, RadioGroup, Select, ToggleSwitch } from './settings-section';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useSettingsStore, type ThemeMode, type Density } from '../../stores/settings-store';
@@ -8,6 +8,18 @@ import { useLocaleStore } from '../../stores/locale-store';
 import { setPendingSettingsTab } from '../../navigation/pending-settings-tab';
 import { densityPreviewConfig } from './density-preview';
 import { useSettingHidden, useSettingLocked } from '../../stores/policy-store';
+import { WIDGET_OPACITIES, type WidgetOpacity } from '../../widgets/theme';
+
+const WIDGET_OVERRIDE_LIST = [
+  { name: 'AgendaWidget', fallback: 'Agenda' },
+  { name: 'InboxWidget', fallback: 'Inbox' },
+  { name: 'TodayEventsWidget', fallback: 'Today' },
+  { name: 'CalendarDateWidget', fallback: 'Calendar date' },
+  { name: 'MonthWidget', fallback: 'Month' },
+  { name: 'TasksWidget', fallback: 'Tasks' },
+  { name: 'WeekWidget', fallback: 'This week' },
+  { name: 'NextEventWidget', fallback: 'Next event' },
+] as const;
 
 type Theme = ThemeMode;
 
@@ -92,17 +104,39 @@ export function AppearanceSettings() {
   const setShowToolbarLabels = useSettingsStore((s) => s.setShowToolbarLabels);
   const senderFavicons = useSettingsStore((s) => s.senderFavicons);
   const setSenderFavicons = useSettingsStore((s) => s.setSenderFavicons);
+  const update = useSettingsStore((s) => s.updateSetting);
+  const widgetOpacity = useSettingsStore((s) => s.widgetOpacity);
+  const widgetOpacities = useSettingsStore((s) => s.widgetOpacities);
+  const setWidgetOpacityOverride = useSettingsStore((s) => s.setWidgetOpacityOverride);
+  const [widgetOverridesOpen, setWidgetOverridesOpen] = React.useState(false);
+  const hasWidgetOverrides = Object.keys(widgetOpacities).length > 0;
+  const showWidgetOverrides = widgetOverridesOpen || hasWidgetOverrides;
+  const toggleWidgetOverrides = (on: boolean) => {
+    setWidgetOverridesOpen(on);
+    if (!on && hasWidgetOverrides) update('widgetOpacities', {});
+  };
   const hydrated = useSettingsStore((s) => s.hydrated);
   const hydrate = useSettingsStore((s) => s.hydrate);
+
+  const opacityLabel = (value: WidgetOpacity) => {
+    if (value === 100) return t('settings.appearance.widget_opacity.opaque', '100% (Opaque)');
+    if (value === 0) return t('settings.appearance.widget_opacity.transparent', '0% (Transparent)');
+    return `${value}%`;
+  };
+  const opacityOptions = WIDGET_OPACITIES.map((v) => ({ value: String(v), label: opacityLabel(v) }));
+  const overrideOptions = [
+    { value: 'default', label: t('settings.appearance.widget_opacity.default', 'Default') },
+    ...WIDGET_OPACITIES.map((v) => ({ value: String(v), label: `${v}%` })),
+  ];
 
   React.useEffect(() => {
     if (!hydrated) void hydrate();
   }, [hydrated, hydrate]);
 
   return (
+    <View style={{ gap: spacing.xxxl }}>
     <SettingsSection
       title={t('settings.appearance.title', "Appearance")}
-      description={t('settings.appearance.description_mobile', 'Customize how the app looks')}
     >
       <SettingItem label={t('settings.appearance.theme.label', "Theme")} description={t('settings.appearance.theme.description', "Choose your preferred color scheme")} locked={themeLocked}>
         <RadioGroup
@@ -140,9 +174,10 @@ export function AppearanceSettings() {
               value={density}
               onChange={(v) => setDensity(v as Density)}
               options={[
-                { value: 'extra-compact', label: t('settings.appearance.list_density.extra_compact', "Extra Compact") },
+                { value: 'extra-compact', label: t('settings.appearance.list_density.extra_compact', "Extra compact") },
                 { value: 'compact', label: t('settings.appearance.list_density.compact', "Compact") },
                 { value: 'regular', label: t('settings.appearance.list_density.regular', "Regular") },
+                { value: 'regular-no-avatars', label: t('settings.appearance.list_density.regular_no_avatars', "Regular without avatars") },
                 { value: 'comfortable', label: t('settings.appearance.list_density.comfortable', "Comfortable") },
               ]}
             />
@@ -164,6 +199,52 @@ export function AppearanceSettings() {
         <ToggleSwitch checked={senderFavicons} onChange={setSenderFavicons} />
       </SettingItem>
     </SettingsSection>
+    {Platform.OS === 'android' && (
+      <SettingsSection title={t('settings.appearance.widget_opacity.title', 'Home screen widgets')}>
+        <SettingItem
+          label={t('settings.appearance.widget_opacity.label', 'Widget background opacity')}
+          description={t('settings.appearance.widget_opacity.description', 'Lower the opacity so your wallpaper shows through home screen widgets.')}
+        >
+          <Select
+            value={String(widgetOpacity)}
+            onChange={(v) => update('widgetOpacity', Number(v) as WidgetOpacity)}
+            options={opacityOptions}
+          />
+        </SettingItem>
+        <SettingItem
+          label={t('settings.appearance.widget_opacity.per_widget', 'Per-widget opacity')}
+          description={t('settings.appearance.widget_opacity.per_widget_description', 'Set a different opacity for individual widgets.')}
+          noBorder={!showWidgetOverrides}
+        >
+          <ToggleSwitch
+            checked={showWidgetOverrides}
+            onChange={toggleWidgetOverrides}
+            accessibilityLabel={t('settings.appearance.widget_opacity.per_widget', 'Per-widget opacity')}
+          />
+        </SettingItem>
+        {showWidgetOverrides && WIDGET_OVERRIDE_LIST.map((item, idx) => {
+          const override = widgetOpacities[item.name];
+          return (
+            <SettingItem
+              key={item.name}
+              label={item.fallback}
+              noBorder={idx === WIDGET_OVERRIDE_LIST.length - 1}
+            >
+              <Select
+                value={override === undefined ? 'default' : String(override)}
+                onChange={(v) => {
+                  // The rows stay when the last own value goes back to the default.
+                  setWidgetOverridesOpen(true);
+                  setWidgetOpacityOverride(item.name, v === 'default' ? null : (Number(v) as WidgetOpacity));
+                }}
+                options={overrideOptions}
+              />
+            </SettingItem>
+          );
+        })}
+      </SettingsSection>
+    )}
+    </View>
   );
 }
 
@@ -171,10 +252,9 @@ function makeStyles(c: ThemePalette) {
   return StyleSheet.create({
   densityPreview: {
     marginTop: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
     borderColor: c.border,
-    overflow: 'hidden',
     backgroundColor: c.background,
   },
   densityRow: {

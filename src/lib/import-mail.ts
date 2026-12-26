@@ -1,5 +1,6 @@
 // Importing mail files (.eml, or a .zip of them) into a folder, from the
-// folder's menu in the sidebar (components/SidebarDrawer).
+// folder's menu in the sidebar (components/SidebarDrawer) and the mail list's
+// More menu.
 
 import { Alert } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';

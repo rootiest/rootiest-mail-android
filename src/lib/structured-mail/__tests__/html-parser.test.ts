@@ -41,6 +41,7 @@ describe('parseHtmlDocument', () => {
     expect(link.getAttribute('title')).toBe('"Müller"');
     expect(link.textContent).toBe('Café €5 \u{1F600} ©2026 &unknown;');
     expect(decodeCharacterReferences('&#128;&#0;')).toBe('€�');
+    expect(decodeCharacterReferences('&constructor; &toString; &nosuch;')).toBe('&constructor; &toString; &nosuch;');
   });
 
   it('keeps the first of repeated attributes and matches names case-insensitively', () => {
@@ -79,5 +80,35 @@ describe('parseHtmlDocument', () => {
 
   it('does not enter template content', () => {
     expect(parse('<template><div itemscope></div></template>').querySelectorAll('[itemscope]')).toHaveLength(0);
+  });
+
+  it('reads elements nested thousands deep, as siblings from a depth on', () => {
+    const depth = 50_000;
+    const doc = parse(`<blockquote>${'<div>'.repeat(depth)}<b id="in">x</b>${'</div>'.repeat(depth)}<i>y</i></blockquote><p>z</p>`);
+    expect(doc.querySelectorAll('div')).toHaveLength(depth);
+    let levels = 0;
+    for (let node = doc.getElementById('in'); node; node = node.parentElement) levels++;
+    expect(levels).toBeLessThanOrEqual(512);
+    // What follows the nested part is where it was written.
+    expect(doc.querySelector('blockquote')!.textContent).toBe('xy');
+    expect(doc.querySelector('i')!.closest('blockquote')).not.toBeNull();
+    expect(doc.querySelector('p')!.parentElement).toBeNull();
+  });
+
+  it('closes a paragraph that is open far above', () => {
+    const doc = parse(`<p id="p">${'<span>'.repeat(600)}<div id="d">x</div>`);
+    expect(doc.getElementById('d')!.parentElement).toBeNull();
+  });
+
+  // Each of these took from seconds to forever.
+  it('reads many comments in one pass', () => {
+    expect(parse(`${'<!--a-->'.repeat(40)}<p>x</p>`).textContent).toBe('x');
+    expect(parse(`<p>x</p>${'<!---->'.repeat(70_000)}<p>y</p>`).textContent).toBe('xy');
+  });
+
+  it('knows a doctype after comments', () => {
+    const matches = (html: string) => parse(`${html}<div class="X"></div>`).querySelectorAll('.x').length;
+    expect(matches('<!--a--> <!--><!doctype html>')).toBe(0);
+    expect(matches('<!--a--><p></p><!--b--><!doctype html>')).toBe(1);
   });
 });

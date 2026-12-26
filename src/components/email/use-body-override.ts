@@ -4,8 +4,10 @@ import type { Attachment, Email } from '../../api/types';
 import { pickEmailBody } from '../../lib/email-body';
 import { fetchBlobBytes, bytesToBase64 } from '../../lib/email-export';
 import { isRfc822Attachment, isTnefAttachment } from '../../lib/attachment-display';
+import { inlineCidParts } from '../../lib/cid-inline';
 import { parseTnef } from '../../lib/tnef';
-import { sniffImageMime } from '../../lib/email-html';
+import { isEmptyHtmlBody, sniffImageMime } from '../../lib/email-html';
+import { shownName } from '../../lib/bidi';
 import { installWindows1252Decoder } from '../../lib/single-byte-text-decoder';
 
 /** A part extracted client-side (TNEF / embedded message) - bytes, not a blob. */
@@ -70,24 +72,25 @@ export interface EmlPreview {
 export async function emlPreviewFromBytes(bytes: Uint8Array): Promise<EmlPreview> {
   const parsed = await parseMessage(bytes);
   const { html, text, attachments } = unwrapParsed(parsed);
+  const fromName = shownName(parsed.from);
   const from = parsed.from && 'address' in parsed.from
-    ? `${parsed.from.name ? `${parsed.from.name} ` : ''}<${parsed.from.address}>`
-    : parsed.from?.name;
+    ? `${fromName ? `${fromName} ` : ''}<${parsed.from.address}>`
+    : fromName;
   return { subject: parsed.subject, from, date: parsed.date, html, text, attachments };
 }
 
 function unwrapParsed(parsed: ParsedEmail): UnwrappedMessage {
-  let html = parsed.html ?? null;
   const text = parsed.text ?? null;
+  const parts = (parsed.attachments ?? []).map((att) => ({ ...att, data: toBytes(att.content) }));
+  const { html, embedded } = inlineCidParts(
+    parsed.html ?? '',
+    parts,
+    ({ data, mimeType }) => `data:${sniffImageMime(data, mimeType)};base64,${bytesToBase64(data)}`,
+  );
   const attachments: ExtractedAttachment[] = [];
-  for (const att of parsed.attachments ?? []) {
-    const data = toBytes(att.content);
-    const cid = att.contentId?.replace(/^<|>$/g, '');
-    if (cid && html && html.includes(`cid:${cid}`)) {
-      const mime = sniffImageMime(data, att.mimeType);
-      html = html.split(`cid:${cid}`).join(`data:${mime};base64,${bytesToBase64(data)}`);
-      if (att.disposition === 'inline') continue;
-    }
+  for (const att of parts) {
+    if (embedded.has(att) && att.disposition === 'inline') continue;
+    const { data } = att;
     attachments.push({
       name: att.filename || 'attachment',
       type: att.mimeType || 'application/octet-stream',
@@ -95,7 +98,7 @@ function unwrapParsed(parsed: ParsedEmail): UnwrappedMessage {
       bytes: data,
     });
   }
-  return { html, text, attachments };
+  return { html: html || null, text, attachments };
 }
 
 /**
@@ -110,15 +113,21 @@ export function useBodyOverride(email: Email, jmapAccountId?: string): BodyOverr
   const [state, setState] = React.useState<BodyOverrideState>(EMPTY);
 
   const picked = React.useMemo(() => pickEmailBody(email), [email]);
-  const bodyEmpty = !picked.html && !(picked.text && picked.text.trim());
-  const rfc822 = React.useMemo(
-    () => (bodyEmpty ? (email.attachments ?? []).find((a): a is Attachment => isRfc822Attachment(a)) : undefined),
-    [email.attachments, bodyEmpty],
+  const embedded = React.useMemo(
+    () => (email.attachments ?? []).find((a): a is Attachment => isRfc822Attachment(a)),
+    [email.attachments],
   );
   const tnef = React.useMemo(
     () => (email.attachments ?? []).find((a) => isTnefAttachment(a.name, a.type)),
     [email.attachments],
   );
+  const wrapped = !!(embedded || tnef);
+  // Only a message with something to unwrap is looked through.
+  const bodyEmpty = React.useMemo(
+    () => wrapped && !picked.text?.trim() && (!picked.html || isEmptyHtmlBody(picked.html)),
+    [wrapped, picked],
+  );
+  const rfc822 = bodyEmpty ? embedded : undefined;
 
   React.useEffect(() => {
     let cancelled = false;

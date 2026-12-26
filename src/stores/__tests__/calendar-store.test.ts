@@ -42,6 +42,7 @@ vi.mock('../../api/jmap-client', () => ({
 import * as calendarApi from '../../api/calendar';
 import { jmapClient } from '../../api/jmap-client';
 import { JMAPMethodError } from '../../api/jmap-result';
+import { getEventStartDate } from '../../lib/calendar-utils';
 import { useSettingsStore } from '../settings-store';
 import {
   useCalendarStore,
@@ -95,6 +96,21 @@ describe('calendar-store', () => {
       await useCalendarStore.getState().fetchCalendars();
 
       expect(useCalendarStore.getState().calendars).toEqual(calendars);
+    });
+
+    it('keeps the calendars of a shared account that did not answer, and drops those no longer shared', async () => {
+      const own = { id: 'cal-1', name: 'Personal' };
+      const team = { id: 'team:c1', originalId: 'c1', accountId: 'team', isShared: true, name: 'Team' };
+      const old = { id: 'old:c1', originalId: 'c1', accountId: 'old', isShared: true, name: 'Old' };
+      useCalendarStore.setState({ calendars: [own, team, old] as never });
+      mockGetCalendars.mockImplementationOnce(async (onAccountFailed: (accountId: string) => void) => {
+        onAccountFailed('team');
+        return [own];
+      });
+
+      await useCalendarStore.getState().fetchCalendars();
+
+      expect(useCalendarStore.getState().calendars.map((c) => c.id).sort()).toEqual(['cal-1', 'team:c1']);
     });
 
     it('should set error on failure', async () => {
@@ -284,6 +300,24 @@ describe('calendar-store', () => {
       expect(useCalendarStore.getState().taskOnlyCalendarIds).toEqual(['cal-tasks']);
       expect(mockGetEvents).toHaveBeenCalledWith(['t1', 't3', 't2'], undefined);
       expect(useCalendarStore.getState().tasks.map((t) => t.id)).toEqual(['t1', 't3', 't2']);
+    });
+
+    it('reads the tasks again after a load that was under way when one was created', async () => {
+      const task = (id: string) => ({ id, '@type': 'Task', calendarIds: { 'cal-1': true } });
+      let answer: (scanned: unknown[]) => void = () => {};
+      mockScan.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+      mockGetEvents.mockImplementation(async (ids: string[]) => ids.map(task));
+      const load = useCalendarStore.getState().fetchTasks();
+
+      mockCreateEvent.mockResolvedValueOnce(task('t2'));
+      const created = useCalendarStore.getState().createTask({ title: 'New' }, 'cal-1');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      // Listed before the task was made.
+      mockScan.mockResolvedValueOnce([task('t1'), task('t2')]);
+      answer([task('t1')]);
+      await Promise.all([load, created]);
+
+      expect(useCalendarStore.getState().tasks.map((t) => t.id)).toEqual(['t1', 't2']);
     });
 
     it('reclassifies task lists on rescan instead of accumulating stale ids', async () => {
@@ -619,6 +653,27 @@ describe('calendar-store', () => {
       await useCalendarStore.getState().updateEvent('ev1', { title: 'Updated Meeting' } as any);
 
       expect(useCalendarStore.getState().events[0].title).toBe('Updated Meeting');
+    });
+
+    it('shows a single event at its new time at once, also when it cannot be read again', async () => {
+      const event = {
+        id: 'ev1', title: 'Meeting', start: '2026-04-01T09:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin',
+        utcStart: '2026-04-01T07:00:00Z', utcEnd: '2026-04-01T08:00:00Z',
+      };
+      useCalendarStore.setState({ events: [event as any] });
+      mockUpdateEvent.mockResolvedValue(undefined);
+      const shown = () => getEventStartDate(useCalendarStore.getState().events[0]).getTime();
+      const before = shown();
+
+      mockGetEvents.mockRejectedValueOnce(new Error('offline'));
+      await useCalendarStore.getState().updateEvent('ev1', { start: '2026-04-01T11:00:00' } as any);
+      expect(shown() - before).toBe(2 * 60 * 60 * 1000);
+
+      mockGetEvents.mockResolvedValueOnce([{
+        ...event, start: '2026-04-01T12:00:00', utcStart: '2026-04-01T10:00:00Z', utcEnd: '2026-04-01T11:00:00Z',
+      }]);
+      await useCalendarStore.getState().updateEvent('ev1', { start: '2026-04-01T12:00:00' } as any);
+      expect(useCalendarStore.getState().events[0].utcStart).toBe('2026-04-01T10:00:00Z');
     });
 
     it('should resolve expanded occurrence id back to master id when updating', async () => {
@@ -1632,5 +1687,11 @@ describe('prepareImportedEvent', () => {
     expect(prepareImportedEvent({ uid: 'z', start: '2026-03-02T09:00:00', timeZone: 'Europe/Berlin' }).duration).toBe('PT0S');
     expect(prepareImportedEvent({ uid: 'h', start: '2026-03-02T09:00:00', duration: 'PT1H' }).duration).toBe('PT1H');
     expect(prepareImportedEvent({ uid: 't', '@type': 'Task', start: '2026-03-02T09:00:00' })).not.toHaveProperty('duration');
+  });
+
+  it('keeps a private event private', () => {
+    const event = { uid: 'p', start: '2026-03-02T09:00:00', duration: 'PT1H' };
+    expect(prepareImportedEvent({ ...event, privacy: 'secret' }).privacy).toBe('secret');
+    expect(prepareImportedEvent({ ...event, privacy: 'public' })).not.toHaveProperty('privacy');
   });
 });

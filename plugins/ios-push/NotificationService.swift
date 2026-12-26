@@ -36,7 +36,7 @@ final class NotificationService: UNNotificationServiceExtension {
     placeholder = content
     let push = request.content.userInfo["body"] as? [String: Any]
     work = Task { [weak self] in
-      let enriched = await NotificationService.enrich(content, push: push)
+      let enriched = await NotificationService.enrich(content, push: push, identifier: request.identifier)
       // A timeout from here on shows what was fetched.
       self?.placeholder = enriched
       // Keep the account's subscription alive (PushRenewal.swift). Does
@@ -65,7 +65,7 @@ final class NotificationService: UNNotificationServiceExtension {
     SharedKeychain.keyPart(id)
   }
 
-  static func enrich(_ content: UNMutableNotificationContent, push: [String: Any]?) async -> UNMutableNotificationContent {
+  static func enrich(_ content: UNMutableNotificationContent, push: [String: Any]?, identifier: String) async -> UNMutableNotificationContent {
     guard let push, let accountId = push["accountId"] as? String, !accountId.isEmpty else {
       pushLog.error("push without an account id")
       return content
@@ -100,6 +100,19 @@ final class NotificationService: UNNotificationServiceExtension {
     let emailIds = push["emailIds"] as? [String] ?? []
     let settings = SharedKeychain.readJSON("bulwark_push_settings") ?? [:]
     let strings = settings["strings"] as? [String: String] ?? [:]
+    let appLocked = UserDefaults.standard.bool(forKey: "bulwark_app_lock_enabled") || (settings["appLockEnabled"] as? Bool == true)
+    if appLocked {
+      pushLog.info("app lock active; keeping placeholder for \(accountId, privacy: .public)")
+      content.threadIdentifier = accountId
+      return content
+    }
+    if isQuietNow(settings) {
+      content.sound = nil
+      if #available(iOS 15.0, *) {
+        content.interruptionLevel = .passive
+      }
+    }
+    let showCodes = settings["showVerificationCodes"] as? Bool ?? true
 
     content.threadIdentifier = accountId
     // The app reads userInfo.body when the notification is tapped.
@@ -111,16 +124,50 @@ final class NotificationService: UNNotificationServiceExtension {
       let result = lookUp
         ? try await Jmap.fetchNewestUnread(apiUrl: apiUrl, accountId: accountId, authorization: authorization, limit: NewMail.queryLimit)
         : try await Jmap.fetch(apiUrl: apiUrl, accountId: accountId, emailIds: emailIds, authorization: authorization)
-      let shown = NewMail.claim(result.emails, key: "\(credentialsKey)/\(accountId)", lookUp: lookUp, now: Date())
+      let claim = NewMail.claimed(result.emails, key: "\(credentialsKey)/\(accountId)", lookUp: lookUp, now: Date())
+      let shown = claim.shown
       pushLog.info("fetched \(result.emails.count, privacy: .public) of \(emailIds.count, privacy: .public) messages, \(shown.count, privacy: .public) new, lookup \(lookUp, privacy: .public)")
 
-      if let first = shown.first {
+      // The server's second push for a message an earlier one has just shown
+      // (#261). iOS shows every push, so this one takes that notification's
+      // place without ringing or a banner.
+      if let repeated = claim.repeated {
+        content.sound = nil
+        if #available(iOS 15.0, *) {
+          content.interruptionLevel = .passive
+        }
+        await removeDelivered(emailId: repeated.id, accountId: accountId, except: identifier)
+      }
+
+      if let first = shown.first ?? claim.repeated {
         content.title = first.sender
         content.subtitle = first.subject.isEmpty ? (strings["noSubject"] ?? "(no subject)") : first.subject
         content.body = first.preview
+        var foundCode: String?
+        var codeFromBody = false
+        if showCodes && VerificationCode.isFresh(receivedAt: first.receivedAt) {
+          foundCode = VerificationCode.forNotification(subject: first.subject, preview: first.preview, receivedAt: first.receivedAt)
+          if foundCode == nil {
+            let bodyText = (try? await Jmap.fetchBodyText(apiUrl: apiUrl, accountId: accountId, emailId: first.id, authorization: authorization)) ?? ""
+            if !bodyText.isEmpty {
+              foundCode = VerificationCode.forNotificationWithBody(subject: first.subject, preview: first.preview, bodyText: bodyText, receivedAt: first.receivedAt)
+              codeFromBody = foundCode != nil
+            }
+          }
+        }
+        if let code = foundCode {
+          body["verificationCode"] = code
+          content.categoryIdentifier = "BULWARK_MAIL_CODE"
+          if codeFromBody && !first.subject.contains(code) && !first.preview.contains(code) {
+            let line = "Code: \(code)"
+            content.body = content.body.isEmpty ? line : "\(content.body)\n\(line)"
+          }
+        } else {
+          content.categoryIdentifier = "BULWARK_MAIL"
+        }
         if shown.count > 1 {
           let more = (strings["more"] ?? "and {count} more").replacingOccurrences(of: "{count}", with: String(shown.count - 1))
-          content.body = first.preview.isEmpty ? more : "\(first.preview)\n\(more)"
+          content.body = content.body.isEmpty ? more : "\(content.body)\n\(more)"
         }
         body["emailId"] = first.id
         body["threadId"] = first.threadId
@@ -141,6 +188,42 @@ final class NotificationService: UNNotificationServiceExtension {
     userInfo["body"] = body
     content.userInfo = userInfo
     return content
+  }
+
+  /// Silences notifications while Do Not Disturb or local quiet hours are active.
+  static func isQuietNow(_ settings: [String: Any], now: Date = Date()) -> Bool {
+    if settings["doNotDisturb"] as? Bool == true { return true }
+    guard settings["quietHoursEnabled"] as? Bool == true,
+          let start = parseMinutes(settings["quietHoursStart"] as? String ?? "22:00"),
+          let end = parseMinutes(settings["quietHoursEnd"] as? String ?? "07:00"),
+          start != end else { return false }
+    let comps = Calendar.current.dateComponents([.hour, .minute], from: now)
+    let current = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
+    return start < end ? (current >= start && current < end) : (current >= start || current < end)
+  }
+
+  private static func parseMinutes(_ hhmm: String) -> Int? {
+    let parts = hhmm.trimmingCharacters(in: .whitespaces).split(separator: ":")
+    guard parts.count == 2,
+          let h = Int(parts[0]), let m = Int(parts[1]),
+          (0...23).contains(h), (0...59).contains(m) else { return nil }
+    return h * 60 + m
+  }
+
+  /// Removes the delivered notifications that show one message. Not the one
+  /// with this push's own identifier (the relay's apns-collapse-id): iOS
+  /// replaces that itself, and removing it could take the new one along.
+  static func removeDelivered(emailId: String, accountId: String, except identifier: String) async {
+    let center = UNUserNotificationCenter.current()
+    let ids = await center.deliveredNotifications()
+      .filter {
+        let body = $0.request.content.userInfo["body"] as? [String: Any]
+        return $0.request.identifier != identifier && body?["emailId"] as? String == emailId && body?["accountId"] as? String == accountId
+      }
+      .map { $0.request.identifier }
+    if !ids.isEmpty {
+      center.removeDeliveredNotifications(withIdentifiers: ids)
+    }
   }
 
   /// Removes the delivered notifications of one thread (an account's mail).

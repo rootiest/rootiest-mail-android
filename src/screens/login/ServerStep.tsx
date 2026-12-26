@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { ClipboardPaste, Globe, QrCode, ShieldCheck, X } from '../../components/icons';
+import { QrCode, X, Clipboard, Server, Certificate } from '../../components/icons';
 import { spacing, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { Button, Input } from '../../components';
@@ -71,7 +71,7 @@ export default function ServerStep({
         keyboardType="url"
         returnKeyType="go"
         onSubmitEditing={onSubmit}
-        leftIcon={<Globe size={17} color={c.textMuted} />}
+        leftIcon={<Server size={16} color={c.textMuted} />}
       />
 
       <Text style={styles.hint}>{t('login.mobile.server_hint', "Same address you type in the browser. We'll add https:// for you.")}</Text>
@@ -84,13 +84,13 @@ export default function ServerStep({
 
       <View>
         <Pressable onPress={onScan} hitSlop={8} style={styles.scanRow} accessibilityRole="button">
-          <QrCode size={15} color={c.textMuted} />
+          <QrCode size={16} color={c.textMuted} />
           <Text style={styles.scanText}>
             {t('login.mobile.server_scan_hint', "If you're not sure, scan a sign-in code instead. It carries the server address.")}
           </Text>
         </Pressable>
         <Pressable onPress={onPaste} hitSlop={8} style={styles.scanRow} accessibilityRole="button">
-          <ClipboardPaste size={15} color={c.textMuted} />
+          <Clipboard size={16} color={c.textMuted} />
           <Text style={styles.scanText}>
             {t('login.mobile.server_paste_hint', 'Have a sign-in link instead? Paste it here.')}
           </Text>
@@ -104,7 +104,7 @@ export default function ServerStep({
             accessibilityRole="button"
             testID="login-client-cert"
           >
-            <ShieldCheck size={15} color={clientCert.alias ? c.success : c.textMuted} />
+            <Certificate size={16} color={clientCert.alias ? c.success : c.textMuted} />
             <Text style={styles.scanText}>
               {clientCert.alias
                 ? t('login.mobile.server_cert_active', 'Signing in with the client certificate "{alias}". Tap to choose another.', { alias: clientCert.alias })
@@ -121,7 +121,7 @@ export default function ServerStep({
             accessibilityRole="button"
             testID="login-client-cert-clear"
           >
-            <X size={15} color={c.textMuted} />
+            <X size={16} color={c.textMuted} />
             <Text style={styles.scanText}>
               {t('login.mobile.server_cert_clear', 'Sign in without the certificate')}
             </Text>

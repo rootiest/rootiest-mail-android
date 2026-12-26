@@ -1,8 +1,10 @@
 import { parseISO } from 'date-fns';
 import type { Alert, Calendar, CalendarEvent } from '../api/types';
+import { isRepresentableAlert } from '../device-sync/calendar/reminders';
 import { formatMessage, type MessageParams } from '../i18n/format';
-import { getTaskDueDate, parseDuration } from './calendar-utils';
-import { seriesIdOf, stableOccurrenceKey } from './recurrence-instances';
+import { getDeviceTimeZone, getEffectiveTimeZone, isValidTimeZone, shiftInstant } from './calendar-timezone';
+import { getTaskDueDate, isDateOnlyDue } from './calendar-utils';
+import { parseDurationParts, seriesIdOf, stableOccurrenceKey } from './recurrence-instances';
 
 // Pure alert maths for calendar reminders. Port of the webmail's
 // lib/calendar-alerts.ts (computeFireTime / getEffectiveAlerts /
@@ -28,12 +30,19 @@ export interface ScheduledAlert {
   accountId?: string;
   recurrenceId?: string;
   startMs?: number;
+  /** The event's calendars, by their raw ids: whether the device's calendar app reminds of it. */
+  calendarIds?: Record<string, boolean>;
+  /** The device's calendar app can't hold this reminder: Bulwark reminds, whoever does the others. */
+  notOnDevice?: boolean;
 }
 
 const DURATION_RE = /^(-?)P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/;
 
-/** ISO 8601 duration offset ("-PT15M") to signed milliseconds. */
-export function parseAlertOffset(offset: string): number | null {
+/**
+ * ISO 8601 duration offset ("-P1DT15M") as signed calendar days and the
+ * signed seconds beside them. Days follow the clock (see shiftInstant).
+ */
+export function parseAlertOffset(offset: string): { days: number; seconds: number } | null {
   const match = DURATION_RE.exec(offset);
   if (!match) return null;
   const negative = match[1] === '-';
@@ -42,8 +51,16 @@ export function parseAlertOffset(offset: string): number | null {
   const hours = parseInt(match[4] || '0', 10);
   const minutes = parseInt(match[5] || '0', 10);
   const seconds = parseInt(match[6] || '0', 10);
-  const ms = ((weeks * 7 * 24 * 60 * 60) + (days * 24 * 60 * 60) + (hours * 60 * 60) + (minutes * 60) + seconds) * 1000;
-  return negative ? -ms : ms;
+  const sign = negative ? -1 : 1;
+  return {
+    days: sign * (weeks * 7 + days) || 0,
+    seconds: sign * (hours * 60 * 60 + minutes * 60 + seconds) || 0,
+  };
+}
+
+/** The zone whose clock counts an item's days: its own, else the calendar's. */
+function zoneOf(item: Pick<CalendarEvent, 'timeZone' | 'showWithoutTime'>): string {
+  return !item.showWithoutTime && isValidTimeZone(item.timeZone) ? item.timeZone : getEffectiveTimeZone();
 }
 
 export function computeFireTime(event: CalendarEvent, trigger: Alert['trigger']): number | null {
@@ -53,25 +70,20 @@ export function computeFireTime(event: CalendarEvent, trigger: Alert['trigger'])
     return Number.isNaN(t) ? null : t;
   }
   if (trigger.offset === undefined) return null;
-  const offsetMs = parseAlertOffset(trigger.offset);
-  if (offsetMs === null) return null;
+  const offset = parseAlertOffset(trigger.offset);
+  if (offset === null) return null;
 
-  let baseTime: number;
-  if (trigger.relativeTo === 'end') {
-    if (event.utcEnd) {
-      baseTime = new Date(event.utcEnd).getTime();
-    } else {
-      const startMs = parseISO(event.start).getTime();
-      if (Number.isNaN(startMs)) return null;
-      baseTime = startMs + parseDuration(event.duration);
-    }
-  } else {
-    baseTime = event.utcStart
-      ? new Date(event.utcStart).getTime()
-      : parseISO(event.start).getTime();
+  const atEnd = trigger.relativeTo === 'end';
+  const utc = atEnd ? event.utcEnd : event.utcStart;
+  // Without the server's UTC time the start is read on the device's clock.
+  const zone = utc ? zoneOf(event) : getDeviceTimeZone();
+  let base = utc ? new Date(utc) : parseISO(event.start);
+  if (atEnd && !utc) {
+    const length = parseDurationParts(event.duration);
+    if (length) base = shiftInstant(base, length.days, length.seconds, zone);
   }
-  if (Number.isNaN(baseTime)) return null;
-  return baseTime + offsetMs;
+  if (Number.isNaN(base.getTime())) return null;
+  return shiftInstant(base, offset.days, offset.seconds, zone).getTime();
 }
 
 export function computeTaskFireTime(task: CalendarEvent, trigger: Alert['trigger']): number | null {
@@ -81,29 +93,37 @@ export function computeTaskFireTime(task: CalendarEvent, trigger: Alert['trigger
     return Number.isNaN(t) ? null : t;
   }
   if (trigger.offset === undefined) return null;
-  const offsetMs = parseAlertOffset(trigger.offset);
-  if (offsetMs === null) return null;
+  const offset = parseAlertOffset(trigger.offset);
+  if (offset === null) return null;
   // RFC 8984 §4.5.2: relativeTo defaults to "start", which for a Task is its
   // start; "end" is its due. A task without a start counts from its due
   // (#83, webmail #1328).
   if (trigger.relativeTo !== 'end' && task.start) {
-    const start = task.utcStart
-      ? new Date(task.utcStart)
-      // The start read like a due: in the task's zone, or a calendar date.
-      : getTaskDueDate({ due: task.start, timeZone: task.timeZone, showWithoutTime: task.showWithoutTime });
-    if (start && !Number.isNaN(start.getTime())) return start.getTime() + offsetMs;
+    // The start read like a due: in the task's zone, or a calendar date.
+    const asDue = { due: task.start, timeZone: task.timeZone, showWithoutTime: task.showWithoutTime };
+    const start = task.utcStart ? new Date(task.utcStart) : getTaskDueDate(asDue);
+    if (start && !Number.isNaN(start.getTime())) {
+      // A calendar date is midnight on the device's clock.
+      const zone = !task.utcStart && isDateOnlyDue(asDue) ? getDeviceTimeZone() : zoneOf(task);
+      return shiftInstant(start, offset.days, offset.seconds, zone).getTime();
+    }
   }
   const due = getTaskDueDate(task);
   if (!due) return null;
-  return due.getTime() + offsetMs;
+  const zone = isDateOnlyDue(task) ? getDeviceTimeZone() : zoneOf(task);
+  return shiftInstant(due, offset.days, offset.seconds, zone).getTime();
 }
 
-/** The event's own alerts, or the calendar defaults when `useDefaultAlerts` is set. */
+/**
+ * The alerts an event reminds with: its own when it has any, else the
+ * calendar defaults when `useDefaultAlerts` is set. The server puts the
+ * defaults into the event, and the ones there are what the event shows.
+ */
 export function getEffectiveAlerts(
   event: CalendarEvent,
   calendars: Calendar[],
 ): Record<string, Alert> | null {
-  if (!event.useDefaultAlerts) return event.alerts ?? null;
+  if (!event.useDefaultAlerts || Object.keys(event.alerts ?? {}).length > 0) return event.alerts ?? null;
   const calendarId = Object.keys(event.calendarIds ?? {})[0];
   if (!calendarId) return null;
   const calendar = calendars.find((c) => c.id === calendarId);
@@ -143,6 +163,12 @@ function startsIn(fireTimeMs: number, startMs: number, t: AlertTranslate): strin
   return t('calendar.notifications.starts_in_days', '{count, plural, one {Starts in # day} other {Starts in # days}}', { count: Math.round(diffMin / (24 * 60)) });
 }
 
+/** What a reminder says under its title, in the language of `t`. */
+export function alertBody(alert: Pick<ScheduledAlert, 'kind' | 'fireTimeMs' | 'startMs'>, t: AlertTranslate = english): string {
+  if (alert.kind === 'task') return t('calendar.notifications.task_due', 'Task due');
+  return alert.startMs === undefined ? '' : startsIn(alert.fireTimeMs, alert.startMs, t);
+}
+
 /**
  * Every display alert of the given events/tasks that fires inside the
  * window, soonest first. Cancelled events, completed tasks and acknowledged
@@ -164,7 +190,8 @@ export function getUpcomingAlerts(
     if (event.status === 'cancelled') continue;
     const alerts = getEffectiveAlerts(event, calendars);
     if (!alerts) continue;
-    const startMs = event.utcStart ? new Date(event.utcStart).getTime() : parseISO(event.start).getTime();
+    const start = event.utcStart ? new Date(event.utcStart).getTime() : parseISO(event.start).getTime();
+    const startMs = Number.isNaN(start) ? undefined : start;
     for (const [alertId, alert] of Object.entries(alerts)) {
       if (!alert?.trigger) continue;
       if (alert.action && alert.action !== 'display') continue;
@@ -177,12 +204,14 @@ export function getUpcomingAlerts(
         alertId,
         fireTimeMs,
         title: event.title || t('calendar.events.no_title', '(No title)'),
-        body: Number.isNaN(startMs) ? '' : startsIn(fireTimeMs, startMs, t),
+        body: alertBody({ kind: 'event', fireTimeMs, startMs }, t),
         kind: 'event',
         serverId: seriesIdOf(event),
         accountId: event.accountId,
         recurrenceId: event.recurrenceId,
-        startMs: Number.isNaN(startMs) ? undefined : startMs,
+        startMs,
+        calendarIds: event.originalCalendarIds ?? event.calendarIds,
+        ...(isRepresentableAlert(alert) ? {} : { notOnDevice: true }),
       });
     }
   }
@@ -202,7 +231,7 @@ export function getUpcomingAlerts(
         alertId,
         fireTimeMs,
         title: task.title || t('calendar.tasks.no_title', '(No title)'),
-        body: t('calendar.notifications.task_due', 'Task due'),
+        body: alertBody({ kind: 'task', fireTimeMs }, t),
         kind: 'task',
         serverId: task.originalId ?? task.id,
         accountId: task.accountId,

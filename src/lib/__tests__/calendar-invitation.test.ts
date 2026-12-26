@@ -1,17 +1,20 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { format } from 'date-fns';
-import type { Email } from '../../api/types';
+import type { CalendarEvent, Email } from '../../api/types';
 import { useSettingsStore } from '../../stores/settings-store';
 import {
+  asksForAnswer,
   calendarInvitationKey,
   extractMethodFromContentType,
   extractMethodFromRawIcs,
   findCalendarAttachment,
+  findOwnEventByUid,
   getEmailAuthenticationResults,
   getInvitationDisplayRange,
   getInvitationMethod,
   getInvitationTrustAssessment,
   invitationZoneLabel,
+  isResponseOnly,
   parseAuthenticationResults,
 } from '../calendar-invitation';
 
@@ -87,6 +90,16 @@ describe('method detection', () => {
     expect(getInvitationMethod({ title: 'x' }, { rawIcs: 'METHOD:REPLY\n' })).toBe('reply');
   });
 
+  it('reads an attendee without a status as not answered yet', () => {
+    const invited = {
+      participants: {
+        a: { roles: { owner: true }, email: 'boss@example.org' },
+        b: { roles: { attendee: true }, email: 'me@example.org' },
+      },
+    };
+    expect(getInvitationMethod(invited)).toBe('request');
+  });
+
   it('finds inline text/calendar body parts, not just attachments', () => {
     const e = email({
       attachments: [],
@@ -97,6 +110,11 @@ describe('method detection', () => {
     expect(findCalendarAttachment(email({ attachments: [{ blobId: 'b3', type: 'application/ics' }] }))?.blobId).toBe('b3');
   });
 });
+
+const STALWART_RECEIVED = {
+  name: 'Received',
+  value: 'from mail.example.com (mail.example.com [198.51.100.1]) by mx.example.org (Stalwart SMTP) with ESMTPS id r1; Sun, 20 Dec 2026 04:00:00 +0000',
+};
 
 describe('authentication results', () => {
   it('parses spf/dkim/dmarc from the header', () => {
@@ -113,9 +131,25 @@ describe('authentication results', () => {
     expect(parseAuthenticationResults('spf=pass smtp.mailfrom=a.com; spf=fail smtp.helo=b.com').spf?.result).toBe('fail');
   });
 
-  it('reads the Authentication-Results header from the email headers', () => {
-    const e = email({ headers: [{ name: 'Authentication-Results', value: 'x; dmarc=fail header.from=evil.com' }] });
+  it('reads the Authentication-Results header from the email headers when written on receipt', () => {
+    const e = email({
+      headers: [
+        STALWART_RECEIVED,
+        { name: 'Authentication-Results', value: 'mx.example.org; dmarc=fail header.from=evil.com' },
+      ],
+    });
     expect(getEmailAuthenticationResults(e)?.dmarc?.result).toBe('fail');
+    // Without a receiving Received line or when imported, headers yield no verdict.
+    expect(getEmailAuthenticationResults(email({
+      headers: [{ name: 'Authentication-Results', value: 'mx.example.org; dmarc=pass header.from=example.com' }],
+    }))).toBeNull();
+    expect(getEmailAuthenticationResults(email({
+      keywords: { $imported: true },
+      headers: [
+        STALWART_RECEIVED,
+        { name: 'Authentication-Results', value: 'mx.example.org; dmarc=pass header.from=example.com' },
+      ],
+    }))).toBeNull();
     expect(getEmailAuthenticationResults(email({}))).toBeNull();
   });
 
@@ -130,6 +164,7 @@ describe('authentication results', () => {
     const lower = email({
       from: [{ email: 'alice@example.com' }],
       headers: [
+        STALWART_RECEIVED,
         { name: 'Authentication-Results', value: 'mx.example.org; spf=none smtp.mailfrom=forger.example; dmarc=none' },
         { name: 'Authentication-Results', value: 'forged; dkim=pass header.d=example.com; dmarc=pass header.from=example.com' },
       ],
@@ -144,7 +179,10 @@ describe('getInvitationTrustAssessment', () => {
   it('is trusted for an authenticated organizer', () => {
     const e = email({
       from: [{ email: 'alice@example.com' }],
-      headers: [{ name: 'Authentication-Results', value: 'x; dkim=pass header.d=example.com' }],
+      headers: [
+        STALWART_RECEIVED,
+        { name: 'Authentication-Results', value: 'mx.example.org; dkim=pass header.d=example.com' },
+      ],
     });
     expect(getInvitationTrustAssessment(request, e, 'request').level).toBe('trusted');
   });
@@ -159,12 +197,18 @@ describe('getInvitationTrustAssessment', () => {
   it('warns on authentication failure and cautions on a verified mismatch', () => {
     const failed = email({
       from: [{ email: 'alice@example.com' }],
-      headers: [{ name: 'Authentication-Results', value: 'x; spf=fail smtp.mailfrom=example.com' }],
+      headers: [
+        STALWART_RECEIVED,
+        { name: 'Authentication-Results', value: 'mx.example.org; spf=fail smtp.mailfrom=example.com' },
+      ],
     });
     expect(getInvitationTrustAssessment(request, failed, 'request').reason).toBe('authentication_failed');
     const mismatch = email({
       from: [{ email: 'assistant@example.com' }],
-      headers: [{ name: 'Authentication-Results', value: 'x; dmarc=pass header.from=example.com' }],
+      headers: [
+        STALWART_RECEIVED,
+        { name: 'Authentication-Results', value: 'mx.example.org; dmarc=pass header.from=example.com' },
+      ],
     });
     expect(getInvitationTrustAssessment(request, mismatch, 'request')).toMatchObject({ level: 'caution', reason: 'sender_mismatch' });
   });
@@ -179,7 +223,10 @@ describe('getInvitationTrustAssessment', () => {
   // with their own key, and writes the organizer's address in From.
   const forged = (results: string) => email({
     from: [{ email: 'alice@example.com' }],
-    headers: [{ name: 'Authentication-Results', value: `mx.example.org; ${results}` }],
+    headers: [
+      STALWART_RECEIVED,
+      { name: 'Authentication-Results', value: `mx.example.org; ${results}` },
+    ],
   });
 
   it('trusts only a pass aligned with the From domain', () => {
@@ -207,6 +254,7 @@ describe('getInvitationTrustAssessment', () => {
     const below = email({
       from: [{ email: 'alice@example.com' }],
       headers: [
+        STALWART_RECEIVED,
         { name: 'Authentication-Results', value: 'mx.example.org; dkim=fail header.d=example.com; dmarc=fail header.from=example.com' },
         { name: 'Authentication-Results', value: 'relay.example; dmarc=pass header.from=example.com' },
       ],
@@ -217,13 +265,19 @@ describe('getInvitationTrustAssessment', () => {
   it('warns about a forged organizer whose mail passes only for the forger\'s domain', () => {
     const e = email({
       from: [{ email: 'mallory@forger.example' }],
-      headers: [{ name: 'Authentication-Results', value: 'mx.example.org; spf=pass smtp.mailfrom=forger.example; dmarc=none' }],
+      headers: [
+        STALWART_RECEIVED,
+        { name: 'Authentication-Results', value: 'mx.example.org; spf=pass smtp.mailfrom=forger.example; dmarc=none' },
+      ],
     });
     // Aligned with its own From, so only a caution about the mismatch.
     expect(getInvitationTrustAssessment(request, e, 'request')).toMatchObject({ level: 'caution', reason: 'sender_mismatch' });
     const unaligned = email({
       from: [{ email: 'mallory@forger.example' }],
-      headers: [{ name: 'Authentication-Results', value: 'mx.example.org; spf=pass smtp.mailfrom=other.example; dmarc=none' }],
+      headers: [
+        STALWART_RECEIVED,
+        { name: 'Authentication-Results', value: 'mx.example.org; spf=pass smtp.mailfrom=other.example; dmarc=none' },
+      ],
     });
     expect(getInvitationTrustAssessment(request, unaligned, 'request')).toMatchObject({ level: 'warning', reason: 'sender_mismatch_unverified' });
   });
@@ -257,6 +311,25 @@ describe('getInvitationTrustAssessment', () => {
     // Mail that came in from outside (it has a header) stays as before.
     expect(getInvitationTrustAssessment(request, forged('spf=none smtp.mailfrom=example.com'), 'request', [], ['example.com']).reason)
       .toBe('authentication_missing');
+  });
+});
+
+describe('what a method asks for', () => {
+  it('takes a proposed new time for no invitation to answer or add', () => {
+    const counter = getInvitationMethod(request, { rawIcs: 'BEGIN:VCALENDAR\r\nMETHOD:COUNTER\r\n' });
+    expect(asksForAnswer(counter)).toBe(false);
+    expect(isResponseOnly(counter)).toBe(true);
+    expect(asksForAnswer('request')).toBe(true);
+    expect(isResponseOnly('publish')).toBe(false);
+  });
+});
+
+describe('findOwnEventByUid', () => {
+  it("passes over a shared calendar's copy of the same meeting", () => {
+    const shared = { id: 'team:e1', uid: 'u1', isShared: true } as CalendarEvent;
+    const own = { id: 'e1', uid: 'u1' } as CalendarEvent;
+    expect(findOwnEventByUid([shared, own], 'u1')).toBe(own);
+    expect(findOwnEventByUid([shared], 'u1')).toBeUndefined();
   });
 });
 

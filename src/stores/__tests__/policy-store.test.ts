@@ -10,6 +10,11 @@ const { client, mockFetch } = vi.hoisted(() => ({
     username: 'ada@example.com' as string | null,
     usesBearerAuth: true,
     authHeader: 'Bearer test-token',
+    get login() { return this.username; },
+    authHeaderFor(login: unknown) {
+      if (login !== this.username) throw new Error('Another account was opened');
+      return this.authHeader;
+    },
     currentSession: null as unknown,
     ensureFreshToken: vi.fn(async () => undefined),
   },
@@ -27,6 +32,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from '../auth-store';
 import { useAccountStore, type AccountEntry } from '../account-store';
 import { useSettingsStore, resetPolicyRulesForTests } from '../settings-store';
+import { useNetworkStore } from '../network-store';
 import { useToastStore } from '../toast-store';
 import { noThirdPartyTraffic, startPolicySync, usePolicyStore, settingKeyFor } from '../policy-store';
 
@@ -113,6 +119,17 @@ describe('fetching the policy', () => {
     expect(usePolicyStore.getState().byAccount[ADA].partial).toBe(true);
   });
 
+  it('keeps a request with the account it was started for', async () => {
+    client.ensureFreshToken.mockImplementationOnce(async () => {
+      client.serverUrl = 'https://mail.other.org';
+      client.username = 'bob@other.org';
+      return undefined;
+    });
+    await usePolicyStore.getState().refresh(ADA);
+    const call = mockFetch.mock.calls.find(([url]) => url === `${WEBMAIL}/api/admin/policy`)!;
+    expect(call[1].headers).toEqual({ Accept: 'application/json' });
+  });
+
   it('never sends the token to a plain-http webmail', async () => {
     useAccountStore.getState().updateAccount(ADA, { webmailUrl: 'http://webmail.example.org' });
     policies['http://webmail.example.org'] = policies[WEBMAIL];
@@ -185,6 +202,31 @@ describe('startPolicySync', () => {
     useAuthStore.setState({ activeAccountId: BOB, session: { apiUrl: 'y' } as never });
     await vi.waitFor(() => expect(usePolicyStore.getState().byAccount[BOB]).toBeDefined());
     expect(usePolicyStore.getState().accountId).toBe(BOB);
+    stop();
+  });
+
+  it('asks again when the network comes back after the webmail did not answer', async () => {
+    const answer = mockFetch.getMockImplementation()!;
+    mockFetch.mockRejectedValue(new Error('Network request failed'));
+    const stop = startPolicySync();
+    useAuthStore.setState({ session: { apiUrl: 'x' } as never });
+    await vi.waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
+    await usePolicyStore.getState().refresh(ADA);
+
+    mockFetch.mockImplementation(answer);
+    const back = async () => {
+      useNetworkStore.setState({ online: false });
+      useNetworkStore.setState({ online: true });
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+    };
+    await back();
+    await vi.waitFor(() => expect(usePolicyStore.getState().byAccount[ADA]).toBeDefined());
+    expect(noThirdPartyTraffic(usePolicyStore.getState())).toBe(false);
+
+    // Once it has answered, it isn't asked every time.
+    const calls = mockFetch.mock.calls.length;
+    await back();
+    expect(mockFetch).toHaveBeenCalledTimes(calls);
     stop();
   });
 
@@ -319,6 +361,45 @@ describe('the notification rule pushWithoutContent', () => {
       await usePolicyStore.getState().refresh(ADA);
       expect(usePolicyStore.getState().byAccount[ADA].pushWithoutContent, JSON.stringify(answer)).toBe(true);
     }
+  });
+
+  it('follows the public answer for a password login, and keeps it on while an answer leaves the rule out', async () => {
+    const { pushWithoutContentFor } = await import('../../lib/push-notifications');
+    client.usesBearerAuth = false;
+    publicScope = true;
+    const base = policies[WEBMAIL] as object;
+    // What the push task reads: the cache as it is stored.
+    const after = async (answer: object | null) => {
+      policies[WEBMAIL] = answer;
+      await usePolicyStore.getState().refresh(ADA);
+      const { byAccount } = usePolicyStore.getState();
+      await vi.waitFor(async () => {
+        expect(JSON.parse((await AsyncStorage.getItem('org-policy-cache'))!).state.byAccount).toEqual(JSON.parse(JSON.stringify(byAccount)));
+      });
+      return pushWithoutContentFor(ADA, { a1: { name: 'ada@example.com', isPersonal: true } }, 'a1');
+    };
+    expect(await after(base)).toBe(false);
+    expect(await after(withRule(true))).toBe(true);
+    // Left out, twice, and no usable answer.
+    expect(await after({ ...base, organisation: { devices: { noInstallPrompt: true } } })).toBe(true);
+    expect(await after(base)).toBe(true);
+    expect(await after(null)).toBe(true);
+    // Said to be off.
+    expect(await after({ ...base, organisation: { devices: { pushWithoutContent: false } } })).toBe(false);
+    expect(await after(base)).toBe(false);
+  });
+
+  it('keeps the rule a full policy turned on when the public answer says it is off for everyone', async () => {
+    policies[WEBMAIL] = {
+      ...withRule(false),
+      scopes: [{ id: 'd', match: { domains: ['example.com'] }, policy: { organisation: { devices: { pushWithoutContent: true } } } }],
+    };
+    await usePolicyStore.getState().refresh(ADA);
+    publicScope = true;
+    policies[WEBMAIL] = { ...withRule(false), scopes: [] };
+    await usePolicyStore.getState().refresh(ADA);
+    await usePolicyStore.getState().refresh(ADA);
+    expect(usePolicyStore.getState().byAccount[ADA].pushWithoutContent).toBe(true);
   });
 
   it('scopes by the address the session names when the registry holds only a user name', async () => {

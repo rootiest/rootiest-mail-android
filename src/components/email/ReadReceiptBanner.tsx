@@ -7,12 +7,14 @@ import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
 import { useSettingsStore } from '../../stores/settings-store';
 import { useEmailStore } from '../../stores/email-store';
+import { useAuthStore } from '../../stores/auth-store';
 import { toast } from '../../stores/toast-store';
+import { currentStoreEpoch, isSameLoginEpoch } from '../../lib/store-epoch';
 import { sendReadReceipt, patchKeywordsForEmails } from '../../api/email';
 import { jmapClient } from '../../api/jmap-client';
 import { pruneEmailSubmissions } from '../../api/submissions';
 import { findReceivingIdentity } from '../../lib/email-headers';
-import { mailboxesOfAccount } from '../../lib/mailbox-tree';
+import { sendTargetFor } from '../../lib/compose-send-account';
 import { sendFailureMessage } from '../../lib/send-failure-message';
 
 interface Props {
@@ -49,8 +51,13 @@ export function ReadReceiptBanner({ email, requestedBy, jmapAccountId, currentMa
   const mailboxes = useEmailStore((s) => s.mailboxes);
   const [busy, setBusy] = React.useState(false);
   const [handledLocally, setHandledLocally] = React.useState(false);
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  const originRef = React.useRef({ login: activeAccountId, epoch: currentStoreEpoch() });
 
-  React.useEffect(() => { setHandledLocally(false); }, [email.id]);
+  React.useEffect(() => {
+    setHandledLocally(false);
+    originRef.current = { login: useAuthStore.getState().activeAccountId, epoch: currentStoreEpoch() };
+  }, [email.id]);
   // Held for the account after the first read, even when it has none.
   React.useEffect(() => { void ensureIdentities(); }, [ensureIdentities]);
 
@@ -66,6 +73,8 @@ export function ReadReceiptBanner({ email, requestedBy, jmapAccountId, currentMa
     && !!identity;
 
   const flagSent = React.useCallback(async () => {
+    // Another login may serve the write by now, where the id names another message.
+    if (!isSameLoginEpoch(originRef.current.login, originRef.current.epoch, useAuthStore.getState().activeAccountId)) return;
     try {
       await patchKeywordsForEmails([email.id], { $mdnsent: true }, jmapAccountId);
     } catch { /* best effort - the local flag still hides the banner */ }
@@ -74,17 +83,26 @@ export function ReadReceiptBanner({ email, requestedBy, jmapAccountId, currentMa
 
   const send = React.useCallback(async (automatic: boolean) => {
     if (!identity) return;
-    // Sent of the account the receipt is submitted from: the message's.
-    const scoped = mailboxesOfAccount(mailboxes, jmapAccountId);
-    const sent = scoped.find((m) => m.role === 'sent');
-    if (!sent) throw new Error(t('email_composer.no_sent_folder', 'No Sent folder found'));
+    if (!isSameLoginEpoch(originRef.current.login, originRef.current.epoch, useAuthStore.getState().activeAccountId)) {
+      if (!automatic) toast.error(t('account.not_connected', "This account isn't connected"));
+      return;
+    }
+    // Submitted and filed as the composer would for this identity: the
+    // message's account has no identity by its id.
+    const target = await sendTargetFor(identity, identity.email, mailboxes);
+    if (!target.sentMailboxId) throw new Error(t('email_composer.no_sent_folder', 'No Sent folder found'));
+    // The lookup may have outlasted a switch of logins.
+    if (!isSameLoginEpoch(originRef.current.login, originRef.current.epoch, useAuthStore.getState().activeAccountId)) {
+      if (automatic) return;
+      throw new Error(t('account.not_connected', "This account isn't connected"));
+    }
     await sendReadReceipt({
       to: requestedBy,
       fromEmail: identity.email,
       fromName: identity.name,
-      identityId: identity.id,
-      sentMailboxId: sent.originalId ?? sent.id,
-      accountId: jmapAccountId,
+      identityId: target.identityId,
+      sentMailboxId: target.sentMailboxId,
+      accountId: target.accountId,
       originalMessageId: email.messageId,
       originalSubject: email.subject,
       originalRecipient: identity.email,
@@ -98,13 +116,14 @@ export function ReadReceiptBanner({ email, requestedBy, jmapAccountId, currentMa
     });
     void pruneEmailSubmissions();
     await flagSent();
-  }, [identity, mailboxes, requestedBy, jmapAccountId, email.messageId, email.subject, t, flagSent]);
+  }, [identity, mailboxes, requestedBy, email.messageId, email.subject, t, flagSent]);
 
   // "always" mode: auto-send once when the message is actually displayed,
   // and the session is up (a message can be open while another account
   // loads, or while none has loaded yet).
   React.useEffect(() => {
     if (readReceiptResponse !== 'always' || !shouldOffer || !active) return;
+    if (!isSameLoginEpoch(originRef.current.login, originRef.current.epoch, activeAccountId)) return;
     const account = jmapAccountId ?? jmapClient.connectedAccountId;
     if (!account) return;
     const key = `${account}:${email.id}`;
@@ -119,7 +138,7 @@ export function ReadReceiptBanner({ email, requestedBy, jmapAccountId, currentMa
         sendFailureMessage(err, t),
       );
     });
-  }, [readReceiptResponse, shouldOffer, active, jmapAccountId, email.id, send, t]);
+  }, [readReceiptResponse, shouldOffer, active, activeAccountId, jmapAccountId, email.id, send, t]);
 
   if (!shouldOffer || readReceiptResponse === 'always') return null;
 

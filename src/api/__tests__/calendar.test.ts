@@ -5,6 +5,7 @@ vi.mock('../jmap-client', () => ({
     accountId: 'acc-1',
     request: vi.fn(),
     getMaxObjectsInGet: () => 500,
+    getMaxObjectsInSet: () => 500,
     getMaxCallsInRequest: () => 16,
   },
 }));
@@ -97,6 +98,34 @@ describe('calendar operations', () => {
             (calls as [string, { accountId: string }][]).some(([, args]) => args.accountId === 'acc-mail'));
           expect(asked).toHaveLength(1);
           expect(isCalendarAccessDenied('acc-mail')).toBe(true);
+        } finally {
+          client.currentSession = undefined;
+          mockRequest.mockReset();
+          resetCalendarAccessDenied();
+        }
+      },
+    );
+
+    it.each([['serverFail', ['acc-team']], ['forbidden', []]])(
+      'names a shared account that answers %s as failed only when it did not refuse',
+      async (type, failed) => {
+        const client = jmapClient as unknown as { currentSession?: unknown };
+        client.currentSession = {
+          accounts: {
+            'acc-1': { accountCapabilities: { 'urn:ietf:params:jmap:calendars': {} } },
+            'acc-team': { accountCapabilities: { 'urn:ietf:params:jmap:calendars': {} } },
+          },
+        };
+        try {
+          resetCalendarAccessDenied();
+          mockRequest.mockImplementation(async (calls: [string, { accountId: string }, string][]) => ({
+            methodResponses: calls.map(([name, args, id]) => (args.accountId === 'acc-team'
+              ? ['error', { type }, id]
+              : [name, name === 'Calendar/get' ? { list: [] } : {}, id])),
+          }));
+          const reported: string[] = [];
+          await getCalendars((accountId) => reported.push(accountId));
+          expect(reported).toEqual(failed);
         } finally {
           client.currentSession = undefined;
           mockRequest.mockReset();
@@ -397,6 +426,18 @@ describe('calendar operations', () => {
       expect(mockRequest).toHaveBeenCalledTimes(2);
       expect(mockRequest.mock.calls[0][0][0][1].position).toBe(0);
       expect(mockRequest.mock.calls[1][0][0][1].position).toBe(1000);
+    });
+
+    it('should go on after a short page until the total is reached', async () => {
+      // A server may give fewer results per page than asked for.
+      const stored = Array.from({ length: 5 }, (_, i) => `ev${i}`);
+      mockRequest.mockImplementation(async (calls: [string, { position: number }, string][]) => {
+        const { position } = calls[0][1];
+        return { methodResponses: [['CalendarEvent/query', { ids: stored.slice(position, position + 2), total: 5 }, '0']] };
+      });
+
+      expect(await queryEvents(['cal-1'], '', '')).toEqual(stored);
+      expect(mockRequest).toHaveBeenCalledTimes(3);
     });
 
     it('should OR multiple calendars and respect the target account', async () => {
@@ -764,6 +805,17 @@ describe('calendar operations', () => {
       expect(call[1].destroy).toEqual(['ev1']);
     });
 
+    it('sends no more ids per request than the server takes, and names those it kept', async () => {
+      const ids = Array.from({ length: 1001 }, (_, i) => `ev${i}`);
+      mockRequest
+        .mockResolvedValueOnce({ methodResponses: [['CalendarEvent/set', { notDestroyed: { ev3: { type: 'forbidden' } } }, '0']] })
+        .mockResolvedValue({ methodResponses: [['CalendarEvent/set', {}, '0']] });
+      await expect(deleteEvents(ids)).rejects.toMatchObject({ failedIds: ['ev3'] });
+      const sent = mockRequest.mock.calls.map((call) => call[0][0][1].destroy as string[]);
+      expect(sent.map((batch) => batch.length)).toEqual([500, 500, 1]);
+      expect(sent.flat()).toEqual(ids);
+    });
+
     it('throws when the server refuses to destroy (B24)', async () => {
       mockRequest.mockResolvedValue({
         methodResponses: [['CalendarEvent/set', {
@@ -828,6 +880,41 @@ describe('calendar operations', () => {
   });
 
   describe('clearCalendarEvents', () => {
+    it('removes more events than one set call takes', async () => {
+      const ids = Array.from({ length: 700 }, (_, i) => `ev${i}`);
+      const destroyed: number[] = [];
+      mockRequest.mockImplementation(async ([[name, args]]: [string, { ids?: string[]; destroy?: string[] }][]) => {
+        if (name === 'CalendarEvent/query') return { methodResponses: [[name, { ids, total: ids.length }, '0']] };
+        if (name === 'CalendarEvent/get') {
+          return { methodResponses: [[name, { list: args.ids!.map((id) => ({ id, calendarIds: { 'cal-1': true } })) }, '0']] };
+        }
+        destroyed.push(args.destroy!.length);
+        return { methodResponses: [[name, { destroyed: args.destroy }, '0']] };
+      });
+      try {
+        await expect(clearCalendarEvents('cal-1')).resolves.toBe(700);
+        expect(destroyed).toEqual([500, 200]);
+      } finally {
+        mockRequest.mockReset();
+      }
+    });
+
+    it('stops when another login takes the client over', async () => {
+      const client = jmapClient as unknown as Record<string, unknown>;
+      Object.assign(client, { isConnected: true, username: 'me@example.org', serverUrl: 'https://mail.example.org' });
+      mockRequest.mockImplementation(async ([[name]]: [string][]) => {
+        client.username = 'you@example.org';
+        return { methodResponses: [[name, { ids: ['ev1'], list: [{ id: 'ev1', calendarIds: { 'cal-1': true } }] }, '0']] };
+      });
+      try {
+        await expect(clearCalendarEvents('cal-1')).rejects.toThrow(/Another account/);
+        expect(mockRequest.mock.calls.flatMap(([calls]) => calls.map(([name]: [string]) => name))).not.toContain('CalendarEvent/set');
+      } finally {
+        mockRequest.mockReset();
+        for (const key of ['isConnected', 'username', 'serverUrl']) delete client[key];
+      }
+    });
+
     it('throws when the server refuses to destroy the events (B24)', async () => {
       mockRequest
         .mockResolvedValueOnce({ methodResponses: [['CalendarEvent/query', { ids: ['ev1'] }, '0']] })

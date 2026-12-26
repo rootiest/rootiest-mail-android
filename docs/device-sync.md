@@ -336,7 +336,8 @@ JSON, versioned.
       "created": [],
       "reconcile": null,
       "groups": ["c/e12"],
-      "taskOnly": []
+      "taskOnly": [],
+      "taskScan": 2
     }
   },
   "deviceZone": "Europe/Berlin",
@@ -389,7 +390,9 @@ JSON, versioned.
   batch that inserts or deletes the group's row (such a batch ends with a
   state op, also on a retry), and a group a download finds unchanged is listed
   too.
-- `taskOnly` lists calendars found to hold only tasks.
+- `taskOnly` lists calendars found to hold only tasks, by the scan `taskScan`
+  names; a list without the current number is dropped and the calendars are
+  scanned again.
 - `deviceZone` (calendar) is the zone floating events were written in;
   `deviceZonePending` is set while a zone-change pass runs and cleared, with
   `deviceZone` updated, in the batch of its last chunk.
@@ -685,6 +688,9 @@ per data kind:
    the kind's primary value (email address case-insensitively, phone digits,
    URL, date + type, …); then, only when the numbers of unmatched rows and
    entries are equal, pairwise in order.
+   A date in a form no card can hold (`1990/05/05`) takes the place of the
+   unmatched entry of its type; without one the row is the device's alone: it
+   is never uploaded, never deleted and matched to nothing.
 4. Rows still unmatched are new entries and get fresh keys: `b` + 8 random
    base36 characters (Stalwart parses numeric keys as array indexes and
    generates `k<n>` itself, so neither is used).
@@ -1164,9 +1170,10 @@ group's card.
 | — | `SYNC_EVENTS=1` (the default 0 hides every instance; written again when an app turns it off), `VISIBLE=1` on insert only (local afterwards), `ALLOWED_REMINDERS="1,2"`, `ALLOWED_AVAILABILITY="0,1"`, `ALLOWED_ATTENDEE_TYPES="0,1,2,3"`, `MAX_REMINDERS=5` (0 when Bulwark owns reminders), `CAN_ORGANIZER_RESPOND=0`, `CAN_PARTIALLY_UPDATE=0` |
 
 Not synced: the virtual birthday calendar (client-side only), calendars
-without `mayReadItems`, and task-only calendars: a calendar whose first 50
-objects are all `@type: "Task"` (`isTaskLikeObject`), re-checked on each full
-reconcile.
+without `mayReadItems`, and task-only calendars: a calendar whose objects are
+all `@type: "Task"` (`isTaskLikeObject`; past the first 50 it reads on only
+while it found nothing but tasks), re-checked on each full reconcile. The first
+event downloaded in such a calendar brings it to the device in the same run.
 
 Deleting a calendar row deletes its events (provider trigger); the engine
 first uploads the calendar's dirty events.
@@ -1306,8 +1313,8 @@ map (a patch below a missing property fails).
 | `organizerCalendarAddress` | `ORGANIZER` when the event has participants; otherwise unset (the provider uses the owner, which keeps the event editable) |
 | — | `HAS_ATTENDEE_DATA=1`; `SELF_ATTENDEE_STATUS` is never written (the provider derives it and throws on update) |
 | alerts with an offset before start (`relativeTo` start or absent, offset ≤ 0) | Reminders: `MINUTES` = −offset, `METHOD` = EMAIL for `action: email`, else ALERT |
-| alerts relative to the end, absolute alerts, offsets after the start | preserved, not shown |
-| `useDefaultAlerts: true` | the calendar's `defaultAlertsWithTime`/`WithoutTime` become the reminders (as the app's own scheduler does); a device edit uploads `useDefaultAlerts: false` plus explicit `alerts`; an edit of one occurrence's reminders does so in that occurrence's override only (Stalwart keeps an override's `useDefaultAlerts` as a JSPROP), so the series and its other occurrences stay on the defaults |
+| alerts relative to the end, absolute alerts, offsets after the start | preserved, not shown; Bulwark's own scheduler reminds of them, whoever the reminder owner is |
+| `useDefaultAlerts: true` | the event's own `alerts` become the reminders when it has any (Stalwart 0.16 copies the defaults into the event when it is created and leaves them as they are), else the calendar's `defaultAlertsWithTime`/`WithoutTime`, as the app's own scheduler does; a device edit uploads `useDefaultAlerts: false` plus explicit `alerts`; an edit of one occurrence's reminders does so in that occurrence's override only (Stalwart keeps an override's `useDefaultAlerts` as a JSPROP), so the series and its other occurrences stay on the defaults |
 | `uid` | `UID_2445` |
 | `keywords`, `categories`, `priority`, `virtualLocations`, `links`, `relatedTo`, `sequence`, `locale`, `replyTo`, locations after the first, participants without a `mailto:` address | preserved only |
 
@@ -1347,8 +1354,8 @@ app asks who should remind the user, per account:
 
 - **the calendar app** (default when Bulwark's reminders are off): Reminders
   rows are written, and Bulwark's own scheduler skips events of the synced
-  calendars of that account (tasks keep their reminders) while the device
-  calendar receives them. It does not while the account's calendar sync is
+  calendars of that account (tasks, and alerts a Reminders row can't hold, keep
+  their reminders) while the device calendar receives them. It does not while the account's calendar sync is
   paused in Android settings, Android's auto-sync is off (Android then runs
   manual syncs only, and the periodic, pushed and app-triggered syncs are not
   manual) or the calendar permission is revoked, nor before the app read
@@ -1364,9 +1371,9 @@ Changing the choice requests a calendar sync. The calendar SyncState records
 who the rows were written for (`reminderOwner`), so that run notices the
 change: its uploads still work for the old owner, so pending reminder edits
 go up first. After the upload it rewrites the Reminders rows of that account's
-clean events together with their baselines, one group per event that asserts
-the projection it read, and sets the calendars' `MAX_REMINDERS`; no server
-writes. A reminder edit that has not reached the server is never overwritten.
+events (also of those with a change that still waits) together with their
+baselines, one group per event that asserts the projection it read, and sets
+the calendars' `MAX_REMINDERS`; no server writes. A reminder edit that has not reached the server is never overwritten.
 
 ## Headless payload, report and SyncResult
 

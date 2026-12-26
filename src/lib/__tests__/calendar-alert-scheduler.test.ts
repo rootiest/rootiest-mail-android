@@ -29,9 +29,9 @@ const event: CalendarEvent = {
 
 describe('parseAlertOffset / computeFireTime', () => {
   it('parses signed durations', () => {
-    expect(parseAlertOffset('-PT15M')).toBe(-15 * 60_000);
-    expect(parseAlertOffset('P1D')).toBe(24 * HOUR);
-    expect(parseAlertOffset('PT0S')).toBe(0);
+    expect(parseAlertOffset('-PT15M')).toEqual({ days: 0, seconds: -15 * 60 });
+    expect(parseAlertOffset('-P1W1DT1H')).toEqual({ days: -8, seconds: -3600 });
+    expect(parseAlertOffset('PT0S')).toEqual({ days: 0, seconds: 0 });
     expect(parseAlertOffset('nope')).toBeNull();
   });
 
@@ -39,6 +39,16 @@ describe('parseAlertOffset / computeFireTime', () => {
     expect(computeFireTime(event, event.alerts!.a1.trigger)).toBe(new Date('2026-03-01T08:45:00Z').getTime());
     expect(computeFireTime(event, event.alerts!.a2.trigger)).toBe(new Date('2026-03-01T09:25:00Z').getTime());
     expect(computeFireTime(event, event.alerts!.a3.trigger)).toBe(new Date('2026-03-01T08:30:00Z').getTime());
+  });
+
+  it('counts days as calendar days when the clocks change before the event or the due', () => {
+    const dayBefore = { '@type': 'OffsetTrigger', offset: '-P1D' };
+    const zoned = { ...event, start: '2026-03-29T09:00:00', timeZone: 'Europe/Berlin', utcStart: '2026-03-29T07:00:00Z' };
+    expect(computeFireTime(zoned, dayBefore)).toBe(Date.parse('2026-03-28T08:00:00Z'));
+    const task = {
+      ...event, start: undefined as unknown as string, utcStart: undefined, due: '2026-03-29T09:00:00', timeZone: 'Europe/Berlin', alerts: undefined,
+    };
+    expect(computeTaskFireTime(task, dayBefore)).toBe(Date.parse('2026-03-28T08:00:00Z'));
   });
 
   it('computes an end-relative alert from start + duration when utcEnd is missing', () => {
@@ -96,8 +106,14 @@ describe('getEffectiveAlerts', () => {
 
   it('uses the calendar defaults for useDefaultAlerts events', () => {
     expect(Object.keys(getEffectiveAlerts({ ...event, useDefaultAlerts: true, alerts: undefined }, calendars) ?? {})).toEqual(['d1']);
-    expect(Object.keys(getEffectiveAlerts({ ...event, useDefaultAlerts: true, showWithoutTime: true }, calendars) ?? {})).toEqual(['d2']);
+    expect(Object.keys(getEffectiveAlerts({ ...event, useDefaultAlerts: true, showWithoutTime: true, alerts: {} }, calendars) ?? {})).toEqual(['d2']);
     expect(Object.keys(getEffectiveAlerts(event, calendars) ?? {})).toEqual(['a1', 'a2', 'a3']);
+  });
+
+  it('reminds as the event shows when the defaults copied into it changed since', () => {
+    const created = { ...event, useDefaultAlerts: true };
+    expect(getEffectiveAlerts(created, calendars)).toBe(event.alerts);
+    expect(getEffectiveAlerts(created, [{ id: 'cal-1', name: 'Personal' }])).toBe(event.alerts);
   });
 });
 

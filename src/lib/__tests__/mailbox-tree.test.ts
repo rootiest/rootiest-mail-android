@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   buildMailboxTree,
   findArchiveMailbox,
+  findJunkMailbox,
+  findTrashMailbox,
   flattenVisible,
   mailboxAccountId,
   mailboxesForSiblingOf,
@@ -193,6 +195,15 @@ describe('role-folder deduplication (#771)', () => {
     expect(tree.map((n) => n.id)).toEqual(['sent', 'sent-mail']);
   });
 
+  it('keeps a folder named like a special folder that is inside another folder', () => {
+    const tree = buildMailboxTree([
+      own('old', 'Old mail'),
+      own('archive', 'Archive', { role: 'archive', parentId: 'old' }),
+      own('mine', 'Archive'),
+    ]);
+    expect(tree.map((n) => n.id).sort()).toEqual(['mine', 'old']);
+  });
+
   it('never drops a nested folder or a duplicate that has children', () => {
     const tree = buildMailboxTree([
       own('inbox', 'Inbox', { role: 'inbox' }),
@@ -229,5 +240,15 @@ describe('findArchiveMailbox (#578)', () => {
       own('past', 'Archived'),
       own('proj', 'Project archive 2019'),
     ])).toBeUndefined();
+  });
+});
+
+describe('findTrashMailbox and findJunkMailbox', () => {
+  it('take a role-less folder by its whole name only', () => {
+    const others = [own('r', 'Robin'), own('c', 'Cabinet'), own('u', 'Undeleted'), own('n', 'Not spam')];
+    expect(findTrashMailbox(others)).toBeUndefined();
+    expect(findJunkMailbox(others)).toBeUndefined();
+    expect(findTrashMailbox([...others, own('bin', 'Bin')])?.id).toBe('bin');
+    expect(findJunkMailbox([...others, own('spam', 'SPAM')])?.id).toBe('spam');
   });
 });

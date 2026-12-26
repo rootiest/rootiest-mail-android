@@ -3,12 +3,13 @@ import { Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
-import { Copy, PenSquare, Search, UserRound, UserRoundPlus } from '../icons';
+import { Copy, Search, UserRound, UserRoundPlus, Mail } from '../icons';
 import type { EmailAddress } from '../../api/types';
 import type { RootStackParamList } from '../../navigation/types';
 import { useContactsStore } from '../../stores/contacts-store';
 import { setPendingSenderSearch } from '../../navigation/pending-mail-search';
 import { useLocaleStore } from '../../stores/locale-store';
+import { shownName } from '../../lib/bidi';
 import { useColors } from '../../theme/colors';
 import { ActionSheet, type ActionSheetItem } from './ActionSheet';
 
@@ -31,6 +32,7 @@ export function AddressActionSheet({ address, onClose }: Props) {
   const findContactByEmail = useContactsStore((s) => s.findContactByEmail);
 
   const email = address?.email ?? '';
+  const name = shownName(address);
   const contact = React.useMemo(() => (email ? findContactByEmail(email) : undefined), [email, findContactByEmail]);
 
   const items: ActionSheetItem[] = [
@@ -48,10 +50,10 @@ export function AddressActionSheet({ address, onClose }: Props) {
     {
       key: 'compose',
       label: t('email_viewer.address_actions.compose', 'New message'),
-      icon: <PenSquare size={18} color={c.textSecondary} />,
+      icon: <Mail size={18} color={c.textSecondary} />,
       onPress: () => {
         onClose();
-        navigation.navigate('Compose', { prefillTo: [{ email, name: address?.name }] });
+        navigation.navigate('Compose', { prefillTo: [{ email, name: name || undefined }] });
       },
     },
     contact
@@ -70,12 +72,12 @@ export function AddressActionSheet({ address, onClose }: Props) {
           icon: <UserRoundPlus size={18} color={c.textSecondary} />,
           onPress: () => {
             onClose();
-            navigation.navigate('ContactForm', { prefill: { email, name: address?.name } });
+            navigation.navigate('ContactForm', { prefill: { email, name: name || undefined } });
           },
         },
     {
       key: 'find',
-      label: t('context_menu.find_emails_from', 'Find emails from {name}', { name: address?.name || email }),
+      label: t('context_menu.find_emails_from', 'Find emails from {name}', { name: name || email }),
       icon: <Search size={18} color={c.textSecondary} />,
       onPress: () => {
         onClose();
@@ -88,8 +90,8 @@ export function AddressActionSheet({ address, onClose }: Props) {
   return (
     <ActionSheet
       visible={!!address}
-      title={address?.name || email}
-      subtitle={address?.name ? email : undefined}
+      title={name || email}
+      subtitle={name ? email : undefined}
       items={items}
       onClose={onClose}
     />

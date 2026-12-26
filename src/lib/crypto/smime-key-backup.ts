@@ -172,7 +172,7 @@ export async function restoreBackupEntries(entries: SmimeBackupEntry[], phrase: 
       if (have.has(await computeFingerprint(der))) continue;
       pkcs8 = await openEncryptedKey(entry.encryptedKey, tidy);
       const p12 = await buildPkcs12(pkcs8, der, (entry.chain ?? []).map((c) => pemToDer(c)), tidy);
-      const record = await keyring.importPkcs12File(p12, tidy);
+      const [record] = await keyring.importPkcs12File(p12, tidy);
       have.add(record.fingerprint);
       added++;
     } catch {

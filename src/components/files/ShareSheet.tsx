@@ -11,7 +11,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from 'react-native';
-import { Folder, FileText, Trash2, UserPlus, Users } from '../icons';
+import { Folder, FileText, Share, X } from '../icons';
 
 import { isFolder, listPrincipals, ownPrincipalId, setFileNodeShare, type PrincipalListing } from '../../api/files';
 import type { FileNode, FileNodeRights, Principal } from '../../api/types';
@@ -20,6 +20,8 @@ import { fileErrorMessage } from '../../lib/file-errors';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
+import { useAuthStore } from '../../stores/auth-store';
+import { loginMovedFrom } from '../../lib/compose-login';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { unknownPersonLabel } from '../sharing/unknown-person';
 import { useSheetInsets } from '../../lib/use-layout';
@@ -132,6 +134,12 @@ export default function ShareSheet({ node, onClose, onChanged }: ShareSheetProps
   const applyShare = useCallback(
     async (principalId: string, rights: FileNodeRights | null) => {
       if (!node || savingId) return;
+      // Node ids repeat across logins, and the client serves the next account
+      // a moment before this sheet closes.
+      if (loginMovedFrom(useAuthStore.getState().activeAccountId)) {
+        Alert.alert(t('email_composer.login_switched_title', 'Account switched'));
+        return;
+      }
       setSavingId(principalId);
       try {
         await setFileNodeShare(node.id, principalId, rights);
@@ -267,7 +275,7 @@ export default function ShareSheet({ node, onClose, onChanged }: ShareSheetProps
                               // One per person: the name tells the buttons apart.
                               accessibilityLabel={t('files.share_remove_for', 'Remove access for {name}', { name: principalName(principalId) })}
                             >
-                              <Trash2 size={18} color={c.error} />
+                              <X size={18} color={c.error} />
                             </Pressable>
                           )}
                         </View>
@@ -276,7 +284,7 @@ export default function ShareSheet({ node, onClose, onChanged }: ShareSheetProps
                   </View>
                 ) : (
                   <View style={styles.emptyRow}>
-                    <Users size={18} color={c.textMuted} />
+                    <Share size={18} color={c.textMuted} />
                     <Text style={styles.emptyText}>{t('files.share_empty', 'Not shared with anyone yet')}</Text>
                   </View>
                 )}
@@ -325,7 +333,7 @@ export default function ShareSheet({ node, onClose, onChanged }: ShareSheetProps
                         {savingId === p.id ? (
                           <ActivityIndicator size="small" color={c.textMuted} />
                         ) : (
-                          <UserPlus size={18} color={c.primary} />
+                          <Share size={18} color={c.primary} />
                         )}
                       </Pressable>
                     ))

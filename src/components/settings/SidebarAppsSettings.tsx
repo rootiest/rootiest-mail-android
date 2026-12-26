@@ -9,6 +9,7 @@ import { spacing, radius, typography, type ThemePalette } from '../../theme/toke
 import { useColors } from '../../theme/colors';
 import { useSettingsStore, type SidebarApp } from '../../stores/settings-store';
 import { useLocaleStore } from '../../stores/locale-store';
+import { webAddressInput } from '../../lib/compose-link';
 import Badge from '../Badge';
 import { showButtonName } from '../../lib/button-name';
 
@@ -128,7 +129,9 @@ function AppForm({ initial, onSave, onCancel }: AppFormProps) {
   const [openMode, setOpenMode] = useState<'tab' | 'inline'>(initial?.openMode ?? 'tab');
   const [showOnMobile, setShowOnMobile] = useState(initial?.showOnMobile ?? false);
 
-  const canSave = name.trim().length > 0 && url.trim().length > 0;
+  // Other devices take the list only when every address in it is a web link.
+  const address = webAddressInput(url);
+  const canSave = name.trim().length > 0 && address !== null;
 
   return (
     <View style={formStyles.form}>
@@ -154,6 +157,9 @@ function AppForm({ initial, onSave, onCancel }: AppFormProps) {
           autoCapitalize="none"
           keyboardType="url"
         />
+        {address === null && !/^(?:https?:?\/{0,2})?$/i.test(url.trim()) && (
+          <Text style={formStyles.fieldError}>{t('sidebar_apps.url_invalid', "Enter a valid http or https URL")}</Text>
+        )}
       </View>
 
       <View>
@@ -194,7 +200,9 @@ function AppForm({ initial, onSave, onCancel }: AppFormProps) {
         <Button
           size="sm"
           disabled={!canSave}
-          onPress={() => onSave({ name: name.trim(), url: url.trim(), icon: 'Globe', openMode, showOnMobile })}
+          onPress={() => {
+            if (address) onSave({ name: name.trim(), url: address, icon: 'Globe', openMode, showOnMobile });
+          }}
         >
           {initial ? t('common.update', "Update") : t('common.add', "Add")}
         </Button>
@@ -274,6 +282,7 @@ function makeFormStyles(c: ThemePalette) {
       color: c.text,
       ...typography.body,
     },
+    fieldError: { ...typography.caption, color: c.error, marginTop: 4 },
     modeBtn: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -286,7 +295,7 @@ function makeFormStyles(c: ThemePalette) {
     },
     modeBtnActive: {
       borderColor: c.primary,
-      backgroundColor: 'rgba(59, 130, 246, 0.1)',
+      backgroundColor: c.muted,
     },
     modeBtnText: { ...typography.caption, color: c.text },
   });

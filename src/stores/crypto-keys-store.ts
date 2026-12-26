@@ -11,6 +11,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { createPersistStorage } from './persist-storage';
+import { useSmimeTrustStore } from './smime-trust-store';
 
 export interface PgpKeyRecord {
   kind: 'pgp';
@@ -74,6 +75,8 @@ export interface SmimeCertRecord {
   /** The .p12 is in SecureStore under `smime.<id>` (a managed Rootiest certificate's key: see `rootiest`). */
   hasPrivate: boolean;
   source: 'import' | 'message' | 'contact';
+  /** The user trusted it from a signed message. */
+  trusted?: boolean;
   addedAt: string;
   /**
    * A Rootiest certificate (lib/crypto/rootiest-certificate.ts, rootiest/
@@ -154,6 +157,16 @@ export function keysForEmail(keys: CryptoKeyRecord[], email: string): CryptoKeyR
   const e = email.trim().toLowerCase();
   if (!e) return EMPTY;
   return keys.filter((k) => k.emails.includes(e));
+}
+
+/**
+ * Did the user choose this certificate, by importing it or by trusting it
+ * from a signed message? One without that came from a signed message on its
+ * own: it vouches for no signature and nothing is encrypted to it.
+ */
+export function isChosenCertificate(record: SmimeCertRecord): boolean {
+  return record.source !== 'message' || record.hasPrivate || record.trusted === true
+    || useSmimeTrustStore.getState().trusted.some((r) => r.kind === 'signer' && r.fingerprint === record.fingerprint);
 }
 
 /** Is this record usable now (not expired)? */

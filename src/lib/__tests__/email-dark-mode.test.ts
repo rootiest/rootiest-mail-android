@@ -236,6 +236,7 @@ class FakeStyle {
   setProperty(name: string, value: string, priority = '') { this.props.set(name, { value, priority }); }
   getPropertyValue(name: string) { return this.props.get(name)?.value ?? ''; }
   getPropertyPriority(name: string) { return this.props.get(name)?.priority ?? ''; }
+  removeProperty(name: string) { this.props.delete(name); }
 }
 
 class FakeElement {
@@ -249,6 +250,7 @@ class FakeElement {
     add: (name: string) => { this.classes.add(name); },
   };
   isConnected = true;
+  ownerDocument: unknown = null;
   constructor(public tagName: string, public css: Css = {}, public id = '') {}
 
   contains(other: FakeElement | null): boolean {
@@ -342,6 +344,7 @@ function makeDoc(content: FakeElement[], opts: { htmlBg?: string; bodyBg?: strin
       : { complete: true, naturalWidth: 4, naturalHeight: 4, src: '' },
     byId: (id: string) => html.descendants().find((e) => e.id === id)!,
   };
+  for (const node of [html, ...html.descendants()]) node.ownerDocument = doc;
   return doc;
 }
 
@@ -498,6 +501,38 @@ describe('buildEmailDarkModeScript', () => {
     expect(greyOn(mocha)).not.toBe(greyOn(SURFACE));
   });
 
+  it("keeps the dark page of a mail with its own dark styles as sent", () => {
+    const canvas = c('rgb(20, 20, 20)');
+    const page = (ownDarkStyles: boolean) => {
+      const doc = makeDoc([el('TABLE', { backgroundColor: 'rgb(30, 30, 30)' }, 'page')], { htmlBg: 'rgba(0, 0, 0, 0)', bodyBg: 'rgba(0, 0, 0, 0)' });
+      inject(buildEmailDarkModeScript({ canvas, ownDarkStyles }), doc);
+      return doc.byId('page').style.getPropertyValue('background-color') || 'as sent';
+    };
+    expect(page(true)).toBe('as sent');
+    expect(page(false)).not.toBe('as sent');
+  });
+
+  it("shows the mail's own colours while text is copied, then the dark ones again", () => {
+    const doc = makeDoc([el('P', { color: hex('#222') }, 'p')]);
+    const listeners: Array<() => void> = [];
+    const frames: Array<() => void> = [];
+    Object.assign(doc, { addEventListener: (type: string, fn: () => void) => { if (type === 'copy') listeners.push(fn); } });
+    vi.stubGlobal('requestAnimationFrame', (fn: () => void) => frames.push(fn));
+    try {
+      inject(buildEmailDarkModeScript({ canvas: SURFACE }), doc);
+      const color = () => doc.byId('p').style.getPropertyValue('color');
+      const dark = color();
+      expect(dark).not.toBe('');
+      expect(listeners).toHaveLength(1);
+      listeners[0]();
+      expect(color()).toBe('');
+      frames.forEach((fn) => fn());
+      expect(color()).toBe(dark);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('runs the pass on the page once, however often the view injects it', () => {
     const doc = makeDoc([el('TD', { backgroundColor: GREY_PAGE }, 'a')]);
     const script = buildEmailDarkModeScript({ remoteContentAllowed: false, canvas: SURFACE });
@@ -571,13 +606,38 @@ describe('the mail canvas in every dark theme', () => {
     }
   });
 
+  it.each(themes)('%s: text that only inherits the body colour reads, as do the greys and links beside it (#189)', (_name, background) => {
+    // The shape of the notification mails in native#189: paragraphs, a list,
+    // emphasis and <sub> with no colour of their own, a footer in #666 and
+    // links in the base link colour.
+    const canvas = emailDarkCanvas(background);
+    const doc = makeDoc([
+      el('DIV', {}, 'head', el('STRONG', {}, 'author'), el('A', { color: hex('#1a73e8') }, 'ref')),
+      el('H2', {}, 'title'),
+      el('P', {}, 'summary'),
+      el('UL', {}, '', el('LI', {}, 'item')),
+      el('P', {}, 'note', el('EM', {}, 'em')),
+      el('P', {}, 'meta', el('SUB', {}, 'sub', el('A', { color: hex('#1a73e8') }, 'commit'))),
+      el('P', { color: hex('#666666') }, 'footer', el('A', { color: hex('#1a73e8') }, 'footer-link')),
+    ]);
+    new Function('document', 'window', buildEmailDarkModeScript({ canvas }))(doc, {});
+    expect(doc.documentElement.classList.contains(DARK_PENDING_CLASS)).toBe(false);
+    for (const id of ['head', 'author', 'ref', 'title', 'summary', 'item', 'note', 'em', 'meta', 'sub', 'commit', 'footer', 'footer-link']) {
+      const shown = c(computed(doc.byId(id)).color);
+      expect(DM.contrastRatio(shown, canvas), id).toBeGreaterThanOrEqual(4.5);
+    }
+    // The body's own colour is written, so text the pass never visits
+    // (added after it ran) inherits a readable one too.
+    expect(DM.contrastRatio(writtenColor(doc.body), canvas)).toBeGreaterThanOrEqual(7);
+  });
+
   it("is fed from the active theme's dark palette by the body view, which paints it behind the mail", () => {
     const view = fs.readFileSync(path.resolve(__dirname, '../../components/EmailBodyView.tsx'), 'utf8');
     expect(view).toMatch(/const darkCanvas = resolvePalette\('dark', activeThemeId\)\.background;/);
     expect(view).toMatch(/isDark: renderAsDark,\r?\n\s*darkCanvas,\r?\n/);
     expect(view).toMatch(/shouldBlock, cidMap, renderAsDark, darkCanvas,\r?\n\s*messageSpacing,/);
     expect(view).toMatch(/\[prepared\.isHtml, prepared\.recolorDark, shouldBlock, darkCanvas, quoteLabels,/);
-    expect(view).toMatch(/buildEmailDarkModeScript\(\{ remoteContentAllowed: !shouldBlock, canvas: emailDarkCanvas\(darkCanvas\) \}\)/);
+    expect(view).toMatch(/buildEmailDarkModeScript\(\{ remoteContentAllowed: !shouldBlock, canvas: emailDarkCanvas\(darkCanvas\), ownDarkStyles: prepared\.hasNativeDark \}\)/);
     expect(view).toMatch(/const darkSurface = prepared\.recolorDark \? \{ backgroundColor: emailDarkCanvasColor\(darkCanvas\) \} : undefined;/);
     expect(view).toMatch(/<View style=\{\[styles\.webContainer, containerSize, darkSurface\]\}>/);
   });

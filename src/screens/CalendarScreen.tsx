@@ -15,6 +15,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { monthButtonAccessibilityLabel } from '../lib/calendar-a11y';
 import { useBackWhileFocused } from '../lib/use-back-while-focused';
 import { useTabReselect } from '../lib/use-tab-reselect';
+import { chosenSharedDefault, rememberSharedDefault } from '../lib/collection-defaults';
+import { useAuthStore } from '../stores/auth-store';
 import { TASK_CHIP_ID_PREFIX, multiDayCount } from '../lib/calendar-time-grid';
 import { taskChips, visibleTasks } from '../lib/calendar-tasks';
 import {
@@ -23,12 +25,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns3,
-  Columns4,
-  Grid3x3,
   ListChecks,
-  Rows2,
   Search,
-  Square,
+  Columns1, LayoutGrid, LayoutList, Calendar as CalendarIcon,
 } from '../components/icons';
 import { HeaderMenuButton, headerLeadingButton, screenHeaderRow } from '../components/ScreenHeader';
 import {
@@ -43,18 +42,25 @@ import { dayNumberLabel, monthTitle, type CalendarSystem } from '../lib/calendar
 import { displayNow } from '../lib/calendar-timezone';
 import { spacing, radius, typography, type ThemePalette } from '../theme/tokens';
 import { useColors } from '../theme/colors';
-import { CalendarAccountChangedError, calendarOperationScope, useCalendarStore } from '../stores/calendar-store';
+import {
+  CalendarAccountChangedError,
+  OccurrenceNotFoundAgainError,
+  calendarOperationScope,
+  useCalendarStore,
+} from '../stores/calendar-store';
 import { useSettingsStore } from '../stores/settings-store';
 import { appendEventNote } from '../lib/calendar-event-note';
 import { toast } from '../stores/toast-store';
-import { CalendarFrame } from '../components/calendar/calendar-frame-icon';
 import { MonthView } from '../components/calendar/MonthView';
 import { MonthScrollView } from '../components/calendar/MonthScrollView';
 import { WeekView } from '../components/calendar/WeekView';
 import { TimeGridScrollView } from '../components/calendar/TimeGridScrollView';
 import { AgendaView } from '../components/calendar/AgendaView';
+import { PhoneWeekStrip } from '../components/calendar/PhoneWeekStrip';
+import { isInactiveEvent } from '../lib/calendar-participants';
+import { gridReplyState } from '../lib/calendar-reply-state';
 import { EventDetailSheet } from '../components/calendar/EventDetailSheet';
-import { EventModal } from '../components/calendar/EventModal';
+import { EventModal, type UnsavedEdits } from '../components/calendar/EventModal';
 import {
   RecurrenceScopeDialog,
   type RecurrenceEditScope,
@@ -84,10 +90,12 @@ import {
   type ScrollWindowOptions,
   type ScrollWindowState,
 } from '../lib/calendar-scroll-window';
-import { coversRange, createRangeLoader } from '../lib/calendar-range-cache';
+import { coversRange, createRangeLoader, withLoadedId } from '../lib/calendar-range-cache';
+import { saveOfferingWithoutInvitations } from '../lib/calendar-scheduling-denied';
+import { currentStoreEpoch, isSameLoginEpoch } from '../lib/store-epoch';
 import { newEventStart, shownDays } from '../lib/calendar-new-event';
 import {
-  addDaysToLocalDateTime,
+  duplicateEventData,
   applySharedCalendarColors,
   buildEventDayIndex,
   changedCalendarFields,
@@ -96,7 +104,6 @@ import {
   getPrimaryCalendarId,
   autoAssignSharedCalendarColors,
   sharedCalendarColorKey,
-  reopenedEdit,
 } from '../lib/calendar-utils';
 import { buildReplyTo } from '../lib/calendar-invitation';
 import { isRecurringSeriesMember } from '../lib/recurrence-overrides';
@@ -123,6 +130,7 @@ import type { Calendar, CalendarEvent } from '../api/types';
 import { OrgAnnouncementBanner } from '../components/OrgAnnouncementBanner';
 import { showButtonName } from '../lib/button-name';
 import { syncCalendarChoice } from '../lib/crypto/calendar/calendar-encryption';
+import { OfflineBanner } from '../components/OfflineBanner';
 
 type ViewMode = 'month' | 'week' | '3day' | 'day' | 'agenda';
 
@@ -175,6 +183,8 @@ export default function CalendarScreen() {
   const resolveContactName = useContactNameResolver();
   const { locale, system } = useCalendarLocale();
   const calendarDefaultView = useSettingsStore((s) => s.calendarDefaultView);
+  const sharedCollectionDefaults = useSettingsStore((s) => s.sharedCollectionDefaults);
+  const loginAccountId = useAuthStore((s) => s.activeAccountId);
   const calendarShowTimeInMonth = useSettingsStore((s) => s.calendarShowTimeInMonth);
   const showTasksOnCalendar = useSettingsStore((s) => s.showTasksOnCalendar);
   const calendarFirstDayOfWeek = useSettingsStore((s) => s.calendarFirstDayOfWeek);
@@ -190,12 +200,16 @@ export default function CalendarScreen() {
   const contacts = useContactsStore((s) => s.contacts);
   const calendarTimeZone = useSettingsStore((s) => s.calendarTimeZone);
 
+  const { width: windowWidth } = useWindowDimensions();
+  const isPhone = windowWidth < 600;
   // "Today" is the day on a clock in the calendar's time zone.
   const [selectedDate, setSelectedDate] = React.useState(displayNow);
   const initialViewMode: ViewMode =
     calendarDefaultView === 'week' || calendarDefaultView === 'day' || calendarDefaultView === 'agenda'
       ? calendarDefaultView
-      : 'month';
+      : isPhone
+        ? 'agenda'
+        : 'month';
   const [viewMode, setViewMode] = React.useState<ViewMode>(initialViewMode);
 
   // Scroll window (#759, webmail calendar-app): every view shows a window of
@@ -217,7 +231,6 @@ export default function CalendarScreen() {
   // The sideways-scrolling week and day grids assume a left-to-right strip;
   // right-to-left layouts keep them paged.
   // Wider windows show more days in the multi-day view.
-  const { width: windowWidth } = useWindowDimensions();
   const multiDays = multiDayCount(windowWidth);
   const freeScroll =
     calendarFreeScroll
@@ -247,6 +260,7 @@ export default function CalendarScreen() {
   const [detailEvent, setDetailEvent] = React.useState<CalendarEvent | null>(null);
   const [searchVisible, setSearchVisible] = React.useState(false);
   const [modalEvent, setModalEvent] = React.useState<CalendarEvent | null>(null);
+  const [modalEdits, setModalEdits] = React.useState<UnsavedEdits | null>(null);
   const [modalDate, setModalDate] = React.useState<Date | undefined>(undefined);
   const [modalVisible, setModalVisible] = React.useState(false);
   // The "New event" block a tap on an empty slot leaves: gone once the
@@ -374,14 +388,18 @@ export default function CalendarScreen() {
     const taskOnly = new Set(taskOnlyCalendarIds);
     return allCalendars.filter((cal) => !taskOnly.has(cal.id));
   }, [allCalendars, taskOnlyCalendarIds]);
+  const chosenDefaultId = React.useMemo(
+    () => chosenSharedDefault('calendar', eventCalendars, loginAccountId, sharedCollectionDefaults)?.id,
+    [eventCalendars, loginAccountId, sharedCollectionDefaults],
+  );
 
   // Task lists go below the calendars in the drawer while their tasks are on
-  // the grid; the agenda draws no tasks, so it lists none (#1589).
+  // the grid (#1589).
   const drawerTaskLists = React.useMemo(() => {
-    if (!enableCalendarTasks || !showTasksOnCalendar || viewMode === 'agenda' || taskOnlyCalendarIds.length === 0) return [];
+    if (!enableCalendarTasks || !showTasksOnCalendar || taskOnlyCalendarIds.length === 0) return [];
     const taskOnly = new Set(taskOnlyCalendarIds);
     return allCalendars.filter((cal) => taskOnly.has(cal.id));
-  }, [allCalendars, taskOnlyCalendarIds, enableCalendarTasks, showTasksOnCalendar, viewMode]);
+  }, [allCalendars, taskOnlyCalendarIds, enableCalendarTasks, showTasksOnCalendar]);
 
   // The Tasks sheet keeps the full list but with task lists sorted first, so
   // its create-picker (which defaults to the first writable calendar) targets
@@ -465,7 +483,11 @@ export default function CalendarScreen() {
   // (pull, push, reconnect) or when calendars arrive after sign-in. A
   // covered window costs nothing (extendRange returns at once).
   React.useEffect(() => {
-    if (coversRange(useCalendarStore.getState().loadedRange, loadRange) && !rangeLoader.isBusy()) return;
+    if (coversRange(useCalendarStore.getState().loadedRange, loadRange) && !rangeLoader.isBusy()) {
+      // The wider window is in already: the next extension may start.
+      setLoadingEdge(null);
+      return;
+    }
     void rangeLoader.request(loadRange);
   }, [rangeLoader, loadRange, loadedRange, storeCalendars]);
 
@@ -578,8 +600,8 @@ export default function CalendarScreen() {
   // The views, listed at the top of the drawer.
   const viewOptions = React.useMemo<DrawerViewOption[]>(
     () => [
-      { key: 'agenda', label: t('calendar.views.schedule', 'Schedule'), Icon: Rows2 },
-      { key: 'day', label: t('calendar.views.day', 'Day'), Icon: Square },
+      { key: 'agenda', label: t('calendar.views.schedule', 'Schedule'), Icon: LayoutList },
+      { key: 'day', label: t('calendar.views.day', 'Day'), Icon: Columns1 },
       {
         key: '3day',
         label: multiDays === 3
@@ -587,8 +609,8 @@ export default function CalendarScreen() {
           : t('calendar.views.n_days', '{count, plural, one {# day} other {# days}}', { count: multiDays }),
         Icon: Columns3,
       },
-      { key: 'week', label: t('calendar.views.week', 'Week'), Icon: Columns4 },
-      { key: 'month', label: t('calendar.views.month', 'Month'), Icon: Grid3x3 },
+      { key: 'week', label: t('calendar.views.week', 'Week'), Icon: Columns3 },
+      { key: 'month', label: t('calendar.views.month', 'Month'), Icon: LayoutGrid },
     ],
     [t, multiDays],
   );
@@ -647,6 +669,7 @@ export default function CalendarScreen() {
 
   const openCreate = React.useCallback((date?: Date) => {
     setModalEvent(null);
+    setModalEdits(null);
     setModalDate(date);
     setModalVisible(true);
   }, []);
@@ -679,7 +702,7 @@ export default function CalendarScreen() {
         return;
       }
       const occurrence = target.recurrenceId;
-      Alert.alert(event.title.replace(/^[☐☑]\s*/, '') || t('calendar.tasks.no_title', '(No title)'), undefined, [
+      Alert.alert(event.title || t('calendar.tasks.no_title', '(No title)'), undefined, [
         { text: t('common.cancel', 'Cancel'), style: 'cancel' },
         { text: t('calendar.tasks.open_task', 'Open task'), onPress: openTask },
         {
@@ -718,6 +741,7 @@ export default function CalendarScreen() {
 
   const openEditDirect = React.useCallback((event: CalendarEvent) => {
     setModalEvent(event);
+    setModalEdits(null);
     setModalDate(undefined);
     setModalVisible(true);
   }, []);
@@ -811,6 +835,19 @@ export default function CalendarScreen() {
     [rsvpEvent],
   );
 
+  // Open the editor again on the edits of a repeating event that were not
+  // saved. The stored event stays next to them: the next save compares with it.
+  const reopenEditor = React.useCallback((pending: UnsavedEdits & { event: CalendarEvent }) => {
+    const event = withLoadedId(pending.event, useCalendarStore.getState().events);
+    if (!event) {
+      toast.error(new OccurrenceNotFoundAgainError().message);
+      return;
+    }
+    setModalEvent(event);
+    setModalEdits(pending);
+    setModalVisible(true);
+  }, []);
+
   const handleScopeSelect = React.useCallback(
     async (scope: RecurrenceEditScope) => {
       const action = pendingAction;
@@ -828,16 +865,28 @@ export default function CalendarScreen() {
         }
         return;
       }
-      try {
-        // lib/recurrence-scope-edit: which occurrences change, and how the
-        // series, its overrides and its attendees follow.
+      const origin = { login: useAuthStore.getState().activeAccountId, epoch: currentStoreEpoch() };
+      const sameLogin = () => isSameLoginEpoch(origin.login, origin.epoch, useAuthStore.getState().activeAccountId);
+      // lib/recurrence-scope-edit: which occurrences change, and how the
+      // series, its overrides and its attendees follow.
+      const write = async (sendScheduling: boolean) => {
+        let target = event;
+        if (action.kind === 'edit' && action.sendScheduling && !sendScheduling) {
+          // Again, without the invitations: the refused save may have left
+          // the occurrence under another id.
+          await refresh().catch(() => undefined);
+          if (!sameLogin()) throw new CalendarAccountChangedError();
+          const loaded = withLoadedId(event, useCalendarStore.getState().events);
+          if (!loaded) throw new OccurrenceNotFoundAgainError();
+          target = loaded;
+        }
         const done = action.kind === 'edit'
           ? await saveOccurrenceEdit(scope, {
-            event,
+            event: target,
             updates: action.updates,
             editor: action.edit,
             calendarId: action.calendarId,
-            sendScheduling: action.sendScheduling,
+            sendScheduling,
             userEmails: currentUserEmails,
             resolveName: resolveContactName,
           }, { updateEvent, createEvent, getMasterEvent, operationScope: calendarOperationScope })
@@ -845,13 +894,32 @@ export default function CalendarScreen() {
             updateEvent, deleteEvent, getMasterEvent, operationScope: calendarOperationScope,
           });
         if (!done) throw new Error('Master event not found');
+      };
+      try {
+        const saved = await saveOfferingWithoutInvitations(write, action.kind === 'edit' && !!action.sendScheduling, t);
+        if (!saved && action.kind === 'edit') {
+          await refresh().catch(() => undefined);
+          if (sameLogin()) reopenEditor(action);
+          return;
+        }
       } catch (err) {
         // The account changed under the edit: it stopped there (see reportError).
         if (err instanceof CalendarAccountChangedError) return;
+        const refreshed = refresh().catch(() => undefined);
+        // Back to the editor, with the edits in it and the ids of the refresh
+        // - which offline can take long to give up.
+        const keepEditing = async (edit: UnsavedEdits & { event: CalendarEvent }) => {
+          await Promise.race([refreshed, new Promise((resolve) => setTimeout(resolve, 3000))]);
+          if (sameLogin()) reopenEditor(edit);
+        };
         Alert.alert(
           t('calendar.notifications.event_error', 'Something went wrong'),
           participantLimitMessage(err, t) ?? (err instanceof Error ? err.message : undefined),
+          action.kind === 'edit'
+            ? [{ text: t('calendar.discard.keep', 'Keep editing'), onPress: () => { void keepEditing(action); } }]
+            : undefined,
         );
+        return;
       }
       try {
         await refresh();
@@ -861,7 +929,7 @@ export default function CalendarScreen() {
     },
     [
       pendingAction, updateEvent, deleteEvent, createEvent, getMasterEvent, refresh,
-      submitRsvp, t, currentUserEmails, resolveContactName,
+      submitRsvp, t, currentUserEmails, resolveContactName, reopenEditor,
     ],
   );
 
@@ -894,14 +962,13 @@ export default function CalendarScreen() {
   );
 
   // Cancelling "which occurrences?" after editing a recurring event goes back
-  // to the editor with the edits still in it; they used to be thrown away.
+  // to the editor with the edits still in it.
   const cancelScope = React.useCallback(() => {
     const pending = pendingAction;
     setPendingAction(null);
     if (pending?.kind !== 'edit') return;
-    setModalEvent(reopenedEdit(pending.event, pending.updates));
-    setModalVisible(true);
-  }, [pendingAction]);
+    reopenEditor(pending);
+  }, [pendingAction, reopenEditor]);
 
   const handleDeleteFromModal = React.useCallback(
     async (event: CalendarEvent) => {
@@ -943,8 +1010,10 @@ export default function CalendarScreen() {
         await updateEvent(event.id, fields);
         setDetailEvent((current) => (current?.id === event.id ? { ...current, ...fields } : current));
         toast.success(t('calendar.detail.note_saved', 'Note saved'));
+        return true;
       } catch (err) {
         reportError(err);
+        return false;
       }
     },
     [updateEvent, reportError, t],
@@ -955,23 +1024,7 @@ export default function CalendarScreen() {
   const handleDuplicateFromDetail = React.useCallback(
     async (event: CalendarEvent) => {
       setDetailEvent(null);
-      const data: Partial<CalendarEvent> = {
-        title: event.title,
-        description: event.description,
-        // A copy keeps the formatted description it was made from.
-        ...(event.descriptionContentType ? { descriptionContentType: event.descriptionContentType } : {}),
-        // A day later at the same wall clock in the event's own zone.
-        start: addDaysToLocalDateTime(event.start, 1),
-        duration: event.duration,
-        timeZone: event.timeZone,
-        showWithoutTime: event.showWithoutTime,
-        status: 'confirmed',
-        freeBusyStatus: event.freeBusyStatus,
-      };
-      if (event.locations) data.locations = JSON.parse(JSON.stringify(event.locations));
-      if (event.virtualLocations) data.virtualLocations = JSON.parse(JSON.stringify(event.virtualLocations));
-      if (event.recurrenceRules?.length) data.recurrenceRules = JSON.parse(JSON.stringify(event.recurrenceRules));
-      if (event.alerts) data.alerts = JSON.parse(JSON.stringify(event.alerts));
+      const data = duplicateEventData(event);
       const calendarId = getPrimaryCalendarId(event) || '';
       try {
         const created = await createEvent(data, calendarId);
@@ -985,10 +1038,16 @@ export default function CalendarScreen() {
   );
 
   const handleExportFromDetail = React.useCallback(
-    (event: CalendarEvent) => {
-      shareEventICS(event).catch(reportError);
+    async (event: CalendarEvent) => {
+      try {
+        // An occurrence is exported as its series, with the series' own start.
+        const series = isRecurringSeriesMember(event) ? await getMasterEvent(event) : null;
+        await shareEventICS(series ?? event);
+      } catch (err) {
+        reportError(err);
+      }
     },
-    [reportError],
+    [getMasterEvent, reportError],
   );
 
   const handleCopyLink = React.useCallback(
@@ -1083,6 +1142,15 @@ export default function CalendarScreen() {
   );
 
   const titleDate = (monthPanelOpen && panelMonth) || visibleDate || focus.date;
+  const isStripEventHollow = React.useCallback(
+    (event: CalendarEvent) =>
+      isInactiveEvent(event, currentUserEmails) || gridReplyState(event, currentUserEmails) !== null,
+    [currentUserEmails],
+  );
+  const handleStepWeek = React.useCallback(
+    (days: number) => jumpTo(addDays(visibleDate || focus.date, days)),
+    [jumpTo, visibleDate, focus.date],
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -1121,6 +1189,9 @@ export default function CalendarScreen() {
           </View>
         </Pressable>
         <View style={styles.headerActions}>
+          {loading && (
+            <ActivityIndicator size="small" color={c.textMuted} style={styles.headerSpinner} />
+          )}
           <Pressable
             style={styles.headerBtn}
             onPress={() => {
@@ -1170,7 +1241,7 @@ export default function CalendarScreen() {
             onLongPress={showButtonName}
             accessibilityLabel={t('calendar.events.go_to_today', 'Go to today')}
           >
-            <CalendarFrame size={26} color={c.text} strokeWidth={1.75} />
+            <CalendarIcon size={24} color={c.text} />
             <Text style={styles.todayIconText} allowFontScaling={false}>
               {dayNumberLabel(displayNow(), system)}
             </Text>
@@ -1189,6 +1260,7 @@ export default function CalendarScreen() {
           )}
         </View>
       </View>
+      <OfflineBanner />
       <OrgAnnouncementBanner />
 
       {monthPanelOpen && (
@@ -1288,31 +1360,39 @@ export default function CalendarScreen() {
           />
         )}
         {viewMode === 'agenda' && (
-          <AgendaView
-            key={windowKey}
-            focus={focus}
-            window={scrollWindow}
-            loaded={loadedWindow}
-            onExtendStart={scrollWindow.canExtendStart && freeScroll ? extendWindowStart : undefined}
-            onExtendEnd={scrollWindow.canExtendEnd && freeScroll ? extendWindowEnd : undefined}
-            loadingEdge={loadingEdge}
-            isLoading={rangeLoading}
-            onVisibleDateChange={setVisibleDate}
-            events={events}
-            eventsByDay={eventsByDay}
-            calendars={calendars}
-            timeFormat={calendarTimeFormat}
-            weekStartsOn={calendarFirstDayOfWeek}
-            currentUserEmails={currentUserEmails}
-            onSelectEvent={handleSelectEvent}
-            onCreateAt={openCreate}
-          />
-        )}
-
-        {loading && (
-          <View style={styles.loadingBadge} pointerEvents="none">
-            <ActivityIndicator size="small" color={c.textMuted} />
-          </View>
+          <>
+            {isPhone && (
+              <PhoneWeekStrip
+                day={visibleDate || focus.date}
+                weekStartsOn={calendarFirstDayOfWeek}
+                events={events}
+                calendars={calendars}
+                isHollow={isStripEventHollow}
+                onPickDay={jumpTo}
+                onStepWeek={handleStepWeek}
+              />
+            )}
+            <AgendaView
+              key={windowKey}
+              focus={focus}
+              window={scrollWindow}
+              loaded={loadedWindow}
+              onExtendStart={scrollWindow.canExtendStart && freeScroll ? extendWindowStart : undefined}
+              onExtendEnd={scrollWindow.canExtendEnd && freeScroll ? extendWindowEnd : undefined}
+              loadingEdge={loadingEdge}
+              isLoading={rangeLoading}
+              onVisibleDateChange={setVisibleDate}
+              events={events}
+              eventsByDay={eventsByDay}
+              calendars={calendars}
+              timeFormat={calendarTimeFormat}
+              weekStartsOn={calendarFirstDayOfWeek}
+              currentUserEmails={currentUserEmails}
+              onSelectEvent={handleSelectEvent}
+              onCreateAt={openCreate}
+              phone={isPhone}
+            />
+          </>
         )}
       </View>
 
@@ -1330,7 +1410,9 @@ export default function CalendarScreen() {
         onClose={() => setDetailEvent(null)}
         onEdit={handleEditFromDetail}
         onDelete={handleDeleteFromDetail}
-        onDuplicate={(ev) => { if (!isReadOnlyEvent(ev)) void handleDuplicateFromDetail(ev); }}
+        onDuplicate={detailEvent && isReadOnlyEvent(detailEvent)
+          ? undefined
+          : (ev) => { void handleDuplicateFromDetail(ev); }}
         onExport={handleExportFromDetail}
         onCopyLink={handleCopyLink}
         onSaveNote={handleSaveNoteFromDetail}
@@ -1350,13 +1432,23 @@ export default function CalendarScreen() {
             );
           }
         }}
-      />
+      >
+        {/* The sheet stays open behind this question, so it is asked from inside it. */}
+        <RecurrenceScopeDialog
+          visible={pendingAction?.kind === 'rsvp' && pendingAction.event.id === detailEvent?.id}
+          actionType="rsvp"
+          onSelect={handleScopeSelect}
+          onClose={cancelScope}
+        />
+      </EventDetailSheet>
 
       <EventModal
         visible={modalVisible}
         event={modalEvent}
+        edits={modalEdits}
         calendars={eventCalendars}
         defaultDate={modalDate}
+        defaultCalendarId={chosenDefaultId}
         currentUserEmails={currentUserEmails}
         isSubscriptionCalendar={isSubscriptionCalendar}
         maxParticipants={maxParticipantsPerEvent(modalEvent?.accountId)}
@@ -1366,7 +1458,7 @@ export default function CalendarScreen() {
       />
 
       <RecurrenceScopeDialog
-        visible={!!pendingAction}
+        visible={!!pendingAction && pendingAction.kind !== 'rsvp'}
         actionType={pendingAction?.kind ?? 'edit'}
         onSelect={handleScopeSelect}
         onClose={cancelScope}
@@ -1388,12 +1480,16 @@ export default function CalendarScreen() {
         calendars={eventCalendars}
         taskLists={drawerTaskLists}
         hiddenCalendarIds={hiddenCalendarIds}
+        chosenDefaultId={chosenDefaultId}
         onToggle={toggleCalendarVisibility}
         onClose={() => setSidebarVisible(false)}
         onImport={() => { setSidebarVisible(false); setImportVisible(true); }}
         onManageSubscriptions={() => { setSidebarVisible(false); setSubscriptionsVisible(true); }}
         onCreate={() => { setSidebarVisible(false); setCalendarEditTarget({ mode: 'create' }); }}
-        onSetDefault={(cal) => { setDefaultCalendar(cal.id).catch(reportError); }}
+        onSetDefault={(cal) => {
+          rememberSharedDefault('calendar', cal, useAuthStore.getState().activeAccountId);
+          if (!cal.isShared) setDefaultCalendar(cal.id).catch(reportError);
+        }}
         onSetColor={handleSetCalendarColor}
         onResetColor={(cal) => {
           // Drop the local override; the auto-assign effect picks a fresh
@@ -1507,11 +1603,9 @@ function makeStyles(c: ThemePalette) {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
-  errorText: { ...typography.caption, color: c.errorForeground },
+  errorText: { ...typography.caption, color: c.error },
 
   content: { flex: 1 },
-
-  // Loading shows as a small spinner over the view's top corner.
-  loadingBadge: { position: 'absolute', top: spacing.xs, right: spacing.md },
+  headerSpinner: { marginRight: spacing.xs },
   });
 }

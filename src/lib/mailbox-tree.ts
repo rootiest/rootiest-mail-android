@@ -79,14 +79,15 @@ const ROLE_PRIORITY: Record<string, number> = {
 };
 
 // Drop root-level folders whose name collides with an existing role mailbox
-// (e.g. a plain "Sent" folder when a role=sent mailbox already exists).
+// beside them (e.g. a plain "Sent" folder when a role=sent mailbox already
+// exists); one inside another folder may share its name.
 // Mirrors the webmail's `deduplicateMailboxes`; kept minimal (single account
 // only). Only an *exact* (trimmed, case-insensitive) name collision counts:
 // substring matching silently hid legitimate user folders whose name merely
 // contained a role folder's name — "Old Inbox", "2025 Archive",
 // "Sent to Accounting" (GitHub #771).
 function deduplicate(mailboxes: Mailbox[]): Mailbox[] {
-  const roles = mailboxes.filter((m) => m.role);
+  const roles = mailboxes.filter((m) => m.role && !m.parentId);
   const referencedParentIds = new Set<string>();
   for (const m of mailboxes) {
     if (m.parentId) referencedParentIds.add(m.parentId);
@@ -265,11 +266,9 @@ export function findTrashMailbox(mailboxes: Mailbox[]): Mailbox | undefined {
   const roleMatch = mailboxes.find((m) => m.role === 'trash');
   if (roleMatch) return roleMatch;
 
-  const names = ['trash', 'bin', 'deleted', 'deleted items', 'corbeille', 'messages supprimés', 'éléments supprimés', 'supprimé', 'supprimés'];
-  return mailboxes.find((m) => {
-    const lower = m.name.toLowerCase();
-    return names.includes(lower) || names.some((n) => lower.includes(n));
-  });
+  // Whole names only: "Robin" and "Cabinet" contain "bin".
+  const names = ['trash', 'bin', 'recycle bin', 'deleted', 'deleted items', 'deleted messages', 'corbeille', 'messages supprimés', 'éléments supprimés', 'supprimé', 'supprimés'];
+  return mailboxes.find((m) => names.includes(m.name.trim().toLowerCase()));
 }
 
 /**
@@ -288,9 +287,6 @@ export function findJunkMailbox(mailboxes: Mailbox[]): Mailbox | undefined {
   const roleMatch = mailboxes.find((m) => m.role === 'junk' || m.role === 'spam');
   if (roleMatch) return roleMatch;
 
-  const names = ['junk', 'spam', 'indésirables', 'indésirable', 'courrier indésirable'];
-  return mailboxes.find((m) => {
-    const lower = m.name.toLowerCase();
-    return names.includes(lower) || names.some((n) => lower.includes(n));
-  });
+  const names = ['junk', 'junk mail', 'junk email', 'junk e-mail', 'spam', 'indésirables', 'indésirable', 'courrier indésirable'];
+  return mailboxes.find((m) => names.includes(m.name.trim().toLowerCase()));
 }

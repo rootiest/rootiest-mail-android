@@ -9,7 +9,10 @@ vi.mock('../../api/jmap-client', () => ({
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeModules } from 'react-native';
 import type { Email, JMAPSession } from '../../api/types';
+import { rescueDraft, rescuedDrafts } from '../../lib/compose-rescue';
+import { freshCachedIdentities, readCachedIdentities, writeCachedIdentities } from '../../lib/identity-cache';
 import { reconcileServerFingerprint } from '../../lib/server-change';
+import { keepQuickReply, quickReplyKey, readQuickReply } from '../../lib/quick-reply-drafts';
 import { forgetNotifiedIds } from '../../lib/__tests__/native-notified-ids';
 import {
   readServerFingerprint,
@@ -223,7 +226,7 @@ describe('reconcileServerFingerprint', () => {
 
     expect(useSettingsStore.getState().preferredIdentityIds).toEqual({ b: 'c' });
     expect(useCalendarStore.getState().hiddenCalendarIds).toEqual([]);
-    expect(await AsyncStorage.getItem('webmail:calendar:hidden:v1')).toBe('[]');
+    expect(JSON.parse((await AsyncStorage.getItem('webmail:calendar:hidden:v1'))!)).toMatchObject({ [ACCOUNT]: [] });
   });
 
   it('follows the account to the JMAP id the new server gave it', async () => {
@@ -252,6 +255,25 @@ describe('reconcileServerFingerprint', () => {
     expect(toasts[0].title).toBe('3 offline changes were discarded because the mail server changed');
   });
 
+  it('keeps what the user wrote, without the ids of the old server', async () => {
+    await seed(ACCOUNT);
+    useOutboxStore.getState().enqueueSend({ outgoing: { subject: 'Plans' }, sentMailboxId: 'c', draftId: 'b' } as never);
+    await rescueDraft(ACCOUNT, { id: 'c1', savedAt: 1, outgoing: { subject: 'Notes' } as never, draftsMailboxId: 'd', previousDraftId: 'b' });
+
+    await reconcileServerFingerprint(ACCOUNT, session('1.0'));
+
+    expect(useOutboxStore.getState().sends.map((s) => [s.payload.outgoing.subject, s.payload.draftId])).toEqual([['Plans', undefined]]);
+    expect(await rescuedDrafts(ACCOUNT)).toEqual([{ id: 'c1', savedAt: 1, outgoing: { subject: 'Notes' } }]);
+  });
+
+  it('forgets the sender identities of the old server', async () => {
+    await seed(ACCOUNT);
+    await writeCachedIdentities(ACCOUNT, [{ id: 'b', email: 'user@mail.example.com', name: 'User' } as never]);
+    await reconcileServerFingerprint(ACCOUNT, session('1.0'));
+    expect(freshCachedIdentities(ACCOUNT)).toBeNull();
+    expect(await readCachedIdentities(ACCOUNT)).toEqual([]);
+  });
+
   it('says nothing about an empty outbox', async () => {
     await seed(ACCOUNT);
     await useOutboxStore.getState().clearAccount(ACCOUNT);
@@ -274,6 +296,17 @@ describe('reconcileServerFingerprint', () => {
     expect(keys).toContain(`webmail:outbox:v1:${OTHER}:failed`);
     expect(keys).toContain(`push:notifiedIds:v1:${OTHER}`);
     expect(keys).toContain(`push:emailPushRefused:v1:${OTHER}`);
+  });
+
+  it('drops the account\'s unsent quick replies, whose message ids may now name other messages', async () => {
+    await seed(ACCOUNT);
+    keepQuickReply(quickReplyKey(ACCOUNT, undefined, 'b'), 'See you then');
+    keepQuickReply(quickReplyKey(OTHER, undefined, 'b'), 'Sounds good');
+
+    await reconcileServerFingerprint(ACCOUNT, session('1.0'));
+
+    expect(readQuickReply(quickReplyKey(ACCOUNT, undefined, 'b'))).toBe('');
+    expect(readQuickReply(quickReplyKey(OTHER, undefined, 'b'))).toBe('Sounds good');
   });
 
   it('drops a changed account that is not on screen from its tucked-away snapshot', async () => {

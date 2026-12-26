@@ -5,7 +5,9 @@ import {
   contactToVCard,
   detectDuplicates,
 } from '../vcard';
-import type { ContactCard } from '../../api/types';
+import { formatAddress } from '../contact-utils';
+import { contactToWire } from '../contact-wire';
+import type { ContactAddress, ContactCard } from '../../api/types';
 
 describe('parseVCard', () => {
   it('keeps FN as name.full so the written card carries the mandatory FN (#430)', () => {
@@ -196,6 +198,74 @@ describe('generateVCard', () => {
   });
 });
 
+describe('a TYPE written several times', () => {
+  it('keeps every type, as Apple exports them', () => {
+    const [card] = parseVCard([
+      'BEGIN:VCARD', 'VERSION:3.0', 'FN:Test Person',
+      'TEL;type=CELL;type=VOICE;type=pref:+1',
+      'URL;type=WORK;type=pref:https://example.com',
+      'X-SOCIALPROFILE;type=twitter;type=pref:https://example.com/x',
+      'PHOTO;ENCODING=b;TYPE=PNG;TYPE=pref:AAAA',
+      'END:VCARD',
+    ].join('\r\n'));
+    expect(card.phones?.p0).toMatchObject({ features: { mobile: true, voice: true }, pref: 1 });
+    expect(card.onlineServices?.u0).toMatchObject({ contexts: { work: true }, pref: 1 });
+    expect(card.onlineServices?.u0.label).toBeUndefined();
+    expect(card.onlineServices?.u1).toMatchObject({ service: 'twitter', pref: 1 });
+    expect(card.media?.m0.mediaType).toBe('image/png');
+  });
+});
+
+describe('escaped separators inside a value', () => {
+  it('keeps names, company, address, categories and pronouns as they were after export and import', () => {
+    const card: ContactCard = {
+      id: 'c1',
+      addressBookIds: {},
+      name: { components: [{ kind: 'given', value: 'A;B' }, { kind: 'surname', value: 'C\\' }], isOrdered: true },
+      organizations: { o0: { name: 'Example; Inc', units: [{ name: 'R;D' }] } },
+      addresses: { a0: { street: 'Main St 1; Floor 2', locality: 'Town, North' } },
+      keywords: { 'a,b': true, c: true },
+      speakToAs: { pronouns: { p0: { pronouns: 'they; them' } } },
+    };
+    const [read] = parseVCard(generateVCard([card]));
+    expect(read.name?.components).toEqual(card.name?.components);
+    expect(read.organizations?.o0).toEqual(card.organizations?.o0);
+    expect(read.addresses?.a0).toMatchObject({ street: 'Main St 1; Floor 2', locality: 'Town, North' });
+    expect(read.keywords).toEqual({ 'a,b': true, c: true });
+    expect(read.speakToAs?.pronouns?.p0?.pronouns).toBe('they; them');
+  });
+});
+
+describe('the P.O. box and apartment of an address', () => {
+  it('are imported with the other parts', () => {
+    const [card] = parseVCard('BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Max\r\nADR:Postfach 1234;Apt 5;Hauptstr. 1;Berlin;;10115;Germany\r\nEND:VCARD');
+    const address = Object.values(contactToWire(card, 'create').addresses as Record<string, { components: unknown }>)[0];
+    expect(address.components).toEqual([
+      { kind: 'postOfficeBox', value: 'Postfach 1234' },
+      { kind: 'name', value: 'Hauptstr. 1' },
+      { kind: 'apartment', value: 'Apt 5' },
+      { kind: 'locality', value: 'Berlin' },
+      { kind: 'postcode', value: '10115' },
+      { kind: 'country', value: 'Germany' },
+    ]);
+    expect(formatAddress(card.addresses!.a0)).toBe('Postfach 1234, Hauptstr. 1, Apt 5, Berlin 10115, Germany');
+  });
+
+  it('are exported, as are the floor and an address held as text', () => {
+    const address = (a: ContactAddress) => contactToVCard({
+      id: 'c', addressBookIds: {}, name: { components: [{ kind: 'given', value: 'Max' }], isOrdered: true }, addresses: { a0: a },
+    });
+    expect(address({
+      components: [
+        { kind: 'name', value: 'Hauptstr.' }, { kind: 'number', value: '1' }, { kind: 'floor', value: '3. OG' }, { kind: 'apartment', value: 'Apt 5' },
+        { kind: 'postOfficeBox', value: 'Postfach 1234' }, { kind: 'locality', value: 'Berlin' },
+      ],
+    })).toContain('\r\nADR:Postfach 1234;Apt 5;1 Hauptstr.\\, 3. OG;Berlin;;;\r\n');
+    const full = 'c/o "Muster": Hauptstr. 1;\n10115 Berlin';
+    expect(parseVCard(address({ full }))[0].addresses?.a0.fullAddress).toBe(full);
+  });
+});
+
 describe('detectDuplicates', () => {
   const existing: ContactCard[] = [
     { id: 'x1', addressBookIds: {}, emails: { e0: { address: 'dupe@x.com' } } },
@@ -255,11 +325,38 @@ describe('anniversary dates (issue #224)', () => {
     expect(parseOne(prop).anniversaries).toBeUndefined();
   });
 
+  it('leaves out the placeholder year of a birthday from an iPhone', () => {
+    const [card] = parseVCard('BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Max\r\nBDAY;X-APPLE-OMIT-YEAR=1604:1604-03-12\r\nEND:VCARD');
+    expect(Object.values(card.anniversaries!)[0].date).toEqual({ month: 3, day: 12 });
+  });
+
   it('keeps BDAY and ANNIVERSARY side by side instead of overwriting', () => {
     const card = parseOne('ANNIVERSARY:20100601', 'BDAY:19850412');
     const kinds = Object.values(card.anniversaries || {}).map((a) => a.kind);
     expect(kinds).toEqual(expect.arrayContaining(['wedding', 'birth']));
     expect(Object.keys(card.anniversaries || {})).toHaveLength(2);
+  });
+
+  it('keeps a birthplace or place of death without its date in the notes', () => {
+    const card = parseOne('ANNIVERSARY:20100601', 'BIRTHPLACE:Berlin', 'DEATHPLACE:Rome');
+    expect(Object.values(card.anniversaries || {})).toEqual([
+      { kind: 'wedding', date: { year: 2010, month: 6, day: 1 } },
+    ]);
+    expect(Object.values(card.notes || {})).toEqual([{ note: 'Birthplace: Berlin' }, { note: 'Place of death: Rome' }]);
+  });
+
+  it('joins the lines of a quoted-printable note in the short form', () => {
+    const card = parseOne('NOTE;QUOTED-PRINTABLE:first=0D=0A=', 'second half =', 'and the end');
+    expect(Object.values(card.notes ?? {})).toEqual([{ note: 'first\r\nsecond half and the end' }]);
+  });
+
+  it('keeps an inline PGP key with its type through an export', () => {
+    for (const line of ['KEY;ENCODING=b;TYPE=PGP:mQENBF+/AAA=', 'KEY;PGP;ENCODING=BASE64:mQENBF+/AAA=']) {
+      const parsed = parseOne(line);
+      const key = { uri: 'data:application/pgp-keys;base64,mQENBF+/AAA=', mediaType: 'application/pgp-keys' };
+      expect(parsed.cryptoKeys).toEqual({ k0: key });
+      expect(parseVCard(generateVCard([parsed]))[0].cryptoKeys).toEqual({ k0: key });
+    }
   });
 
   it('round-trips a birthday through generateVCard', () => {
@@ -271,11 +368,14 @@ describe('anniversary dates (issue #224)', () => {
     });
   });
 
-  it('round-trips a day/month-only birthday', () => {
-    const exported = generateVCard([parseOne('BDAY:--0412')]);
-    expect(exported).toContain('BDAY:--0412');
-    expect(Object.values(parseVCard(exported)[0].anniversaries || {})[0]?.date)
-      .toEqual({ month: 4, day: 12 });
+  it.each([
+    ['BDAY:--0412', { month: 4, day: 12 }],
+    ['BDAY:--04', { month: 4 }],
+    ['BDAY:---12', { day: 12 }],
+  ])('round-trips a birthday without a year (%s)', (line, date) => {
+    const exported = generateVCard([parseOne(line)]);
+    expect(exported).toContain(`${line}\r\n`);
+    expect(Object.values(parseVCard(exported)[0].anniversaries || {})[0]?.date).toEqual(date);
   });
 
   it('exports an unclassified anniversary as X-ABDATE and reads it back', () => {
@@ -394,6 +494,24 @@ describe('vendor extensions (issue #224)', () => {
   });
 });
 
+describe('own labels', () => {
+  it('stay with their e-mail address, number, address and link after export and import', () => {
+    const card: ContactCard = {
+      id: 'c', addressBookIds: {},
+      name: { components: [{ kind: 'given', value: 'Max' }], isOrdered: true },
+      emails: { e0: { address: 'a@example.org', label: 'Verein, alt' }, e1: { address: 'b@example.org' } },
+      phones: { p0: { number: '+49301', label: 'Ferienhaus' } },
+      addresses: { a0: { street: 'Seestr. 1', label: 'Ferienhaus' } },
+      onlineServices: { u0: { uri: 'https://example.org', label: 'Blog' }, u1: { uri: 'xmpp:a@example.org', service: 'Jabber', label: 'Spiele' } },
+    };
+    const [read] = parseVCard(generateVCard([card]));
+    expect(Object.values(read.emails!).map((e) => e.label)).toEqual(['Verein, alt', undefined]);
+    expect(read.phones?.p0).toMatchObject({ number: '+49301', label: 'Ferienhaus' });
+    expect(read.addresses?.a0).toMatchObject({ street: 'Seestr. 1', label: 'Ferienhaus' });
+    expect(Object.values(read.onlineServices!).map((s) => s.label)).toEqual(['Blog', 'Spiele']);
+  });
+});
+
 describe('organization-only cards (issue #701)', () => {
   it('keeps a vCard that has only an organization name', () => {
     const parsed = parseVCard([
@@ -422,6 +540,15 @@ describe('organization-only cards (issue #701)', () => {
     expect(vcf).toContain('FN:Acme Corp');
     expect(vcf).toContain('ORG:Acme Corp');
     expect(parseVCard(vcf)).toHaveLength(1);
+  });
+});
+
+describe('a department without an organization', () => {
+  it('stays the department after export and import', () => {
+    const card: ContactCard = { id: 'c1', addressBookIds: {}, organizations: { o0: { units: [{ name: 'Sales' }] } } };
+    const [read] = parseVCard(generateVCard([card]));
+    expect(read.organizations?.o0.name).toBeUndefined();
+    expect(read.organizations?.o0.units).toEqual([{ name: 'Sales' }]);
   });
 });
 

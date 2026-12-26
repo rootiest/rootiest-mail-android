@@ -3,7 +3,9 @@ import { Alert, Share, Text, View, StyleSheet, Pressable, TextInput } from 'reac
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import {
-  Download, Upload, Plus, Pencil, Trash2, Check, X, BookUser, Star, Users,
+  Download, Upload, Plus, Trash2, Check, X, Star,
+  Book,
+  CursorText, Share as ShareIcon,
 } from '../icons';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
 import Button from '../Button';
@@ -14,6 +16,8 @@ import { DeviceSyncSection } from './device-sync/DeviceSyncSection';
 import { useSettingsStore } from '../../stores/settings-store';
 import { useSettingHidden, useSettingLocked } from '../../stores/policy-store';
 import { useLocaleStore } from '../../stores/locale-store';
+import { isWritableCollection, rememberSharedDefault, resolveDefaultCollection } from '../../lib/collection-defaults';
+import { useAuthStore } from '../../stores/auth-store';
 import { useContactsStore, selectAddressBooksWithCount } from '../../stores/contacts-store';
 import { contactsToVCard } from '../../lib/vcard';
 import { isGroup } from '../../lib/contact-utils';
@@ -84,13 +88,28 @@ export function ContactsSettings() {
         { count: exportable.length },
       );
   // Imports land in the account's default book unless the user picks another.
-  const resolvedImportTarget = importTargetBookId ?? getDefaultAddressBookId();
+  const pickedImportTarget = books.find((b) => b.id === importTargetBookId)?.id;
+  const resolvedImportTarget = pickedImportTarget ?? getDefaultAddressBookId();
   const importTargetName = books.find((b) => b.id === resolvedImportTarget)?.name;
 
+  const loginAccountId = useAuthStore((s) => s.activeAccountId);
+  // Book ids repeat across accounts: a target picked in one is not one in the next.
+  React.useEffect(() => { setImportTargetBookId(null); }, [loginAccountId]);
+  const sharedCollectionDefaults = useSettingsStore((s) => s.sharedCollectionDefaults);
+  const defaultBook = React.useMemo(
+    () => resolveDefaultCollection('book', books, loginAccountId, sharedCollectionDefaults),
+    [books, loginAccountId, sharedCollectionDefaults],
+  );
   const handleSetDefault = async (id: string) => {
-    if (busy) return;
+    const target = books.find((b) => b.id === id);
+    if (!target || busy) return;
+    if (target.isShared) {
+      rememberSharedDefault('book', target, loginAccountId);
+      return;
+    }
     setBusy(true);
     try {
+      rememberSharedDefault('book', target, loginAccountId);
       await setDefaultAddressBook(id);
     } catch (err) {
       Alert.alert(t('contacts.address_books.set_default_failed', 'Failed to set default address book'), err instanceof Error ? err.message : t('identities.validation_errors.unknown_error', 'Unknown error'));
@@ -250,7 +269,7 @@ export function ContactsSettings() {
       >
         {books.map((book) => (
           <View key={book.id} style={styles.bookRow}>
-            <BookUser size={16} color={c.textSecondary} />
+            <Book size={16} color={c.textSecondary} />
             {editingId === book.id ? (
               <>
                 <TextInput
@@ -295,8 +314,8 @@ export function ContactsSettings() {
                     {showsDefaultBadge(book) ? ` · ${t('contacts.address_books.default', 'Default')}` : ''}
                   </Text>
                 </View>
-                {/* Own books the user may share (webmail address-book settings). */}
-                {!book.isShared && book.myRights?.mayShare ? (
+                {/* Any book the user may share (webmail #1939). */}
+                {book.myRights?.mayShare ? (
                   <Pressable
                     onPress={() => setShareTarget(book)}
                     hitSlop={6}
@@ -305,31 +324,34 @@ export function ContactsSettings() {
                     onLongPress={showButtonName}
                     accessibilityLabel={t('contacts.address_books.share', 'Share address book')}
                   >
-                    <Users
+                    <ShareIcon
                       size={15}
                       color={Object.keys(book.shareWith ?? {}).length > 0 ? c.primary : c.textSecondary}
                     />
                   </Pressable>
                 ) : null}
-                {!book.isShared && (
-                  <Pressable
-                    onPress={() => { if (!book.isDefault) void handleSetDefault(book.id); }}
-                    hitSlop={6}
-                    style={styles.iconBtn}
-                    disabled={!!book.isDefault}
-                    accessibilityRole="button"
-                    onLongPress={showButtonName}
-                    accessibilityLabel={book.isDefault
-                      ? t('settings.contacts.default_book', 'Default address book')
-                      : t('contacts.address_books.set_default', 'Set as default')}
-                  >
-                    <Star
-                      size={15}
-                      color={book.isDefault ? c.primary : c.textSecondary}
-                      fill={book.isDefault ? c.primary : 'transparent'}
-                    />
-                  </Pressable>
-                )}
+                {isWritableCollection(book) && (() => {
+                  const isEffectiveDefault = defaultBook?.id === book.id;
+                  return (
+                    <Pressable
+                      onPress={() => { if (!isEffectiveDefault) void handleSetDefault(book.id); }}
+                      hitSlop={6}
+                      style={styles.iconBtn}
+                      disabled={isEffectiveDefault}
+                      accessibilityRole="button"
+                      onLongPress={showButtonName}
+                      accessibilityLabel={isEffectiveDefault
+                        ? t('settings.contacts.default_book', 'Default address book')
+                        : t('contacts.address_books.set_default', 'Set as default')}
+                    >
+                      <Star
+                        size={16}
+                        color={isEffectiveDefault ? c.textMuted : c.textSecondary}
+                        fill={isEffectiveDefault ? c.textMuted : 'transparent'}
+                      />
+                    </Pressable>
+                  );
+                })()}
                 {book.myRights?.mayWrite !== false && (
                   <Pressable
                     onPress={() => startRename(book.id, book.name)}
@@ -339,7 +361,7 @@ export function ContactsSettings() {
                     onLongPress={showButtonName}
                     accessibilityLabel={t('contacts.address_books.rename', 'Rename address book')}
                   >
-                    <Pencil size={15} color={c.textSecondary} />
+                    <CursorText size={16} color={c.textSecondary} />
                   </Pressable>
                 )}
                 {/* The default book and shared books cannot be deleted (the server rejects it). */}
@@ -352,7 +374,7 @@ export function ContactsSettings() {
                     onLongPress={showButtonName}
                     accessibilityLabel={t('contacts.address_books.delete', 'Delete address book')}
                   >
-                    <Trash2 size={15} color={c.error} />
+                    <Trash2 size={16} color={c.error} />
                   </Pressable>
                 )}
               </>
@@ -362,7 +384,7 @@ export function ContactsSettings() {
 
         {adding ? (
           <View style={styles.bookRow}>
-            <BookUser size={16} color={c.textSecondary} />
+            <Book size={16} color={c.textSecondary} />
             <TextInput accessibilityLabel={t('contacts.address_books.name_label', 'Address book name')}
               style={styles.bookInput}
               value={newName}
@@ -435,15 +457,15 @@ export function ContactsSettings() {
         targetBookName={importTargetName}
         onChangeTarget={books.length > 1 ? () => setImportTargetOpen(true) : undefined}
         onImported={() => { void fetchContacts(); }}
-      />
-
-      <AddressBookPickerSheet
-        visible={importTargetOpen}
-        onClose={() => setImportTargetOpen(false)}
-        currentBookId={resolvedImportTarget}
-        title={t('contacts.import.into_address_book', 'Import into address book')}
-        onPick={(id) => { setImportTargetBookId(id); setImportTargetOpen(false); }}
-      />
+      >
+        <AddressBookPickerSheet
+          visible={importTargetOpen}
+          onClose={() => setImportTargetOpen(false)}
+          currentBookId={resolvedImportTarget}
+          title={t('contacts.import.into_address_book', 'Import into address book')}
+          onPick={(id) => { setImportTargetBookId(id); setImportTargetOpen(false); }}
+        />
+      </ContactImportSheet>
 
       <AddressBookShareSheet
         book={shareTarget}

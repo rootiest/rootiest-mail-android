@@ -20,7 +20,7 @@ describe('composer identities', () => {
     await forgetCachedIdentities('usera@host');
     expect(await readCachedIdentities('usera@host')).toEqual([]);
     const auth = fs.readFileSync(path.resolve(__dirname, '../../stores/auth-store.ts'), 'utf8');
-    expect(auth).toMatch(/async function forgetRemovedAccount\(accountId: string\): Promise<void> \{\s*void forgetCachedIdentities\(accountId\);/);
+    expect(auth).toMatch(/async function forgetAccountData\(accountId: string, keepUnsent = false\): Promise<void> \{\s*void forgetCachedIdentities\(accountId\);/);
   });
 
   it('keeps what the server said for the login', async () => {
@@ -44,7 +44,13 @@ describe('composer identities', () => {
 
   it('is read again by the composer when the connection or the session comes back', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '../../screens/ComposeScreen.tsx'), 'utf8');
-    expect(src).toMatch(/loadComposerIdentities\(login, \(\) => getIdentities\(\)\)/);
-    expect(src).toMatch(/\}, \[online, sessionUp, identitiesFresh\]\);/);
+    expect(src).toMatch(/loadComposerIdentities\(login, async \(\) => \{\s+const loaded = await getIdentities\(\);/);
+    expect(src).toMatch(/\}, \[online, sessionUp, identitiesFresh, activeLogin\]\);/);
+  });
+
+  it('is read by the composer only for the login the message is written in', () => {
+    const src = fs.readFileSync(path.resolve(__dirname, '../../screens/ComposeScreen.tsx'), 'utf8');
+    expect(src).toMatch(/if \(identitiesFresh \|\| loginMovedFrom\(ownerLoginRef\.current\)\) return;\s+let cancelled = false;\s+const login = ownerLoginRef\.current;/);
+    expect(src).toMatch(/if \(cancelled \|\| loginMovedFrom\(login\)\) return;/);
   });
 });

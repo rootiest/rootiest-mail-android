@@ -1,8 +1,11 @@
 import { jmapClient } from './jmap-client';
 import { CAPABILITIES } from './types';
-import type { FileNode, FileNodeRights, FileNodeType, JMAPAccountInfo, JMAPMethodCall, Principal } from './types';
+import type {
+  FileNode, FileNodeRights, FileNodeType, JMAPAccountInfo, JMAPMethodCall, JMAPResponseBody, Principal,
+} from './types';
 import { getDownloadUrl, uploadBlob, type UploadBlobOptions } from './blob';
 import { batched, JMAPSetError, requireMethodResult } from './jmap-result';
+import { assertSignedIn, LoginSwitchedError, signedInLogin } from './signed-in-login';
 import { decodeFileNodeName, getUniqueName } from '../lib/filenode-name';
 import { acceptedFileName, fileNameRulesFrom, type FileNameRules } from '../lib/file-name-rules';
 import { mediaTypeEssence } from '../lib/media-type';
@@ -217,6 +220,27 @@ const FILE_NODE_QUERY_PAGE = 5000;
 /** Safety bound on how many FileNode ids one listing pages through. */
 const FILE_NODE_MAX_IDS = 200_000;
 
+/** The login a listing is read from: how it posts, and its server's limits. */
+export interface FileNodeSource {
+  post: (calls: JMAPMethodCall[]) => Promise<JMAPResponseBody['methodResponses']>;
+  maxObjectsInGet: () => number;
+  maxCallsInRequest: () => number;
+}
+
+/** The login the JMAP client serves now; it stops once another one is active. */
+function liveSource(): FileNodeSource {
+  const using = fileUsing();
+  const login = signedInLogin();
+  return {
+    post: async (calls) => {
+      assertSignedIn(login);
+      return (await jmapClient.request(calls, using)).methodResponses ?? [];
+    },
+    maxObjectsInGet: () => jmapClient.getMaxObjectsInGet(),
+    maxCallsInRequest: () => jmapClient.getMaxCallsInRequest(),
+  };
+}
+
 // Every raw FileNode of one account, files AND folders, to build the
 // hierarchy client-side from parentId links. Mirrors the webmail's
 // fetchAllFileNodes.
@@ -229,14 +253,11 @@ const FILE_NODE_MAX_IDS = 200_000;
 // (#1069). A full first page therefore counts as truncated: the remaining ids
 // come from paging FileNode/query and are fetched in /get-sized batches, and
 // parents that are still unknown afterwards (folders, on older Stalwart) are
-// fetched by id.
-async function fetchAllFileNodes(accountId: string): Promise<FileNode[]> {
-  const using = fileUsing();
-  const res = await jmapClient.request(
+// fetched by id. Names come as the server has them (see fileNodeOfAccount).
+export async function fetchAllFileNodes(accountId: string, source = liveSource()): Promise<FileNode[]> {
+  const [result] = await source.post(
     [['FileNode/get', { accountId, ids: null, properties: FILE_NODE_PROPERTIES }, '0']],
-    using,
   );
-  const result = res.methodResponses[0];
   // Stalwart 1.0 refuses the return-all /get instead of cutting it short
   // (#1385); then every node comes from the query below.
   const tooMany = result?.[0] === 'error' && result[1]?.type === 'requestTooLarge';
@@ -244,7 +265,7 @@ async function fetchAllFileNodes(accountId: string): Promise<FileNode[]> {
     throw new Error(result?.[1]?.description || 'FileNode list failed');
   }
   const firstPage = tooMany ? [] : ((result[1].list ?? []) as FileNode[]).map(fromDraftFileNode);
-  const maxObjects = jmapClient.getMaxObjectsInGet();
+  const maxObjects = source.maxObjectsInGet();
   if (!tooMany && firstPage.length < maxObjects) return firstPage;
 
   const known = new Map(firstPage.map((node) => [node.id, node]));
@@ -253,9 +274,8 @@ async function fetchAllFileNodes(accountId: string): Promise<FileNode[]> {
   const fetchByIds = async (ids: string[]) => {
     const calls = batched(ids, maxObjects).map((batch, i): JMAPMethodCall =>
       ['FileNode/get', { accountId, ids: batch, properties: FILE_NODE_PROPERTIES }, String(i)]);
-    for (const group of batched(calls, jmapClient.getMaxCallsInRequest())) {
-      const batchRes = await jmapClient.request(group, using);
-      for (const r of batchRes.methodResponses ?? []) {
+    for (const group of batched(calls, source.maxCallsInRequest())) {
+      for (const r of await source.post(group)) {
         if (r[0] !== 'FileNode/get') {
           throw new Error(r[1]?.description || 'FileNode/get failed');
         }
@@ -267,13 +287,11 @@ async function fetchAllFileNodes(accountId: string): Promise<FileNode[]> {
   try {
     const missing = new Set<string>();
     for (let position = 0; position < FILE_NODE_MAX_IDS;) {
-      const queryRes = await jmapClient.request(
+      const [queryResult] = await source.post(
         [['FileNode/query', {
           accountId, filter: {}, position, limit: FILE_NODE_QUERY_PAGE, calculateTotal: true,
         }, '0']],
-        using,
       );
-      const queryResult = queryRes.methodResponses?.[0];
       if (!queryResult || queryResult[0] !== 'FileNode/query') {
         throw new Error(queryResult?.[1]?.description || 'FileNode/query failed');
       }
@@ -330,35 +348,50 @@ export function filesCapableAccountIds(): string[] {
   return [primaryId, ...rest];
 }
 
+/**
+ * A raw node of one of a login's accounts as a listing over all of them names
+ * it: the name decoded, and a node of another account marked as shared, with
+ * its ids namespaced.
+ */
+export function fileNodeOfAccount(
+  node: FileNode,
+  account: { id: string; name: string; primary: boolean },
+): FileNode {
+  const { id: accountId, name: accountName, primary } = account;
+  return {
+    ...node,
+    name: decodeFileNodeName(node.name),
+    id: primary ? node.id : `${accountId}:${node.id}`,
+    parentId: node.parentId == null
+      ? null
+      : (primary ? node.parentId : `${accountId}:${node.parentId}`),
+    accountId,
+    accountName,
+    isShared: !primary,
+    ...(!primary && isDiscoverableOnly(node) ? { discoverableOnly: true } : {}),
+  };
+}
+
 // Fetch every FileNode the logged-in user can see across all accessible
 // accounts. Nodes owned by another principal (shared with the user) are
 // tagged `isShared: true` with the owning accountId/accountName, and their
 // ids/parentIds are namespaced "accountId:nodeId". Folders listed only as the
 // way down to a shared node are marked `discoverableOnly`. Mirrors the
-// webmail's listAllFileNodesAcrossAccounts.
+// webmail's listAllFileNodesAcrossAccounts. Stops with LoginSwitchedError
+// once another login is active: the accounts read by then are not a listing.
 export async function getAllFileNodesAcrossAccounts(): Promise<FileNode[]> {
+  const login = signedInLogin();
   const primaryId = filesAccountId();
   const accounts = jmapClient.currentSession?.accounts ?? {};
   const all: FileNode[] = [];
 
   for (const accountId of filesCapableAccountIds()) {
     const isPrimary = accountId === primaryId;
+    assertSignedIn(login);
     try {
       const nodes = await fetchAllFileNodes(accountId);
-      for (const node of nodes) {
-        all.push({
-          ...node,
-          name: decodeFileNodeName(node.name),
-          id: isPrimary ? node.id : `${accountId}:${node.id}`,
-          parentId: node.parentId == null
-            ? null
-            : (isPrimary ? node.parentId : `${accountId}:${node.parentId}`),
-          accountId,
-          accountName: accounts[accountId]?.name || accountId,
-          isShared: !isPrimary,
-          ...(!isPrimary && isDiscoverableOnly(node) ? { discoverableOnly: true } : {}),
-        });
-      }
+      const account = { id: accountId, name: accounts[accountId]?.name || accountId, primary: isPrimary };
+      for (const node of nodes) all.push(fileNodeOfAccount(node, account));
     } catch (err) {
       // A failed listing of the user's own drive is an error to show, not
       // an empty drive (#1385 looked like "No files yet").
@@ -368,6 +401,7 @@ export async function getAllFileNodesAcrossAccounts(): Promise<FileNode[]> {
     }
   }
 
+  assertSignedIn(login);
   return all;
 }
 
@@ -524,6 +558,7 @@ export async function updateFileNodes(
   const result: FileNodeUpdateResult = { updated: [], notUpdated: {} };
   const ids = Object.keys(updates);
   if (ids.length === 0) return result;
+  const login = signedInLogin();
   const accountId = resolveFileNodeId(ids[0]).accountId;
   const listedIds = new Map<string, string>();
   const patches: Record<string, Record<string, unknown>> = {};
@@ -538,6 +573,7 @@ export async function updateFileNodes(
     patches[node.id as string] = patch;
   }
   for (const slice of batched(Object.keys(patches), jmapClient.getMaxObjectsInSet())) {
+    assertSignedIn(login);
     const res = await jmapClient.request(
       [['FileNode/set', { accountId, update: Object.fromEntries(slice.map((id) => [id, patches[id]])) }, '0']],
       fileUsing(),
@@ -557,9 +593,10 @@ export async function updateFileNodes(
  * Remove folders that hold nothing, without onDestroyRemoveChildren: the
  * server refuses one that still holds anything (`nodeHasChildren`), so what
  * another client has just put there stays. Refusals are not errors here;
- * returns the ids that went.
+ * returns the ids that went. Stops with LoginSwitchedError once another login
+ * than `login` is active.
  */
-export async function destroyEmptyFolders(ids: string[]): Promise<string[]> {
+export async function destroyEmptyFolders(ids: string[], login = signedInLogin()): Promise<string[]> {
   const gone: string[] = [];
   const byAccount = new Map<string, Map<string, string>>();
   for (const id of ids) {
@@ -570,6 +607,7 @@ export async function destroyEmptyFolders(ids: string[]): Promise<string[]> {
   }
   for (const [accountId, listed] of byAccount) {
     for (const slice of batched([...listed.keys()], jmapClient.getMaxObjectsInSet())) {
+      assertSignedIn(login);
       const res = await jmapClient.request(
         [['FileNode/set', { accountId, destroy: slice }, '0']],
         fileUsing(),
@@ -594,6 +632,7 @@ export async function moveFileNode(id: string, parentId: string | null): Promise
 
 export async function deleteFileNodes(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
+  const login = signedInLogin();
   // Each account gets its own FileNode/set with the ids it knows.
   const byAccount = new Map<string, string[]>();
   for (const id of ids) {
@@ -608,6 +647,7 @@ export async function deleteFileNodes(ids: string[]): Promise<void> {
   const refused: SetError[] = [];
   for (const [accountId, accountIds] of byAccount) {
     for (const slice of batched(accountIds, jmapClient.getMaxObjectsInSet())) {
+      assertSignedIn(login);
       const res = await jmapClient.request(
         [['FileNode/set', {
           accountId,
@@ -665,7 +705,9 @@ export async function uploadFileNode(
   parentId: string | null,
   options: UploadBlobOptions = {},
 ): Promise<FileNode> {
+  const login = signedInLogin();
   const blob = await uploadBlob(uri, mimeType, options);
+  assertSignedIn(login);
   return createFileNodeFromBlob(name, blob.blobId, blob.type || mimeType, parentId);
 }
 
@@ -691,7 +733,8 @@ export interface UploadBatchResult {
  * stored under a variant the server accepts, made unique among
  * `existingNames`. A file the server refuses no longer stops the rest; it
  * comes back in `failed`. Cancelling through `signal` stops after the file in
- * flight.
+ * flight. Once another login is active nothing more is sent: the files left
+ * come back in `failed` with LoginSwitchedError.
  */
 export async function uploadFileBatch(
   assets: UploadAsset[],
@@ -709,25 +752,44 @@ export async function uploadFileBatch(
     replace?: ReadonlyMap<string, string>;
   } = {},
 ): Promise<UploadBatchResult> {
-  const { signal, onFile, onProgress, replace } = options;
+  const { signal, onFile, onProgress } = options;
+  // Each file there is replaced once: another picked file of the same name is added beside it.
+  const replace = new Map(options.replace);
   const rules = getFileNameRules();
   // Duplicate names get " (1)", " (2)", ... so two nodes never share a name.
   const existing = new Set(existingNames);
   const result: UploadBatchResult = { uploaded: [], replaced: [], failed: [] };
+  const login = signedInLogin();
+  const loginSwitch = (): LoginSwitchedError | null => {
+    try {
+      assertSignedIn(login);
+      return null;
+    } catch (err) {
+      return err as LoginSwitchedError;
+    }
+  };
   for (let i = 0; i < assets.length; i++) {
-    if (signal?.aborted) break;
     const asset = assets[i];
-    const replaceId = replace?.get(asset.name);
+    const switched = loginSwitch();
+    if (switched) {
+      result.failed.push({ name: asset.name, error: switched });
+      continue;
+    }
+    if (signal?.aborted) break;
+    const replaceId = replace.get(asset.name);
     if (replaceId) {
+      replace.delete(asset.name);
       onFile?.(i, asset.name);
       try {
         const mimeType = asset.mimeType || 'application/octet-stream';
         const blob = await uploadBlob(asset.uri, mimeType, { signal, onProgress });
+        assertSignedIn(login);
         await replaceFileNodeBlob(replaceId, blob.blobId);
         result.replaced.push(replaceId);
       } catch (err) {
-        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) break;
-        result.failed.push({ name: asset.name, error: err });
+        const moved = loginSwitch();
+        if (!moved && (signal?.aborted || (err instanceof Error && err.name === 'AbortError'))) break;
+        result.failed.push({ name: asset.name, error: moved ?? err });
       }
       continue;
     }
@@ -743,8 +805,9 @@ export async function uploadFileBatch(
         { signal, onProgress },
       ));
     } catch (err) {
-      if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) break;
-      result.failed.push({ name: asset.name, error: err });
+      const moved = loginSwitch();
+      if (!moved && (signal?.aborted || (err instanceof Error && err.name === 'AbortError'))) break;
+      result.failed.push({ name: asset.name, error: moved ?? err });
     }
   }
   return result;
@@ -769,7 +832,8 @@ export async function copyFileNode(
  * `parentId` come from; the files in it point at the same blobs. A copy that
  * fails part-way is taken back, the deepest level first, without
  * onDestroyRemoveChildren: whatever someone else put into its folders
- * meanwhile stays.
+ * meanwhile stays. Stops with LoginSwitchedError once another login is
+ * active, and leaves what it made by then.
  */
 export async function copyFileTree(
   node: FileNode,
@@ -790,8 +854,10 @@ export async function copyFileTree(
   }
   // The ids this copy creates, by level below the copy (0 is the copy itself).
   const made: string[][] = [];
+  const login = signedInLogin();
   const seen = new Set<string>([node.id]);
   const create = async (source: FileNode, name: string, parent: string | null, level: number): Promise<FileNode> => {
+    assertSignedIn(login);
     const created = fileNodeKind(source) === 'directory'
       ? await createFolder(name, parent)
       : await createFileNodeFromBlob(name, source.blobId!, source.type, parent);
@@ -815,7 +881,7 @@ export async function copyFileTree(
     await copyChildren(node.id, root.id, 1);
   } catch (err) {
     for (let level = made.length - 1; level >= 0; level--) {
-      await destroyEmptyFolders(made[level] ?? []).catch(() => []);
+      await destroyEmptyFolders(made[level] ?? [], login).catch(() => []);
     }
     throw err;
   }

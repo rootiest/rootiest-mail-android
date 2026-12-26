@@ -222,6 +222,10 @@
       "created_on": "Creato il {date}",
       "duplicate_failed": "Impossibile duplicare",
       "duplicate_no_book": "Impossibile duplicare senza una rubrica.",
+      "gender_animate": "Animato",
+      "gender_common": "Comune",
+      "gender_inanimate": "Inanimato",
+      "gender_neuter": "Neutro",
       "no_address_book": "Nessuna rubrica",
       "not_found": "Contatto non trovato",
       "open_dialer_failed": "Impossibile aprire l'app Telefono",
@@ -395,6 +399,7 @@
     "save_draft": "Salva bozza",
     "save_failed_no_drafts": "Non c'è una cartella Bozze in cui salvare questa bozza.",
     "save_failed_no_identity": "Impossibile caricare le tue identità mittente, quindi questa bozza non può essere salvata. Controlla la connessione o copia il testo prima di chiudere.",
+    "save_without_failed_files": "La bozza viene salvata senza i file che non è stato possibile caricare.",
     "schedule_custom": "Scegli data e ora…",
     "schedule_in_1h": "Tra 1 ora",
     "schedule_in_3h": "Tra 3 ore",
@@ -439,6 +444,11 @@
     "recipient_has_key": "Chiave di crittografia trovata",
     "secure_no_key": "Su questo dispositivo non c'è nessuna chiave per {email}. Importane una in Impostazioni → Crittografia.",
     "secure_offline": "I messaggi firmati o cifrati non possono attendere in Posta in uscita. Invialo quando sei online.",
+    "bcc_not_sent": "Non inviato a questi destinatari in CCN: {recipients}",
+    "bcc_unconfirmed": "Non confermato per questi destinatari in CCN, che potrebbero avere già il messaggio: {recipients}",
+    "bcc_not_cancelled": "Questi destinatari in CCN ricevono comunque il messaggio: {recipients}",
+    "draft_encrypted_note": "Bozza cifrata. Aprila in Bulwark con la tua chiave sbloccata.",
+    "readable_draft_left": "Una versione precedente di questa bozza è ancora in Bozze, non cifrata. Eliminala lì.",
     "secure_unlock_reason": "La tua chiave firma questo messaggio.",
     "send_unconfirmed_body": "Il server non ha confermato l'invio. Controlla la cartella Inviati prima di inviare di nuovo. La bozza è stata conservata.",
     "send_unconfirmed_title": "Invio non confermato",
@@ -591,7 +601,12 @@
       "title": "Pacchetto app da un'email",
       "message": "\"{name}\" è un pacchetto app Android. Un'app installata da un'email può prendere il controllo di questo dispositivo. Continua solo se aspettavi questo file.",
       "continue": "Continua"
-    }
+    },
+    "link_actions": {
+      "share": "Condividi link",
+      "copy_text": "Copia testo"
+    },
+    "print_failed": "Impossibile stampare questo messaggio."
   },
   "files": {
     "delete_cascade_hint": "Le cartelle vengono eliminate insieme a tutto il loro contenuto. L'operazione non può essere annullata.",
@@ -803,7 +818,10 @@
       "server_cert_active": "Accesso con il certificato client “{alias}”. Tocca per sceglierne un altro.",
       "server_cert_clear": "Accedi senza il certificato",
       "server_cert_failed": "Impossibile scegliere un certificato",
-      "server_cert_hint": "Il tuo server richiede un certificato client? Scegline uno installato su questo dispositivo."
+      "server_cert_hint": "Il tuo server richiede un certificato client? Scegline uno installato su questo dispositivo.",
+      "client_id_label": "ID client OAuth",
+      "client_id_show": "Usa un ID client OAuth specifico",
+      "client_id_hint": "Solo se te ne ha dato uno l’amministratore. Lascialo vuoto e Bulwark lo sceglie per te."
     }
   },
   "offline": {
@@ -1084,7 +1102,8 @@
         "description_synced_mobile": "I contenuti esterni vengono sempre caricati per i mittenti di questo elenco. {count, plural, one {# sincronizzato} other {# sincronizzati}} tramite la tua rubrica.",
         "sync_add_failed": "Impossibile sincronizzare con la rubrica",
         "sync_remove_failed": "Impossibile rimuovere dalla rubrica",
-        "synced_badge": "Sincronizzato tramite la rubrica"
+        "synced_badge": "Sincronizzato tramite la rubrica",
+        "undo_other_account": "Questo mittente era nella rubrica di un altro account. Torna a quell'account per aggiungerlo di nuovo."
       },
       "disable_threading": {
         "description": "Mostra le email come messaggi singoli anziché raggruppati per conversazione",
@@ -1398,6 +1417,7 @@
         "disable_hint": "Inserisci la tua password per disattivare l'autenticazione a due fattori.",
         "enable_error": "Impossibile attivare l'autenticazione a due fattori.",
         "enabled_message": "Al prossimo accesso ti verrà chiesto un codice.",
+        "enabled_sign_in_again": "Accedi di nuovo con la password e un codice dell'app di autenticazione.",
         "enabled_title": "Autenticazione a due fattori attivata",
         "enrol_hint": "Aggiungi questo segreto alla tua app di autenticazione, poi inserisci il codice a 6 cifre per confermare.",
         "inactive": "Non attiva",
@@ -1420,7 +1440,8 @@
         "description": "Richiede l'impronta digitale, il volto o il blocco schermo all'apertura dell'app.",
         "label": "Blocca l'app",
         "no_screen_lock": "Prima configura un blocco schermo, un'impronta digitale o il volto su questo dispositivo.",
-        "title": "Blocco dell'app"
+        "title": "Blocco dell'app",
+        "grace_30s": "30 secondi"
       },
       "restricted": "Il tuo server consente di modificare password, autenticazione a due fattori, password per le app e chiavi API solo alle app approvate dal suo amministratore. Bulwark ha effettuato l'accesso senza questa approvazione: posta, contatti, calendari e file funzionano, ma queste impostazioni no. Modificale nell'interfaccia web del tuo server o nella webmail Bulwark.",
       "restricted_sign_in_again": "Bulwark ha effettuato l'accesso prima che il tuo server consentisse alle app di gestire queste impostazioni. Accedi di nuovo per gestire qui password, autenticazione a due fattori, password per le app e chiavi API.",
@@ -1812,10 +1833,12 @@
       "invalid_reason": "Firma non valida ({kind}): {reason}",
       "locked": "Cifrato ({kind}). Sblocca la tua chiave per leggerlo.",
       "no_key": "Cifrato ({kind}) per una chiave che non si trova su questo dispositivo.",
+      "not_downloaded": "Impossibile scaricare il messaggio, quindi la cifratura e la firma non sono state verificate.",
       "self_signed": "Il certificato è autofirmato, non emesso da un'autorità nota.",
       "signed": "Firma valida ({kind})",
       "signed_by": "Firma valida ({kind}) di {signer}",
       "signer_mismatch": "Il firmatario non è il mittente indicato in Da.",
+      "too_large": "Il messaggio supera {size}, quindi l'app non lo decifra e non ne verifica la firma.",
       "unknown_key": "Firmato ({kind}) con una chiave che non hai importato.",
       "unsupported": "Cifrato con {algorithm}, che l'app non riesce a decifrare.",
       "key_offered": "Il messaggio contiene una chiave pubblica per {email}. Impronta: {fingerprint}",
@@ -1826,15 +1849,19 @@
       "name_constraints": "Un'autorità di certificazione lungo la catena limita gli indirizzi che può garantire (vincoli sui nomi), e questo certificato ne è fuori, oppure sono di un tipo che l'app non può controllare. Quindi quell'autorità non conta.",
       "path_limit": "Il messaggio contiene più certificati di quanti l'app ne controlli, quindi non è stato trovato alcun percorso verso un emittente attendibile.",
       "signer_trusted": "Consideri attendibile questo certificato",
-      "trust": "Considera attendibile questo certificato",
-      "trust_confirm": "Considera attendibile",
-      "trust_failed": "Impossibile considerare attendibile il certificato",
-      "trust_message": "I messaggi firmati con questo certificato risulteranno verificati quando provengono da {emails}. Confronta prima l'impronta con il mittente. SHA-256: {fingerprint}",
+      "signer_unverified": "La firma corrisponde, firmatario non verificato",
       "trust_title": "Considerare attendibile questo certificato?",
       "unverified": "La firma corrisponde, firmatario non verificato",
       "usage": "Il certificato non è destinato alla firma della posta",
       "weak_digest": "Firmato con un algoritmo di hash debole (SHA-1 o MD5)",
-      "weak_key": "Una chiave nella catena di certificati è troppo corta (RSA sotto i 2048 bit o curva ellittica sotto i 256 bit)"
+      "weak_key": "Una chiave nella catena di certificati è troppo corta (RSA sotto i 2048 bit o curva ellittica sotto i 256 bit)",
+      "trust_message": "I messaggi firmati con questo certificato risulteranno verificati quando provengono da {emails}. L’app lo usa anche per cifrare i messaggi a questi indirizzi. Confronta prima l’impronta digitale con il mittente.\n\nSHA-256: {fingerprint}",
+      "trust": "Considera attendibile",
+      "trust_confirm": "Considera attendibile",
+      "trust_failed": "Impossibile considerare attendibile il certificato",
+      "signer_unnamed": "La chiave o il certificato del firmatario non contiene un indirizzo email, quindi non può essere associato al mittente mostrato in «Da».",
+      "partly_signed": "Solo una parte di questo messaggio è firmata; la firma non copre l’intero messaggio",
+      "cert_expired": "Il certificato è scaduto dopo l’arrivo del messaggio."
     },
     "biometric_prompt": "Sblocca la tua chiave di crittografia",
     "biometric_save_prompt": "Proteggi la passphrase con l'impronta digitale o il volto",
@@ -1875,11 +1902,14 @@
     "find_key_any": "Cerca una chiave",
     "import": "Importa",
     "import_cert": "Importa certificato",
+    "import_p12": "Importa certificato S/MIME (.p12)",
+    "import_pgp_file": "Importa file di chiave PGP",
     "import_public_file": "Importa file di chiave pubblica",
     "imported": "{key} importata",
     "lock": "Blocca",
     "lock_all": "Blocca tutte le chiavi",
     "lock_all_keys_description": "Blocca tutte le chiavi sbloccate finché non vengono sbloccate di nuovo.",
+    "lock_all_description": "Dimentica le chiavi sbloccate finché non inserisci di nuovo la loro passphrase.",
     "locked": "Bloccata",
     "locked_all": "Chiavi bloccate",
     "lookup_confirm": "Prima di importarla, confronta questa impronta digitale con quella che ti ha dato il proprietario (di persona, al telefono).",
@@ -1892,14 +1922,19 @@
     "no_other_keys": "Ancora nessuna.",
     "no_own_keys": "Ancora nessuna chiave.",
     "not_a_key": "Questa non è una chiave o un certificato che l'app riesce a leggere.",
+    "others_description": "Chiavi pubbliche e certificati con cui cifrare e verificare le firme. Vengono usate anche le chiavi della posta firmata e quelle dei tuoi contatti.",
+    "others_title": "Chiavi di altre persone",
+    "own_description": "Firma e decifra la posta con OpenPGP o S/MIME. Le chiavi private restano nell'archivio sicuro di questo dispositivo e si sbloccano con la loro passphrase una volta per sessione dell'app.",
     "own_title": "Le tue chiavi",
     "p12_password_check_message": "Inserisci la password con cui è stato esportato il file .p12.",
     "p12_opening": "Apertura del certificato. Potrebbe volerci un po'…",
     "passphrase_checking": "Verifica della passphrase…",
     "backup_restoring": "Ripristino delle tue chiavi…",
+    "p12_password_message": "Inserisci la password con cui è stato esportato il file .p12. Ti servirà di nuovo per sbloccare la chiave dopo il riavvio dell'app.",
     "p12_password_title": "Password del certificato",
     "passphrase": "Passphrase",
     "passphrase_check_message": "Inserisci la passphrase di questa chiave. Viene verificata subito.",
+    "passphrase_message": "Inserisci la passphrase di questa chiave. Viene verificata ora e richiesta di nuovo una volta per sessione dell'app.",
     "passphrase_title": "Passphrase della chiave",
     "password": "Password",
     "paste_pgp": "Incolla chiave PGP",
@@ -2283,6 +2318,7 @@
     "publish_summary_sent": "{count} inviati"
   },
   "notifications": {
+    "none_in_spam": "Nessuna modifica: nessuno di questi messaggi è in Spam.",
     "vacation_filters_off": "Impostazioni di assenza salvate, ma i tuoi filtri sono disattivati. Salva di nuovo per riattivarli."
   },
   "offlineWipe": {

@@ -6,7 +6,8 @@ import { spacing } from '../../theme/tokens';
 import { useLocaleStore } from '../../stores/locale-store';
 import { usePolicyStore, useSettingHidden, useSettingLocked } from '../../stores/policy-store';
 import { isLockedSetting, policyAllowsValue } from '../../lib/org-policy';
-import { APP_FONTS, FONT_SIZES, useSettingsStore, type AppFont, type FontSize } from '../../stores/settings-store';
+import { APP_FONTS, FONT_SIZES, READING_WIDTHS, useSettingsStore, type AppFont, type FontSize, type LocalFontSize, type ReadingWidth } from '../../stores/settings-store';
+import { useLayout } from '../../lib/use-layout';
 import { uiFontsBundled } from '../../theme/reading-fonts';
 import { toast } from '../../stores/toast-store';
 import {
@@ -80,7 +81,12 @@ export function AccessibilitySettings() {
   const hydrate = useSettingsStore((s) => s.hydrate);
   const update = useSettingsStore((s) => s.updateSetting);
   const fontSize = useSettingsStore((s) => s.fontSize);
+  const mobileFontSize = useSettingsStore((s) => s.mobileFontSize);
   const appFont = useSettingsStore((s) => s.appFont);
+  const readingWidth = useSettingsStore((s) => s.readingWidth);
+  const readingWidthLocked = useSettingLocked('readingWidth');
+  const readingWidthHidden = useSettingHidden('readingWidth');
+  const { isSplit } = useLayout();
   const colorBlindPalette = useSettingsStore((s) => s.colorBlindPalette);
   const plainLanguage = useSettingsStore((s) => s.plainLanguage);
   const animationsEnabled = useSettingsStore((s) => s.animationsEnabled);
@@ -121,20 +127,30 @@ export function AccessibilitySettings() {
       (key) => isLockedSetting(rules, key),
       (key, value) => policyAllowsValue(key, value, rules),
     );
-    if (changes.length === 0) {
+    const prevMobileFontSize = useSettingsStore.getState().mobileFontSize;
+    const resetLocalFontSize = id === 'low-vision' && prevMobileFontSize !== 'default';
+    if (changes.length === 0 && !resetLocalFontSize) {
       toast.info(t('settings.accessibility.presets.nothing_changed', '{name}: your settings already match.', { name }));
       return;
     }
     applyPresetChanges(changes, update);
+    if (resetLocalFontSize) update('mobileFontSize', 'default');
+    const changedCount = changes.length + (resetLocalFontSize ? 1 : 0);
     toast.success(
       t('settings.accessibility.presets.applied_mobile', '{name} changed {count, plural, one {# setting} other {# settings}}', {
         name,
-        count: changes.length,
+        count: changedCount,
       }),
       {
         action: {
           label: t('settings.accessibility.presets.undo', 'Undo'),
-          onPress: () => undoPresetChanges(changes, useSettingsStore.getState(), update),
+          onPress: () => {
+            const current = useSettingsStore.getState();
+            undoPresetChanges(changes, current, update);
+            if (resetLocalFontSize && current.mobileFontSize === 'default') {
+              update('mobileFontSize', prevMobileFontSize);
+            }
+          },
         },
       },
     );
@@ -174,12 +190,18 @@ export function AccessibilitySettings() {
       <SettingsSection title={t('settings.accessibility.sections.text', 'Text and reading')}>
         <SettingItem
           label={t('settings.accessibility.text_size.label', 'Text size')}
-          description={t('settings.accessibility.text_size.description_mobile', "Scales the app's text on top of your device's text size. 100% is your device's size.")}
+          description={t('settings.accessibility.text_size.description_mobile_device', "Picking a size sets it on this device only. Default follows your account's synced size, on top of your device's text size.")}
         >
           <Select
-            value={fontSize}
-            onChange={(v) => update('fontSize', v as FontSize)}
-            options={FONT_SIZES.map((size) => ({ value: size, label: TEXT_SIZE_LABELS[size] }))}
+            value={mobileFontSize}
+            onChange={(v) => update('mobileFontSize', v as LocalFontSize)}
+            options={[
+              {
+                value: 'default',
+                label: t('settings.accessibility.text_size.follow_account', 'Default ({size})', { size: TEXT_SIZE_LABELS[fontSize] }),
+              },
+              ...FONT_SIZES.map((size) => ({ value: size, label: TEXT_SIZE_LABELS[size] })),
+            ]}
           />
         </SettingItem>
         <SettingItem
@@ -197,6 +219,26 @@ export function AccessibilitySettings() {
             }))}
           />
         </SettingItem>
+        {isSplit && !readingWidthHidden && (
+          <SettingItem
+            label={t('settings.accessibility.reading_width.label', 'Reading width')}
+            description={t('settings.accessibility.reading_width.description', "Keeps messages from stretching across wide screens, so your eyes don't have to travel as far.")}
+            locked={readingWidthLocked}
+          >
+            <Select
+              value={readingWidth}
+              onChange={(v) => update('readingWidth', v as ReadingWidth)}
+              options={READING_WIDTHS.filter((width) => width === readingWidth || policyAllowsValue('readingWidth', width, policyRules)).map((width) => ({
+                value: width,
+                label: {
+                  full: t('settings.accessibility.reading_width.full', 'Full width'),
+                  centered: t('settings.accessibility.reading_width.centered', 'Centered'),
+                  comfortable: t('settings.accessibility.reading_width.comfortable', 'About 80 characters'),
+                }[width],
+              }))}
+            />
+          </SettingItem>
+        )}
         <SettingItem
           label={t('settings.accessibility.plain_language.label', 'Plain language')}
           description={t('settings.accessibility.plain_language.description_mobile', 'Simpler wording for settings and error messages. Available in English, German and Vietnamese.')}

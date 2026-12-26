@@ -11,8 +11,10 @@ import {
   X, Send, Paperclip, ChevronDown, Bold, Italic, Underline, Strikethrough,
   List, ListOrdered, Link2, Link2Off, Image as ImageIcon, Quote,
   Heading1, Heading2, AlignLeft, AlignCenter, AlignRight, RemoveFormatting,
-  Undo2, Redo2, FileText, Clock, Check, Palette, Table, LayoutTemplate, MailCheck,
-  Tag, Type, Highlighter, Trash2, Settings, BookUser, Camera, Smartphone, FolderOpen,
+  Undo2, Redo2, FileText, Check, Table, LayoutTemplate, MailCheck,
+  Tag, Type, Highlighter, Trash2, Settings, Users, Camera, Smartphone,
+  CalendarClock,
+  Folder, AdjustmentsHorizontal, Baseline,
 } from '../components/icons';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
@@ -20,7 +22,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Clipboard from 'expo-clipboard';
 import { spacing, radius, typography, componentSizes, type ThemePalette } from '../theme/tokens';
-import { useColors } from '../theme/colors';
+import { useColors, tintWithAlpha } from '../theme/colors';
 import { Button, IdentitySheet } from '../components';
 import { TemplateSheet } from '../components/TemplateSheet';
 import RichTextEditor, {
@@ -40,6 +42,7 @@ import { usePolicyFeature, usePolicyStore } from '../stores/policy-store';
 import { remoteContentBlockedByOrg, useRemoteContentBlockedByOrg } from '../lib/remote-content-lock';
 import { classifyOutgoing, draftLabelProperty, labelMissing, resolveLabel } from '../lib/classification-labels';
 import { labelOriginalOf, labelsPolicyFor, reopenedLabelChoice } from '../lib/outgoing/classification';
+import { checkProtection } from '../lib/outgoing/data-protection';
 import { recipientsToConfirm } from '../lib/outgoing/external-recipients';
 import { effectiveSignatureIdentity, finalizeOrgOutgoing, orgSignatureSetup, htmlCarriesDisclaimer, textCarriesDisclaimer } from '../lib/org-signature';
 import { policyForSender } from '../lib/sender-policy';
@@ -51,17 +54,19 @@ import { useSendUndoStore } from '../stores/send-undo-store';
 import { toast } from '../stores/toast-store';
 import { useTemplatesStore, type EmailTemplate } from '../stores/templates-store';
 import { getIdentities } from '../api/identity';
-import { loadComposerIdentities, readCachedIdentities } from '../lib/identity-cache';
+import { freshCachedIdentities, loadComposerIdentities, readCachedIdentities } from '../lib/identity-cache';
 import { defaultSenderIdentity, sortIdentities } from '../lib/identity-order';
 import {
   sendEmail, saveDraftVersion, getFullEmail, patchKeywordsForEmails, SendUnconfirmedError,
   type OutgoingAttachment, type OutgoingEmail,
 } from '../api/email';
 import { draftContextFromEmail } from '../lib/draft-context';
+import { replyKeywordPatch } from '../lib/reply-mark-read';
+import { markAnsweredByInReplyTo, markEarlierUnreadInThread } from '../lib/mark-answered-in-reply-to';
 import { showDraftSavedNotice } from '../lib/compose-draft-close-notice';
 import { jmapClient, RequestTimeoutError, ScheduleTooLateError } from '../api/jmap-client';
-import { pruneEmailSubmissions } from '../api/submissions';
-import { composerSendFailureMessage, partlyRefusedWarning } from '../lib/send-failure-message';
+import { isStalwartAccount, pruneEmailSubmissions } from '../api/submissions';
+import { composerSendFailureMessage, mayHaveGoneOut, partlyRefusedWarning } from '../lib/send-failure-message';
 import { buildReplyRecipients, type ReplySource } from '../lib/reply-recipients';
 import { buildReplySubject, buildForwardSubject } from '../lib/subject-prefix';
 import { computeReplyThreadingHeaders, generateMessageId, stripMessageIdBrackets } from '../lib/email-threading';
@@ -70,7 +75,9 @@ import {
   buildInitialHtml, htmlToPlainText, rewriteInlineImages, extractUserAuthoredText,
   rewriteCidImagesForEditor, replaceInlineImagePlaceholders, sniffImageMime, QUOTED_BLOCK_START,
 } from '../lib/compose-html';
-import { htmlComposeBodyToPlainText, initialPlainTextMode, plainComposeBodyToHtml } from '../lib/compose-format';
+import {
+  htmlComposeBodyToPlainText, initialPlainTextMode, picturesToFiles, plainComposeBodyToHtml, plainQuoteSeed,
+} from '../lib/compose-format';
 import { buildQuoteHeader, formatQuoteDate, quoteHeaderLabels, type QuoteHeaderLabels } from '../lib/quote-header';
 import {
   isValidEmail, splitPastedRecipients, expandRecipients, parseRecipient, outgoingAddress, type Recipient as ParsedRecipient,
@@ -78,15 +85,16 @@ import {
 import { toUnicodeEmail } from '../lib/idn';
 import { mergeRecipientSuggestions } from '../lib/recipient-suggestions';
 import {
-  findComposeIdentityId, findDraftIdentityId, resolveComposeAccountEmail, resolveReplyIdentity,
+  findComposeIdentityId, resolveComposeAccountEmail, resolveReplyIdentity,
 } from '../lib/reply-identity';
 import { shouldBlockEditorRemoteImages } from '../lib/editor-html';
 import { placeholderWordsFor, unfilledPlaceholdersInMessage } from '../lib/placeholder-check';
 import { sendTargetFor } from '../lib/compose-send-account';
+import { assertSendable, lookedUpTarget } from '../api/queued-send';
 import { findAttachmentKeyword } from '../lib/compose-send-checks';
 import { formatScheduledSendAt, schedulePresetLabel, schedulePresets as webmailSchedulePresets } from '../lib/compose-schedule';
 import { inlineImageType } from '../lib/compose-inline-type';
-import { attachmentFromFileNode } from '../lib/compose-files';
+import { attachedFilesSize, attachmentFromFileNode } from '../lib/compose-files';
 import { supportsFiles } from '../api/files';
 import { FilesPickerSheet } from '../components/compose/FilesPickerSheet';
 import { ComposerOptionsSheet, activeComposerOptionCount, type ComposerOptions } from '../components/compose/ComposerOptionsSheet';
@@ -102,16 +110,20 @@ import { addPickedRecipients } from '../lib/compose-recipient-picker';
 import type { DirectoryEntry } from '../lib/contact-directory';
 import Dialog from '../components/Dialog';
 import { UnlockKeyDialog } from '../components/crypto/UnlockKeyDialog';
-import { ownKeyFor, ownSmimeUses, isUnlocked } from '../lib/crypto/keyring';
+import { draftKeyFor, ownKeyFor, ownSmimeUses, isUnlocked, unlockIfUnprotected } from '../lib/crypto/keyring';
 import { chooseFormat, coversAll } from '../lib/crypto/secure-format';
 import { unlockWithoutTyping } from '../lib/crypto/unlock-mode';
-import { prepareSecureSend, resolveRecipientKeys, SecureSendError, type SecureChoice } from '../lib/crypto/compose-secure';
+import { DraftSealer, type SealDeps } from '../lib/crypto/sealed-draft';
+import { keyringAccess } from '../components/email/use-secure-message';
+import { prepareSecureSend, resolveRecipientKeys, SecureSendError, type SecureChoice, type SecureSend } from '../lib/crypto/compose-secure';
 import { discoverPgpKeys } from '../lib/crypto/key-discovery';
+import { missedBccNotice } from '../lib/bcc-copy-actions';
+import { removeReadableDraft } from '../lib/readable-draft';
 import type { SecureMode } from '../lib/crypto/secure-send';
 import type { CryptoKeyRecord } from '../stores/crypto-keys-store';
 import { useVisibleCryptoKeys } from '../lib/crypto/key-account';
 import { fetchBlobBytes } from '../lib/email-export';
-import { DraftSealer, type SealedPart, type SealerIo } from '../lib/crypto/draft-sealer';
+import { DraftSealer as MemberDraftSealer, type SealedPart, type SealerIo, type SealerKeys } from '../lib/crypto/draft-sealer';
 import { draftDecryptionKeys, draftKeyRecord, encryptAllDrafts, ownEncryptionKeyIds, sealerKeys } from '../lib/crypto/draft-keys';
 import { isEncryptedDraftBody } from '../lib/crypto/encrypted-drafts';
 import { EncryptedDraftGate } from '../components/compose/EncryptedDraftGate';
@@ -130,19 +142,19 @@ import { useAuthStore } from '../stores/auth-store';
 import { isAuthError, isTransientNetworkError } from '../lib/network-error';
 import { generateUUID } from '../lib/uuid';
 import {
-  DraftKeptOnDeviceError, composerClosed, composerOpened, forgetRescuedDraft, rescueDraft,
+  bccSendFinished, bccSendStarted, DraftKeptOnDeviceError, composerClosed, composerOpened, forgetRescuedDraft, onServerChange, rescueDraft, sameServerCheck,
 } from '../lib/compose-rescue';
 import { classifySendFailure, shouldQueueFailedSend } from '../lib/send-queue';
 import {
-  assertComposerLogin, ComposerLoginMovedError, loginMovedFrom, uploadBytesForLogin, uploadFileForLogin,
+  assertComposerLogin, assertServerChecked, ComposerLoginMovedError, loginMovedFrom, uploadBytesForLogin, uploadFileForLogin,
 } from '../lib/compose-login';
 import {
-  initialDraftPartBlobState, liveBlobId, matchDraftParts, rebaseDraftPartBlobs, repointDraftPart, withSnapshotBody,
+  initialDraftPartBlobState, liveBlobId, matchDraftParts, moveDraftPartBlobs, rebaseDraftPartBlobs, repointDraftPart, withSnapshotAttachment, withSnapshotBody,
 } from '../lib/draft-part-blobs';
 import {
   signatureIdentityFor, buildEmbeddedSignatureHtml, containsEmbeddedSignature, spliceSignature,
-  insertSignatureAboveQuote, getPlainTextSignature, appendPlainTextSignature,
-  plainTextBodyHasSignature, plainTextBodyWithoutSignature, SIGNATURE_RANGE_MARKER, wantsSignatureSeparator,
+  insertBeforePlainTextSignature, insertSignatureAboveQuote, getPlainTextSignature,
+  plainTextBodyHasSignature, SIGNATURE_RANGE_MARKER, swapPlainTextSignature,
 } from '../lib/signature-utils';
 import {
   embedTemplateImages, getAutoFilledPlaceholders, getPlaceholdersFromTemplate, placeholderPromptValues, substitutePlaceholders, templateBodyToHtml,
@@ -150,7 +162,7 @@ import {
 import {
   generateSubAddress, extractDomain, suggestTagsForDomain, getTagValidationError, MAX_TAG_LENGTH,
 } from '../lib/sub-addressing';
-import { activeFromOverride, composeSenderAddress } from '../lib/compose-sender';
+import { activeFromOverride, composeSenderAddress, draftSender } from '../lib/compose-sender';
 import type { Email, EmailAddress, FileNode, Identity } from '../api/types';
 import type { RootStackParamList } from '../navigation/types';
 import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
@@ -264,10 +276,6 @@ function stripEditorMarkers(html: string): string {
     .replace(/\sdata-quoted-html=("[^"]*"|'[^']*')/g, '');
 }
 
-function quoteLines(text: string): string {
-  return text.split('\n').map((l) => `> ${l}`).join('\n');
-}
-
 function AttachmentChip({
   attachment, onRemove, onPress,
 }: {
@@ -314,6 +322,7 @@ function AttachmentChip({
         hitSlop={8}
         style={styles.attachmentRemove}
         accessibilityRole="button"
+        onLongPress={showButtonName}
         accessibilityLabel={attachment.uploading
           ? t('email_composer.upload_cancel', 'Cancel upload')
           : t('email_composer.remove_attachment', 'Remove attachment')}
@@ -473,6 +482,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   const [identityError, setIdentityError] = React.useState<string | null>(null);
   const [sending, setSending] = React.useState(false);
   const [selectedIdentityId, setSelectedIdentityId] = React.useState<string | null>(null);
+  const senderEmailRef = React.useRef<string | undefined>(undefined);
   const [identitySheetOpen, setIdentitySheetOpen] = React.useState(false);
   const [scheduleSheetOpen, setScheduleSheetOpen] = React.useState(false);
   // Custom date/time picker stage. iOS shows one 'datetime' spinner; Android
@@ -483,6 +493,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   const autoSelectReplyIdentity = useSettingsStore((s) => s.autoSelectReplyIdentity);
   const replyIdentityMatch = useSettingsStore((s) => s.replyIdentityMatch);
   const customFromEnabled = usePolicyFeature('customFromEnabled');
+  const subAddressingEnabled = usePolicyFeature('subAddressingEnabled');
   // No third-party traffic (webmail #903), or External content locked to
   // "block": a quoted original's remote images stay blocked, trusted or not.
   const remoteBlockedByOrg = useRemoteContentBlockedByOrg();
@@ -499,6 +510,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   const signatureNewMailEnabled = useSettingsStore((s) => s.signatureNewMailEnabled);
   const signatureReplyForwardEnabled = useSettingsStore((s) => s.signatureReplyForwardEnabled);
   const requestReadReceiptDefault = useSettingsStore((s) => s.requestReadReceiptDefault);
+  const requestDsnDefault = useSettingsStore((s) => s.requestDsnDefault);
   const emptySubjectWarningEnabled = useSettingsStore((s) => s.emptySubjectWarningEnabled);
   const placeholderWarningEnabled = useSettingsStore((s) => s.placeholderWarningEnabled);
   const autoSaveDraftInterval = useSettingsStore((s) => s.autoSaveDraftInterval);
@@ -526,6 +538,16 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     return Array.from(out);
   }, [identities]);
 
+  // For a message in a shared/delegated mailbox, scope self-sent checks to
+  // that mailbox's address rather than every identity across accounts (#2194).
+  const selfSentEmails = React.useMemo(() => {
+    const sharedId = replyTo?.jmapAccountId;
+    if (!sharedId || sharedId === jmapClient.accountId) return ownEmails;
+    const sharedName = jmapClient.currentSession?.accounts?.[sharedId]?.name?.trim();
+    if (!sharedName || !sharedName.includes('@')) return ownEmails;
+    return [sharedName];
+  }, [replyTo?.jmapAccountId, ownEmails]);
+
   const replySource = React.useMemo<ReplySource | undefined>(
     () => (replyTo
       ? {
@@ -543,7 +565,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     if (!replyTo) return toRecipientList(prefillTo);
     if (mode === 'forward') return [];
     return toRecipientList(
-      buildReplyRecipients(replySource, mode === 'replyAll' ? 'replyAll' : 'reply', ownEmails).to,
+      buildReplyRecipients(replySource, mode === 'replyAll' ? 'replyAll' : 'reply', ownEmails, selfSentEmails).to,
     );
     // Seeds state once; identity-based refinement happens in the effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -553,7 +575,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     if (draft) return toRecipientList(draft.cc);
     if (!replyTo) return toRecipientList(prefillCc);
     if (mode !== 'replyAll') return [];
-    return toRecipientList(buildReplyRecipients(replySource, 'replyAll', ownEmails).cc);
+    return toRecipientList(buildReplyRecipients(replySource, 'replyAll', ownEmails, selfSentEmails).cc);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replyTo, draft, mode, prefillCc]);
 
@@ -633,22 +655,22 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     [],
   );
 
-  // Plain-text mode seed: the same quote as text, `> `-prefixed for replies.
-  const initialPlainBody = React.useMemo(() => {
-    if (draft) return draft.textBody ?? (draft.htmlBody ? htmlToPlainText(stripDangerousTags(draft.htmlBody)) : '');
-    if (!replyTo) return prefillBody ?? '';
-    const header = buildQuoteHeader({
+  const [plainQuoteHeader] = React.useState(() => (replyTo && !draft
+    ? buildQuoteHeader({
       mode: mode === 'compose' ? 'reply' : mode,
       email: { from: replyTo.from, to: replyTo.to, cc: replyTo.cc, subject: replyTo.subject, receivedAt: replyTo.sentAt ?? replyTo.receivedAt },
       timeFormat,
       locale,
       unknownLabel: t('common.unknown', 'Unknown'),
       labels: quoteLabels,
-    });
+    }).text
+    : ''));
+  // Plain-text mode seed: the same quote as text, `> `-prefixed for replies.
+  const initialPlainBody = React.useMemo(() => {
+    if (draft) return draft.textBody ?? (draft.htmlBody ? htmlToPlainText(stripDangerousTags(draft.htmlBody)) : '');
+    if (!replyTo) return prefillBody ?? '';
     const body = replyTo.body ?? (replyTo.htmlBody ? htmlToPlainText(stripDangerousTags(replyTo.htmlBody)) : '');
-    if (!body) return '';
-    if (mode === 'forward') return `\n\n${header.text}\n${body}`;
-    return `\n\n${header.text}${quoteLines(body)}`;
+    return plainQuoteSeed(prefillBody, plainQuoteHeader, body, mode === 'forward');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -658,16 +680,41 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   // Inline images referenced from the quoted body are hydrated separately
   // and never shown as file chips.
   const seedAttachments = replyTo?.attachments ?? draft?.attachments;
-  const seedOwnerAccountId = replyTo?.jmapAccountId ?? draft?.jmapAccountId;
+  const seedOwnerAccountId = replyTo?.jmapAccountId ?? (draft?.secured ? undefined : draft?.jmapAccountId);
   const seedCidSet = React.useMemo(() => new Set(seedHtml.cids), [seedHtml.cids]);
+  // A forward that starts in plain text has no place for them in the text:
+  // there they go along as files. A reply leaves them out, as it does files.
+  const [picturesAsFiles] = React.useState(() => plainTextMode && isReplyLike && mode === 'forward');
   const isSeedInline = React.useCallback(
     (a: { cid?: string; disposition?: string }) =>
-      !!a.cid && seedCidSet.has(stripMessageIdBrackets(a.cid)),
-    [seedCidSet],
+      !picturesAsFiles && !!a.cid && seedCidSet.has(stripMessageIdBrackets(a.cid)),
+    [seedCidSet, picturesAsFiles],
   );
+  // The parts behind the pictures in the text, known before their bytes are:
+  // a save or send in the meantime carries them.
+  const [seedPictures] = React.useState<AttachmentEntry[]>(() => {
+    // A message that starts in plain text shows no pictures.
+    if (plainTextMode) return [];
+    return seedHtml.cids.flatMap((cid) => {
+      const part = seedAttachments?.find((a) => a.cid && stripMessageIdBrackets(a.cid) === cid && a.blobId);
+      if (!part) return [];
+      return [{
+        localId: `seed-cid-${cid}`,
+        name: part.name || 'image',
+        type: inlineImageType(part.type, null),
+        size: part.size ?? 0,
+        uri: '',
+        inline: true,
+        cid,
+        // One of another account has to be copied first.
+        blobId: seedOwnerAccountId ? undefined : part.blobId,
+        uploading: !!seedOwnerAccountId,
+      }];
+    });
+  });
   const initialAttachments = React.useMemo<AttachmentEntry[]>(() => {
     if (!seedAttachments?.length) return [];
-    return seedAttachments
+    const files = seedAttachments
       .filter((a) => !!a.blobId && !isSeedInline(a))
       .map((a) => ({
         localId: `seed-${a.blobId}`,
@@ -679,6 +726,9 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
         blobId: seedOwnerAccountId ? undefined : a.blobId,
         uploading: !!seedOwnerAccountId,
       }));
+    // Pictures being copied are listed until they are there: the message
+    // can't be saved or sent whole before that.
+    return [...seedPictures.filter((p) => p.uploading), ...files];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -702,11 +752,12 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   const [requestReadReceipt, setRequestReadReceipt] = React.useState(requestReadReceiptDefault);
   // Per-message submission options and priority (webmail composer options
   // menu): DSN and REQUIRETLS ride on the envelope, priority on the headers.
-  const [requestDsn, setRequestDsn] = React.useState(false);
+  const [requestDsn, setRequestDsn] = React.useState(requestDsnDefault);
   const [requireTls, setRequireTls] = React.useState(false);
   const initialPriority: MessagePriority = draft?.priority ?? 'normal';
   const [priority, setPriority] = React.useState<MessagePriority>(initialPriority);
   const [optionsSheetOpen, setOptionsSheetOpen] = React.useState(false);
+  const [formatBarOpen, setFormatBarOpen] = React.useState(false);
   // Tags (webmail composer Tags menu, #1610): a draft keeps its own, a reply
   // or forward starts with the original's; the draft and the sent copy carry
   // them. A group account's message offers the group's shared tags.
@@ -716,23 +767,25 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   const tagKeywordDefs = useAccountKeywordDefs(replyTo?.jmapAccountId);
   const tagSheetEmails = React.useMemo(() => [{ keywords: tagTokensAsKeywords(tagTokens) } as unknown as Email], [tagTokens]);
   // Sign / encrypt with OpenPGP or S/MIME (#58), per message.
-  const [secureMode, setSecureMode] = React.useState<SecureMode>('pgp');
-  const [secureSign, setSecureSign] = React.useState(false);
-  const [secureEncrypt, setSecureEncrypt] = React.useState(false);
+  const [secureMode, setSecureMode] = React.useState<SecureMode>(draft?.secured?.mode ?? 'pgp');
+  const [secureSign, setSecureSign] = React.useState(!!draft?.secured?.sign);
+  const [secureEncrypt, setSecureEncrypt] = React.useState(!!draft?.secured?.encrypt);
   // Encryption turned on by itself (Settings → Encryption → Encrypt
-  // automatically), and whether the user has set it by hand since.
+  // automatically), and whether the user has set it by hand since. What an
+  // encrypted draft or a message back from Sent had counts as set by hand.
   const autoEncryptedRef = React.useRef(false);
-  const encryptChosenRef = React.useRef(false);
+  const encryptChosenRef = React.useRef(!!draft?.secured?.encrypt);
   const autoEncrypt = useSettingsStore((s) => s.autoEncrypt);
   // Signing turned on by itself (Settings → Encryption → Sign automatically)
   // until the user sets it by hand.
-  const signChosenRef = React.useRef(false);
+  const signChosenRef = React.useRef(!!draft?.secured?.sign);
   const autoSign = useSettingsStore((s) => s.autoSign);
   // OpenPGP or S/MIME follows lib/crypto/secure-format until the format is
   // chosen by hand in Options (#88).
-  const modeChosenRef = React.useRef(false);
+  const modeChosenRef = React.useRef(!!draft?.secured);
   const signWith = useSettingsStore((s) => s.signWith);
   const [unlockRecord, setUnlockRecord] = React.useState<CryptoKeyRecord | null>(null);
+  const [unlockReason, setUnlockReason] = React.useState<'sign' | 'read'>('sign');
   const unlockResolveRef = React.useRef<((ok: boolean) => void) | null>(null);
   const composerOptions = React.useMemo<ComposerOptions>(
     () => ({ requestReadReceipt, requestDsn, requireTls, priority, secureMode, sign: secureSign, encrypt: secureEncrypt }),
@@ -809,8 +862,8 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   // What this composer encrypted of its draft (rootiest/rootiest-wks#18):
   // an encrypted draft stays encrypted, and a message that will be
   // encrypted gets encrypted drafts (lib/crypto/draft-sealer).
-  const sealerRef = React.useRef<DraftSealer | null>(null);
-  if (!sealerRef.current) sealerRef.current = new DraftSealer(openedSealed);
+  const memberSealerRef = React.useRef<MemberDraftSealer | null>(null);
+  if (!memberSealerRef.current) memberSealerRef.current = new MemberDraftSealer(openedSealed);
 
   const getAutocomplete = useContactsStore((s) => s.getAutocomplete);
   const getGroupRecipients = useContactsStore((s) => s.getGroupRecipients);
@@ -919,14 +972,30 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   // the session is up.
   const online = useNetworkStore((s) => s.online);
   const sessionUp = useAuthStore((s) => !!s.session);
+  const activeLogin = useAccountStore((s) => s.activeAccountId);
   const [identitiesFresh, setIdentitiesFresh] = React.useState(false);
   React.useEffect(() => {
-    if (identitiesFresh) return;
+    // Only the login the message is written in: while another one is active,
+    // its identities would take the place of this one's.
+    if (identitiesFresh || loginMovedFrom(ownerLoginRef.current)) return;
     let cancelled = false;
-    const login = useAccountStore.getState().activeAccountId;
+    const login = ownerLoginRef.current;
     // The login's own identity first (lib/identity-order), as in the
     // settings store: Stalwart 1.x lists a group's identity ahead of it.
     const username = jmapClient.username || useAccountStore.getState().getActiveAccount()?.username || '';
+    // On a changed server the id picked can name another sender: go by the address.
+    const keepSender = (next: Identity[]) => {
+      const email = openedOnThisServer() ? undefined : senderEmailRef.current;
+      if (email) setSelectedIdentityId(next.find((i) => i.email.toLowerCase() === email)?.id ?? null);
+    };
+    const recent = freshCachedIdentities(login);
+    if (recent) {
+      keepSender(recent);
+      setIdentities(sortIdentities(recent, username));
+      setIdentityError(null);
+      setIdentitiesFresh(true);
+      return;
+    }
     void (async () => {
       if (!online) {
         const cached = sortIdentities(await readCachedIdentities(login), username);
@@ -935,18 +1004,25 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
           setIdentityError(null);
         }
       }
-      const result = await loadComposerIdentities(login, () => getIdentities());
-      if (cancelled) return;
+      const result = await loadComposerIdentities(login, async () => {
+        const loaded = await getIdentities();
+        // Nothing of another login is kept for this one.
+        assertComposerLogin(login);
+        return loaded;
+      });
+      if (cancelled || loginMovedFrom(login)) return;
       if (result.identities.length > 0 || result.fresh) {
+        keepSender(result.identities);
         setIdentities(sortIdentities(result.identities, username));
         setIdentityError(null);
+        if (result.fresh) useSettingsStore.getState().setFreshIdentities(result.identities, login);
       } else if (result.error) {
         setIdentityError(result.error);
       }
       setIdentitiesFresh(result.fresh);
     })();
     return () => { cancelled = true; };
-  }, [online, sessionUp, identitiesFresh]);
+  }, [online, sessionUp, identitiesFresh, activeLogin]);
 
   // Once the identities are known, recompute the reply recipients so every
   // own alias is dropped from a reply-all (the initial seed only knew the
@@ -963,6 +1039,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       replySource,
       mode === 'replyAll' ? 'replyAll' : 'reply',
       ownEmails,
+      selfSentEmails,
     );
     const nextTo = toRecipientList(to);
     const nextCc = toRecipientList(cc);
@@ -986,7 +1063,14 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
         try {
           const buf = await jmapClient.fetchBlobArrayBuffer(a.blobId, a.name, a.type, seedOwnerAccountId);
           const up = await uploadBytesForLogin(ownerLoginRef.current, new Uint8Array(buf), a.type || 'application/octet-stream');
-          if (!cancelled) updateAttachment(localId, { blobId: up.blobId, size: up.size, uploading: false });
+          if (cancelled) return;
+          // The copy is no edit. A draft saved since it was opened, though,
+          // may lack this file and is saved again.
+          baselineRef.current = withSnapshotAttachment(baselineRef.current, localId, up.blobId);
+          if (lastSavedRef.current && draft && draftIdRef.current === draft.id) {
+            lastSavedRef.current = withSnapshotAttachment(lastSavedRef.current, localId, up.blobId);
+          }
+          updateAttachment(localId, { blobId: up.blobId, size: up.size, uploading: false });
         } catch (e) {
           if (!cancelled) {
             updateAttachment(localId, {
@@ -1001,48 +1085,70 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Hydrate the quoted original's inline images: fetch each cid's blob, show
-  // it as a data URL and register the part so it is re-attached inline on
-  // send (#163/#543). Cross-account blobs are re-uploaded into our account.
+  // Hydrate the quoted original's inline images: register each part so it is
+  // re-attached inline on send (#163/#543), then fetch its blob and show it
+  // as a data URL. Cross-account blobs are re-uploaded into our account.
   React.useEffect(() => {
-    if (seedHtml.cids.length === 0 || !seedAttachments?.length) return;
+    if (seedPictures.length === 0 || !seedAttachments?.length) return;
     let cancelled = false;
+    for (const picture of seedPictures) inlineRegistryRef.current.set(picture.cid!, picture);
+    // A save in between replaces the draft the parts were opened from: they
+    // are read from the version that holds them now.
+    const readPart = async (blobId: string, name?: string | null, type?: string): Promise<Uint8Array> => {
+      for (;;) {
+        const live = liveBlobId(draftPartBlobsRef.current, blobId);
+        try {
+          const account = live === blobId ? seedOwnerAccountId : draftAccountRef.current;
+          return new Uint8Array(await jmapClient.fetchBlobArrayBuffer(live, name ?? undefined, type, account));
+        } catch (err) {
+          if (liveBlobId(draftPartBlobsRef.current, blobId) === live) throw err;
+        }
+      }
+    };
     void (async () => {
       const map = new Map<string, string>();
-      for (const cid of seedHtml.cids) {
+      for (const { cid: pictureCid, localId } of seedPictures) {
+        const cid = pictureCid!;
         const att = seedAttachments.find((a) => a.cid && stripMessageIdBrackets(a.cid) === cid && a.blobId);
         if (!att?.blobId) continue;
         try {
-          const buf = await jmapClient.fetchBlobArrayBuffer(att.blobId, att.name, att.type, seedOwnerAccountId);
-          const fetched = new Uint8Array(buf);
+          const fetched = await readPart(att.blobId, att.name, att.type);
           // An encrypted draft's image is shown decrypted; its part stays encrypted.
-          const sealedImage = sealerRef.current!.isSealed(att.blobId);
+          const sealedImage = memberSealerRef.current!.isSealed(att.blobId);
           const bytes = sealedImage
-            ? await sealerRef.current!.clearBytes(fetched, await ownEncryptionKeyIds(), draftDecryptionKeys())
+            ? await memberSealerRef.current!.clearBytes(fetched, await ownEncryptionKeyIds(), draftDecryptionKeys())
             : fetched;
           // Never the part's type as it came: it goes into the data URI and
           // into the part sent with the reply.
           const mime = inlineImageType(att.type, sniffImageMime(bytes));
-          map.set(cid, `data:${mime};base64,${bytesToBase64(bytes)}`);
           let blobId = att.blobId;
           if (seedOwnerAccountId) {
             blobId = sealedImage
-              ? sealerRef.current!.adopt((await uploadBytesForLogin(ownerLoginRef.current, fetched, 'application/octet-stream')).blobId, att.blobId)
+              ? memberSealerRef.current!.adopt((await uploadBytesForLogin(ownerLoginRef.current, fetched, 'application/octet-stream')).blobId, att.blobId)
               : (await uploadBytesForLogin(ownerLoginRef.current, bytes, mime)).blobId;
           }
-          inlineRegistryRef.current.set(cid, {
-            localId: `cid-${cid}`,
-            name: att.name || 'image',
-            type: mime,
-            size: att.size ?? bytes.byteLength,
-            uri: '',
-            inline: true,
-            cid,
-            blobId,
-            uploading: false,
-          });
+          const entry = inlineRegistryRef.current.get(cid);
+          // Taken out of the message meanwhile.
+          if (!entry) continue;
+          map.set(cid, `data:${mime};base64,${bytesToBase64(bytes)}`);
+          const ready = { type: mime, size: att.size ?? bytes.byteLength, blobId, uploading: false };
+          inlineRegistryRef.current.set(cid, { ...entry, ...ready });
+          // Copied: a picture in the text leaves the list, one that became a
+          // file with a switch to plain text stays.
+          if (seedOwnerAccountId && !cancelled) {
+            setAttachments((prev) => prev.flatMap((a) => {
+              if (a.localId !== localId) return [a];
+              return a.inline ? [] : [{ ...a, ...ready }];
+            }));
+          }
         } catch (err) {
           console.warn('[compose] inline image hydration failed', err);
+          if (seedOwnerAccountId && !cancelled) {
+            updateAttachment(localId, {
+              uploading: false,
+              error: err instanceof Error ? err.message : t('email_composer.upload_failed_short', 'Upload failed'),
+            });
+          }
         }
       }
       if (cancelled || map.size === 0) return;
@@ -1102,8 +1208,11 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     const defaultIdentity = defaultSenderIdentity(identities, activeEmail, preferredId)!;
 
     if (draft) {
-      const matched = findDraftIdentityId(identities, draft.from?.[0]);
-      setSelectedIdentityId(matched ?? defaultIdentity.id);
+      // And the From it was saved with, a tag or a custom address included.
+      const sender = draftSender(identities, draft.from?.[0], { customFromEnabled, subAddressingEnabled, subAddressDelimiter });
+      setSelectedIdentityId(sender.identityId ?? defaultIdentity.id);
+      if (sender.subAddressTag) setSubAddressTag(sender.subAddressTag);
+      if (sender.fromOverride) setFromOverride(sender.fromOverride);
       return;
     }
     if (!replyTo) {
@@ -1136,11 +1245,12 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   const primaryIdentity = React.useMemo(() => {
     if (identities.length === 0) return null;
     const activeEmail = useAccountStore.getState().getActiveAccount()?.email || jmapClient.username;
-    const defaultIdentity = identities.find(
-      (i) => i.email.toLowerCase() === activeEmail?.toLowerCase()
-    ) ?? identities[0];
+    const connectedAccountId = jmapClient.connectedAccountId;
+    const preferredId = connectedAccountId ? preferredIdentityIds[connectedAccountId] : undefined;
+    const defaultIdentity = defaultSenderIdentity(identities, activeEmail, preferredId)!;
     return identities.find((i) => i.id === selectedIdentityId) ?? defaultIdentity;
-  }, [identities, selectedIdentityId]);
+  }, [identities, selectedIdentityId, preferredIdentityIds]);
+  senderEmailRef.current = primaryIdentity?.email.toLowerCase();
 
   // Classification label (webmail use-composer-classification.ts): the
   // labels of the identity the message goes out from; the user's pick, else
@@ -1348,6 +1458,9 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   }, [chipMenu, chipMenuRecipient, t]);
 
   const hasUploadInFlight = attachments.some((a) => a.uploading);
+  // The opened draft's own parts are still being copied from its account:
+  // the autosave waits, since a save replaces the draft that holds them.
+  const copyingDraftParts = !!draft && attachments.some((a) => a.uploading && a.localId.startsWith('seed-'));
   const hasUploadError = attachments.some((a) => !!a.error);
   const allChipsValid = [...finalTo, ...finalCc, ...finalBcc].every(chipIsValid);
   const hasValidRecipients = finalTo.length > 0 && allChipsValid && invalidTyped.length === 0;
@@ -1417,8 +1530,31 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   const lastSaveAtRef = React.useRef(0);
   const allowLeaveRef = React.useRef(false);
   const sendingRef = React.useRef(false);
+  /** The send under way; settles when it is through, was stopped or failed. */
+  const sendRunRef = React.useRef<Promise<void> | null>(null);
+  // Counts the sends and closes that were stopped or failed: the autosave
+  // they held back is planned again.
+  const [unsentRuns, countUnsentRun] = React.useReducer((n: number) => n + 1, 0);
   // The login this message was started in (see lib/draft-login).
   const ownerLoginRef = React.useRef(useAccountStore.getState().activeAccountId);
+  // Whether the ids the composer was opened with, and those this render reads
+  // from the stores, still name the same things (lib/server-change).
+  const [openedOnThisServer] = React.useState(() => sameServerCheck(ownerLoginRef.current));
+  const sameServer = sameServerCheck(ownerLoginRef.current);
+  const assertSameServer = () => {
+    assertServerChecked();
+    if (!sameServer()) throw new Error('The mail server changed');
+  };
+  React.useEffect(() => onServerChange((accountId) => {
+    if (accountId !== ownerLoginRef.current) return;
+    // The version saved on the old server: the text becomes a new draft.
+    draftIdRef.current = null;
+    draftAccountRef.current = undefined;
+    lastSavedRef.current = null;
+    countUnsentRun();
+  }), []);
+  const discardedRef = React.useRef(false);
+  const hasMultipleAccounts = useAccountStore((s) => s.accounts.length > 1);
   const loginMoved = () => loginMovedFrom(ownerLoginRef.current);
   /** The address of the login this message was started in, for the "switch back" alerts. */
   const ownerAccountLabel = () => {
@@ -1431,7 +1567,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   // ended meanwhile.
   const [composeId] = React.useState(() => `compose-${generateUUID()}`);
   const composeIdRef = React.useRef(composeId);
-  /** The last save went to the device, not the server. */
+  /** The last save didn't reach the server: it is on the device, or nowhere when that failed too. */
   const keptOnDeviceRef = React.useRef(false);
   /** Closed with the draft kept on the device: it stays for the Outbox flush. */
   const closedWithKeptDraftRef = React.useRef(false);
@@ -1452,13 +1588,34 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   const [savingDraft, setSavingDraft] = React.useState(false);
 
   const [, bumpBaseline] = React.useReducer((n: number) => n + 1, 0);
-  const isDirty = currentSnapshot !== baselineRef.current;
-  const needsSave = currentSnapshot !== (lastSavedRef.current ?? baselineRef.current);
+  // The From on screen, as the user picks it: the identity, a custom address
+  // or a tag. Null until the identity is chosen.
+  const fromKey = primaryIdentity && selectedIdentityId
+    ? JSON.stringify([
+      primaryIdentity.id, activeFromOverride(fromOverride, customFromEnabled), subAddressingEnabled ? subAddressTag : '',
+    ])
+    : null;
+  // The From of the saved draft; an opened one shows the From it was saved with.
+  const savedFromRef = React.useRef<string | null>(null);
+  if (draft && savedFromRef.current === null) savedFromRef.current = fromKey;
+  /** Another From than the saved draft holds. In a message never saved, picking a From is no change to keep. */
+  const fromUnsaved = () => !!draftIdRef.current && !!fromKey && !!savedFromRef.current && fromKey !== savedFromRef.current;
+  // With Encrypt on, the draft is saved encrypted to the own key, else
+  // readable (lib/crypto/sealed-draft); switching saves it again.
+  const seal: SecureMode | null = secureEncrypt ? secureMode : null;
+  const savedSealRef = React.useRef<SecureMode | null>(draft?.secured?.encrypt ? draft.secured.mode : null);
+  const sealerRef = React.useRef(new DraftSealer());
+  const latestSealRef = React.useRef(seal);
+  latestSealRef.current = seal;
+  const sealUnsaved = () => !!draftIdRef.current && savedSealRef.current !== seal;
+  const fromChanged = fromUnsaved() || sealUnsaved();
+  const isDirty = currentSnapshot !== baselineRef.current || fromChanged;
+  const needsSave = currentSnapshot !== (lastSavedRef.current ?? baselineRef.current) || fromChanged;
 
   // Latest state for callbacks that outlive a render (autosave timer,
   // beforeRemove listener, hydration).
-  const latestRef = React.useRef({ bodyHtml, plainBody, isDirty, needsSave, currentSnapshot });
-  latestRef.current = { bodyHtml, plainBody, isDirty, needsSave, currentSnapshot };
+  const latestRef = React.useRef({ bodyHtml, plainBody, isDirty, needsSave, currentSnapshot, attachments });
+  latestRef.current = { bodyHtml, plainBody, isDirty, needsSave, currentSnapshot, attachments };
 
   // ── Signature ────────────────────────────────────────────────────────
 
@@ -1470,18 +1627,12 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     return `${html}${sigHtml}`;
   }, [isReplyLike, signaturePosition]);
 
-  const placeSignaturePlain = React.useCallback((body: string, identity: Identity): string => {
-    const sig = getPlainTextSignature(identity);
-    if (!sig) return body;
-    const sep = wantsSignatureSeparator(signatureSeparatorEnabled, identity) ? '\n\n-- \n' : '\n\n';
-    if (isReplyLike && signaturePosition === 'above_quote') {
-      const idx = body.indexOf('\n\n');
-      const head = idx === -1 ? body : body.slice(0, idx);
-      const tail = idx === -1 ? '' : body.slice(idx);
-      return `${head}${sep}${sig}${tail}`;
-    }
-    return appendPlainTextSignature(body, identity, { separator: signatureSeparatorEnabled });
-  }, [isReplyLike, signaturePosition, signatureSeparatorEnabled]);
+  const placeSignaturePlain = React.useCallback((body: string, previous: Identity | null, next: Identity | null): string => (
+    swapPlainTextSignature(body, previous, next, {
+      separator: signatureSeparatorEnabled,
+      aboveQuote: isReplyLike && signaturePosition === 'above_quote' ? plainQuoteHeader.split('\n')[0] : null,
+    })
+  ), [isReplyLike, signaturePosition, signatureSeparatorEnabled, plainQuoteHeader]);
 
   // A reply opens with the caret in the body, where the user's text goes
   // (webmail email-composer.tsx handleEditorReady): in front of the
@@ -1508,20 +1659,40 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   // it off nothing is inserted or swapped, and what the body already carries
   // stays.
   const autoSignatureEnabled = mode === 'compose' ? signatureNewMailEnabled : signatureReplyForwardEnabled;
+  const signatureKey = signatureIdentity
+    ? `${signatureIdentity.id}\0${signatureIdentity.htmlSignature ?? ''}\0${signatureIdentity.textSignature ?? ''}`
+    : '';
+  const prevSignatureKeyRef = React.useRef('');
+  const plainSignatureAtEndRef = React.useRef<boolean | undefined>(draft?.signatureAtEnd);
+  // A draft saved with `X-Bulwark-Signature: none` ends with text that is no
+  // signature, also when it reads like one; until one is put in here.
+  const draftUnsignedRef = React.useRef(draft?.signatureAtEnd === false);
   const signatureEmbeddedRef = React.useRef(false);
   const prevSignatureIdentityRef = React.useRef<Identity | null>(null);
   React.useEffect(() => {
     if (!primaryIdentity || !autoSignatureEnabled) return;
+    if (!selectedIdentityId) return;
     if (!signatureEmbeddedRef.current) {
       signatureEmbeddedRef.current = true;
       prevSignatureIdentityRef.current = signatureIdentity;
-      if (draft || !signatureIdentity) return;
+      prevSignatureKeyRef.current = signatureKey;
+      if (draft) {
+        // A plain-text draft saved with X-Bulwark-Signature: none keeps its
+        // ending untouched so a matching forwarded/quoted closing is not
+        // mistaken for a signature; if absent, leave reopened draft as saved.
+        return;
+      }
+      if (!signatureIdentity) {
+        if (plainTextMode) plainSignatureAtEndRef.current = false;
+        return;
+      }
+      // Text typed before the identities were known stays an unsaved change.
+      const untouched = !latestRef.current.isDirty;
       if (plainTextMode) {
-        const next = placeSignaturePlain(latestRef.current.plainBody, signatureIdentity);
+        const next = placeSignaturePlain(latestRef.current.plainBody, null, signatureIdentity);
+        plainSignatureAtEndRef.current = !isReplyLike || signaturePosition !== 'above_quote';
         setPlainBody(next);
-        baselineRef.current = snapshotOf({
-          to: initialTo, cc: initialCc, bcc: initialBcc, subject: initialSubject, body: next, attachments: initialAttachments,
-        });
+        if (untouched) baselineRef.current = withSnapshotBody(baselineRef.current, next);
         // After the new text has rendered.
         setTimeout(focusReplyBody, 0);
       } else {
@@ -1544,10 +1715,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
             settled = (await editorRef.current?.getHtml()) ?? settled;
           } catch { /* keep the built string */ }
           if (latestRef.current.bodyHtml === next) setBodyHtml(settled);
-          baselineRef.current = snapshotOf({
-            to: initialTo, cc: initialCc, bcc: initialBcc, subject: initialSubject,
-            body: settled, attachments: initialAttachments,
-          });
+          if (untouched) baselineRef.current = withSnapshotBody(baselineRef.current, settled);
           // The baseline is a ref: re-render so "edited" is worked out again.
           bumpBaseline();
           focusReplyBody();
@@ -1555,22 +1723,25 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       }
       return;
     }
-    // Identity switch: swap the signature block, leaving the text alone.
+    // Identity switch or fresh server signature for the same identity: swap
+    // the signature block, leaving the text alone. A reopened draft keeps its
+    // saved body unless the user switches to another identity.
     const prev = prevSignatureIdentityRef.current;
-    if (prev?.id === signatureIdentity?.id) return;
+    if (prevSignatureKeyRef.current === signatureKey) return;
+    if (draft && prev?.id === signatureIdentity?.id) {
+      prevSignatureIdentityRef.current = signatureIdentity;
+      prevSignatureKeyRef.current = signatureKey;
+      return;
+    }
     prevSignatureIdentityRef.current = signatureIdentity;
+    prevSignatureKeyRef.current = signatureKey;
     if (plainTextMode) {
-      setPlainBody((body) => {
-        let stripped = body;
-        if (prev && plainTextBodyHasSignature(body, prev)) {
-          stripped = plainTextBodyWithoutSignature(body, prev);
-        } else if (prev) {
-          const old = getPlainTextSignature(prev);
-          const marker = `${wantsSignatureSeparator(signatureSeparatorEnabled, prev) ? '\n\n-- \n' : '\n\n'}${old}`;
-          if (old && body.includes(marker)) stripped = body.replace(marker, '');
-        }
-        return signatureIdentity ? placeSignaturePlain(stripped, signatureIdentity) : stripped;
-      });
+      const replaced = draftUnsignedRef.current ? null : prev;
+      if (signatureIdentity) draftUnsignedRef.current = false;
+      plainSignatureAtEndRef.current = signatureIdentity
+        ? (!isReplyLike || signaturePosition !== 'above_quote')
+        : false;
+      setPlainBody((body) => placeSignaturePlain(body, replaced, signatureIdentity));
       return;
     }
     const sigHtml = signatureIdentity
@@ -1590,15 +1761,20 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [primaryIdentity?.id, signatureIdentity?.id]);
+  }, [primaryIdentity?.id, selectedIdentityId, signatureKey]);
 
   // ── Outgoing message assembly ─────────────────────────────────────────
 
   // Without the organisation's custom From, an override set earlier no longer applies.
   const senderAddress = React.useCallback(
     (identity: Identity): { from: EmailAddress; envelopeMailFrom?: string } =>
-      composeSenderAddress(identity, { fromOverride, customFromEnabled, subAddressTag, subAddressDelimiter }),
-    [fromOverride, customFromEnabled, subAddressTag, subAddressDelimiter],
+      composeSenderAddress(identity, {
+        fromOverride,
+        customFromEnabled,
+        subAddressTag: subAddressingEnabled ? subAddressTag : '',
+        subAddressDelimiter,
+      }),
+    [fromOverride, customFromEnabled, subAddressingEnabled, subAddressTag, subAddressDelimiter],
   );
   const shownFromOverride = activeFromOverride(fromOverride, customFromEnabled);
 
@@ -1700,8 +1876,16 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       envelopeMailFrom,
       labelHeaders,
       labelHeaderLines: labelled.headerLines,
+      ...(opts.forDraft && plainTextMode
+        ? {
+            signatureAtEnd:
+              plainSignatureAtEndRef.current !== undefined
+                ? plainSignatureAtEndRef.current
+                : (signatureIdentity ? plainTextBodyHasSignature(plainBody, signatureIdentity) : false),
+          }
+        : {}),
     };
-  }, [senderAddress, plainTextMode, plainBody, attachments, replyTo, draft, mode, finalTo, finalCc, finalBcc, subject, requestReadReceipt, priority, tagTokens, signatureSeparatorEnabled, t, labelsPolicy, sendLabel, draftLabelChoice]);
+  }, [senderAddress, plainTextMode, plainBody, attachments, replyTo, draft, mode, finalTo, finalCc, finalBcc, subject, requestReadReceipt, priority, tagTokens, signatureSeparatorEnabled, t, labelsPolicy, sendLabel, draftLabelChoice, signatureIdentity]);
 
   // Which of OpenPGP / S/MIME the From address has a key for, and who of the
   // recipients has none (read while the options sheet is open).
@@ -1818,8 +2002,9 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   }, [optionsSheetOpen, secureEncrypt, secureMode, secureRecipientEmails, cryptoKeys, keyLookupPending, t]);
 
   // Unlock the own key for a signed send; resolves false when cancelled.
-  const askUnlock = (record: CryptoKeyRecord): Promise<boolean> => new Promise((resolve) => {
+  const askUnlock = (record: CryptoKeyRecord, reason: 'sign' | 'read' = 'sign'): Promise<boolean> => new Promise((resolve) => {
     unlockResolveRef.current = resolve;
+    setUnlockReason(reason);
     setUnlockRecord(record);
   });
   const finishUnlock = (ok: boolean) => {
@@ -1829,11 +2014,11 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   };
 
   /**
-   * Build, sign/encrypt and upload the raw message for a secure send
-   * (#58); the blob id for sendEmail, or null when the user was told why
-   * it can't go out.
+   * Build, sign/encrypt and upload the raw messages for a secure send
+   * (#58), for sendEmail, or null when the user was told why it can't go
+   * out.
    */
-  const prepareSecureBlob = async (choice: SecureChoice, outgoing: OutgoingEmail, accountId: string | undefined): Promise<string | null> => {
+  const prepareSecureBlob = async (choice: SecureChoice, outgoing: OutgoingEmail, accountId: string | undefined): Promise<SecureSend | null> => {
     const title = t('email_composer.secure_failed_title', 'Cannot sign or encrypt');
     const own = ownKeyFor(choice.mode, outgoing.from[0]?.email ?? '');
     if (!own) {
@@ -1856,11 +2041,12 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
         // An encrypted draft's attachments are decrypted first (rootiest/rootiest-wks#18).
         fetchBlob: async (blobId, name, type) => {
           const bytes = await fetchBlobBytes(blobId, name, type);
-          const sealer = sealerRef.current!;
+          const sealer = memberSealerRef.current!;
           if (!sealer.encrypted && !sealer.isSealed(blobId)) return bytes;
           return sealer.clearBytes(bytes, await ownEncryptionKeyIds(), draftDecryptionKeys());
         },
         upload: async (bytes) => (await uploadBytesForLogin(ownerLoginRef.current, bytes, 'message/rfc822', accountId)).blobId,
+        removesBcc: isStalwartAccount(accountId ?? jmapClient.accountId),
       });
     } catch (e) {
       if (e instanceof SecureSendError) {
@@ -1873,21 +2059,62 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     }
   };
 
-  // Is this draft saved encrypted (rootiest/rootiest-wks#18)? Once it was,
-  // or when it was opened encrypted; with "Encrypt all drafts and
-  // attachments"; or when the message will be encrypted: PGP encryption on,
-  // a key of the member's own for the From address, and a keyed recipient
-  // (every recipient, when encryption turned on by itself).
-  const draftShouldBeSealed = (fromEmail: string): boolean => {
-    if (sealerRef.current!.encrypted || encryptAllDrafts()) return true;
-    return secureEncrypt && secureMode === 'pgp' && keyedRecipients.size > 0 && !!ownKeyFor('pgp', fromEmail);
-  };
-  // Where the sealer reads and uploads attachments: the draft's account.
+  // OpenPGP drafts have the format the app shares with the webmail's
+  // Encryption plugin (rootiest/rootiest-wks#18, lib/crypto/draft-sealer),
+  // S/MIME ones that of lib/crypto/sealed-draft. The keys of the first: while
+  // Encrypt is on with OpenPGP, with "Encrypt all drafts and attachments",
+  // and once this draft was saved or opened that way.
+  const memberDraftKeys = async (fromEmail: string): Promise<SealerKeys | null> => (
+    memberSealerRef.current!.encrypted || encryptAllDrafts() || seal === 'pgp' ? sealerKeys(fromEmail) : null
+  );
+  // Where that sealer reads and uploads attachments: the draft's account.
   const sealerIo = (accountId: string | undefined): SealerIo => ({
-    fetch: async (blobId) => new Uint8Array(await jmapClient.fetchBlobArrayBuffer(blobId, undefined, undefined, accountId)),
+    fetch: (blobId) => sealDeps.fetchBlob(blobId, 'attachment', 'application/octet-stream', accountId),
     upload: async (bytes, name, type) => (await uploadBytesForLogin(ownerLoginRef.current, bytes, type, accountId)).blobId,
   });
 
+  // The key drafts are encrypted to while Encrypt is on. Without one nothing
+  // is saved, rather than a readable draft nobody asked for.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sealKey = React.useMemo(() => (seal === 'pgp' ? draftKeyRecord(secureFromEmail) : seal ? draftKeyFor(seal, secureFromEmail) : undefined), [seal, secureFromEmail, cryptoKeys]);
+  const noSealKey = !!seal && !!primaryIdentity && !sealKey
+    ? t('email_composer.secure_no_key', 'There is no key for {email} on this device. Import one under Settings → Encryption.', { email: secureFromEmail })
+    : null;
+  React.useEffect(() => {
+    if (noSealKey) toast.error(t('email_composer.save_failed', 'Failed to save'), { message: noSealKey, duration: 10_000 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noSealKey]);
+  const sealDeps: SealDeps = {
+    fetchBlob: async (blobId, name, type, accountId) => {
+      try {
+        return await fetchBlobBytes(blobId, name, type, accountId);
+      } catch (err) {
+        // A part of the readable version saved before, in a group's account.
+        if (accountId || !draftAccountRef.current) throw err;
+        return fetchBlobBytes(blobId, name, type, draftAccountRef.current);
+      }
+    },
+    upload: (bytes, type, accountId) => uploadBytesForLogin(ownerLoginRef.current, bytes, type, accountId),
+  };
+  const askedToReadRef = React.useRef(false);
+  /**
+   * No saved draft keeps the files of an encrypted one readable: upload those
+   * again that the server is about to forget. `ask`: for the passphrase, when
+   * only the encrypted copy is left.
+   */
+  const keepFiles = async (outgoing: OutgoingEmail, ask: boolean): Promise<OutgoingEmail> => {
+    const moved = await sealerRef.current.keepUploads(outgoing, sealDeps, async (sealedWith) => {
+      const record = ask ? draftKeyFor(sealedWith, secureFromEmail) : undefined;
+      if (record && !(await unlockIfUnprotected(record))) {
+        askedToReadRef.current = true;
+        await askUnlock(record, 'read');
+      }
+      return keyringAccess();
+    });
+    if (moved.size === 0) return outgoing;
+    draftPartBlobsRef.current = moveDraftPartBlobs(draftPartBlobsRef.current, moved);
+    return { ...outgoing, attachments: outgoing.attachments?.map((a) => ({ ...a, blobId: moved.get(a.blobId) ?? a.blobId })) };
+  };
   // Save one draft version (create, then destroy the previous one - #849).
   const saveDraftOnce = async (opts: { live: boolean }): Promise<string | null> => {
     const identity = primaryIdentity;
@@ -1907,15 +2134,29 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       to: finalTo, cc: finalCc, bcc: finalBcc, subject,
       body: plainTextMode ? plainBody : html, attachments, priority, tags: tagTokens, label: labelChoice,
     });
-    if (snapshot === lastSavedRef.current) return draftIdRef.current;
+    if (snapshot === lastSavedRef.current && !fromUnsaved() && !sealUnsaved()) return draftIdRef.current;
     if (snapshot === baselineRef.current && !draftIdRef.current) return null;
+    // A part of the opened draft that couldn't be copied exists nowhere else:
+    // that draft stays, and this one is saved next to it.
+    if (draft && draftIdRef.current === draft.id && attachments.some((a) => !a.blobId && a.localId.startsWith('seed-'))) {
+      draftIdRef.current = null;
+    }
+    if (noSealKey) {
+      setDraftStatus('failed');
+      throw new Error(noSealKey);
+    }
     setDraftStatus('saving');
     let outgoing: OutgoingEmail | null = null;
+    // The member's own encrypted version of it, once there is one.
+    let memberSealed: OutgoingEmail | null = null;
     let saveIn: { accountId: string | undefined; draftsMailboxId: string } = { accountId: undefined, draftsMailboxId: draftsMailbox.id };
     // Encrypted, but not yet: never kept on the device in the clear.
     let sealPending = false;
     try {
       outgoing = buildOutgoing(identity, html, { forDraft: true });
+      // A picture in the text that is still uploading isn't in this version.
+      const lacksPicture = !plainTextMode
+        && Array.from(inlineRegistryRef.current.values()).some((e) => e.uploading && !!e.cid && html.includes(e.cid));
       // A draft From a group identity is saved in the group's Drafts, like
       // its Sent copy (#1090); one without a Drafts folder there in the own.
       const target = await sendTargetFor(identity, outgoing.from[0]?.email ?? identity.email, mailboxes);
@@ -1926,41 +2167,82 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       if (target.accountId && target.draftsMailboxId) {
         saveIn = { accountId: target.accountId, draftsMailboxId: target.draftsMailboxId };
       }
-      // The draft of a message that will be encrypted is saved encrypted to
-      // the member's own key (rootiest/rootiest-wks#18); attachments not
-      // encrypted yet are, and the entries point at those copies from now on.
-      const fromEmail = outgoing.from[0]?.email ?? identity.email;
-      const keys = draftShouldBeSealed(fromEmail) ? await sealerKeys(fromEmail) : null;
-      if (keys) {
+      assertSameServer();
+      let version = outgoing;
+      // The previous version could be read on the server.
+      const replacesPlain = !!draftIdRef.current && !savedSealRef.current && !memberSealerRef.current!.encrypted;
+      const memberKeys = await memberDraftKeys(outgoing.from[0]?.email ?? identity.email);
+      if (memberKeys) {
         sealPending = true;
-        const sealed = await sealerRef.current!.seal(outgoing, keys, sealerIo(saveIn.accountId));
-        for (const [from, to] of sealed.replacements) {
-          draftPartBlobsRef.current = repointDraftPart(draftPartBlobsRef.current, from, to);
-        }
-        outgoing = sealed.outgoing;
+        const files = await keepFiles(outgoing, false).catch(() => outgoing!);
+        // Attachments not encrypted yet are, and the entries point at those
+        // copies from now on.
+        const { outgoing: sealed, replacements } = await memberSealerRef.current!.seal(files, memberKeys, sealerIo(saveIn.accountId));
+        for (const [from, to] of replacements) draftPartBlobsRef.current = repointDraftPart(draftPartBlobsRef.current, from, to);
+        version = sealed;
+        memberSealed = sealed;
         sealPending = false;
         if (loginMoved()) {
           setDraftStatus('idle');
           return draftIdRef.current;
         }
+      } else if (seal && sealKey) {
+        const files = await keepFiles(outgoing, false).catch(() => outgoing!);
+        const { sealed, moved } = await sealerRef.current.seal(files, {
+          key: sealKey,
+          accountId: saveIn.accountId,
+          note: t('email_composer.draft_encrypted_note', 'Encrypted draft. Open it in Bulwark with your key unlocked.'),
+          replacesPlain,
+        }, sealDeps);
+        draftPartBlobsRef.current = moveDraftPartBlobs(draftPartBlobsRef.current, moved);
+        version = sealed;
+        // Encrypting the files gave a switch time to land.
+        if (loginMoved()) {
+          setDraftStatus('idle');
+          return draftIdRef.current;
+        }
+      } else {
+        // An autosave asks for the passphrase once, not with every change.
+        const ask = !askedToReadRef.current;
+        outgoing = await keepFiles(outgoing, ask);
+        version = outgoing;
       }
+      // Encrypt was switched meanwhile: this version is not what was asked for.
+      if (latestSealRef.current !== seal) {
+        sealerRef.current.failed();
+        return await saveDraftOnceRef.current(opts);
+      }
+      assertSameServer();
       const saved = await saveDraftVersion(
-        outgoing,
+        version,
         saveIn.draftsMailboxId,
         draftIdRef.current ?? undefined,
         saveIn.accountId,
         draftIdRef.current ? draftAccount() : undefined,
       );
+      // Answered by the server before: it is saved again on this one.
+      if (!sameServer()) throw new Error('The mail server changed');
       const id = saved.id;
+      if ((seal || memberKeys) && replacesPlain && !loginMoved()) {
+        void removeReadableDraft(saved, draftIdRef.current ?? undefined, draftAccountRef.current);
+      }
       draftIdRef.current = id;
       draftAccountRef.current = saveIn.accountId;
       // The previous version and its part blobs are gone: point every
       // attachment at the parts of the version just created.
-      draftPartBlobsRef.current = rebaseDraftPartBlobs(
-        draftPartBlobsRef.current, outgoing.attachments ?? [], saved.attachments,
-      );
-      if (keys) sealerRef.current!.moved(matchDraftParts(outgoing.attachments ?? [], saved.attachments));
-      lastSavedRef.current = snapshot;
+      if (seal && !memberKeys) sealerRef.current.saved(saved.attachments);
+      else {
+        sealerRef.current.clear();
+        draftPartBlobsRef.current = rebaseDraftPartBlobs(
+          draftPartBlobsRef.current, version.attachments ?? [], saved.attachments,
+        );
+        if (memberKeys) memberSealerRef.current!.moved(matchDraftParts(version.attachments ?? [], saved.attachments));
+      }
+      savedSealRef.current = seal;
+      // Not the state on screen while a picture is missing: it is saved again
+      // once its upload is through.
+      lastSavedRef.current = lacksPicture ? `${snapshot}\0incomplete` : snapshot;
+      savedFromRef.current = fromKey;
       lastSaveAtRef.current = Date.now();
       setDraftStatus('saved');
       // The reader and the list show the draft in its conversation now, not
@@ -1974,25 +2256,41 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       return id;
     } catch (err) {
       setDraftStatus('failed');
+      sealerRef.current.failed();
       // The server can't be reached or no longer takes the sign-in: keep
       // the draft on the device instead (lib/compose-rescue).
       if (outgoing && !sealPending && ownerLoginRef.current && !loginMoved() && (isAuthError(err) || isTransientNetworkError(err))) {
         keptOnDeviceRef.current = true;
-        await rescueDraft(ownerLoginRef.current, {
-          id: composeIdRef.current,
-          savedAt: Date.now(),
-          outgoing,
-          draftsMailboxId: saveIn.draftsMailboxId,
-          jmapAccountId: saveIn.accountId,
-          previousDraftId: draftIdRef.current ?? undefined,
-          // Undefined is the login's own account (the getter throws without a session).
-          previousDraftAccountId: draftIdRef.current ? draftAccountRef.current : undefined,
-        });
+        try {
+          await rescueDraft(ownerLoginRef.current, {
+            id: composeIdRef.current,
+            savedAt: Date.now(),
+            // Never in the clear once this draft is one of the member's own
+            // encrypted ones (rootiest/rootiest-wks#18).
+            outgoing: memberSealed ?? outgoing,
+            ...(memberSealerRef.current!.encrypted || encryptAllDrafts() ? { encrypt: 'pgp' as const } : {}),
+            // As it is marked now: the save may have started before.
+            ...(latestSealRef.current ? { encrypt: latestSealRef.current } : {}),
+            draftsMailboxId: sameServer() ? saveIn.draftsMailboxId : undefined,
+            jmapAccountId: sameServer() ? saveIn.accountId : undefined,
+            previousDraftId: draftIdRef.current ?? undefined,
+            // Undefined is the login's own account (the getter throws without a session).
+            previousDraftAccountId: draftIdRef.current ? draftAccountRef.current : undefined,
+          });
+        } catch (keepErr) {
+          // Kept nowhere: a save that failed, so the text stays on screen.
+          // The ref stays set: the save runs again once the session is back.
+          console.warn('[compose] keeping the draft on the device failed', keepErr);
+          throw err;
+        }
         throw new DraftKeptOnDeviceError(err);
       }
       throw err;
     }
   };
+
+  const saveDraftOnceRef = React.useRef(saveDraftOnce);
+  saveDraftOnceRef.current = saveDraftOnce;
 
   // Serialize saves: a save that starts while another is in flight waits
   // for it, so two versions can never race (#303).
@@ -2024,7 +2322,11 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    if (!isDirty || !needsSave || !draftsMailbox || !primaryIdentity) return;
+    if (!isDirty || !needsSave || copyingDraftParts || !draftsMailbox || !primaryIdentity) return;
+    if (noSealKey) {
+      setDraftStatus('failed');
+      return;
+    }
     const sinceLast = Date.now() - lastSaveAtRef.current;
     const wait = Math.max(2000, autoSaveDraftInterval - sinceLast);
     saveTimerRef.current = setTimeout(() => {
@@ -2038,17 +2340,30 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
+    // The end of an upload is one more reason: a picture in the text changes
+    // nothing in the snapshot.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSnapshot, draftsMailbox?.id, primaryIdentity?.id]);
+  }, [currentSnapshot, draftsMailbox?.id, primaryIdentity?.id, hasUploadInFlight, copyingDraftParts, fromKey, fromChanged, unsentRuns, seal, noSealKey]);
 
-  // A draft kept on the device while the composer stayed open goes to the
-  // server once the session (or the connection) is back.
+  // A draft that couldn't reach the server while the composer stayed open
+  // goes there once the session (or the connection) is back.
   React.useEffect(() => {
     if (!sessionUp || !online || !keptOnDeviceRef.current || sendingRef.current) return;
     saveDraftRef.current({ live: true }).catch((err) => {
       console.warn('[compose] saving the kept draft failed', err);
     });
   }, [sessionUp, online]);
+
+  // The change a failed save was for is taken back: what the last save holds
+  // is on screen again, and a copy kept on the device is out of date.
+  React.useEffect(() => {
+    if (needsSave || draftStatus !== 'failed') return;
+    setDraftStatus(lastSavedRef.current ? 'saved' : 'idle');
+    if (keptOnDeviceRef.current && ownerLoginRef.current) {
+      keptOnDeviceRef.current = false;
+      void forgetRescuedDraft(ownerLoginRef.current, composeIdRef.current);
+    }
+  }, [needsSave, draftStatus]);
 
   // ── Close guard ──────────────────────────────────────────────────────
 
@@ -2058,9 +2373,58 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     ? t('email_composer.save_failed_no_identity', 'Your sender identities could not be loaded, so this draft cannot be saved. Check your connection, or copy your text before closing.')
     : !draftsMailbox
       ? t('email_composer.save_failed_no_drafts', 'There is no Drafts folder to save this draft to.')
-      : null;
+      : noSealKey;
 
+  // Settles once no attachment is uploading any more: uploaded, failed or
+  // removed.
+  const uploadWaitersRef = React.useRef<Array<() => void>>([]);
+  React.useEffect(() => {
+    if (hasUploadInFlight) return;
+    for (const settled of uploadWaitersRef.current.splice(0)) settled();
+  }, [hasUploadInFlight]);
+  const uploadsSettled = (): Promise<void> => (
+    latestRef.current.attachments.some((a) => a.uploading)
+      ? new Promise((resolve) => { uploadWaitersRef.current.push(resolve); })
+      : Promise.resolve()
+  );
+
+  // A file whose upload failed can't go into the draft: the user decides.
+  const savesWithoutFailedFiles = (): Promise<boolean> => {
+    const failed = latestRef.current.attachments.filter((a) => !!a.error);
+    if (failed.length === 0) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      Alert.alert(
+        t('email_composer.upload_failed', 'Failed to upload {filename}', { filename: failed.map((a) => a.name).join(', ') }),
+        t('email_composer.save_without_failed_files', 'The draft is saved without the files that could not be uploaded.'),
+        [
+          { text: t('email_composer.cancel', 'Cancel'), style: 'cancel', onPress: () => resolve(false) },
+          { text: t('email_composer.save_draft', 'Save draft'), onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      );
+    });
+  };
+
+  // Another login is active: saving writes nothing (saveDraftOnce), so
+  // closing now would drop the text as if it had been saved.
+  const refuseSaveAfterSwitch = (): boolean => {
+    if (!loginMoved()) return false;
+    Alert.alert(
+      t('email_composer.login_switched_title', 'Account switched'),
+      t(
+        'email_composer.login_switched_save_body',
+        'You started this message in {account}. Switch back to that account to save it.',
+        { account: ownerAccountLabel() },
+      ),
+    );
+    return true;
+  };
+
+  /** Save draft was picked and is still at it (it waits for uploads and a send). */
+  const closingRef = React.useRef(false);
   const saveAndClose = async (proceed: () => void) => {
+    // Already closing, or the message went out while the question was open.
+    if (closingRef.current || allowLeaveRef.current) return;
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
@@ -2071,26 +2435,26 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       Alert.alert(t('email_composer.save_failed', 'Failed to save'), draftUnsavableReason);
       return;
     }
-    // Another login is active: saving writes nothing (saveDraftOnce), so
-    // closing now would drop the text as if it had been saved.
-    if (loginMoved()) {
-      Alert.alert(
-        t('email_composer.login_switched_title', 'Account switched'),
-        t(
-          'email_composer.login_switched_save_body',
-          'You started this message in {account}. Switch back to that account to save it.',
-          { account: ownerAccountLabel() },
-        ),
-      );
-      return;
-    }
+    if (refuseSaveAfterSwitch()) return;
+    closingRef.current = true;
     setSavingDraft(true);
     try {
-      await saveDraft({ live: true });
+      // A send on its way closes the composer itself once it is through. One
+      // that was stopped or failed leaves the text to save.
+      await sendRunRef.current;
+      if (allowLeaveRef.current) return;
+      // A file still on its way is part of the draft.
+      await uploadsSettled();
+      if (discardedRef.current || !(await savesWithoutFailedFiles())) return;
+      if (discardedRef.current || refuseSaveAfterSwitch()) return;
+      await saveDraftRef.current({ live: true });
+      // Back and Discard during the save closed the composer already.
+      if (discardedRef.current) return;
       allowLeaveRef.current = true;
       announceKeptDraft();
       proceed();
     } catch (err) {
+      if (discardedRef.current) return;
       if (err instanceof DraftKeptOnDeviceError) {
         // Kept on the device: it goes to Drafts once the session is back.
         closedWithKeptDraftRef.current = true;
@@ -2109,7 +2473,9 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
         err instanceof Error ? err.message : String(err),
       );
     } finally {
+      closingRef.current = false;
       setSavingDraft(false);
+      if (!allowLeaveRef.current) countUnsentRun();
     }
   };
 
@@ -2118,21 +2484,27 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   // brings the draft back in a composer, as a draft opened from the list.
   const announceKeptDraft = () => {
     const id = draftIdRef.current;
-    if (!id || loginMoved()) return;
+    // Not while the message is being sent: it is no draft any more then.
+    if (!id || loginMoved() || sendingRef.current) return;
     const account = draftAccountRef.current;
+    // The notice outlives the composer: on a changed server the id names another message.
     showDraftSavedNotice({
+      loginMoved,
       open: () => {
-        getFullEmail(id, account)
+        Promise.resolve().then(assertSameServer).then(() => getFullEmail(id, account))
           .then((full) => navigation.navigate('Compose', { draft: draftContextFromEmail(full, account) }))
           .catch(() => toast.error(t('email_list.open_draft_failed', 'Could not open the draft.')));
       },
       discard: () => {
-        discardDraft(id, account, draftThreadOf({ replyTo, draft })).catch((err) => console.warn('[compose] discard failed', err));
+        Promise.resolve().then(assertSameServer).then(() => discardDraft(id, account, draftThreadOf({ replyTo, draft }))).catch((err) => console.warn('[compose] discard failed', err));
       },
     }, t);
   };
 
   const discardAndClose = (proceed: () => void) => {
+    // The message went out while the question was open.
+    if (allowLeaveRef.current) return;
+    discardedRef.current = true;
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
@@ -2148,11 +2520,11 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       void (async () => {
         try { await inflightSaveRef.current; } catch { /* ignore */ }
         const id = draftIdRef.current ?? autosaved;
+        assertSameServer();
         // Out of its conversation too: the reader and the list's count
         // kept the discarded draft until the conversation was read again.
-        discardDraft(id, draftAccountRef.current, draftThreadOf({ replyTo, draft }))
-          .catch((err) => console.warn('[compose] discard failed', err));
-      })();
+        await discardDraft(id, draftAccountRef.current, draftThreadOf({ replyTo, draft }));
+      })().catch((err) => console.warn('[compose] discard failed', err));
     }
     allowLeaveRef.current = true;
     proceed();
@@ -2185,7 +2557,10 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   // nothing (webmail handleClose savedAlready). Read from the editor itself,
   // whose change messages can lag the last keystrokes.
   const savedAlready = async (): Promise<boolean> => {
-    if (!draftIdRef.current || !lastSavedRef.current || draftStatus === 'failed') return false;
+    if (!draftIdRef.current || !lastSavedRef.current || draftStatus === 'failed' || sendingRef.current) return false;
+    if (fromUnsaved() || sealUnsaved()) return false;
+    // The saved draft lacks a file that is still uploading or failed to.
+    if (latestRef.current.attachments.some((a) => a.uploading || !!a.error)) return false;
     let html = latestRef.current.bodyHtml;
     if (!plainTextMode) {
       try {
@@ -2288,6 +2663,11 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     }
   };
 
+  // Files added since the list last rendered: several picked at once are
+  // checked in one go, before the list shows the first of them.
+  const justAddedRef = React.useRef<AttachmentEntry[]>([]);
+  React.useEffect(() => { justAddedRef.current = []; }, [attachments]);
+
   // Server limits: refuse files the upload endpoint would reject and keep
   // the per-message attachment total under the mail capability's ceiling.
   const checkAttachmentSize = (size: number, inline: boolean): boolean => {
@@ -2303,8 +2683,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     }
     const maxTotal = jmapClient.getMaxSizeAttachmentsPerEmail();
     if (!inline && maxTotal) {
-      const total = attachments.filter((a) => !a.inline && !a.error).reduce((n, a) => n + a.size, 0) + size;
-      if (total > maxTotal) {
+      if (attachedFilesSize(latestRef.current.attachments, justAddedRef.current) + size > maxTotal) {
         Alert.alert(
           t('email_composer.attach', 'Attach'),
           t('email_composer.attachments_too_large_total', 'The attachments would exceed the {max} this server allows per message.', {
@@ -2338,6 +2717,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       abort: new AbortController(),
     };
     setAttachments((prev) => [...prev, entry]);
+    justAddedRef.current.push(entry);
     if (asset.inline && asset.cid) inlineRegistryRef.current.set(asset.cid, entry);
     return entry;
   };
@@ -2379,6 +2759,8 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
         ? t('email_composer.upload_login_switched', 'Not uploaded: the account was switched')
         : e instanceof Error ? e.message : t('email_composer.upload_failed_short', 'Upload failed');
       updateAttachment(entry.localId, { uploading: false, progress: undefined, error: message });
+      // Save draft is waiting for this upload and asks about it itself.
+      if (closingRef.current) return;
       Alert.alert(
         t('email_composer.upload_failed', 'Failed to upload {filename}', { filename: entry.name }),
         message,
@@ -2488,7 +2870,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     { label: t('email_composer.attach_this_device', 'This device'), icon: <Smartphone size={18} color={c.textSecondary} />, onPress: () => { void pickFileAttachments(); } },
     ...(hasServerFiles ? [{
       label: t('email_composer.attach_bulwark_files', 'Bulwark Files'),
-      icon: <FolderOpen size={18} color={c.textSecondary} />,
+      icon: <Folder size={18} color={c.textSecondary} />,
       onPress: () => { if (!refuseAttachAfterSwitch()) setFilesPickerOpen(true); },
     }] : []),
   ];
@@ -2510,6 +2892,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
         uploading: true,
       };
       setAttachments((prev) => [...prev, entry]);
+      justAddedRef.current.push(entry);
       void (async () => {
         try {
           assertComposerLogin(ownerLoginRef.current);
@@ -2576,7 +2959,11 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       if (entry.uri) {
         await filePreview.open({ from: 'local', uri: entry.uri, name: entry.name, type: entry.type, size: entry.size });
       } else if (entry.blobId) {
-        await filePreview.open({ from: 'blob', blobId: entry.blobId, name: entry.name, type: entry.type, size: entry.size });
+        // After a save the file is a part of the draft version just made, in
+        // the account that one was saved in.
+        const live = liveBlobId(draftPartBlobsRef.current, entry.blobId);
+        const accountId = live === entry.blobId ? undefined : draftAccountRef.current;
+        await filePreview.open({ from: 'blob', blobId: live, accountId, name: entry.name, type: entry.type, size: entry.size });
       }
     } catch (err) {
       Alert.alert(t('email_composer.attach', 'Attach'), err instanceof Error ? err.message : String(err));
@@ -2588,8 +2975,8 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   // Switch this one message between rich and plain text (#1022). The body is
   // converted in place and the embedded signature survives in the target
   // format (lib/compose-format). Formatting is dropped going to plain text
-  // and doesn't come back on a second switch; images the user inserted stay
-  // on as ordinary attachments rather than silently not being sent.
+  // and doesn't come back on a second switch; images in the text stay on as
+  // ordinary attachments rather than silently not being sent.
   const togglePlainTextMode = async () => {
     const separator = signatureSeparatorEnabled;
     if (plainTextMode) {
@@ -2604,7 +2991,12 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       html = (await editorRef.current?.getHtml()) ?? html;
     } catch { /* the last change message is the best we have */ }
     setPlainBody(htmlComposeBodyToPlainText(html, signatureIdentity, { separator }));
-    setAttachments((prev) => (prev.some((a) => a.inline) ? prev.map((a) => (a.inline ? { ...a, inline: false } : a)) : prev));
+    const inText = rewriteInlineImages(html).usedCids
+      .map((cid) => inlineRegistryRef.current.get(cid))
+      .filter((e): e is AttachmentEntry => !!e);
+    // Not the pictures a reply quotes: a plain-text reply leaves them out.
+    const quoted = isReplyLike && mode !== 'forward' ? seedCidSet : new Set<string>();
+    setAttachments((prev) => picturesToFiles(prev, inText, quoted));
     setPlainTextMode(true);
   };
 
@@ -2689,10 +3081,13 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   } | null>(null);
 
   const insertPlainText = (text: string) => {
-    const sel = plainSelectionRef.current;
+    // The field reports a caret only once it had the focus. Before that the
+    // text goes where writing starts: above the quote or the signature.
+    const sel = plainSelectionRef.current ?? (isReplyLike ? { start: 0, end: 0 } : null);
     setPlainBody((prev) => {
-      const start = sel ? Math.min(sel.start, prev.length) : prev.length;
-      const end = sel ? Math.min(sel.end, prev.length) : prev.length;
+      if (!sel) return insertBeforePlainTextSignature(prev, text, signatureIdentity);
+      const start = Math.min(sel.start, prev.length);
+      const end = Math.min(sel.end, prev.length);
       return prev.slice(0, start) + text + prev.slice(end);
     });
   };
@@ -2813,8 +3208,9 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   const [overrideName, setOverrideName] = React.useState('');
   const [overrideEmail, setOverrideEmail] = React.useState('');
   const openFromOptions = () => {
-    setTagDraft(subAddressTag);
-    setOverrideEnabled(!!shownFromOverride);
+    if (!subAddressingEnabled && !customFromEnabled) return;
+    setTagDraft(subAddressingEnabled ? subAddressTag : '');
+    setOverrideEnabled(customFromEnabled && !!shownFromOverride);
     setOverrideName(shownFromOverride?.name ?? primaryIdentity?.name ?? '');
     setOverrideEmail(shownFromOverride?.email ?? primaryIdentity?.email ?? '');
     setFromOptionsOpen(true);
@@ -2839,8 +3235,12 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       setSubAddressTag('');
     } else {
       setFromOverride(null);
-      if (tagDraft && tagError) return;
-      setSubAddressTag(tagDraft.trim());
+      if (!subAddressingEnabled) {
+        setSubAddressTag('');
+      } else {
+        if (tagDraft && tagError) return;
+        setSubAddressTag(tagDraft.trim());
+      }
     }
     setFromOptionsOpen(false);
   };
@@ -3041,13 +3441,16 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
   // twice. The same flag pauses the autosave while a send is in flight.
   const performSend = async (holdForSeconds?: number, scheduledAt?: Date) => {
     if (!canSend || !primaryIdentity || !sentMailbox) return;
-    if (sendingRef.current) return;
+    // Nor while Save draft is closing the composer.
+    if (sendingRef.current || closingRef.current) return;
     sendingRef.current = true;
-    try {
-      await performSendInner(holdForSeconds, scheduledAt);
-    } finally {
+    const run = performSendInner(holdForSeconds, scheduledAt).finally(() => {
       sendingRef.current = false;
-    }
+      sendRunRef.current = null;
+      if (!allowLeaveRef.current) countUnsentRun();
+    });
+    sendRunRef.current = run.catch(() => undefined);
+    await run;
   };
 
   const performSendInner = async (holdForSeconds?: number, scheduledAt?: Date) => {
@@ -3097,8 +3500,42 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       return;
     }
 
+    if (sendLabel?.requireEncryption && !secureEncrypt) {
+      toast.error(t('classification.encryption_required', 'This label requires encryption. Enable S/MIME or OpenPGP encryption in the composer.'));
+      setOptionsSheetOpen(true);
+      return;
+    }
+
     if (!(await passesSendWarnings(plainTextMode ? plainBody : liveBodyHtml, !!scheduledAt))) return;
-    if (!(await passesSendConfirmation())) return;
+    const protectionOk = await checkProtection({
+      senderEmail: primaryIdentity?.email,
+      label: sendLabel?.id,
+      recipients: [
+        ...expandRecipients(finalTo).map((r) => r.email),
+        ...expandRecipients(finalCc).map((r) => r.email),
+        ...expandRecipients(finalBcc).map((r) => r.email),
+      ],
+      subject,
+      text: plainTextMode ? plainBody : htmlToPlainText(liveBodyHtml),
+      files: attachments.map((a) => ({ name: a.name, size: a.size })),
+    }, {
+      block: (message) => toast.error(message),
+      inform: (message) => toast.info(message),
+      confirm: (message) => new Promise<boolean>((resolve) => {
+        Alert.alert(
+          t('email_composer.send_confirm.title', 'Send this message?'),
+          message,
+          [
+            { text: t('email_composer.cancel', 'Cancel'), style: 'cancel', onPress: () => resolve(false) },
+            { text: t('email_composer.send', 'Send'), onPress: () => resolve(true) },
+          ],
+          { cancelable: true, onDismiss: () => resolve(false) },
+        );
+      }),
+    });
+    if (!protectionOk || discardedRef.current) return;
+    if (refuseSendAfterSwitch()) return;
+    if (!(await passesSendConfirmation()) || discardedRef.current) return;
 
     // Autosave must not race the send: cancel a scheduled save and let an
     // in-flight one finish so its version can be destroyed after the send.
@@ -3110,8 +3547,17 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       try { await inflightSaveRef.current; } catch { /* stale version stays; cleaned up below */ }
     }
     // The confirmations above wait for the user, long enough for a
-    // notification tap to switch logins.
-    if (refuseSendAfterSwitch()) return;
+    // notification tap to switch logins or a discard to close the composer.
+    if (discardedRef.current || refuseSendAfterSwitch()) return;
+    // Re-read the body after async waits so edits made meanwhile go out.
+    if (!plainTextMode) {
+      try {
+        liveBodyHtml = (await editorRef.current?.getHtml()) ?? latestRef.current.bodyHtml;
+      } catch {
+        liveBodyHtml = latestRef.current.bodyHtml;
+      }
+      if (discardedRef.current) return;
+    }
 
     // Offline, or the connection fails on the way: the message waits in the
     // Outbox and goes out once the app is back online (parity 04/09/10
@@ -3128,13 +3574,15 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
         identity: primaryIdentity,
         fromEmail: outgoing.from[0]?.email ?? primaryIdentity.email,
         sentMailboxId: sentMailbox.id,
-        draftsMailboxId: draftsMailbox?.id,
+        draftsMailboxId: sameServer() ? draftsMailbox?.id : undefined,
         draftId: draftIdRef.current ?? undefined,
         draftAccountId: draftIdRef.current ? draftAccount() : undefined,
         requestDsn,
         requireTls,
+        labelId: sendLabel?.id,
         scheduledAt: scheduledAt?.toISOString(),
-        original: replyTo?.originalEmailId
+        lookUpIds: openedOnThisServer() ? undefined : true,
+        original: replyTo?.originalEmailId && openedOnThisServer()
           ? { emailId: replyTo.originalEmailId, accountId: replyTo.jmapAccountId, keyword: mode === 'forward' ? '$forwarded' : '$answered' }
           : undefined,
       }, { maybeSent });
@@ -3151,6 +3599,10 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
     };
 
     setSending(true);
+    // The signed or encrypted messages, once the send request is on its way.
+    let submitted: SecureSend | undefined;
+    // The login whose Bcc copies are on their way.
+    let bccSentFor: string | null = null;
     try {
       let outgoing = buildOutgoing(primaryIdentity, liveBodyHtml, { forDraft: false });
       const secureChoice: SecureChoice | null = secureSign || secureEncrypt
@@ -3158,7 +3610,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
         : null;
       // Attachments of an encrypted draft (rootiest/rootiest-wks#18) go out
       // decrypted: the key must be unlocked, and the server reachable.
-      const sealer = sealerRef.current!;
+      const sealer = memberSealerRef.current!;
       const unsealing = sealer.encrypted || encryptAllDrafts() || sealer.hasSealed(outgoing);
       if (unsealing && (outgoing.attachments?.length ?? 0) > 0) {
         if (!useNetworkStore.getState().online) {
@@ -3190,25 +3642,66 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       // A group or shared identity sends from its own account, and its Sent
       // copy goes there (#1090).
       const target = await sendTargetFor(primaryIdentity, outgoing.from[0]?.email ?? primaryIdentity.email, mailboxes);
-      if (refuseSendAfterSwitch()) return;
+      if (!openedOnThisServer()) {
+        const fromEmail = outgoing.from[0]?.email ?? primaryIdentity.email;
+        Object.assign(target, await lookedUpTarget({ identity: primaryIdentity, fromEmail }));
+        assertSendable(target, fromEmail);
+      }
+      if (discardedRef.current || refuseSendAfterSwitch()) return;
       if (unsealing && !secureChoice && (outgoing.attachments?.length ?? 0) > 0) {
         outgoing = await sealer.unsealForSend(outgoing, sealerIo(target.accountId), await ownEncryptionKeyIds(), draftDecryptionKeys());
         if (queuedOutgoing) queuedOutgoing = outgoing;
-        if (refuseSendAfterSwitch()) return;
+        if (discardedRef.current || refuseSendAfterSwitch()) return;
+      }
+      outgoing.attachments = (await keepFiles(outgoing, true)).attachments;
+      if (discardedRef.current || refuseSendAfterSwitch()) return;
+      // Warn before replying from another account than the message arrived in (#1666).
+      if (replyTo?.originalEmailId && mode !== 'forward') {
+        const originAccount = replyTo.jmapAccountId ?? jmapClient.accountId;
+        const sendAccount = target.accountId ?? jmapClient.accountId;
+        if (originAccount && sendAccount && originAccount !== sendAccount) {
+          const originName = jmapClient.currentSession?.accounts?.[originAccount]?.name || originAccount;
+          const sendName = jmapClient.currentSession?.accounts?.[sendAccount]?.name || outgoing.from[0]?.email || sendAccount;
+          const confirmed = await new Promise<boolean>((resolve) => {
+            Alert.alert(
+              t('email_composer.different_account_title', 'Send from another account?'),
+              t(
+                'email_composer.different_account_body',
+                'This message came to {origin}, and you are replying from {sender}.',
+                { origin: originName, sender: sendName },
+              ),
+              [
+                { text: t('email_composer.cancel', 'Cancel'), style: 'cancel', onPress: () => resolve(false) },
+                { text: t('email_composer.send', 'Send'), onPress: () => resolve(true) },
+              ],
+              { cancelable: true, onDismiss: () => resolve(false) },
+            );
+          });
+          if (!confirmed || discardedRef.current || refuseSendAfterSwitch()) return;
+        }
       }
       const submissionAccountId = target.accountId ?? jmapClient.connectedAccountId ?? undefined;
-      let rawBlobId: string | undefined;
+      let secureSend: SecureSend | undefined;
       if (secureChoice) {
-        const blobId = await prepareSecureBlob(secureChoice, outgoing, target.accountId);
-        if (!blobId) return;
-        if (refuseSendAfterSwitch()) return;
-        rawBlobId = blobId;
+        const prepared = await prepareSecureBlob(secureChoice, outgoing, target.accountId);
+        if (!prepared) return;
+        if (discardedRef.current || refuseSendAfterSwitch()) return;
+        secureSend = prepared;
       }
+      if (sendLabel?.requireEncryption && !secureSend) {
+        toast.error(t('classification.encryption_required', 'This label requires encryption. Enable S/MIME or OpenPGP encryption in the composer.'));
+        return;
+      }
+      submitted = secureSend;
+      assertSameServer();
+      // The server counts a hold from now: the questions above took time.
+      const holdFor = scheduledAt ? resolveHoldForScheduledAt(scheduledAt) : holdForSeconds;
+      if (holdFor === null) return;
       const result = await sendEmail(
         outgoing,
         target.identityId,
         target.sentMailboxId ?? sentMailbox.id,
-        holdForSeconds,
+        holdFor,
         {
           draftsMailboxId: target.accountId ? target.draftsMailboxId : draftsMailbox?.id,
           draftId: draftIdRef.current ?? undefined,
@@ -3218,7 +3711,15 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
           // hides the toggles the account's submission extensions lack).
           requestDsn: requestDsn && supportsSubmissionExtension('DSN', target.accountId),
           requireTls: requireTls && supportsSubmissionExtension('REQUIRETLS', target.accountId),
-          rawBlobId,
+          ...secureSend,
+          beforeBccCopies: async () => {
+            const login = ownerLoginRef.current;
+            if (!login || !secureSend?.bccCopies) return;
+            bccSentFor = login;
+            await bccSendStarted(login, {
+              id: composeIdRef.current, subject: outgoing.subject, recipients: secureSend.bccCopies.map((c) => c.recipient),
+            });
+          },
         },
       );
       draftIdRef.current = null;
@@ -3235,17 +3736,30 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
         const { title, message } = partlyRefusedWarning(refused, t);
         toast.warning(title, { message, duration: 10_000 });
       }
+      // The message is out, but not for these: nothing sends it to them again.
+      const missedBcc = result.missedBcc ?? [];
+      if (missedBcc.length > 0) {
+        const { title, message } = missedBccNotice(missedBcc, t);
+        Alert.alert(title, message);
+      }
       // A switch during the send: the original's id and the trusted senders
       // book below are the other login's now.
       const sameLogin = !loginMoved();
-      // Flag the original so the list shows the reply/forward arrow; best
-      // effort - the message already left.
-      if (replyTo?.originalEmailId && sameLogin) {
+      // Flag the original so the list shows the reply/forward arrow (and mark
+      // it and earlier unread thread messages read when enabled); best effort.
+      const markReadOnReply = useSettingsStore.getState().markReadOnReply !== false;
+      if (replyTo?.originalEmailId && sameLogin && openedOnThisServer()) {
+        const keyword: '$answered' | '$forwarded' = mode === 'forward' ? '$forwarded' : '$answered';
         void patchKeywordsForEmails(
           [replyTo.originalEmailId],
-          { [mode === 'forward' ? '$forwarded' : '$answered']: true },
+          replyKeywordPatch(keyword, markReadOnReply),
           replyTo.jmapAccountId,
         ).catch(() => undefined);
+        if (markReadOnReply && mode !== 'forward') {
+          void markEarlierUnreadInThread(replyTo.originalEmailId, undefined, replyTo.jmapAccountId);
+        }
+      } else if (!replyTo?.originalEmailId && draft?.inReplyTo?.length && sameLogin) {
+        void markAnsweredByInReplyTo(result.emailId, draft.inReplyTo, target.accountId, markReadOnReply);
       }
       // People you reply to are people you trust: allow their remote content
       // from now on (webmail 1.5.x). Not while the organisation blocks remote
@@ -3281,8 +3795,9 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
           login: ownerLoginRef.current,
           from: outgoing.from,
           to: [...outgoing.to, ...(outgoing.cc ?? []), ...(outgoing.bcc ?? [])],
+          draftsMailboxId: target.accountId ? target.draftsMailboxId : draftsMailbox?.id,
         });
-      } else if (refused.length === 0) {
+      } else if (refused.length === 0 && missedBcc.length === 0) {
         // Held sends get the undo bar instead (webmail b03a0c1d), and refused
         // recipients the warning above.
         toast.success(t('notifications.email_sent', 'Email sent successfully'));
@@ -3296,7 +3811,13 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
         && queueForLater(queuedOutgoing, true)) {
         return;
       }
-      if (e instanceof RequestTimeoutError) {
+      // The Bcc recipients' own messages wait for the server's answer, so
+      // whatever became of this one, they didn't get theirs.
+      const bccNotSent = submitted?.bccCopies?.length
+        ? `\n\n${missedBccNotice(submitted.bccCopies, t).message}`
+        : '';
+      const answerLost = secureEncrypt && !!submitted && mayHaveGoneOut(e, true);
+      if (e instanceof RequestTimeoutError || answerLost) {
         // The request may have reached the server; a blind retry would send
         // the message twice (#702).
         Alert.alert(
@@ -3304,7 +3825,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
           t(
             'email_composer.send_timeout_body',
             'The message may already have gone out. Check your Sent folder before sending it again.',
-          ),
+          ) + bccNotSent,
         );
         return;
       }
@@ -3316,7 +3837,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
           t(
             'email_composer.send_unconfirmed_body',
             'The server did not confirm the send. Check your Sent folder before sending again. Your draft has been kept.',
-          ),
+          ) + bccNotSent,
         );
         return;
       }
@@ -3331,24 +3852,32 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
       }
       Alert.alert(t('email_composer.send_failed', 'Send failed'), composerSendFailureMessage(e, t));
     } finally {
+      if (bccSentFor) void bccSendFinished(bccSentFor, composeIdRef.current);
       setSending(false);
     }
   };
 
-  // A new message has no title: the empty fields already say what it is.
   const headerTitle =
     mode === 'forward' ? t('email_composer.forward', 'Forward')
     : mode === 'replyAll' ? t('email_composer.reply_all', 'Reply All')
     : replyTo ? t('email_composer.reply', 'Reply')
-    : '';
+    : t('email_composer.new_message', 'New message');
 
   const fromDisplay = React.useMemo(() => {
     if (!primaryIdentity) return identityError ? t('email_composer.identity_unavailable', 'Identity unavailable') : t('common.loading', 'Loading...');
     const { from } = senderAddress(primaryIdentity);
     // An IDN domain arrives in its xn-- form; show it as written (#1100).
     const email = toUnicodeEmail(from.email);
-    return from.name ? `${from.name} <${email}>` : email;
-  }, [primaryIdentity, identityError, senderAddress, t]);
+    const base = from.name ? `${from.name} <${email}>` : email;
+    if (hasMultipleAccounts) {
+      const acct = ownerAccountLabel();
+      if (acct && !base.toLowerCase().includes(acct.toLowerCase())) {
+        return `${base} (${acct})`;
+      }
+    }
+    return base;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primaryIdentity, identityError, senderAddress, t, hasMultipleAccounts]);
 
   const draftStatusText =
     savingDraft || draftStatus === 'saving' ? t('email_composer.saving', 'Saving...')
@@ -3430,55 +3959,69 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
               onLongPress={withLongPressHaptic(() => setChipMenu({ field, index: i }))}
             />
           ))}
-          <TextInput
-            // No full-screen keyboard in landscape: it would hide the suggestions
-            // and the text around the field.
-            disableFullscreenUI
-            accessibilityLabel={label}
-            style={[styles.recipientInput, invalidInput && styles.recipientInputInvalid]}
-            placeholder={placeholder}
-            placeholderTextColor={c.textMuted}
-            value={input}
-            onChangeText={(text) => {
-              changeFieldInput(field, text);
-              measureFieldRow(field);
-            }}
-            onFocus={() => {
-              setActiveField(field);
-              // A phone in landscape: no room for suggestions above the
-              // keyboard, so the full-screen picker takes the typing (U-069).
-              if (needsRecipientPicker({ shortHeight, windowHeight, keyboardObstruction: kbObstruction, fieldBottom: null })) {
-                openRecipientPicker(field);
-              } else {
+          <View style={styles.recipientInputWrap}>
+            {!input && (
+              <Text
+                style={styles.recipientPlaceholder}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                pointerEvents="none"
+                importantForAccessibility="no"
+              >
+                {placeholder}
+              </Text>
+            )}
+            <TextInput
+              // No full-screen keyboard in landscape: it would hide the suggestions
+              // and the text around the field.
+              disableFullscreenUI
+              multiline={false}
+              numberOfLines={1}
+              accessibilityLabel={label}
+              accessibilityHint={placeholder}
+              style={[styles.recipientInput, invalidInput && styles.recipientInputInvalid]}
+              value={input}
+              onChangeText={(text) => {
+                changeFieldInput(field, text);
                 measureFieldRow(field);
-              }
-            }}
-            onBlur={() => {
-              setTimeout(() => {
-                if (!isPickingSuggestion.current) {
-                  addTyped(field);
+              }}
+              onFocus={() => {
+                setActiveField(field);
+                // A phone in landscape: no room for suggestions above the
+                // keyboard, so the full-screen picker takes the typing (U-069).
+                if (needsRecipientPicker({ shortHeight, windowHeight, keyboardObstruction: kbObstruction, fieldBottom: null })) {
+                  openRecipientPicker(field);
+                } else {
+                  measureFieldRow(field);
                 }
-                setActiveField((f) => (f === field ? null : f));
-                isPickingSuggestion.current = false;
-              }, 200);
-            }}
-            // Return turns typed text into a chip; on an empty field it
-            // moves on to the subject.
-            returnKeyType="next"
-            onSubmitEditing={() => {
-              if (inputFor(field).trim()) addTyped(field);
-              else subjectRef.current?.focus();
-            }}
-            blurOnSubmit={false}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            // The contact suggestions below are the autocomplete here, not
-            // the system's autofill (webmail: autoComplete off).
-            autoComplete="off"
-            importantForAutofill="no"
-            textContentType="none"
-          />
+              }}
+              onBlur={() => {
+                setTimeout(() => {
+                  if (!isPickingSuggestion.current) {
+                    addTyped(field);
+                  }
+                  setActiveField((f) => (f === field ? null : f));
+                  isPickingSuggestion.current = false;
+                }, 200);
+              }}
+              // Return turns typed text into a chip; on an empty field it
+              // moves on to the subject.
+              returnKeyType="next"
+              onSubmitEditing={() => {
+                if (inputFor(field).trim()) addTyped(field);
+                else subjectRef.current?.focus();
+              }}
+              blurOnSubmit={false}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              // The contact suggestions below are the autocomplete here, not
+              // the system's autofill (webmail: autoComplete off).
+              autoComplete="off"
+              importantForAutofill="no"
+              textContentType="none"
+            />
+          </View>
         </View>
         {activeField === field && !pickerField && (suggestions.length > 0 || (canSearchServer && !!input.trim())) && (
           <RecipientSuggestionList
@@ -3505,7 +4048,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
             accessibilityLabel={t('compose_send.picker_button', 'Add from contacts')}
             testID="composer-recipient-picker"
           >
-            <BookUser size={18} color={c.textSecondary} />
+            <Users size={18} color={c.textSecondary} />
           </Pressable>
         )}
         {field === 'to' && !ccVisible && (
@@ -3513,7 +4056,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
             <Text style={styles.ccToggleText}>{t('email_composer.cc', 'Cc')}</Text>
           </Pressable>
         )}
-        {field === 'cc' && !bccVisible && (
+        {field === 'to' && !bccVisible && (
           <Pressable onPress={() => setBccVisible(true)} style={styles.ccToggle} hitSlop={10} accessibilityRole="button">
             <Text style={styles.ccToggleText}>{t('email_composer.bcc', 'Bcc')}</Text>
           </Pressable>
@@ -3531,6 +4074,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
           style={styles.headerBtn}
           disabled={savingDraft}
           accessibilityRole="button"
+          onLongPress={showButtonName}
           accessibilityLabel={t('common.close', 'Close')}
         >
           {savingDraft ? <ActivityIndicator size="small" color={c.text} /> : <X size={22} color={c.text} />}
@@ -3561,51 +4105,45 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
             onLongPress={showButtonName}
             accessibilityLabel={t('email_composer.discard', 'Discard')}
           >
-            <Trash2 size={20} color={c.text} />
+            <Trash2 size={20} color={c.textMuted} />
           </Pressable>
-          <Pressable
-            onPress={() => setAttachMenuOpen(true)}
-            style={styles.headerBtn}
-            hitSlop={8}
-            accessibilityRole="button"
-            onLongPress={showButtonName}
-            accessibilityLabel={t('email_composer.attach', 'Attach')}
-          >
-            <Paperclip size={20} color={c.text} />
-          </Pressable>
-          {/* Only offer scheduling when the server can hold the message (webmail parity). */}
-          {jmapClient.hasDelayedSend() && (
+          <View style={[styles.splitSend, !canSend && styles.sendButtonDisabled]}>
             <Pressable
-              onPress={() => setScheduleSheetOpen(true)}
-              style={styles.headerBtn}
-              hitSlop={8}
+              onPress={onSend}
               disabled={!canSend}
+              style={styles.splitSendMain}
               accessibilityRole="button"
-              onLongPress={showButtonName}
-              accessibilityLabel={t('email_composer.schedule_send', 'Schedule send')}
+              accessibilityLabel={sending ? t('email_composer.sending', 'Sending...') : t('email_composer.send', 'Send')}
+              accessibilityState={{ disabled: !canSend, busy: sending }}
             >
-              <Clock size={20} color={canSend ? c.text : c.textMuted} />
-            </Pressable>
-          )}
-          <Button
-            variant="default"
-            size="sm"
-            onPress={onSend}
-            disabled={!canSend}
-            icon={
-              sending ? (
+              {sending ? (
                 <ActivityIndicator color={c.primaryForeground} size="small" />
               ) : (
-                <Send
-                  size={14}
-                  color={canSend ? c.primaryForeground : c.textMuted}
-                />
-              )
-            }
-            style={!canSend ? styles.sendButtonDisabled : undefined}
-          >
-            {sending ? t('email_composer.sending', 'Sending...') : t('email_composer.send', 'Send')}
-          </Button>
+                <Send size={15} color={c.primaryForeground} />
+              )}
+              <Text style={styles.splitSendText}>
+                {sending ? t('email_composer.sending', 'Sending...') : t('email_composer.send', 'Send')}
+              </Text>
+            </Pressable>
+            {/* Only offer scheduling when the server can hold the message (webmail parity). */}
+            {jmapClient.hasDelayedSend() && (
+              <>
+                <View style={styles.splitSendDivider} />
+                <Pressable
+                  onPress={() => setScheduleSheetOpen(true)}
+                  disabled={!canSend}
+                  style={styles.splitSendChevron}
+                  hitSlop={{ top: 4, bottom: 4, right: 4 }}
+                  accessibilityRole="button"
+                  onLongPress={showButtonName}
+                  accessibilityLabel={t('email_composer.schedule_send', 'Schedule send')}
+                  accessibilityState={{ disabled: !canSend }}
+                >
+                  <ChevronDown size={16} color={c.primaryForeground} />
+                </Pressable>
+              </>
+            )}
+          </View>
         </View>
       </View>
 
@@ -3631,18 +4169,6 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
               </Text>
               {identities.length > 1 && <ChevronDown size={14} color={c.textMuted} />}
             </Pressable>
-            {!!primaryIdentity && (
-              <Pressable
-                onPress={openFromOptions}
-                hitSlop={8}
-                style={styles.fromOptionsBtn}
-                accessibilityRole="button"
-                onLongPress={showButtonName}
-                accessibilityLabel={t('email_composer.from_options', 'Sender options')}
-              >
-                <Tag size={16} color={subAddressTag || shownFromOverride ? c.primary : c.textMuted} />
-              </Pressable>
-            )}
           </View>
 
           {renderRecipientField('to', t('email_composer.to', 'To'), t('email_composer.to_placeholder', 'Recipient email addresses'), 6)}
@@ -3669,10 +4195,161 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
               blurOnSubmit={false}
               onSubmitEditing={() => {
                 if (plainTextMode) plainBodyRef.current?.focus();
-                else editorRef.current?.focus();
+                else {
+                  subjectRef.current?.blur();
+                  editorRef.current?.focus();
+                }
               }}
             />
           </View>
+
+          {sendLabel?.requireEncryption && (
+            <Text style={styles.encryptionNotice} accessibilityRole="text">
+              {t('classification.encryption_required', 'This label requires encryption. Enable S/MIME or OpenPGP encryption in the composer.')}
+            </Text>
+          )}
+
+          {!typingInShortWindow && (
+            <View style={styles.toolsBar}>
+              <ToolbarButton
+                onPress={() => setAttachMenuOpen(true)}
+                label={t('email_composer.attach', 'Attach')}
+                icon={<Paperclip size={18} color={c.textSecondary} />}
+              />
+              {templatesEnabled && (
+                <ToolbarButton
+                  onPress={() => setTemplateSheetOpen(true)}
+                  label={t('email_composer.use_template', 'Template')}
+                  icon={<LayoutTemplate size={18} color={c.textSecondary} />}
+                />
+              )}
+              <ToolbarButton
+                active={activeComposerOptionCount(composerOptions) > 0}
+                onPress={() => setOptionsSheetOpen(true)}
+                label={t('email_composer.options', 'Options')}
+                icon={<AdjustmentsHorizontal size={18} color={activeComposerOptionCount(composerOptions) > 0 ? c.primary : c.textSecondary} />}
+              />
+              <ToolbarButton
+                active={tagTokens.length > 0}
+                onPress={() => setTagSheetOpen(true)}
+                label={t('email_composer.tags', 'Tags')}
+                icon={<Tag size={18} color={tagTokens.length > 0 ? c.primary : c.textSecondary} />}
+              />
+              <ToolbarButton
+                active={requestReadReceipt}
+                onPress={() => setRequestReadReceipt((v) => !v)}
+                label={t('email_composer.request_read_receipt', 'Request a read receipt')}
+                icon={<MailCheck size={18} color={requestReadReceipt ? c.primary : c.textSecondary} />}
+              />
+              <View style={{ flex: 1 }} />
+              <ToolbarButton
+                active={formatBarOpen}
+                onPress={() => setFormatBarOpen((v) => !v)}
+                label={t('email_composer.formatting', 'Formatting')}
+                icon={<Type size={18} color={formatBarOpen ? c.primary : c.textSecondary} />}
+              />
+            </View>
+          )}
+
+          {!typingInShortWindow && formatBarOpen && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.formatBar}
+              contentContainerStyle={styles.formatActions}
+              keyboardShouldPersistTaps="always"
+            >
+              <ToolbarButton active={plainTextMode} onPress={() => { void togglePlainTextMode(); }}
+                label={plainTextMode
+                  ? t('email_composer.format_rich_text', 'Switch to rich text (HTML)')
+                  : t('email_composer.format_plain_text', 'Switch to plain text')}
+                icon={<Type size={18} color={plainTextMode ? c.primary : c.textSecondary} />} />
+
+              {!plainTextMode && (
+                <>
+                  <View style={styles.formatSep} />
+
+                  <ToolbarButton active={selState.bold} onPress={() => editorRef.current?.exec('bold')}
+                    label={t('email_composer.toolbar.bold', 'Bold')}
+                    icon={<Bold size={18} color={selState.bold ? c.primary : c.textSecondary} />} />
+                  <ToolbarButton active={selState.italic} onPress={() => editorRef.current?.exec('italic')}
+                    label={t('email_composer.toolbar.italic', 'Italic')}
+                    icon={<Italic size={18} color={selState.italic ? c.primary : c.textSecondary} />} />
+                  <ToolbarButton active={selState.underline} onPress={() => editorRef.current?.exec('underline')}
+                    label={t('email_composer.toolbar.underline', 'Underline')}
+                    icon={<Underline size={18} color={selState.underline ? c.primary : c.textSecondary} />} />
+                  <ToolbarButton active={selState.strikeThrough} onPress={() => editorRef.current?.exec('strikeThrough')}
+                    label={t('email_composer.toolbar.strikethrough', 'Strikethrough')}
+                    icon={<Strikethrough size={18} color={selState.strikeThrough ? c.primary : c.textSecondary} />} />
+                  <ToolbarButton onPress={() => setColorTarget('text')}
+                    label={t('email_composer.toolbar.text_color', 'Text color')}
+                    icon={<Baseline size={18} color={c.textSecondary} />} />
+                  <ToolbarButton onPress={() => setColorTarget('background')}
+                    label={t('email_composer.toolbar.background_color', 'Background color')}
+                    icon={<Highlighter size={18} color={c.textSecondary} />} />
+
+                  <View style={styles.formatSep} />
+
+                  <ToolbarButton active={selState.h1} onPress={() => editorRef.current?.exec('formatBlock:H1')}
+                    label={t('email_composer.toolbar.heading_1', 'Heading 1')}
+                    icon={<Heading1 size={18} color={selState.h1 ? c.primary : c.textSecondary} />} />
+                  <ToolbarButton active={selState.h2} onPress={() => editorRef.current?.exec('formatBlock:H2')}
+                    label={t('email_composer.toolbar.heading_2', 'Heading 2')}
+                    icon={<Heading2 size={18} color={selState.h2 ? c.primary : c.textSecondary} />} />
+
+                  <View style={styles.formatSep} />
+
+                  <ToolbarButton active={selState.ul} onPress={() => editorRef.current?.exec('insertUnorderedList')}
+                    label={t('email_composer.toolbar.bullet_list', 'Bullet list')}
+                    icon={<List size={18} color={selState.ul ? c.primary : c.textSecondary} />} />
+                  <ToolbarButton active={selState.ol} onPress={() => editorRef.current?.exec('insertOrderedList')}
+                    label={t('email_composer.toolbar.ordered_list', 'Ordered list')}
+                    icon={<ListOrdered size={18} color={selState.ol ? c.primary : c.textSecondary} />} />
+                  <ToolbarButton active={selState.blockquote} onPress={() => editorRef.current?.exec('formatBlock:BLOCKQUOTE')}
+                    label={t('email_composer.toolbar.quote', 'Quote')}
+                    icon={<Quote size={18} color={selState.blockquote ? c.primary : c.textSecondary} />} />
+                  <ToolbarButton onPress={() => setTableMenuOpen(true)}
+                    label={t('email_composer.toolbar.table', 'Table')}
+                    icon={<Table size={18} color={c.textSecondary} />} />
+
+                  <View style={styles.formatSep} />
+
+                  <ToolbarButton active={selState.alignLeft} onPress={() => editorRef.current?.exec('justifyLeft')}
+                    label={t('email_composer.toolbar.align_left', 'Align left')}
+                    icon={<AlignLeft size={18} color={selState.alignLeft ? c.primary : c.textSecondary} />} />
+                  <ToolbarButton active={selState.alignCenter} onPress={() => editorRef.current?.exec('justifyCenter')}
+                    label={t('email_composer.toolbar.align_center', 'Align center')}
+                    icon={<AlignCenter size={18} color={selState.alignCenter ? c.primary : c.textSecondary} />} />
+                  <ToolbarButton active={selState.alignRight} onPress={() => editorRef.current?.exec('justifyRight')}
+                    label={t('email_composer.toolbar.align_right', 'Align right')}
+                    icon={<AlignRight size={18} color={selState.alignRight ? c.primary : c.textSecondary} />} />
+
+                  <View style={styles.formatSep} />
+
+                  <ToolbarButton active={selState.link} onPress={onLinkPress}
+                    label={selState.link ? t('email_composer.toolbar.remove_link', 'Remove link') : t('email_composer.toolbar.link', 'Link')}
+                    icon={selState.link
+                      ? <Link2Off size={18} color={c.primary} />
+                      : <Link2 size={18} color={c.textSecondary} />} />
+                  <ToolbarButton onPress={() => { void insertInlineImage(); }}
+                    label={t('email_composer.toolbar.insert_image', 'Insert image')}
+                    icon={<ImageIcon size={18} color={c.textSecondary} />} />
+                  <ToolbarButton onPress={() => editorRef.current?.exec('removeFormat')}
+                    label={t('email_composer.toolbar.clear_formatting', 'Clear formatting')}
+                    icon={<RemoveFormatting size={18} color={c.textSecondary} />} />
+
+                  <View style={styles.formatSep} />
+
+                  <ToolbarButton onPress={() => editorRef.current?.exec('undo')}
+                    label={t('email_composer.toolbar.undo', 'Undo')}
+                    icon={<Undo2 size={18} color={c.textSecondary} />} />
+                  <ToolbarButton onPress={() => editorRef.current?.exec('redo')}
+                    label={t('email_composer.toolbar.redo', 'Redo')}
+                    icon={<Redo2 size={18} color={c.textSecondary} />} />
+                </>
+              )}
+            </ScrollView>
+          )}
 
           {attachments.length > 0 && (
             <View style={styles.attachmentList}>
@@ -3707,7 +4384,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
               ref={editorRef}
               initialHtml={editorSeedHtml}
               blockRemoteImages={blockRemoteImages}
-              // A reply's quoted history starts folded behind "•••" and still
+              // A reply's quoted history starts folded behind the dots toggle and still
               // goes out with the reply (webmail #1405). Only the editor built
               // on open: one rebuilt by a switch from plain text shows it all.
               collapseQuote={collapseReplyQuote && editorSeedHtml === initialBodyHtml}
@@ -3740,122 +4417,6 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
 
         {!plainTextMode && (
           <MentionSuggestionList items={mentionItems} onPick={pickMention} shortWindow={typingInShortWindow} />
-        )}
-
-        {/* A phone in landscape with the keyboard up has room for a few lines
-            of text only; the format bar comes back with the keyboard down. */}
-        {!typingInShortWindow && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.formatBar}
-            contentContainerStyle={styles.formatActions}
-            keyboardShouldPersistTaps="always"
-          >
-            {templatesEnabled && (
-              <ToolbarButton onPress={() => setTemplateSheetOpen(true)}
-                label={t('email_composer.use_template', 'Template')}
-                icon={<LayoutTemplate size={18} color={c.textSecondary} />} />
-            )}
-            <ToolbarButton active={requestReadReceipt} onPress={() => setRequestReadReceipt((v) => !v)}
-              label={t('email_composer.request_read_receipt', 'Request a read receipt')}
-              icon={<MailCheck size={18} color={requestReadReceipt ? c.primary : c.textSecondary} />} />
-            <ToolbarButton active={activeComposerOptionCount(composerOptions) > 0} onPress={() => setOptionsSheetOpen(true)}
-              label={t('email_composer.options', 'Options')}
-              icon={<Settings size={18} color={activeComposerOptionCount(composerOptions) > 0 ? c.primary : c.textSecondary} />} />
-            <ToolbarButton active={tagTokens.length > 0} onPress={() => setTagSheetOpen(true)}
-              label={t('email_composer.tags', 'Tags')}
-              icon={<Tag size={18} color={tagTokens.length > 0 ? c.primary : c.textSecondary} />} />
-            <ToolbarButton active={plainTextMode} onPress={() => { void togglePlainTextMode(); }}
-              label={plainTextMode
-                ? t('email_composer.format_rich_text', 'Switch to rich text (HTML)')
-                : t('email_composer.format_plain_text', 'Switch to plain text')}
-              icon={<Type size={18} color={plainTextMode ? c.primary : c.textSecondary} />} />
-
-            {!plainTextMode && (
-              <>
-                <View style={styles.formatSep} />
-
-                <ToolbarButton active={selState.bold} onPress={() => editorRef.current?.exec('bold')}
-                  label={t('email_composer.toolbar.bold', 'Bold')}
-                  icon={<Bold size={18} color={selState.bold ? c.primary : c.textSecondary} />} />
-                <ToolbarButton active={selState.italic} onPress={() => editorRef.current?.exec('italic')}
-                  label={t('email_composer.toolbar.italic', 'Italic')}
-                  icon={<Italic size={18} color={selState.italic ? c.primary : c.textSecondary} />} />
-                <ToolbarButton active={selState.underline} onPress={() => editorRef.current?.exec('underline')}
-                  label={t('email_composer.toolbar.underline', 'Underline')}
-                  icon={<Underline size={18} color={selState.underline ? c.primary : c.textSecondary} />} />
-                <ToolbarButton active={selState.strikeThrough} onPress={() => editorRef.current?.exec('strikeThrough')}
-                  label={t('email_composer.toolbar.strikethrough', 'Strikethrough')}
-                  icon={<Strikethrough size={18} color={selState.strikeThrough ? c.primary : c.textSecondary} />} />
-                <ToolbarButton onPress={() => setColorTarget('text')}
-                  label={t('email_composer.toolbar.text_color', 'Text color')}
-                  icon={<Palette size={18} color={c.textSecondary} />} />
-                <ToolbarButton onPress={() => setColorTarget('background')}
-                  label={t('email_composer.toolbar.background_color', 'Background color')}
-                  icon={<Highlighter size={18} color={c.textSecondary} />} />
-
-                <View style={styles.formatSep} />
-
-                <ToolbarButton active={selState.h1} onPress={() => editorRef.current?.exec('formatBlock:H1')}
-                  label={t('email_composer.toolbar.heading_1', 'Heading 1')}
-                  icon={<Heading1 size={18} color={selState.h1 ? c.primary : c.textSecondary} />} />
-                <ToolbarButton active={selState.h2} onPress={() => editorRef.current?.exec('formatBlock:H2')}
-                  label={t('email_composer.toolbar.heading_2', 'Heading 2')}
-                  icon={<Heading2 size={18} color={selState.h2 ? c.primary : c.textSecondary} />} />
-
-                <View style={styles.formatSep} />
-
-                <ToolbarButton active={selState.ul} onPress={() => editorRef.current?.exec('insertUnorderedList')}
-                  label={t('email_composer.toolbar.bullet_list', 'Bullet list')}
-                  icon={<List size={18} color={selState.ul ? c.primary : c.textSecondary} />} />
-                <ToolbarButton active={selState.ol} onPress={() => editorRef.current?.exec('insertOrderedList')}
-                  label={t('email_composer.toolbar.ordered_list', 'Ordered list')}
-                  icon={<ListOrdered size={18} color={selState.ol ? c.primary : c.textSecondary} />} />
-                <ToolbarButton active={selState.blockquote} onPress={() => editorRef.current?.exec('formatBlock:BLOCKQUOTE')}
-                  label={t('email_composer.toolbar.quote', 'Quote')}
-                  icon={<Quote size={18} color={selState.blockquote ? c.primary : c.textSecondary} />} />
-                <ToolbarButton onPress={() => setTableMenuOpen(true)}
-                  label={t('email_composer.toolbar.table', 'Table')}
-                  icon={<Table size={18} color={c.textSecondary} />} />
-
-                <View style={styles.formatSep} />
-
-                <ToolbarButton active={selState.alignLeft} onPress={() => editorRef.current?.exec('justifyLeft')}
-                  label={t('email_composer.toolbar.align_left', 'Align left')}
-                  icon={<AlignLeft size={18} color={selState.alignLeft ? c.primary : c.textSecondary} />} />
-                <ToolbarButton active={selState.alignCenter} onPress={() => editorRef.current?.exec('justifyCenter')}
-                  label={t('email_composer.toolbar.align_center', 'Align center')}
-                  icon={<AlignCenter size={18} color={selState.alignCenter ? c.primary : c.textSecondary} />} />
-                <ToolbarButton active={selState.alignRight} onPress={() => editorRef.current?.exec('justifyRight')}
-                  label={t('email_composer.toolbar.align_right', 'Align right')}
-                  icon={<AlignRight size={18} color={selState.alignRight ? c.primary : c.textSecondary} />} />
-
-                <View style={styles.formatSep} />
-
-                <ToolbarButton active={selState.link} onPress={onLinkPress}
-                  label={selState.link ? t('email_composer.toolbar.remove_link', 'Remove link') : t('email_composer.toolbar.link', 'Link')}
-                  icon={selState.link
-                    ? <Link2Off size={18} color={c.primary} />
-                    : <Link2 size={18} color={c.textSecondary} />} />
-                <ToolbarButton onPress={() => { void insertInlineImage(); }}
-                  label={t('email_composer.toolbar.insert_image', 'Insert image')}
-                  icon={<ImageIcon size={18} color={c.textSecondary} />} />
-                <ToolbarButton onPress={() => editorRef.current?.exec('removeFormat')}
-                  label={t('email_composer.toolbar.clear_formatting', 'Clear formatting')}
-                  icon={<RemoveFormatting size={18} color={c.textSecondary} />} />
-
-                <View style={styles.formatSep} />
-
-                <ToolbarButton onPress={() => editorRef.current?.exec('undo')}
-                  label={t('email_composer.toolbar.undo', 'Undo')}
-                  icon={<Undo2 size={18} color={c.textSecondary} />} />
-                <ToolbarButton onPress={() => editorRef.current?.exec('redo')}
-                  label={t('email_composer.toolbar.redo', 'Redo')}
-                  icon={<Redo2 size={18} color={c.textSecondary} />} />
-              </>
-            )}
-          </ScrollView>
         )}
       </View>
 
@@ -4058,7 +4619,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
                 style={styles.scheduleRow}
                 onPress={() => onScheduleConfirm(preset.date)}
               >
-                <Clock size={16} color={c.textSecondary} />
+                <CalendarClock size={16} color={c.textSecondary} />
                 <Text style={styles.scheduleRowLabel}>{preset.label}</Text>
                 <Text style={styles.scheduleRowTime}>{formatWhen(preset.date)}</Text>
               </Pressable>
@@ -4209,7 +4770,7 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>{t('email_composer.from', 'From')}</Text>
-            {!(overrideEnabled && customFromEnabled) && (
+            {subAddressingEnabled && !(overrideEnabled && customFromEnabled) && (
               <>
                 <Text style={styles.modalLabel}>{t('identities.sub_address.popover_title', 'Add Sub-Address Tag')}</Text>
                 <TextInput
@@ -4334,6 +4895,10 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
         requireTlsAvailable={requireTlsAvailable}
         onChange={onComposerOptionsChange}
         onSaveAsTemplate={templatesEnabled ? openSaveAsTemplate : undefined}
+        onSenderOptions={primaryIdentity ? () => {
+          setOptionsSheetOpen(false);
+          setTimeout(openFromOptions, Platform.OS === 'ios' ? 350 : 0);
+        } : undefined}
         onClose={() => setOptionsSheetOpen(false)}
         secureAvailable={secureAvailable}
         secureHint={secureHint}
@@ -4351,7 +4916,9 @@ function ComposeEditor({ route, navigation, openedSealed }: Props & { openedSeal
 
       <UnlockKeyDialog
         record={unlockRecord}
-        reason={t('email_composer.secure_unlock_reason', 'Your key signs this message.')}
+        reason={unlockReason === 'sign'
+          ? t('email_composer.secure_unlock_reason', 'Your key signs this message.')
+          : t('encryption.unlock_read_reason', 'The message is encrypted to this key.')}
         onUnlocked={() => finishUnlock(true)}
         onCancel={() => finishUnlock(false)}
       />
@@ -4448,7 +5015,38 @@ function makeStyles(c: ThemePalette) {
   headerTitleWrapUntitled: { alignSelf: 'stretch', justifyContent: 'center' },
   headerTitle: { ...typography.h3, color: c.text },
   headerSubtitle: { ...typography.caption, color: c.textMuted, marginTop: -2 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  splitSend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 36,
+    borderRadius: radius.md,
+    backgroundColor: c.primary,
+    overflow: 'hidden',
+  },
+  splitSendMain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: '100%',
+    paddingHorizontal: spacing.md,
+  },
+  splitSendText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: c.primaryForeground,
+  },
+  splitSendDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 20,
+    backgroundColor: tintWithAlpha(c.primaryForeground, 0.28, c.border),
+  },
+  splitSendChevron: {
+    height: '100%',
+    paddingHorizontal: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sendButtonDisabled: { opacity: 0.5 },
 
   fieldRow: {
@@ -4484,24 +5082,45 @@ function makeStyles(c: ThemePalette) {
     gap: spacing.xs,
     paddingVertical: 4,
   },
-  recipientInput: {
+  recipientInputWrap: {
     flexGrow: 1,
+    flexShrink: 1,
     minWidth: 100,
+    justifyContent: 'center',
+  },
+  recipientPlaceholder: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    ...typography.body,
+    color: c.textMuted,
+  },
+  recipientInput: {
+    width: '100%',
     ...typography.body,
     color: c.text,
     paddingVertical: 6,
+    paddingHorizontal: 0,
   },
   recipientInputInvalid: { color: c.error },
   ccToggle: {
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs,
     paddingVertical: 6,
   },
-  ccToggleText: { ...typography.caption, color: c.primary },
+  ccToggleText: { ...typography.caption, fontWeight: '500', color: c.textSecondary },
   subjectInput: {
     flex: 1,
     ...typography.body,
     color: c.text,
     paddingVertical: 10,
+  },
+  encryptionNotice: {
+    ...typography.caption,
+    color: c.textSecondary,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: c.borderLight,
   },
   plainEditor: {
     ...typography.body,
@@ -4535,9 +5154,19 @@ function makeStyles(c: ThemePalette) {
   progressTrack: { height: 3, borderRadius: 2, backgroundColor: c.borderLight, marginTop: 4, overflow: 'hidden' },
   progressFill: { height: 3, backgroundColor: c.primary },
 
+  toolsBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: c.borderLight,
+    backgroundColor: c.background,
+  },
   formatBar: {
-    borderTopWidth: 1,
-    borderTopColor: c.border,
+    borderBottomWidth: 1,
+    borderBottomColor: c.borderLight,
     backgroundColor: c.surface,
     flexGrow: 0,
   },

@@ -60,6 +60,16 @@ export interface ComposeDraftContext {
   keywords?: Record<string, boolean>;
   /** The draft's classification label headers (X-Bulwark-Label, SIO-Label). */
   labelHeaders?: Array<{ name: string; value: string }>;
+  /** Whether a plain-text draft ends with the composer's own signature (`X-Bulwark-Signature`). */
+  signatureAtEnd?: boolean;
+  /**
+   * An encrypted draft (lib/crypto/sealed-draft), or an encrypted message
+   * whose send was undone or cancelled: decrypted before the composer opens
+   * (screens/ComposeRoute).
+   */
+  encrypted?: { kind: 'draft' | 'message'; mode: 'pgp' | 'smime'; blobId?: string };
+  /** What an encrypted draft was, once decrypted: its files are uploads of the login's own account. */
+  secured?: { mode: 'pgp' | 'smime'; encrypt: boolean; sign: boolean };
 }
 
 export type RootStackParamList = {
@@ -84,6 +94,7 @@ export type RootStackParamList = {
     emailIds?: string[];
     /** Open the composer on a reply once the message has loaded (widget Reply). */
     action?: 'reply';
+    fromPane?: boolean;
   };
   EmailSource: { emailId: string; blobId: string; subject?: string; jmapAccountId?: string };
   Compose:

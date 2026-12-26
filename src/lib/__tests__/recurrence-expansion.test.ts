@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import { parseISO } from 'date-fns';
 import { expandRecurringEvents, occurrencesBefore, seriesOccursAt } from '../recurrence-expansion';
 import { computeFireTime } from '../calendar-alert-scheduler';
@@ -72,6 +72,65 @@ describe('expandRecurringEvents - weekly', () => {
       '2026-04-08T09:00:00', // Wed
       '2026-04-13T09:00:00', // Mon
       '2026-04-15T09:00:00', // Wed
+    ]);
+  });
+});
+
+describe('weekly on several weekdays every few weeks', () => {
+  const everyOtherMoWe: RecurrenceRule = { frequency: 'weekly', interval: 2, byDay: [{ day: 'mo' }, { day: 'we' }] };
+  const startsOf = (start: string, rule: RecurrenceRule, from: string, to: string) =>
+    expandRecurringEvents([ev({ start, recurrenceRules: [rule] })], from, to).map((e) => e.start.slice(0, 10));
+
+  it('keeps a weekday before the start\'s in the same week', () => {
+    // 7 January 2026 is a Wednesday; the week of the 12th is skipped.
+    expect(startsOf('2026-01-07T09:00:00', everyOtherMoWe, '2026-01-01T00:00:00', '2026-02-05T00:00:00'))
+      .toEqual(['2026-01-07', '2026-01-19', '2026-01-21', '2026-02-02', '2026-02-04']);
+  });
+
+  it.each([
+    ['mo', ['1997-08-05', '1997-08-10', '1997-08-19', '1997-08-24']],
+    ['su', ['1997-08-05', '1997-08-17', '1997-08-19', '1997-08-31']],
+  ])('starts the week on firstDayOfWeek=%s (the WKST example of RFC 5545)', (firstDayOfWeek, expected) => {
+    const rule: RecurrenceRule = {
+      frequency: 'weekly', interval: 2, count: 4, byDay: [{ day: 'tu' }, { day: 'su' }], firstDayOfWeek,
+    };
+    expect(startsOf('1997-08-05T09:00:00', rule, '1997-08-01T00:00:00', '1997-10-01T00:00:00')).toEqual(expected);
+  });
+
+  it('finds that weekday when the range or the series ends before the start\'s', () => {
+    expect(startsOf('2026-01-07T09:00:00', everyOtherMoWe, '2026-01-19T00:00:00', '2026-01-20T00:00:00'))
+      .toEqual(['2026-01-19']);
+    expect(startsOf('2026-01-07T09:00:00', { ...everyOtherMoWe, until: '2026-01-20T00:00:00' }, '2026-01-01T00:00:00', '2026-03-01T00:00:00'))
+      .toEqual(['2026-01-07', '2026-01-19']);
+  });
+});
+
+describe('a rule that names several times of day', () => {
+  const startsOf = (start: string, rule: RecurrenceRule, to = '2026-05-01T00:00:00') =>
+    expandRecurringEvents([ev({ start, recurrenceRules: [rule] })], '2026-04-01T00:00:00', to).map((e) => e.start);
+
+  it('gives each of them on every day, up to the count', () => {
+    expect(startsOf('2026-04-06T09:00:00', { frequency: 'daily', byHour: [17, 9], count: 5 })).toEqual([
+      '2026-04-06T09:00:00', '2026-04-06T17:00:00', '2026-04-07T09:00:00', '2026-04-07T17:00:00', '2026-04-08T09:00:00',
+    ]);
+    expect(startsOf('2026-04-06T09:15:00', { frequency: 'weekly', byHour: [9, 10], byMinute: [15, 45], count: 5 })).toEqual([
+      '2026-04-06T09:15:00', '2026-04-06T09:45:00', '2026-04-06T10:15:00', '2026-04-06T10:45:00', '2026-04-13T09:15:00',
+    ]);
+  });
+
+  it('starts within the first day and ends within the last', () => {
+    expect(startsOf('2026-04-06T17:00:00', { frequency: 'daily', byHour: [9, 17], until: '2026-04-07T12:00:00' }))
+      .toEqual(['2026-04-06T17:00:00', '2026-04-07T09:00:00']);
+  });
+
+  it('picks bySetPosition out of all times of the period', () => {
+    expect(startsOf('2026-04-06T17:00:00', { frequency: 'daily', byHour: [9, 17], bySetPosition: [-1], count: 2 }))
+      .toEqual(['2026-04-06T17:00:00', '2026-04-07T17:00:00']);
+  });
+
+  it('gives the minutes of an hourly rule', () => {
+    expect(startsOf('2026-04-06T09:30:00', { frequency: 'hourly', interval: 2, byMinute: [0, 30], count: 4 })).toEqual([
+      '2026-04-06T09:30:00', '2026-04-06T11:00:00', '2026-04-06T11:30:00', '2026-04-06T13:00:00',
     ]);
   });
 });
@@ -493,6 +552,59 @@ describe('expandRecurringEvents - the master\'s instants', () => {
   });
 });
 
+describe('a start its own rule does not give', () => {
+  // Monday, repeating every Tuesday, 3 times.
+  const event = ev({ recurrenceRules: [{ frequency: 'weekly', byDay: [{ day: 'tu' }], count: 3 }] });
+  const starts = (from: string, to: string) => expandRecurringEvents([event], from, to).map((e) => e.start);
+
+  it('is shown in a range that holds nothing else, and counts as the first occurrence', () => {
+    expect(starts('2026-04-06T00:00:00', '2026-04-07T00:00:00')).toEqual(['2026-04-06T09:00:00']);
+    expect(starts('2026-04-14T00:00:00', '2026-05-01T00:00:00')).toEqual(['2026-04-14T09:00:00']);
+    expect(starts('2026-04-01T00:00:00', '2026-05-01T00:00:00')).toEqual([
+      '2026-04-06T09:00:00', '2026-04-07T09:00:00', '2026-04-14T09:00:00',
+    ]);
+  });
+});
+
+describe('an end date early in the last month or year', () => {
+  const starts = (start: string, rule: Partial<RecurrenceRule>) => expandRecurringEvents(
+    [ev({ start, recurrenceRules: [rule as RecurrenceRule] })], '2025-12-01T00:00:00', '2026-12-01T00:00:00',
+  ).map((e) => e.start.slice(0, 10));
+
+  it('keeps the dates before it, also those before the day the series started on', () => {
+    // Every Monday from 1 December, and the first Monday of a month from 6 April.
+    expect(starts('2025-12-01T09:00:00', { frequency: 'yearly', byDay: [{ day: 'mo' }], until: '2026-01-20T00:00:00' })).toEqual([
+      '2025-12-01', '2025-12-08', '2025-12-15', '2025-12-22', '2025-12-29', '2026-01-05', '2026-01-12', '2026-01-19',
+    ]);
+    expect(starts('2026-04-06T09:00:00', { frequency: 'monthly', byDay: [{ day: 'mo', nthOfPeriod: 1 }], until: '2026-05-05T00:00:00' }))
+      .toEqual(['2026-04-06', '2026-05-04']);
+  });
+});
+
+describe('yearly on a weekday without a month', () => {
+  const originalTZ = process.env.TZ;
+  beforeEach(() => { process.env.TZ = 'Europe/Berlin'; });
+  afterEach(() => {
+    if (originalTZ === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTZ;
+  });
+
+  // All-day: midnight in summer time is the 23rd hour of the day before in winter time.
+  const in2026 = (byDay: RecurrenceRule['byDay']) => expandRecurringEvents(
+    [ev({ start: '2025-01-06T00:00:00', showWithoutTime: true, recurrenceRules: [{ frequency: 'yearly', byDay }] })],
+    '2026-01-01T00:00:00', '2027-01-01T00:00:00',
+  ).map((e) => e.start);
+
+  it('gives that weekday in every month', () => {
+    expect(in2026([{ day: 'mo' }])).toHaveLength(52);
+  });
+
+  it('counts a numbered weekday within the year', () => {
+    expect(in2026([{ day: 'mo', nthOfPeriod: 20 }, { day: 'fr', nthOfPeriod: -1 }]))
+      .toEqual(['2026-05-18T00:00:00', '2026-12-25T00:00:00']);
+  });
+});
+
 // What the scope edits ask when a series is split or changed: how much of
 // a COUNT the occurrences before a date use up, and whether a series still
 // has an occurrence at a recurrence id.
@@ -511,6 +623,17 @@ describe('occurrencesBefore', () => {
 
   it('counts past the cap on occurrences the expansion shows', () => {
     expect(occurrencesBefore('2026-01-01T08:00:00', rule({ frequency: 'daily', count: 900 }), '2027-12-31T08:00:00')).toBe(729);
+  });
+});
+
+describe('a long series with a count', () => {
+  it('still has its occurrences after more than 2000 periods', () => {
+    const daily = { frequency: 'daily', count: 3000 } as RecurrenceRule;
+    const shown = expandRecurringEvents(
+      [ev({ start: '2018-01-01T09:00:00', recurrenceRules: [daily] })], '2026-03-01T00:00:00', '2026-03-03T00:00:00',
+    );
+    expect(shown.map((e) => e.start.slice(0, 10))).toEqual(['2026-03-01', '2026-03-02']);
+    expect(occurrencesBefore('2018-01-01T09:00:00', daily, '2025-01-01T09:00:00')).toBe(2557);
   });
 });
 

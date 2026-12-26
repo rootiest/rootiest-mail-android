@@ -79,6 +79,28 @@ describe('calendar planner: recurrence edits made on the device', () => {
     });
   });
 
+  it('sends the occurrences deleted and moved in an event that was just made repeating along with its rule', async () => {
+    const { h, id } = await synced(single());
+    h.fake.user.updateEvent(id, { [Events.RRULE]: 'FREQ=WEEKLY', [Events.DTEND]: null, [Events.DURATION]: 'P3600S' });
+    h.fake.user.cancelInstance(id, utc('2026-10-13T10:00:00Z'), utc('2026-10-13T11:00:00Z'));
+    h.fake.user.insertException(id, utc('2026-10-20T10:00:00Z'), { [Events.DTSTART]: utc('2026-10-20T12:00:00Z'), [Events.DTEND]: utc('2026-10-20T13:00:00Z') });
+    const local = (await h.local('e1'))!;
+    const plan = calendarPlanner.planUpload(local, h.ctx);
+    expect(patchOf(plan).patch).toMatchObject({
+      recurrenceRule: { frequency: 'weekly' },
+      recurrenceOverrides: {
+        '2026-10-13T12:00:00': { excluded: true },
+        '2026-10-20T12:00:00': { start: '2026-10-20T14:00:00', duration: 'PT1H' },
+      },
+    });
+    await accept(h, single(), local, plan);
+    expect(h.masterRow('e1')[Events.EXDATE]).toBe('20261013T100000Z');
+    const after = (await h.local('e1'))!;
+    expect(after.exceptions.map((x) => [x.recurrenceId, x.dirty, x.cells[Events.DTSTART]])).toEqual([
+      ['2026-10-20T12:00:00', false, utc('2026-10-20T12:00:00Z')],
+    ]);
+  });
+
   it('uploads "delete this event" (a cancelled exception) as an exclusion and cleans up after', async () => {
     const { h, id } = await synced(weekly());
     h.fake.user.cancelInstance(id, utc('2026-10-14T13:00:00Z'), utc('2026-10-14T14:30:00Z'));
@@ -419,6 +441,77 @@ describe('calendar planner: recurrence edits made on the device', () => {
         // Its own start was a move elsewhere: it stays.
         '2026-10-07T10:00:00': { updated: '2026-09-26T22:57:38Z', title: 'Moved Wednesday', start: '2026-10-07T11:00:00' },
       },
+    });
+  });
+
+  it('names occurrences deleted or changed around a new start time of the series by the time they have on the server', async () => {
+    const at = (day: string, time: string) => utc(`2026-10-${day}T${time}:00Z`);
+    const { h, id } = await synced(weekly());
+    // One is deleted before the series moves from 9 to 10 o'clock, the others are deleted and changed after it.
+    h.fake.user.cancelInstance(id, at('14', '13:00'), at('14', '14:30'));
+    h.fake.user.updateEvent(id, { [Events.DTSTART]: at('05', '14:00') });
+    h.fake.user.cancelInstance(id, at('19', '14:00'), at('19', '15:30'));
+    h.fake.user.insertException(id, at('21', '14:00'), { [Events.TITLE]: 'Early', [Events.DTSTART]: at('21', '13:00'), [Events.DTEND]: at('21', '14:30') });
+    const local = (await h.local('bl'))!;
+    const plan = calendarPlanner.planUpload(local, h.ctx);
+    const patch = patchOf(plan).patch;
+    expect(patch.start).toBe('2026-10-05T10:00:00');
+    const overrides = patch.recurrenceOverrides as Record<string, unknown>;
+    expect(Object.keys(overrides).sort()).toEqual(['07', '12', '14', '19', '21'].map((day) => `2026-10-${day}T10:00:00`));
+    expect(overrides).toMatchObject({
+      '2026-10-12T10:00:00': { excluded: true },
+      '2026-10-14T10:00:00': { excluded: true },
+      '2026-10-19T10:00:00': { excluded: true },
+      '2026-10-21T10:00:00': { title: 'Early', start: '2026-10-21T09:00:00' },
+    });
+    const server = await accept(h, weekly(), local, plan);
+    expect(h.masterRow('bl')[Events.EXDATE]).toBe('20261012T140000Z,20261014T140000Z,20261019T140000Z');
+    const after = (await h.local('bl'))!;
+    expect(after.exceptions.map((x) => [x.recurrenceId, x.dirty]).sort()).toEqual([['2026-10-07T10:00:00', false], ['2026-10-21T10:00:00', false]]);
+    expect(calendarPlanner.planDownload(server, after, h.ctx).effect).toBe('none');
+
+    // As an EXDATE entry, on a series that also gets another time zone.
+    const daily = single({ recurrenceRule: { frequency: 'daily' }, recurrenceOverrides: { '2026-10-09T12:00:00': { excluded: true } } });
+    const t = await synced(daily);
+    const exdate = String((await t.h.local('e1'))!.cells[Events.EXDATE]);
+    t.h.fake.user.updateEvent(t.id, {
+      [Events.DTSTART]: at('06', '17:00'), [Events.EVENT_TIMEZONE]: 'America/New_York', [Events.EXDATE]: `${exdate},20261012T170000Z`,
+    });
+    expect(patchOf(calendarPlanner.planUpload((await t.h.local('e1'))!, t.h.ctx)).patch).toMatchObject({
+      start: '2026-10-06T13:00:00',
+      timeZone: 'America/New_York',
+      recurrenceOverrides: { '2026-10-09T13:00:00': { excluded: true }, '2026-10-12T13:00:00': { excluded: true } },
+    });
+  });
+
+  it('keeps deleted occurrences deleted when a series is switched between timed and all-day', async () => {
+    const { h, id } = await synced(weekly());
+    const toAllDay = { [Events.ALL_DAY]: 1, [Events.EVENT_TIMEZONE]: 'UTC', [Events.DTSTART]: utc('2026-10-05T00:00:00Z'), [Events.DURATION]: 'P1D' };
+    h.fake.user.updateEvent(id, toAllDay);
+    // Another occurrence is deleted after the switch.
+    h.fake.user.cancelInstance(id, utc('2026-10-19T00:00:00Z'), utc('2026-10-20T00:00:00Z'));
+    const local = (await h.local('bl'))!;
+    const plan = calendarPlanner.planUpload(local, h.ctx);
+    const overrides = patchOf(plan).patch.recurrenceOverrides as Record<string, unknown>;
+    expect(Object.keys(overrides).sort()).toEqual(['2026-10-07T00:00:00', '2026-10-12T00:00:00', '2026-10-19T00:00:00']);
+    expect(overrides).toMatchObject({ '2026-10-12T00:00:00': { excluded: true }, '2026-10-19T00:00:00': { excluded: true } });
+
+    // A server change that arrives before the upload leaves the exclusion alone, too.
+    await h.download({ ...weekly(), title: 'Renamed' });
+    expect((await h.local('bl'))!.cells[Events.EXDATE]).toBe('20261012T130000Z');
+
+    const day = single({
+      start: '2026-10-05T00:00:00', timeZone: null, showWithoutTime: true, duration: 'P1D',
+      recurrenceRule: { frequency: 'daily' }, recurrenceOverrides: { '2026-10-12T00:00:00': { excluded: true } },
+    });
+    const t = await synced(day);
+    t.h.fake.user.updateEvent(t.id, {
+      [Events.ALL_DAY]: 0, [Events.EVENT_TIMEZONE]: 'Europe/Berlin', [Events.DTSTART]: utc('2026-10-05T07:00:00Z'), [Events.DURATION]: 'P3600S',
+    });
+    expect(patchOf(calendarPlanner.planUpload((await t.h.local('e1'))!, t.h.ctx)).patch).toMatchObject({
+      start: '2026-10-05T09:00:00',
+      showWithoutTime: false,
+      recurrenceOverrides: { '2026-10-12T09:00:00': { excluded: true } },
     });
   });
 

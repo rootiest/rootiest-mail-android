@@ -14,7 +14,7 @@
 import { isRootiest } from '../rootiest';
 import { useSmimeTrustStore, type TrustedSmimeRecord } from '../../stores/smime-trust-store';
 import { visibleKeys } from './key-account';
-import { keysChanged } from './keyring';
+import { distrustCertificate, keysChanged, trustSignerCertificate as keepTrustedCertificate } from './keyring';
 import { base64Decode, base64Encode } from './mime';
 import { ROOTIEST_SMIME_ROOT_PEM } from './smime/builtin-issuers';
 import type { SmimeTrustInput } from './smime/trust';
@@ -37,10 +37,10 @@ export function smimeTrustInput({ builtIn = isRootiest }: { builtIn?: boolean } 
     ...builtInIssuers(builtIn),
     ...trusted.filter((r) => r.kind === 'issuer' && r.certificate).map((r) => base64Decode(r.certificate!)),
   ];
-  const handImported = visibleKeys()
-    .filter((k) => k.kind === 'smime' && !k.hasPrivate && k.source === 'import')
+  const chosen = visibleKeys()
+    .filter((k) => k.kind === 'smime' && !k.hasPrivate && (k.source === 'import' || k.trusted === true))
     .map((k) => k.fingerprint);
-  return { issuers, pinned: [...trusted.filter((r) => r.kind === 'signer').map((r) => r.fingerprint), ...handImported] };
+  return { issuers, pinned: [...trusted.filter((r) => r.kind === 'signer').map((r) => r.fingerprint), ...chosen] };
 }
 
 /** A trusted issuer or signer certificate as the settings list it. */
@@ -168,12 +168,15 @@ export function addTrustedIssuers(candidates: IssuerCandidate[]): void {
 }
 
 /**
- * Trust one signer's certificate ("Trust this certificate" on a signed
- * message): kept by fingerprint, as the plugin's kind 'signer'.
+ * Trust one signer's certificate ("Trust" on a signed message): kept by
+ * fingerprint, as the plugin's kind 'signer', and as a certificate mail to
+ * its addresses is encrypted with. Refused unless it names `fromEmail`.
  */
-export async function trustSignerCertificate(der: Uint8Array): Promise<void> {
+export async function trustSignerCertificate(der: Uint8Array, fromEmail?: string): Promise<void> {
   const { describeCertificate } = await import('./smime/certificate');
   const info = await describeCertificate(der);
+  const email = fromEmail ?? info.emailAddresses[0];
+  if (email) await keepTrustedCertificate(der, email);
   useSmimeTrustStore.getState().save({
     kind: 'signer',
     fingerprint: info.fingerprint,
@@ -191,5 +194,6 @@ export async function trustSignerCertificate(der: Uint8Array): Promise<void> {
 export function removeTrusted(view: Pick<TrustedView, 'kind' | 'fingerprint' | 'builtIn'>): void {
   if (view.builtIn) return;
   useSmimeTrustStore.getState().remove(view.kind, view.fingerprint);
+  if (view.kind === 'signer') distrustCertificate(view.fingerprint);
   keysChanged();
 }

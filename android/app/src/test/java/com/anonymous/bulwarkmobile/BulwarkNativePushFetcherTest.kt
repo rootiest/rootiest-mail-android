@@ -109,8 +109,13 @@ class BulwarkNativePushFetcherTest {
         assertEquals("B", BulwarkNativePushFetcher.getEmailInitials("", "bob@example.org"))
         assertEquals("?", BulwarkNativePushFetcher.getEmailInitials("", ""))
 
-        val hex = BulwarkNativePushFetcher.generateEmailAvatarColorHex("Alice Lovelace", "alice@example.org")
-        assertTrue("Expected #rrggbb, got $hex", hex.matches(Regex("^#[0-9a-f]{6}$")))
+        assertEquals("#ea580c", BulwarkNativePushFetcher.generateEmailAvatarColorHex("Alice Lovelace", "alice@example.org"))
+        assertEquals("#16a34a", BulwarkNativePushFetcher.generateEmailAvatarColorHex("Bob Example", "userb@example.org"))
+        assertEquals("#16a34a", BulwarkNativePushFetcher.generateEmailAvatarColorHex("Bob Example", "USERB@EXAMPLE.ORG"))
+        assertEquals("#16a34a", BulwarkNativePushFetcher.generateEmailAvatarColorHex("", "userb@example.org"))
+        assertEquals("#9333ea", BulwarkNativePushFetcher.generateEmailAvatarColorHex("Name Only", ""))
+        assertEquals("#16a34a", BulwarkNativePushFetcher.generateEmailAvatarColorHex("userb@example.org", ""))
+        assertEquals("#2563eb", BulwarkNativePushFetcher.generateEmailAvatarColorHex("", ""))
 
         assertNull(BulwarkNativePushFetcher.getFaviconDomain("user@gmail.com"))
         assertNull(BulwarkNativePushFetcher.getFaviconDomain("user@example.org"))
@@ -436,6 +441,16 @@ class BulwarkNativePushFetcherTest {
         assertFalse(BulwarkNativePushFetcher.mentionMuted(loud, "g", listOf("in")))
         assertFalse(BulwarkNativePushFetcher.mentionRules("""{"mentionNotificationsEnabled":false}""").enabled)
         assertTrue(BulwarkNativePushFetcher.mentionRules(null).enabled)
+    }
+
+    @Test
+    fun `mentions wait while notifications are paused and in quiet hours`() {
+        val night = java.time.ZonedDateTime.parse("2026-12-01T23:30:00Z")
+        val noon = java.time.ZonedDateTime.parse("2026-12-01T12:00:00Z")
+        val quiet = """{"quietHoursEnabled":true,"quietHoursStart":"22:00","quietHoursEnd":"07:00"}"""
+        assertFalse(BulwarkNativePushFetcher.mentionRules(quiet, night).enabled)
+        assertTrue(BulwarkNativePushFetcher.mentionRules(quiet, noon).enabled)
+        assertFalse(BulwarkNativePushFetcher.mentionRules("""{"doNotDisturb":true}""", noon).enabled)
     }
 
     @Test

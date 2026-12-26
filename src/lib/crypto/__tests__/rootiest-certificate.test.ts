@@ -96,7 +96,7 @@ async function signsAndVerifies(record: SmimeCertRecord, from: string) {
     chain: record.chain.map((c) => base64Decode(c)),
     algorithm: record.algorithm,
   });
-  const { status: verdict, mimeBytes } = await smimeVerifyOpaque(cms, from, makeTrust({ issuers: [relay.root.der] }));
+  const { status: verdict, mimeBytes } = await smimeVerifyOpaque(cms, from, { trust: makeTrust({ issuers: [relay.root.der] }) });
   expect(new TextDecoder().decode(mimeBytes)).toBe(new TextDecoder().decode(MESSAGE));
   return verdict;
 }
@@ -184,7 +184,7 @@ describe('a member\'s own key', () => {
     const p12 = (await import('../smime/pkcs12')).buildPkcs12(unlockedSmimeKey(record.id)!.pkcs8, base64Decode(record.certificate), [], PASS, 2048);
     const out = openssl(['pkcs12', '-in', 'k.p12', '-nodes', '-passin', `pass:${PASS}`, '-out', 'k.pem'], { 'k.p12': await p12 }, 'k.pem');
     expect(new TextDecoder().decode(out)).toMatch(/BEGIN PRIVATE KEY/);
-    expect((await openPkcs12(await p12, PASS)).certificate).toEqual(base64Decode(record.certificate));
+    expect((await openPkcs12(await p12, PASS))[0].certificate).toEqual(base64Decode(record.certificate));
   });
 });
 

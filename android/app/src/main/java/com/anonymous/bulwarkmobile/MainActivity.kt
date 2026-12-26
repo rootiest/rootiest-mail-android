@@ -27,6 +27,7 @@ class MainActivity : ReactActivity() {
     takeOverBack()
     NotificationTapStore.captureFromIntent(intent)
     ShareIntentStore.captureFromIntent(intent, contentResolver)
+    BulwarkWebViewModule.scheduleWarmUp(this)
   }
 
   // Takes Back to JS (BackHandler) while JS says it would handle it; null

@@ -143,6 +143,12 @@
       "url": "https://docs.expo.dev/versions/latest/sdk/notifications/"
     },
     {
+      "name": "expo-print",
+      "version": "15.0.8",
+      "license": "MIT",
+      "url": "https://docs.expo.dev/versions/latest/sdk/print/"
+    },
+    {
       "name": "expo-screen-capture",
       "version": "8.0.10",
       "license": "MIT",
@@ -291,6 +297,18 @@
       "version": "5.0.16",
       "license": "MIT",
       "url": "https://github.com/pmndrs/zustand"
+    },
+    {
+      "name": "Conscrypt",
+      "version": "2.10.0",
+      "license": "Apache-2.0",
+      "url": "https://github.com/google/conscrypt"
+    },
+    {
+      "name": "AndroidX Biometric",
+      "version": "1.1.0",
+      "license": "Apache-2.0",
+      "url": "https://developer.android.com/jetpack/androidx/releases/biometric"
     },
     {
       "name": "Tabler Icons",

@@ -1,10 +1,32 @@
 import { jmapClient } from './jmap-client';
-import { assertSetResult, requireMethodResult } from './jmap-result';
+import { assertSetResult, batched, JMAPMethodError, requireMethodResult } from './jmap-result';
 import { CAPABILITIES } from './types';
-import type { Identity, JMAPMethodCall } from './types';
+import type { Identity, JMAPMethodCall, JMAPResponseBody } from './types';
+import { stayInLogin } from '../lib/login-guard';
 import { sanitizeDisplayName } from '../lib/rfc5322-mailbox';
 
 const USING = [CAPABILITIES.CORE, CAPABILITIES.SUBMISSION];
+
+/**
+ * The server refused an identity's signature (Identity/set answered
+ * invalidProperties on htmlSignature or textSignature). Stalwart enforces its
+ * own limit (2047 bytes up to 1.2.1, maxSignatureSize from 1.2.2).
+ */
+export class SignatureRefusedError extends Error {
+  constructor(description?: string) {
+    super(description || 'The server refused the signature');
+    this.name = 'SignatureRefusedError';
+  }
+}
+
+export function throwIfSignatureRefused(
+  error: { type?: string; properties?: unknown; description?: string } | undefined,
+): void {
+  if (error?.type !== 'invalidProperties' || !Array.isArray(error.properties)) return;
+  if (error.properties.some((p) => p === 'htmlSignature' || p === 'textSignature')) {
+    throw new SignatureRefusedError(error.description);
+  }
+}
 
 // A display name that carries an address or a line break produces a malformed
 // `From:` on every message sent with the identity (#672); reduce it to the
@@ -31,6 +53,7 @@ export async function createIdentity(
     USING,
   );
   const body = requireMethodResult(res, '0', 'Identity/set');
+  throwIfSignatureRefused(body.notCreated?.[cid]);
   assertSetResult(body, [cid], 'identity');
   const created = body.created?.[cid] as Partial<Identity> | undefined;
   if (!created?.id) throw new Error('Identity/set returned no id');
@@ -49,7 +72,9 @@ export async function updateIdentity(
     [['Identity/set', { accountId, update: { [id]: sanitizeIdentityPatch(changes) } }, '0']],
     USING,
   );
-  assertSetResult(requireMethodResult(res, '0', 'Identity/set'), [id], 'identity');
+  const body = requireMethodResult(res, '0', 'Identity/set');
+  throwIfSignatureRefused(body.notUpdated?.[id]);
+  assertSetResult(body, [id], 'identity');
 }
 
 export async function deleteIdentity(id: string): Promise<void> {
@@ -58,7 +83,9 @@ export async function deleteIdentity(id: string): Promise<void> {
     [['Identity/set', { accountId, destroy: [id] }, '0']],
     USING,
   );
-  assertSetResult(requireMethodResult(res, '0', 'Identity/set'), [id], 'identity');
+  const body = requireMethodResult(res, '0', 'Identity/set');
+  throwIfSignatureRefused(body.notUpdated?.[id]);
+  assertSetResult(body, [id], 'identity');
 }
 
 /** An address the identity matches exactly. */
@@ -92,12 +119,16 @@ export function resetSendIdentities(): void {
   sendIdentitiesCache = null;
 }
 
+// Answers of a server that can't say for the moment, as opposed to one that
+// has no identities for the account.
+const TEMPORARY_ERRORS = new Set(['serverFail', 'serverUnavailable', 'serverPartialFail']);
+
 /**
  * The identities of every account that can send, the delegated (group or
  * shared) ones first and the login's own last. Null when there is no
- * delegated account, or the identities can't be read.
+ * delegated account, or the identities can't be read; `strict` throws then.
  */
-async function identitiesOfSendAccounts(): Promise<Array<[string, Identity[]]> | null> {
+async function identitiesOfSendAccounts(strict = false): Promise<Array<[string, Identity[]]> | null> {
   const own = jmapClient.accountId;
   const delegated = jmapClient.getSubmissionAccountIds().filter((id) => id !== own);
   if (delegated.length === 0) return null;
@@ -108,17 +139,29 @@ async function identitiesOfSendAccounts(): Promise<Array<[string, Identity[]]> |
     return sendIdentitiesCache.byAccount;
   }
   try {
-    const res = await jmapClient.request(
-      candidates.map((accountId, i) => ['Identity/get', { accountId }, String(i)] as JMAPMethodCall),
-      USING,
-    );
+    // A queued message whose login is gone waits for it (lib/login-guard).
+    const stay = stayInLogin(jmapClient);
+    const calls = candidates.map((accountId, i) => ['Identity/get', { accountId }, String(i)] as JMAPMethodCall);
+    const perRequest = typeof jmapClient.getMaxCallsInRequest === 'function' ? jmapClient.getMaxCallsInRequest() : 16;
+    const responses: JMAPResponseBody['methodResponses'] = [];
+    for (const slice of batched(calls, perRequest)) {
+      stay();
+      responses.push(...(await jmapClient.request(slice, USING)).methodResponses);
+    }
+    let unread: Error | null = null;
     const byAccount = candidates.map((accountId, i): [string, Identity[]] => {
-      const [name, body] = res.methodResponses.find(([, , callId]) => callId === String(i)) ?? [];
+      const [name, body] = responses.find(([, , callId]) => callId === String(i)) ?? [];
+      if (name === 'error' && TEMPORARY_ERRORS.has(body?.type)) unread ??= new JMAPMethodError(body!.type, body!.description);
       return [accountId, name === 'Identity/get' ? ((body?.list ?? []) as Identity[]) : []];
     });
+    if (unread) {
+      if (strict) throw unread;
+      return byAccount;
+    }
     sendIdentitiesCache = { key, byAccount, expires: Date.now() + 60_000 };
     return byAccount;
   } catch (err) {
+    if (strict) throw err;
     console.warn('[identity] could not read the identities to pick the sending account', err);
     return null;
   }
@@ -136,16 +179,17 @@ async function identitiesOfSendAccounts(): Promise<Array<[string, Identity[]]> |
  * delegated (group/shared) account before the own one, since the own one
  * may merely mirror the group's identity; else the own account. A
  * sub-address of the member's own address stays theirs even when a shared
- * catch-all account has a wildcard identity for the domain.
+ * catch-all account has a wildcard identity for the domain. When the
+ * identities can't be read it is the own account, or with `strict` it throws.
  */
-export async function resolveSendAccountId(fromEmail?: string): Promise<string> {
+export async function resolveSendAccountId(fromEmail?: string, strict = false): Promise<string> {
   const own = jmapClient.accountId;
   const from = fromEmail?.trim().toLowerCase();
   if (!from) return own;
   const accounts = jmapClient.currentSession?.accounts ?? {};
   const named = Object.keys(accounts).find((id) => accounts[id]?.name?.toLowerCase() === from);
   if (named) return named;
-  const byAccount = await identitiesOfSendAccounts();
+  const byAccount = await identitiesOfSendAccounts(strict);
   if (!byAccount) return own;
   for (const matches of IDENTITY_MATCHERS) {
     const hit = byAccount.find(([, list]) => list.some((identity) => matches(identity.email, from)));
@@ -160,9 +204,9 @@ export async function resolveSendAccountId(fromEmail?: string): Promise<string> 
  * from the login's list names nothing (or another identity) in a group
  * account. Undefined when the account has none for the address.
  */
-export async function sendIdentityIn(accountId: string, fromEmail: string): Promise<Identity | undefined> {
+export async function sendIdentityIn(accountId: string, fromEmail: string, strict = false): Promise<Identity | undefined> {
   const from = fromEmail.trim().toLowerCase();
-  const byAccount = await identitiesOfSendAccounts();
+  const byAccount = await identitiesOfSendAccounts(strict);
   const list = byAccount?.find(([id]) => id === accountId)?.[1] ?? await getIdentities(accountId);
   for (const matches of IDENTITY_MATCHERS) {
     const hit = list.find((identity) => matches(identity.email, from));

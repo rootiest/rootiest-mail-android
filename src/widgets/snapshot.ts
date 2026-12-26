@@ -8,6 +8,7 @@
 // snapshot stays correct as the day moves on.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { FirstDayOfWeek } from '../stores/settings-store';
 
 export const SNAPSHOT_KEY = 'widgets:snapshot:v1';
 
@@ -90,6 +91,7 @@ export interface EventParticipant {
   color: string;
 }
 
+/** Times are display dates, see WidgetSnapshot.calendarTimeZone. */
 export interface EventItem {
   /** Store id (occurrence-specific for a recurring series). */
   id: string;
@@ -111,6 +113,8 @@ export interface EventItem {
   /** The user's own participation status when they are invited. */
   myStatus?: 'needs-action' | 'accepted' | 'tentative' | 'declined';
   organizerName?: string;
+  /** Shown as free: it takes no time out of the day. */
+  free?: boolean;
 }
 
 export interface Invitation extends EventItem {
@@ -135,7 +139,10 @@ export interface TaskItem {
   accountId?: string;
   jmapAccountId?: string;
   title: string;
+  /** A display date, see WidgetSnapshot.calendarTimeZone. */
   due?: number;
+  /** The due as the server stores it, else the start: which occurrence of a repeating task this is. */
+  occurrence?: string;
   /** false for date-only due dates. */
   dueHasTime: boolean;
   done: boolean;
@@ -192,11 +199,23 @@ export interface WidgetSnapshot {
   signedIn: boolean;
   /** The app's theme preference; 'system' lets each widget follow the launcher. */
   theme: 'light' | 'dark' | 'system';
+  /** Global widget background opacity percentage (0–100, #204). */
+  widgetOpacity?: number;
+  /** Per-widget background opacity overrides keyed by widget name (#204). */
+  widgetOpacities?: Record<string, number>;
   /** Resolved app language (for date names). */
   locale: string;
   hour12: boolean;
-  /** First day of the week, 0 = Sunday, 1 = Monday. */
-  weekStart: 0 | 1;
+  /** The calendar's own 12-hour or 24-hour setting; absent in snapshots stored before it was kept. */
+  calendarHour12?: boolean;
+  /** First day of the week, 0 = Sunday, 1 = Monday, 6 = Saturday. */
+  weekStart: FirstDayOfWeek;
+  /**
+   * The calendar's time zone while it is not the phone's: event and task
+   * times are display dates in it (lib/calendar-timezone), and are compared
+   * with calendarNow (./derive.ts), not with the clock.
+   */
+  calendarTimeZone?: string;
   accounts: AccountSummary[];
   /** The signed-in account the single-account widgets show. */
   activeAccountId: string | null;
@@ -228,7 +247,13 @@ export interface WidgetSnapshot {
     invitations: Invitation[];
     birthdays: Birthday[];
   };
-  tasks: { supported: boolean; items: TaskItem[] };
+  tasks: {
+    supported: boolean;
+    /** Sorted as the widgets list them; the rest is counted in `more`. */
+    items: TaskItem[];
+    /** Tasks left out of `items`; absent when all are in it. */
+    more?: { open: number; done: number };
+  };
   files: { supported: boolean; items: FileItem[] };
   vacation: VacationState | null;
   quota: QuotaState | null;

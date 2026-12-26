@@ -12,9 +12,10 @@
  * them); the birthday calendar is the app's own and never on the server.
  */
 import { AuthenticationError, JMAPClient, NetworkError } from '../../api/jmap-client';
+import { readRemoteFeedMirrorIds } from '../../lib/calendar-feed-mirrors';
 import type { JMAPMethodCall } from '../../api/types';
 import {
-  findTasksOnlyCalendarIds,
+  isTaskLikeObject,
   SCAN_PROPERTIES,
   type ScannedCalendarObject,
 } from '../../lib/calendar-component-detection';
@@ -85,6 +86,8 @@ export interface ListOptions {
 const CACHE_TTL_MS = 2 * 60_000;
 /** How many objects of a calendar tell whether it holds only tasks (the engine checks the same). */
 const TASK_SCAN_LIMIT = 50;
+/** Objects per call when a scan goes past the first ones. */
+const TASK_SCAN_PAGE = 500;
 
 const ADDRESS_BOOK_PROPERTIES = ['id', 'name', 'isDefault', 'sortOrder', 'myRights'];
 const CALENDAR_PROPERTIES = ['id', 'name', 'color', 'isDefault', 'sortOrder', 'isSubscribed', 'myRights'];
@@ -249,6 +252,12 @@ async function load(registryId: string, authority: Authority, options: ListOptio
   }
 
   const feeds = new Set((options.feeds ?? []).map((f) => collectionKey(f.accountId ?? primary, f.calendarId)));
+  if (authority === CALENDAR_AUTHORITY && client instanceof JMAPClient) {
+    const remoteLists = await Promise.all(accountIds.map(async (id) => ({ id, ids: await readRemoteFeedMirrorIds(id, client) })));
+    for (const { id, ids } of remoteLists) {
+      for (const calendarId of ids) feeds.add(collectionKey(id, calendarId));
+    }
+  }
   const collections = offered.map(({ jmapAccountId, raw }): SyncCollection => {
     const key = collectionKey(jmapAccountId, raw.id);
     const rights = raw.myRights;
@@ -276,8 +285,9 @@ async function load(registryId: string, authority: Authority, options: ListOptio
 }
 
 /**
- * Calendars whose first objects are all tasks. One query and one get per
- * calendar; a calendar whose scan fails is kept (offered).
+ * Calendars whose objects are all tasks. One query and one get per calendar,
+ * more only while nothing but tasks turned up; a calendar whose scan fails is
+ * kept (offered).
  */
 async function taskOnlyCalendars(
   client: CollectionsClient,
@@ -305,14 +315,45 @@ async function taskOnlyCalendars(
   } catch {
     return out;
   }
-  calendars.forEach(({ jmapAccountId, raw }, i) => {
+  for (const [i, { jmapAccountId, raw }] of calendars.entries()) {
     const body = responseOf(responses, `o${i}`);
-    if (!body) return;
-    const objects = ((body.list ?? []) as ScannedCalendarObject[])
-      .map((o) => ({ ...o, calendarIds: { [raw.id]: true } }));
-    if (findTasksOnlyCalendarIds(objects, [raw.id]).has(raw.id)) out.add(collectionKey(jmapAccountId, raw.id));
-  });
+    if (!body) continue;
+    const objects = (body.list ?? []) as ScannedCalendarObject[];
+    if (!objects.length || !objects.every(isTaskLikeObject)) continue;
+    if (objects.length >= TASK_SCAN_LIMIT && await hasEventAfter(client, jmapAccountId, raw.id, objects.length, using)) continue;
+    out.add(collectionKey(jmapAccountId, raw.id));
+  }
   return out;
+}
+
+/** Whether a calendar holds an event from `position` on; a scan that fails says yes. */
+async function hasEventAfter(
+  client: CollectionsClient,
+  accountId: string,
+  calendarId: string,
+  position: number,
+  using: string[],
+): Promise<boolean> {
+  for (let at = position; ;) {
+    let responses: Array<[string, any, string]>;
+    try {
+      responses = await send(client, [
+        ['CalendarEvent/query', { accountId, filter: { inCalendar: calendarId }, position: at, limit: TASK_SCAN_PAGE }, 'q'],
+        [
+          'CalendarEvent/get',
+          { accountId, '#ids': { resultOf: 'q', name: 'CalendarEvent/query', path: '/ids' }, properties: SCAN_PROPERTIES },
+          'o',
+        ],
+      ], using);
+    } catch {
+      return true;
+    }
+    const ids = responseOf(responses, 'q')?.ids as string[] | undefined;
+    const list = responseOf(responses, 'o')?.list as ScannedCalendarObject[] | undefined;
+    if (!ids || !list || !list.every(isTaskLikeObject)) return true;
+    if (!ids.length) return false;
+    at += ids.length;
+  }
 }
 
 function serverOf(serverUrl: string): string {

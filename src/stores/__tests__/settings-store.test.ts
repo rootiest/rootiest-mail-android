@@ -4,8 +4,10 @@ vi.mock('../../api/identity', () => ({ getIdentities: vi.fn(async () => []) }));
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  adoptEarlierAppLock,
   useSettingsStore,
   mergeWithDefaults,
+  setSettingsUserChangeListener,
   toExportShape,
   fromExportShape,
 } from '../settings-store';
@@ -146,6 +148,33 @@ describe('settings-store', () => {
       expect(s.swipeMode).toBe('instant');
     });
 
+    it('keeps the current value of a setting the file has an unknown value for', () => {
+      const store = useSettingsStore.getState();
+      store.updateSetting('density', 'compact');
+      store.updateSetting('swipeRightAction', 'star');
+      const changed: string[] = [];
+      setSettingsUserChangeListener(({ keys }) => changed.push(...keys));
+      try {
+        expect(store.importSettings(JSON.stringify({ density: 'roomy', swipeRightAction: 'snooze', fontSize: 'large' }))).toBe(true);
+      } finally {
+        setSettingsUserChangeListener(null);
+      }
+      expect(useSettingsStore.getState()).toMatchObject({ density: 'compact', swipeRightAction: 'star', fontSize: 'large' });
+      expect(changed).toEqual(['fontSize']);
+    });
+
+    it('takes over "mark as read" swipes and the chosen settings under the webmail\'s names', () => {
+      const store = useSettingsStore.getState();
+      store.resetToDefaults();
+      store.importSettings(JSON.stringify({ swipeLeftAction: 'markRead', firstDayOfWeek: 0, explicitSettings: ['swipeLeftAction', 'firstDayOfWeek'] }));
+      const after = useSettingsStore.getState();
+      expect(after.swipeLeftAction).toBe('read');
+      expect(after.explicitSettings).toEqual(['swipeLeftAction', 'calendarFirstDayOfWeek']);
+      const exported = JSON.parse(after.exportSettings());
+      expect(exported.swipeLeftAction).toBe('markRead');
+      expect(exported.explicitSettings).toEqual(['swipeLeftAction', 'firstDayOfWeek']);
+    });
+
     it('round-trips through exportSettings', () => {
       useSettingsStore.getState().updateSetting('fontSize', 'large');
       const json = useSettingsStore.getState().exportSettings();
@@ -165,6 +194,23 @@ describe('settings-store', () => {
         filtersExpandedView: true,
         exportLowercase: true,
       });
+    });
+  });
+
+  describe('App lock set under its earlier names', () => {
+    it('stays on after the update, and asks again no later than before', async () => {
+      await AsyncStorage.setItem('webmail:settings:v1', JSON.stringify({ appLock: true, appLockAfterSeconds: 3600 }));
+      useSettingsStore.setState({ hydrated: false });
+      await useSettingsStore.getState().hydrate();
+      expect(useSettingsStore.getState()).toMatchObject({ appLockEnabled: true, appLockGraceSeconds: 900 });
+    });
+
+    it('takes over each stored time and leaves newer values alone', () => {
+      expect(adoptEarlierAppLock({ appLock: false, appLockAfterSeconds: 60 }))
+        .toEqual({ appLockEnabled: false, appLockGraceSeconds: 60 });
+      expect(adoptEarlierAppLock({ appLock: false, appLockAfterSeconds: 3600, appLockEnabled: true, appLockGraceSeconds: 30 }))
+        .toEqual({ appLockEnabled: true, appLockGraceSeconds: 30 });
+      expect(adoptEarlierAppLock({})).toEqual({});
     });
   });
 

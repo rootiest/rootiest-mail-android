@@ -6,6 +6,17 @@ const OWN = ['me@example.com', 'info@example.com'];
 const emails = (list: { email?: string }[]) => list.map((r) => r.email);
 
 describe('buildReplyRecipients', () => {
+  it('has every address once, first in To, then in Cc', () => {
+    const { to, cc } = buildReplyRecipients({
+      from: [{ email: 'bob@other.com' }],
+      replyToAddresses: [{ email: 'list@other.com' }],
+      to: [{ email: 'List@Other.com' }, { email: 'carol@other.com' }],
+      cc: [{ email: 'carol@other.com' }, { email: 'dave@other.com' }, { email: 'Dave@other.com' }],
+    }, 'replyAll', OWN);
+    expect(emails(to)).toEqual(['list@other.com', 'carol@other.com']);
+    expect(emails(cc)).toEqual(['dave@other.com']);
+  });
+
   describe('received message', () => {
     const received = {
       from: [{ email: 'bob@other.com', name: 'Bob' }],
@@ -133,5 +144,32 @@ describe('buildReplyRecipients', () => {
     expect(isSelfSent({ from: [{ email: 'ME@Example.com ' }] }, OWN)).toBe(true);
     expect(isSelfSent({ from: [] }, OWN)).toBe(false);
     expect(isSelfSent(undefined, OWN)).toBe(false);
+  });
+
+  it('scopes self-sent detection to selfSentEmails when replying in a shared mailbox (#2194)', () => {
+    const fromOtherOwn = {
+      from: [{ email: 'me@example.com' }],
+      to: [{ email: 'team@example.com' }],
+      cc: [{ email: 'client@external.com' }],
+    };
+    const { to, cc } = buildReplyRecipients(
+      fromOtherOwn,
+      'replyAll',
+      ['me@example.com', 'team@example.com'],
+      ['team@example.com'],
+    );
+    expect(emails(to)).toEqual(['me@example.com']);
+    expect(emails(cc)).toEqual(['client@external.com']);
+
+    const sentByShared = {
+      from: [{ email: 'team@example.com' }],
+      to: [{ email: 'client@external.com' }],
+    };
+    expect(emails(buildReplyRecipients(
+      sentByShared,
+      'reply',
+      ['me@example.com', 'team@example.com'],
+      ['team@example.com'],
+    ).to)).toEqual(['client@external.com']);
   });
 });

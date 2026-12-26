@@ -7,6 +7,7 @@ import React from 'react';
 import { FlexWidget, OverlapWidget, SvgWidget } from 'react-native-android-widget';
 import { links, open, rsvp } from '../clicks';
 import {
+  blockingEvents,
   busyBlocks,
   countdownTarget,
   daysUntil,
@@ -37,6 +38,7 @@ import {
 import { avatarImageFor } from '../avatar-images';
 import type { EventItem, TaskItem } from '../snapshot';
 import { normalizeHex, type WidgetPalette } from '../theme';
+import type { FirstDayOfWeek } from '../../stores/settings-store';
 import type { Layout } from './types';
 
 const MINUTE = 60000;
@@ -88,7 +90,7 @@ export const InvitationsLayout: Layout = ({ s, p, f, height }) => {
       <Surface p={p}>
         <Placeholder
           p={p}
-          iconName="calendar"
+          iconName="calendarEvent"
           title={f.t('widgets.invites.empty', 'No invitations waiting')}
           click={open(links.calendar())}
         />
@@ -126,7 +128,7 @@ export const InvitationsLayout: Layout = ({ s, p, f, height }) => {
             alignItems: 'center',
           }}
         >
-          <Icon name="calendar" color={p.info} size={20} />
+          <Icon name="calendarEvent" color={p.info} size={20} />
         </FlexWidget>
         <Spacer size={12} horizontal />
         <FlexWidget style={{ flex: 1 }}>
@@ -174,8 +176,8 @@ export const InvitationsLayout: Layout = ({ s, p, f, height }) => {
 // ── Free time ───────────────────────────────────────────────────────────────
 
 /** Monday of the week the bars show; on a weekend that is next week's Monday. */
-function barsMonday(now: number, weekStart: 0 | 1): number {
-  const monday = addDays(startOfWeek(now, weekStart), weekStart === 0 ? 1 : 0);
+function barsMonday(now: number, weekStart: FirstDayOfWeek): number {
+  const monday = addDays(startOfWeek(now, weekStart), (1 - weekStart + 7) % 7);
   // Saturday 00:00 or later: this week's Mon-Fri is over, show the coming one.
   return now >= addDays(monday, 5) ? addDays(monday, 7) : monday;
 }
@@ -298,8 +300,7 @@ export const FreeTimeLayout: Layout = ({ s, p, f, now, width, height }) => {
       </Surface>
     );
   }
-  // A declined invitation is not busy time.
-  const events = s.calendar.events.filter((e) => e.myStatus !== 'declined');
+  const events = blockingEvents(s.calendar.events);
   const tier = FREE_TIERS.find((t) => freeTierHeight(t) <= height) ?? FREE_TIERS[FREE_TIERS.length - 1];
 
   const ft = freeTime(events, now, WORK_START, WORK_END);
@@ -459,7 +460,7 @@ function tasksOff(p: WidgetPalette, f: Fmt) {
     <Surface p={p}>
       <Placeholder
         p={p}
-        iconName="checklist"
+        iconName="listCheck"
         title={f.t('widgets.tasks.off', 'Tasks are off')}
         body={f.t('widgets.tasks.off_body', "Turn on tasks in the app's calendar settings")}
         click={open(links.settings('calendar'))}
@@ -474,7 +475,7 @@ export const TasksLayout: Layout = ({ s, p, f, now, height }) => {
   const headerHeight = compact ? 36 : 44;
   // Open tasks first; sortTasks puts the completed ones last, so they only fill leftover rows.
   const sorted = sortTasks(s.tasks.items, now);
-  const openCount = sorted.filter((t) => !t.done).length;
+  const openCount = sorted.filter((t) => !t.done).length + (s.tasks.more?.open ?? 0);
   const notice = noticeFor(s.notice, 'toggleTask');
   const noticeSpace = notice ? NOTICE_HEIGHT + 12 : 0;
   const fit = Math.max(1, Math.floor((height - 2 - headerHeight - 1 - noticeSpace) / TASK_ROW_HEIGHT));
@@ -484,7 +485,7 @@ export const TasksLayout: Layout = ({ s, p, f, now, height }) => {
       <Header
         p={p}
         height={headerHeight}
-        iconName="checklist"
+        iconName="listCheck"
         title={f.t('widgets.tasks.title', 'Tasks')}
         count={f.t('widgets.tasks.open_count', '{count} open', { count: openCount })}
         click={open(links.calendar())}
@@ -511,16 +512,18 @@ export const TaskProgressLayout: Layout = ({ s, p, f, now, width, height }) => {
   const counted = new Map<string, TaskItem>();
   for (const t of tasksDueNow(items, now)) counted.set(t.id, t);
   for (const t of items) if (t.done) counted.set(t.id, t);
-  const set = counted.size > 0 ? Array.from(counted.values()) : items;
-  if (set.length === 0) {
+  const more = s.tasks.more ?? { open: 0, done: 0 };
+  const today = counted.size + more.done > 0;
+  const set = today ? Array.from(counted.values()) : items;
+  const total = set.length + (today ? more.done : more.open);
+  if (total === 0) {
     return (
       <Surface p={p}>
         <Placeholder p={p} iconName="check" title={f.t('widgets.tasks.empty', 'No open tasks')} click={open(links.calendar())} />
       </Surface>
     );
   }
-  const total = set.length;
-  const done = set.filter((t) => t.done).length;
+  const done = set.filter((t) => t.done).length + more.done;
   const left = total - done;
   const pad = height < 130 ? 10 : height < 150 ? 12 : 14;
   // Title (~19dp) and status line (~16dp) plus two 6dp gaps around the ring.

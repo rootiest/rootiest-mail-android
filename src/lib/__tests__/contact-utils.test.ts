@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
+  copiedContactName,
   deriveFullName,
   findContactPhotoEntry,
   getContactDisplayName,
+  getContactKeywords,
   getContactSortName,
   getCustomFullName,
   getContactPhotoRef,
@@ -13,6 +15,18 @@ import {
   stringToPartialDate,
 } from '../contact-utils';
 import type { ContactCard } from '../../api/types';
+
+describe('copiedContactName', () => {
+  const label = (name: string) => `${name} (Copy)`;
+  const shown = (name: ContactCard['name']) => getContactDisplayName({ id: 'c', addressBookIds: {}, name });
+
+  it('marks the copy in the name the lists show', () => {
+    const name = { full: 'Ann Smith', components: [{ kind: 'given', value: 'Ann' }, { kind: 'surname', value: 'Smith' }] };
+    expect(shown(copiedContactName(name, 'Ann Smith', label))).toBe('Ann Smith (Copy)');
+    expect(shown(copiedContactName({ components: [{ kind: 'given', value: 'Ann' }] }, 'Ann', label))).toBe('Ann (Copy)');
+    expect(shown(copiedContactName(undefined, 'Example Ltd', label))).toBe('Example Ltd (Copy)');
+  });
+});
 
 describe('getContactDisplayName', () => {
   it('joins given + surname only, like the webmail', () => {
@@ -211,5 +225,16 @@ describe('getContactSortName (#963)', () => {
   it('falls back to the display name for a given-only name (e.g. a group)', () => {
     const c = make({ kind: 'group', name: { components: [{ kind: 'given', value: 'Team' }], isOrdered: true } });
     expect(getContactSortName(c, true)).toBe('Team');
+  });
+});
+
+describe('getContactKeywords', () => {
+  it('ignores false entries and blank category keys written by iOS (#1826)', () => {
+    const c: ContactCard = {
+      id: 'c1',
+      addressBookIds: { ab1: true },
+      keywords: { Work: true, '': true, '   ': true, Hidden: false },
+    };
+    expect(getContactKeywords(c)).toEqual(['Work']);
   });
 });

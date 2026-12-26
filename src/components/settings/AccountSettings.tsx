@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Alert, Linking } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ArrowDown, ArrowUp, Check, ChevronRight, ExternalLink, Palette, Plus, Star, Trash2, Users } from '../icons';
+import { ArrowDown, ArrowUp, Check, ChevronRight, ExternalLink, Palette, Plus, Star, Trash2, User } from '../icons';
 import { SettingsSection, SettingItem } from './settings-section';
 import Button from '../Button';
 import { spacing, radius, typography, componentSizes, type ThemePalette } from '../../theme/tokens';
@@ -19,7 +19,7 @@ import { fetchMailQuota, type MailQuota } from '../../api/quota';
 import { MAX_ACCOUNTS, accountRowText, nonDefaultPort, serverHostLabel } from '../../lib/account-utils';
 import { toUnicodeEmail } from '../../lib/idn';
 import { accountColorChoices, automaticAccountColor } from '../../lib/account-color';
-import { initialsColor } from '../../lib/avatar-utils';
+import { getAccountInitials, initialsColor } from '../../lib/avatar-utils';
 import AccountAvatar from '../AccountAvatar';
 import type { RootStackParamList } from '../../navigation/types';
 import { showButtonName } from '../../lib/button-name';
@@ -212,7 +212,7 @@ export function AccountSettings() {
                     <AccountAvatar
                       email={a.email || a.username}
                       color={a.avatarColor}
-                      initials={(a.displayName || a.username).slice(0, 1).toUpperCase()}
+                      initials={getAccountInitials(a.displayName, a.email || a.username)}
                       size={32}
                       textStyle={styles.avatarText}
                     />
@@ -225,7 +225,8 @@ export function AccountSettings() {
                     onPress={() => {
                       // The server refused its stored sign-in: sign in again.
                       if (a.needsSignIn) void requestReauth(a.id);
-                      else if (!isActive) void switchAccount(a.id);
+                      // The active one too: it calls off a switch away from it.
+                      else void switchAccount(a.id);
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={isActive
@@ -279,7 +280,7 @@ export function AccountSettings() {
                       onLongPress={showButtonName}
                       accessibilityLabel={t('settings.account.accounts.set_default', 'Set as default')}
                     >
-                      <Star size={14} color={isDefault ? c.warning : c.mutedForeground} fill={isDefault ? c.warning : 'transparent'} />
+                      <Star size={14} color={isDefault ? c.textMuted : c.textSecondary} fill={isDefault ? c.textMuted : 'transparent'} />
                     </Pressable>
                     <Pressable
                       style={styles.iconBtn}
@@ -346,7 +347,7 @@ export function AccountSettings() {
                   ]}
                 >
                   <View style={[styles.avatar, { backgroundColor: c.muted }]}>
-                    <Users size={14} color={c.mutedForeground} />
+                    <User size={14} color={c.mutedForeground} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.rowName} numberOfLines={1}>{s.name}</Text>

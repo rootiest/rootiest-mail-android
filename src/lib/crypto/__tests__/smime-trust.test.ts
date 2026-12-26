@@ -48,7 +48,7 @@ const constrainedRoot = (cn: string, spec: Parameters<typeof constraints>[0], op
   makeCa(cn, { nameConstraints: constraints(spec), nameConstraintsCritical: true, ...options });
 
 async function verify({ leaf, chain = [], from, anchors = [], pinned = [] }: { leaf: Made; chain?: Made[]; from: string; anchors?: Made[]; pinned?: string[] }) {
-  const { status } = await smimeVerifyOpaque(await signedCms(MESSAGE, leaf, chain), from, makeTrust({ issuers: anchors.map((a) => a.der), pinned }));
+  const { status } = await smimeVerifyOpaque(await signedCms(MESSAGE, leaf, chain), from, { trust: makeTrust({ issuers: anchors.map((a) => a.der), pinned }) });
   return { verified: status.signerVerified, reasons: status.trustReasons };
 }
 
@@ -87,7 +87,7 @@ describe('the Rootiest S/MIME Root', () => {
     fake.cert.subject.typesAndValues.splice(0, fake.cert.subject.typesAndValues.length, ...parseCertificateDer(builtInIssuers(true)[0]).subject.typesAndValues);
     const sub = await makeCa('Rootiest S/MIME Intermediate', { issuer: fake, nameConstraints: constraints({ permit: ROOTIEST }), algorithm: P384, pathLen: 0 });
     const leaf = await makeLeaf(sub, { emails: ['a@rootiest.org'] });
-    const { status } = await smimeVerifyOpaque(await signedCms(MESSAGE, leaf, [sub]), 'a@rootiest.org', makeTrust(smimeTrustInput({ builtIn: true })));
+    const { status } = await smimeVerifyOpaque(await signedCms(MESSAGE, leaf, [sub]), 'a@rootiest.org', { trust: makeTrust(smimeTrustInput({ builtIn: true })) });
     expect(status).toMatchObject({ signatureValid: true, signerVerified: false, trustReasons: ['issuer'] });
   });
 });
@@ -103,7 +103,7 @@ describe('a chain to a trusted root', () => {
       expect(await verify({ leaf, chain: [sub], from: address, anchors: [root] }), address).toEqual({ verified: true, reasons: [] });
     }
     const leaf = await makeLeaf(sub, { emails: ['a@rootiest.org'] });
-    const { status } = await smimeVerifyOpaque(await signedCms(MESSAGE, leaf, [sub]), 'A@Rootiest.org', makeTrust({ issuers: [root.der] }));
+    const { status } = await smimeVerifyOpaque(await signedCms(MESSAGE, leaf, [sub]), 'A@Rootiest.org', { trust: makeTrust({ issuers: [root.der] }) });
     expect(status).toMatchObject({ signatureValid: true, signerVerified: true, trustedVia: 'issuer', trustAnchor: 'CN=Rootiest S/MIME Root', signerEmailMatch: true });
   });
 
@@ -151,7 +151,7 @@ describe('a self-signed certificate', () => {
     expect(await verify({ leaf, from: 'ann@example.org', anchors: [root] })).toEqual({ verified: false, reasons: ['self'] });
 
     const fp = Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', leaf.der.slice())), (b) => b.toString(16).padStart(2, '0')).join(':');
-    const { status } = await smimeVerifyOpaque(await signedCms(MESSAGE, leaf), 'ann@example.org', makeTrust({ pinned: [fp.toUpperCase()] }));
+    const { status } = await smimeVerifyOpaque(await signedCms(MESSAGE, leaf), 'ann@example.org', { trust: makeTrust({ pinned: [fp.toUpperCase()] }) });
     expect(status).toMatchObject({ signerVerified: true, trustedVia: 'signer', trustReasons: [] });
     // Trusted as a signer, it still has to be the sender's.
     expect(await verify({ leaf, from: 'bob@example.org', pinned: [fp] })).toEqual({ verified: false, reasons: ['from'] });

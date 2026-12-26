@@ -11,15 +11,18 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   changes:
     if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      run: ${{ steps.classify.outputs.run }}
+      kind: ${{ steps.classify.outputs.run }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
@@ -41,16 +44,22 @@ jobs:
 
   test:
     needs: changes
-    if: needs.changes.outputs.run == 'full'
+    if: needs.changes.outputs.kind == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
+
+      - name: Check that actions are pinned
+        run: node scripts/check-action-pins.mjs
+
+      - name: Check that run scripts take their values from env
+        run: node scripts/check-run-expressions.mjs
 
       - run: npm ci
 
@@ -73,18 +82,18 @@ jobs:
 
   build:
     needs: changes
-    if: needs.changes.outputs.run != 'none'
+    if: needs.changes.outputs.kind != 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: 17
@@ -93,12 +102,17 @@ jobs:
 
       - run: npm ci
 
+      # The JVM unit tests of the Kotlin code under android/ (TLS setup, push, device sync).
+      - name: Kotlin unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testRootiestDebugUnitTest
+
       # Debug-signed, arm64 (upstream's reactNativeArchitectures): installs on phones to try a branch.
       - name: Build the Rootiest Mail debug APK
         working-directory: android
         run: ./gradlew --no-daemon assembleRootiestDebug
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: rootiest-mail-debug-apk
           path: android/app/build/outputs/apk/rootiest/debug/*.apk

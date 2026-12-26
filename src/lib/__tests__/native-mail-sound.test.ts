@@ -34,10 +34,11 @@ describe('Involved sound for new mail', () => {
 
   it('posts mail notifications to the channel channelId() picks', () => {
     expect(fcm).not.toContain('BulwarkMessagingService.CHANNEL_ID');
-    // The notification and the group's summary; a mention has its own channel.
+    // The notification and its lock-screen version; a mention has its own channel.
     expect(fcm).toContain('if (aboutMail) BulwarkMessagingService.channelId(ctx) else BulwarkMessagingService.MENTION_CHANNEL_ID');
-    expect(fcm).toContain('NotificationCompat.Builder(ctx, channel)');
-    expect(fcm).toContain('NotificationCompat.Builder(ctx, BulwarkMessagingService.channelId(ctx))');
+    expect(fcm.match(/NotificationCompat\.Builder\(ctx, channel\)/g)).toHaveLength(2);
+    // The group's summary and its lock-screen version.
+    expect(fcm.match(/NotificationCompat\.Builder\(ctx, BulwarkMessagingService\.channelId\(ctx\)\)/g)).toHaveLength(2);
   });
 
   it('ships the sound on both platforms', () => {

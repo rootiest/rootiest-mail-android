@@ -1702,6 +1702,7 @@
         "extra_compact": "Extra compact",
         "compact": "Compact",
         "regular": "Regular",
+        "regular_no_avatars": "Regular without avatars",
         "comfortable": "Comfortable"
       },
       "interface_layout": {
@@ -3439,8 +3440,9 @@
       },
       "reading_width": {
         "label": "Reading width",
-        "description": "Keeps lines in messages to about 80 characters, so your eyes don't have to travel as far.",
+        "description": "Keeps messages from stretching across wide screens, so your eyes don't have to travel as far.",
         "full": "Full width",
+        "centered": "Centered",
         "comfortable": "About 80 characters"
       },
       "reading_mask": {
@@ -5958,6 +5960,7 @@
     "rename_success": "Renamed",
     "rename_error": "Couldn't rename",
     "download_error": "Couldn't download",
+    "saved": "Saved {name}",
     "download_zip": "Download as zip",
     "zipping": "Preparing {name}",
     "download_canceled": "Download cancelled",
