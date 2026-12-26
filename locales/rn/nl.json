@@ -1778,7 +1778,9 @@
     "verifying": "Controleren…"
   },
   "deep_link": {
-    "open_failed": "Kan dit niet openen"
+    "not_in_accounts": "Niet gevonden in je accounts",
+    "open_failed": "Kan dit niet openen",
+    "open_in_browser": "Openen in browser"
   },
   "delegates": {
     "remove_for": "Toegang voor {name} intrekken"

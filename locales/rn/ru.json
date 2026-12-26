@@ -1780,7 +1780,9 @@
     "verifying": "Проверка…"
   },
   "deep_link": {
-    "open_failed": "Не удалось открыть"
+    "not_in_accounts": "Не найдено в ваших учётных записях",
+    "open_failed": "Не удалось открыть",
+    "open_in_browser": "Открыть в браузере"
   },
   "delegates": {
     "remove_for": "Отозвать доступ у {name}"

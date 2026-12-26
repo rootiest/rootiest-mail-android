@@ -365,7 +365,9 @@
     }
   },
   "deep_link": {
-    "open_failed": "Couldn't open this"
+    "not_in_accounts": "Not found in your accounts",
+    "open_failed": "Couldn't open this",
+    "open_in_browser": "Open in browser"
   },
   "delegates": {
     "remove_for": "Remove access for {name}"

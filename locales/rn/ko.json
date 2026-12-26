@@ -1775,7 +1775,9 @@
     "verifying": "확인 중…"
   },
   "deep_link": {
-    "open_failed": "열 수 없어요"
+    "not_in_accounts": "내 계정에서 찾을 수 없어요",
+    "open_failed": "열 수 없어요",
+    "open_in_browser": "브라우저에서 열기"
   },
   "delegates": {
     "remove_for": "{name}의 액세스 권한 제거"

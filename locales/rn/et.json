@@ -1295,7 +1295,9 @@
     }
   },
   "deep_link": {
-    "open_failed": "Seda ei õnnestunud avada"
+    "not_in_accounts": "Sinu kontodelt ei leitud",
+    "open_failed": "Seda ei õnnestunud avada",
+    "open_in_browser": "Ava brauseris"
   },
   "delegates": {
     "remove_for": "Eemalda kasutaja {name} juurdepääs"

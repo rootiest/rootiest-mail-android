@@ -1777,7 +1777,9 @@
     "verifying": "Se verifică…"
   },
   "deep_link": {
-    "open_failed": "Nu s-a putut deschide"
+    "not_in_accounts": "Nu s-a găsit în conturile dvs.",
+    "open_failed": "Nu s-a putut deschide",
+    "open_in_browser": "Deschide în browser"
   },
   "delegates": {
     "remove_for": "Eliminați accesul pentru {name}"

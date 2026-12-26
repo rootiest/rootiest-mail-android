@@ -1777,7 +1777,9 @@
     "verifying": "Weryfikowanie…"
   },
   "deep_link": {
-    "open_failed": "Nie udało się tego otworzyć"
+    "not_in_accounts": "Nie znaleziono na Twoich kontach",
+    "open_failed": "Nie udało się tego otworzyć",
+    "open_in_browser": "Otwórz w przeglądarce"
   },
   "delegates": {
     "remove_for": "Usuń dostęp dla {name}"

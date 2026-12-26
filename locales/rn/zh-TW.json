@@ -1776,7 +1776,9 @@
     "verifying": "正在驗證…"
   },
   "deep_link": {
-    "open_failed": "無法開啟"
+    "not_in_accounts": "在您的帳號中找不到",
+    "open_failed": "無法開啟",
+    "open_in_browser": "在瀏覽器中開啟"
   },
   "delegates": {
     "remove_for": "移除 {name} 的存取權"

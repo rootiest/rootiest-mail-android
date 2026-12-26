@@ -326,7 +326,9 @@
     }
   },
   "deep_link": {
-    "open_failed": "Không thể mở mục này"
+    "not_in_accounts": "Không tìm thấy trong các tài khoản của bạn",
+    "open_failed": "Không thể mở mục này",
+    "open_in_browser": "Mở trong trình duyệt"
   },
   "delegates": {
     "remove_for": "Gỡ quyền truy cập của {name}"

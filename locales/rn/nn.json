@@ -336,7 +336,9 @@
     }
   },
   "deep_link": {
-    "open_failed": "Klarte ikkje opne dette"
+    "not_in_accounts": "Ikkje funne i kontoane dine",
+    "open_failed": "Klarte ikkje opne dette",
+    "open_in_browser": "Opne i nettlesaren"
   },
   "delegates": {
     "remove_for": "Fjern tilgangen for {name}"

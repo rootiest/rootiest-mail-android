@@ -336,7 +336,9 @@
     }
   },
   "deep_link": {
-    "open_failed": "Konnte nicht geöffnet werden"
+    "not_in_accounts": "In Ihren Konten nicht gefunden",
+    "open_failed": "Konnte nicht geöffnet werden",
+    "open_in_browser": "Im Browser öffnen"
   },
   "delegates": {
     "remove_for": "Zugriff für {name} entfernen"
