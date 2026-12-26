@@ -17,11 +17,17 @@ describe('Scheduled screen', () => {
   it('drops the row of a send cancelled but not moved to Drafts, and says so', () => {
     for (const name of ['onCancel', 'onEdit']) {
       const handler = body(name);
-      expect(handler).toMatch(/\{ (inDrafts, )?moveError \} = await cancelScheduledToDrafts\(/);
+      expect(handler).toMatch(/\{ (inDrafts, )?moveError, stillSentTo \} = await cancelScheduledToDrafts\(/);
       const handled = handler.slice(handler.indexOf('cancelScheduledToDrafts('), handler.indexOf('scheduled.cancelled_not_moved\''));
       expect(handled).toMatch(/removeItem\(item\);/);
       expect(handled).toMatch(/if \(moveError\) \{/);
     }
+  });
+
+  it('drops the row of a cancelled send before it opens the message for editing', () => {
+    const handler = body('onEdit');
+    expect(handler.indexOf('removeItem(item);')).toBeGreaterThan(handler.indexOf('cancelScheduledToDrafts('));
+    expect(handler.indexOf('removeItem(item);')).toBeLessThan(handler.indexOf('getFullEmail('));
   });
 
   // The list loaded once, on mount: after a deep-link switch of logins it

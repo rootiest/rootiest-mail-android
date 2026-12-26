@@ -19,6 +19,7 @@ import { useSettingsStore } from '../../stores/settings-store';
 import {
   createIdentity,
   deleteIdentity,
+  SignatureRefusedError,
   updateIdentity,
 } from '../../api/identity';
 import { jmapClient } from '../../api/jmap-client';
@@ -31,7 +32,7 @@ import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetInsets } from '../../lib/use-layout';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
 import Badge from '../Badge';
-import { identityDraftChanged } from './identity-draft';
+import { changedIdentityFields, identityDraftChanged } from './identity-draft';
 import { SignatureEditor } from './SignatureEditor';
 import { showButtonName } from '../../lib/button-name';
 
@@ -46,21 +47,6 @@ type DraftIdentity = {
   htmlSignature: string;
   mayDelete: boolean;
 };
-
-// Stalwart caps signatures at 2047 bytes (webmail identity-form.tsx).
-const SIGNATURE_MAX_BYTES = 2047;
-
-function utf8Bytes(s: string): number {
-  let n = 0;
-  for (let i = 0; i < s.length; i++) {
-    const code = s.charCodeAt(i);
-    if (code < 0x80) n += 1;
-    else if (code < 0x800) n += 2;
-    else if (code >= 0xd800 && code <= 0xdbff) { n += 4; i++; }
-    else n += 3;
-  }
-  return n;
-}
 
 function formatAddressList(list: EmailAddress[] | undefined): string {
   return (list ?? []).filter((a) => !!a.email).map((a) => formatRecipient(a.name, a.email)).join(', ');
@@ -120,6 +106,7 @@ export function IdentitySettings() {
   const bottomInset = useSheetBottomInset(!!editing);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [signatureError, setSignatureError] = useState<string | null>(null);
 
   useEffect(() => {
     void fetchIdentities();
@@ -128,12 +115,14 @@ export function IdentitySettings() {
   // The draft as it was opened, to tell whether closing would drop changes.
   const [initialDraft, setInitialDraft] = useState<DraftIdentity | null>(null);
   const openDraft = (draft: DraftIdentity) => {
+    setSignatureError(null);
     setEditing(draft);
     setInitialDraft(draft);
   };
   const openCreate = () => openDraft(emptyDraft());
   const openEdit = (i: Identity) => openDraft(toDraft(i));
   const closeEditor = () => {
+    setSignatureError(null);
     setEditing(null);
     setInitialDraft(null);
   };
@@ -184,15 +173,7 @@ export function IdentitySettings() {
       return;
     }
     const htmlSignature = sanitizeSignatureHtml(editing.htmlSignature);
-    if (utf8Bytes(htmlSignature) > SIGNATURE_MAX_BYTES || utf8Bytes(editing.textSignature) > SIGNATURE_MAX_BYTES) {
-      Alert.alert(
-        t('identities.form.signature_byte_limit_reached', 'Server limit reached'),
-        t('identities.form.signature_byte_counter', '{bytes} / {max} bytes', {
-          bytes: Math.max(utf8Bytes(htmlSignature), utf8Bytes(editing.textSignature)), max: SIGNATURE_MAX_BYTES,
-        }),
-      );
-      return;
-    }
+    setSignatureError(null);
     setSaving(true);
     try {
       const patch: Partial<Identity> = {
@@ -206,12 +187,16 @@ export function IdentitySettings() {
         // JMAP doesn't allow changing `email` on an existing identity, so we
         // only PATCH the editable fields. The server will reject email
         // changes; the form disables that input below to make this obvious.
-        await updateIdentity(editing.id, {
+        const values: Partial<Identity> = {
           ...patch,
           // Clearing a list needs an explicit null, not an omitted key.
           replyTo: patch.replyTo ?? (null as unknown as EmailAddress[]),
           bcc: patch.bcc ?? (null as unknown as EmailAddress[]),
-        });
+        };
+        const changed = changedIdentityFields(initialDraft ?? editing, editing);
+        if (changed.length > 0) {
+          await updateIdentity(editing.id, Object.fromEntries(changed.map((field) => [field, values[field]])));
+        }
       } else {
         await createIdentity({
           ...patch,
@@ -223,7 +208,13 @@ export function IdentitySettings() {
       closeEditor();
       await fetchIdentities();
     } catch (err) {
-      Alert.alert(t('settings.identities.save_failed', "Save failed"), err instanceof Error ? err.message : String(err));
+      if (err instanceof SignatureRefusedError) {
+        const title = t('identities.form.signature_byte_limit_reached', 'Server limit reached');
+        setSignatureError(err.message ? `${title}: ${err.message}` : title);
+        Alert.alert(title, err.message);
+      } else {
+        Alert.alert(t('settings.identities.save_failed', "Save failed"), err instanceof Error ? err.message : String(err));
+      }
     } finally {
       setSaving(false);
     }
@@ -257,9 +248,6 @@ export function IdentitySettings() {
       ],
     );
   };
-
-  const htmlBytes = utf8Bytes(editing?.htmlSignature ?? '');
-  const textBytes = utf8Bytes(editing?.textSignature ?? '');
 
   return (
     <SettingsSection
@@ -310,8 +298,8 @@ export function IdentitySettings() {
             >
               <Star
                 size={16}
-                color={preferredId === identity.id ? c.primary : c.textMuted}
-                fill={preferredId === identity.id ? c.primary : 'transparent'}
+                color={preferredId === identity.id ? c.textMuted : c.textSecondary}
+                fill={preferredId === identity.id ? c.textMuted : 'transparent'}
               />
             </Pressable>
           )}
@@ -406,12 +394,17 @@ export function IdentitySettings() {
                   label={plainTextMode
                     ? t('identities.form.text_signature_label', 'Text signature')
                     : t('identities.form.html_signature_label', 'HTML signature')}
-                  onChange={(change) => setEditing((d) => (d ? { ...d, ...change } : d))}
+                  onChange={(change) => {
+                    setSignatureError(null);
+                    setEditing((d) => (d ? { ...d, ...change } : d));
+                  }}
                 />
               )}
-              <Text style={[styles.hint, Math.max(textBytes, plainTextMode ? 0 : htmlBytes) > SIGNATURE_MAX_BYTES && styles.hintError]}>
-                {t('identities.form.signature_byte_counter', '{bytes} / {max} bytes', { bytes: Math.max(textBytes, plainTextMode ? 0 : htmlBytes), max: SIGNATURE_MAX_BYTES })}
-              </Text>
+              {signatureError && (
+                <Text style={[styles.hint, styles.hintError]} accessibilityRole="alert">
+                  {signatureError}
+                </Text>
+              )}
             </ScrollView>
             <View style={styles.modalActions}>
               <Button variant="outline" size="sm" onPress={requestClose} disabled={saving}>{t('common.cancel', "Cancel")}</Button>

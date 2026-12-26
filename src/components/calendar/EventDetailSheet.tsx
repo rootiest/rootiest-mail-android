@@ -17,6 +17,8 @@ import { toast } from '../../stores/toast-store';
 import { ToastHost } from '../ToastHost';
 import { splitTextLinks } from '../../lib/linkify-text';
 import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from '../../lib/event-links';
+import { useNoThirdPartyTraffic } from '../../stores/policy-store';
+import { useSettingsStore } from '../../stores/settings-store';
 import { SafeAreaView } from '../../lib/window-controls';
 import {
   AlignLeft,
@@ -25,7 +27,9 @@ import {
   Check,
   Clock,
   Copy,
+  EyeOff,
   HelpCircle,
+  Lock,
   MapPin,
   Link2,
   Pencil,
@@ -35,6 +39,7 @@ import {
   Users,
   Video,
   X,
+  CopyPlus,
 } from '../icons';
 import { format, type Locale } from 'date-fns';
 import type { Calendar, CalendarEvent } from '../../api/types';
@@ -57,7 +62,8 @@ import {
 import { getEventEditability } from '../../lib/calendar-editability';
 import { useContactNameResolver } from '../../lib/contact-name-resolver';
 import { useCalendarLocale } from '../../lib/calendar-locale';
-import { formatCalendarDay } from '../../lib/calendar-system';
+import { calendarSystemOfLocale, formatCalendarDay } from '../../lib/calendar-system';
+import { displayNow } from '../../lib/calendar-timezone';
 import { useSheetDrag } from '../../lib/use-sheet-drag';
 import { recurrenceEndLabel, recurrenceIntervalLabel } from '../../lib/recurrence';
 import type { TranslateFn } from '../../stores/locale-store';
@@ -87,7 +93,10 @@ interface EventDetailSheetProps {
   onCopyLink?: (event: CalendarEvent, link: string) => void;
   onRsvp?: (event: CalendarEvent, participantId: string, status: RsvpStatus) => void | Promise<void>;
   /** Append a quick note to the description (webmail's "Add note"); offered where the event can be edited. */
-  onSaveNote?: (event: CalendarEvent, note: string) => Promise<void>;
+  /** False when the note could not be saved; its text then stays in the field. */
+  onSaveNote?: (event: CalendarEvent, note: string) => Promise<boolean>;
+  /** Dialogs asked from the open sheet. iOS shows them only from inside its Modal. */
+  children?: React.ReactNode;
 }
 
 function formatRange(event: CalendarEvent, timeFormat: TimeFormat | undefined, locale: Locale): string {
@@ -111,10 +120,15 @@ function formatRange(event: CalendarEvent, timeFormat: TimeFormat | undefined, l
     start.getFullYear() === end.getFullYear() &&
     start.getMonth() === end.getMonth() &&
     start.getDate() === end.getDate();
+  // With the year unless it is this one.
+  const system = calendarSystemOfLocale(locale);
+  const thisYear = system.year(displayNow());
+  const withYear = system.year(start) !== thisYear || system.year(end) !== thisYear;
   if (sameDay) {
-    return `${formatCalendarDay(start, locale, 'weekdayMonthDay')} · ${format(start, tp, opts)} – ${format(end, tp, opts)}`;
+    return `${formatCalendarDay(start, locale, withYear ? 'longWeekdayMonthDayYear' : 'weekdayMonthDay')} · ${format(start, tp, opts)} – ${format(end, tp, opts)}`;
   }
-  return `${formatCalendarDay(start, locale, 'monthDay')}, ${format(start, tp, opts)} – ${formatCalendarDay(end, locale, 'monthDay')}, ${format(end, tp, opts)}`;
+  const day = withYear ? 'monthDayYear' : 'monthDay';
+  return `${formatCalendarDay(start, locale, day)}, ${format(start, tp, opts)} – ${formatCalendarDay(end, locale, day)}, ${format(end, tp, opts)}`;
 }
 
 function recurrenceLabel(event: CalendarEvent, t: TranslateFn, locale: Locale): string | null {
@@ -141,11 +155,14 @@ export function EventDetailSheet({
   onCopyLink,
   onRsvp,
   onSaveNote,
+  children,
 }: EventDetailSheetProps) {
   const c = useColors();
   const collectionNames = useCollectionNames();
   const paint = useCvdColor();
   const { locale, t } = useCalendarLocale();
+  const mapsProvider = useSettingsStore((s) => s.mapsProvider);
+  const noThirdPartyTraffic = useNoThirdPartyTraffic();
   const [rsvpBusy, setRsvpBusy] = React.useState(false);
   const [noteOpen, setNoteOpen] = React.useState(false);
   const [noteText, setNoteText] = React.useState('');
@@ -243,8 +260,10 @@ export function EventDetailSheet({
     const action = locationAction(location, meeting);
     if (action.kind === 'url') {
       void openExternalUrl(action.uri, { confirm: true });
+    } else if (noThirdPartyTraffic) {
+      copyLocation();
     } else {
-      void openExternalUrl(mapsUrl(action.query, Platform.OS));
+      void openExternalUrl(mapsUrl(action.query, Platform.OS, mapsProvider));
     }
   };
 
@@ -260,7 +279,7 @@ export function EventDetailSheet({
     if (!event || !onSaveNote || !note || noteBusy) return;
     setNoteBusy(true);
     try {
-      await onSaveNote(event, note);
+      if (!(await onSaveNote(event, note))) return;
       setNoteText('');
       setNoteOpen(false);
     } finally {
@@ -307,9 +326,20 @@ export function EventDetailSheet({
             <View style={styles.header}>
               <View style={[styles.colorBar, { backgroundColor: color }]} />
               <View style={styles.headerText}>
-                <Text style={[styles.title, isCancelled && styles.titleCancelled]}>
-                  {event.title || t('calendar.events.no_title', '(No title)')}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                  <Text style={[styles.title, isCancelled && styles.titleCancelled, { flexShrink: 1 }]}>
+                    {event.title || t('calendar.events.no_title', '(No title)')}
+                  </Text>
+                  {event.privacy === 'private' ? (
+                    <View accessibilityLabel={t('calendar.form.visibility_private', 'Private')}>
+                      <Lock size={14} color={c.textMuted} />
+                    </View>
+                  ) : event.privacy === 'secret' ? (
+                    <View accessibilityLabel={t('calendar.form.visibility_secret', 'Hidden')}>
+                      <EyeOff size={14} color={c.textMuted} />
+                    </View>
+                  ) : null}
+                </View>
                 {calendar && <Text style={styles.subtitle}>{collectionNames.calendar(calendar)}</Text>}
               </View>
               <Pressable
@@ -501,7 +531,7 @@ export function EventDetailSheet({
               )}
               {onDuplicate && (
                 <ActionButton
-                  icon={<Copy size={18} color={c.text} />}
+                  icon={<CopyPlus size={18} color={c.text} />}
                   label={t('calendar.events.duplicate', 'Duplicate')}
                   onPress={() => onDuplicate(event)}
                 />
@@ -540,6 +570,7 @@ export function EventDetailSheet({
       {/* The screen's own toast host sits under this Modal; this one shows
           the copy confirmation above the sheet. */}
       <ToastHost />
+      {children}
     </SafeAreaModal>
   );
 }

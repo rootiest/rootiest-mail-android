@@ -10,7 +10,7 @@
 
 import type * as OpenPgp from 'openpgp';
 import {
-  useCryptoKeysStore, upsertRecord, keysForEmail, isRecordCurrent,
+  useCryptoKeysStore, upsertRecord, keysForEmail, isChosenCertificate, isRecordCurrent,
   type CryptoKeyRecord, type PgpKeyRecord, type RootiestCertificateMeta, type SmimeCertRecord,
 } from '../../stores/crypto-keys-store';
 import { setSecret, getSecret, deleteSecret, setBiometricSecret, getBiometricSecret, deleteBiometricSecret } from './secret-store';
@@ -179,7 +179,9 @@ async function openSmimeKey(record: CryptoKeyRecord, passphrase: string): Promis
     }
   }
   const { openPkcs12 } = await import('./smime/pkcs12');
-  return (await openPkcs12(base64Decode(secret), passphrase)).pkcs8;
+  const opened = (await openPkcs12(base64Decode(secret), passphrase)).find((o) => o.info.fingerprint === record.id);
+  if (!opened) throw new Error('The certificate file has no private key for this certificate. Delete it and import the file again.');
+  return opened.pkcs8;
 }
 
 /** The member's Rootiest certificates on this device (the active account's). */
@@ -423,24 +425,27 @@ function smimeRecord(
 }
 
 /**
- * Import your own S/MIME key from a .p12/.pfx; it stays unlocked for this
- * session. `rootiest` marks a Rootiest certificate's .p12, made on the
- * device (lib/crypto/rootiest-certificate.ts); it belongs to the active
- * account.
+ * Import your own S/MIME keys from a .p12/.pfx, which may hold several; they
+ * stay unlocked for this session. `rootiest` marks a Rootiest certificate's
+ * .p12, made on the device (lib/crypto/rootiest-certificate.ts); it belongs
+ * to the active account.
  */
-export async function importPkcs12File(p12: Uint8Array, password: string, opts: { rootiest?: RootiestCertificateMeta } = {}): Promise<SmimeCertRecord> {
+export async function importPkcs12File(p12: Uint8Array, password: string, opts: { rootiest?: RootiestCertificateMeta } = {}): Promise<SmimeCertRecord[]> {
   const { openPkcs12 } = await import('./smime/pkcs12');
-  const opened = await openPkcs12(p12, password);
-  const record: SmimeCertRecord = {
-    ...smimeRecord(opened.info, opened.certificate, opened.chain, true, 'import'),
-    ...(opts.rootiest ? { rootiest: opts.rootiest, account: currentKeyAccount() ?? undefined } : {}),
-  };
-  await setSecret(smimeSecretId(record.id), base64Encode(p12, 1 << 30));
-  unlockedSmime.set(record.id, { pkcs8: opened.pkcs8 });
-  if (password) sessionPassphrases.set(passphraseId(record), password);
-  upsert(record);
+  const imported: SmimeCertRecord[] = [];
+  for (const opened of await openPkcs12(p12, password)) {
+    const record: SmimeCertRecord = {
+      ...smimeRecord(opened.info, opened.certificate, opened.chain, true, 'import'),
+      ...(opts.rootiest ? { rootiest: opts.rootiest, account: currentKeyAccount() ?? undefined } : {}),
+    };
+    await setSecret(smimeSecretId(record.id), base64Encode(p12, 1 << 30));
+    unlockedSmime.set(record.id, { pkcs8: opened.pkcs8 });
+    if (password) sessionPassphrases.set(passphraseId(record), password);
+    upsert(record);
+    imported.push(record);
+  }
   notify();
-  return record;
+  return imported;
 }
 
 /** Import someone's certificate (PEM or DER). */
@@ -450,7 +455,8 @@ export async function importCertificate(bytes: Uint8Array, source: SmimeCertReco
   const info = await describeCertificate(der);
   const record = smimeRecord(info, der, [], false, source);
   upsert(record);
-  // A certificate imported by hand is trusted as its signer's (smime-trusted.ts).
+  // Open messages verify again: a certificate imported by hand is trusted as
+  // its signer's (smime-trusted.ts).
   notify();
   return record;
 }
@@ -509,7 +515,8 @@ export async function storeRenewedCertificate(
   if (!opened || !passphrase) throw Object.assign(new Error('The key is locked'), { code: 'locked' });
   const { buildPkcs12 } = await import('./smime/pkcs12');
   const p12 = await buildPkcs12(opened.pkcs8, certificate, chain, passphrase);
-  return importPkcs12File(p12, passphrase, { rootiest: meta });
+  const [record] = await importPkcs12File(p12, passphrase, { rootiest: meta });
+  return record;
 }
 
 /** Delete a key; its private part goes from SecureStore too. */
@@ -919,6 +926,18 @@ export function ownSmimeUses(email: string): { signer: boolean; opener: boolean 
   return { signer: mine.some((k) => k.canSign), opener: mine.some((k) => k.canEncrypt) };
 }
 
+/**
+ * Your own key to encrypt a draft from this address to; the newest
+ * certificate after a renewal. The public half does, so it may be locked.
+ */
+export function draftKeyFor(kind: CryptoKeyRecord['kind'], email: string): CryptoKeyRecord | undefined {
+  if (kind === 'pgp') return ownKeyFor(kind, email);
+  const mine = keysForEmail(records(), email)
+    .filter((k): k is SmimeCertRecord => k.kind === 'smime' && k.hasPrivate && isRecordCurrent(k))
+    .sort((a, b) => Date.parse(b.notBefore) - Date.parse(a.notBefore));
+  return mine.find((k) => k.canEncrypt) ?? mine[0];
+}
+
 export function ownKeys(kind?: CryptoKeyRecord['kind']): CryptoKeyRecord[] {
   return records().filter((k) => k.hasPrivate && (!kind || k.kind === kind));
 }
@@ -946,23 +965,29 @@ export async function savePgpKeyFor(armored: string, email: string): Promise<Pgp
   return record;
 }
 
+/** Did the user import or trust the certificate with this fingerprint? */
+function trustsCertificate(fingerprint: string): boolean {
+  return records().some((k) => k.kind === 'smime' && k.id === fingerprint && isChosenCertificate(k));
+}
+
 /**
- * Keep the certificate of a valid S/MIME signature on a message from
- * `fromEmail`, unless it is known already. Only one that names that address
- * (subject email or SAN rfc822Name) is kept.
+ * Trust the certificate of a valid S/MIME signature on a message from
+ * `fromEmail`, when the user asks to (the reader's banner shows its addresses
+ * and fingerprint): signatures made with it verify, and mail to its addresses
+ * is encrypted to it. Refused unless it names `fromEmail`. Called through
+ * smime-trusted.ts, which lists it under the trusted certificates too.
  */
-export async function rememberSignerCertificate(der: Uint8Array, fromEmail: string): Promise<void> {
-  try {
-    const { describeCertificate } = await import('./smime/certificate');
-    const info = await describeCertificate(der);
-    const from = fromEmail.trim().toLowerCase();
-    // Only one for the sender alone: a certificate that also names another
-    // address would be encrypted to for it (see keyNamesOnly).
-    const named = info.emailAddresses.map((e) => e.trim().toLowerCase()).filter(Boolean);
-    if (!from || named.length === 0 || !named.every((e) => e === from)) return;
-    if (records().some((k) => k.kind === 'smime' && k.id === info.fingerprint)) return;
-    upsert(smimeRecord(info, der, [], false, 'message'));
-  } catch {
-    // ignore
-  }
+export async function trustSignerCertificate(der: Uint8Array, fromEmail: string): Promise<void> {
+  const { describeCertificate } = await import('./smime/certificate');
+  const info = await describeCertificate(der);
+  if (!info.emailAddresses.includes(fromEmail.trim().toLowerCase())) throw new Error('The certificate is not for ' + fromEmail);
+  if (!trustsCertificate(info.fingerprint)) upsert({ ...smimeRecord(info, der, [], false, 'message'), trusted: true });
+  // Open messages verify again with the certificate.
+  notify();
+}
+
+/** Take back trustSignerCertificate: the certificate stays listed, but vouches for nothing. */
+export function distrustCertificate(fingerprint: string): void {
+  const record = records().find((k): k is SmimeCertRecord => k.kind === 'smime' && k.id === fingerprint && k.trusted === true);
+  if (record) upsert({ ...record, trusted: undefined });
 }

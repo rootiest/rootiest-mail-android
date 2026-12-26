@@ -18,6 +18,12 @@ export interface BannerRow {
  */
 export function secureBannerRows(status: SecureStatus, t: Translate): BannerRow[] {
   const rows: BannerRow[] = [];
+  const signerRows = (notFrom: boolean) => {
+    if (status.signerMismatch || (notFrom && !status.signerUnnamed)) rows.push({ key: 'mismatch', tone: 'warn', text: t('encryption.banner.signer_mismatch', 'The signer is not the sender shown in From.') });
+    if (status.signerUnnamed) rows.push({ key: 'unnamed', tone: 'warn', text: t('encryption.banner.signer_unnamed', 'The signer’s key or certificate has no email address, so it can’t be matched to the sender shown in From.') });
+    if (status.partlySigned) rows.push({ key: 'partly', tone: 'warn', text: t('encryption.banner.partly_signed', 'Part of this message is signed; the signature does not cover the whole message') });
+    if (status.certExpired) rows.push({ key: 'expired', tone: 'muted', text: t('encryption.banner.cert_expired', 'The certificate has expired since the message arrived.') });
+  };
   const kind = status.kind === 'pgp' ? 'OpenPGP' : 'S/MIME';
   if (status.encrypted) {
     if (status.decrypted) rows.push({ key: 'dec', tone: 'ok', text: t('encryption.banner.decrypted', 'Decrypted ({kind})', { kind }) });
@@ -29,10 +35,10 @@ export function secureBannerRows(status: SecureStatus, t: Translate): BannerRow[
   if (status.signature === 'valid') {
     // S/MIME: the signature matches, but nobody the member trusts vouches for
     // the signer, or the certificate doesn't fit this mail (smime/trust.ts).
-    const unverified = status.kind === 'smime' && status.signerVerified === false;
+    const unverified = status.kind === 'smime' && !status.signerVerified;
     rows.push({
       key: 'sig',
-      tone: unverified || status.signerMismatch ? 'warn' : 'ok',
+      tone: unverified || status.signerMismatch || status.signerUnnamed || status.partlySigned ? 'warn' : 'ok',
       text: unverified
         ? t('encryption.banner.unverified', 'Signature matches, signer not verified')
         : status.signerEmail
@@ -40,11 +46,9 @@ export function secureBannerRows(status: SecureStatus, t: Translate): BannerRow[
         : t('encryption.banner.signed', 'Valid signature ({kind})', { kind }),
     });
     const reasons = status.trustReasons ?? [];
-    if (status.signerMismatch || (unverified && reasons.includes('from'))) {
-      rows.push({ key: 'mismatch', tone: 'warn', text: t('encryption.banner.signer_mismatch', 'The signer is not the sender shown in From.') });
-    }
-    if (status.kind === 'smime' && status.signerVerified !== undefined) rows.push(...trustRows(status, reasons, t));
-    else if (status.selfSigned) rows.push({ key: 'self', tone: 'muted', text: t('encryption.banner.self_signed', 'The certificate is self-signed, not issued by a known authority.') });
+    signerRows(unverified && reasons.includes('from'));
+    if (status.kind === 'smime' && status.trustReasons) rows.push(...trustRows(status, reasons, t));
+    else if (status.selfSigned && unverified) rows.push({ key: 'self', tone: 'muted', text: t('encryption.banner.self_signed', 'The certificate is self-signed, not issued by a known authority.') });
   } else if (status.signature === 'invalid') {
     rows.push({
       key: 'sig',

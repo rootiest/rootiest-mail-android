@@ -145,6 +145,13 @@ describe('react-native-webview gate with WEBVIEW_ORIGIN_WHITELIST', () => {
     expect(linking.openURL).not.toHaveBeenCalled();
   });
 
+  it('asks the handler only about URLs on the whitelist', async () => {
+    const { onShould } = run(['about:blank'], 'org.bulwarkmail.mobile://compose?subject=X', () => false);
+    expect(onShould).not.toHaveBeenCalled();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(linking.openURL).toHaveBeenCalledWith('org.bulwarkmail.mobile://compose?subject=X');
+  });
+
   it('keeps the editors on their initial document', () => {
     for (const url of ['https://example.org', 'org.bulwarkmail.mobile://compose', 'data:text/html,x']) {
       const { loadRequest, onShould } = run(WEBVIEW_ORIGIN_WHITELIST, url, (e) => isEditorNavigationAllowed(e.url));

@@ -56,7 +56,7 @@ function Unsupported({ p, f }: { p: WidgetPalette; f: Fmt }) {
 function NothingPlanned({ p, f }: { p: WidgetPalette; f: Fmt }) {
   return (
     <Surface p={p}>
-      <Placeholder p={p} iconName="calendarPlain" title={nothingText(f)} click={open(links.calendar())} />
+      <Placeholder p={p} iconName="calendar" title={nothingText(f)} click={open(links.calendar())} />
     </Surface>
   );
 }
@@ -126,7 +126,7 @@ function upcoming(events: EventItem[], now: number): EventItem[] {
   const today = startOfDay(now);
   const day = (e: EventItem) => startOfDay(Math.max(e.start, today));
   return events
-    .filter((e) => (e.allDay ? e.start >= today : e.end > now))
+    .filter((e) => e.myStatus !== 'declined' && (e.allDay ? e.start >= today : e.end > now))
     .sort((a, b) => day(a) - day(b) || (a.allDay === b.allDay ? a.start - b.start : a.allDay ? -1 : 1));
 }
 
@@ -201,7 +201,7 @@ export const AgendaLayout: Layout = ({ s, p, f, now, height }) => {
     return (
       <Surface p={p}>
         {header}
-        <Placeholder p={p} iconName="calendarPlain" title={nothingText(f)} click={open(links.calendar())} />
+        <Placeholder p={p} iconName="calendar" title={nothingText(f)} click={open(links.calendar())} />
       </Surface>
     );
   }
@@ -714,7 +714,7 @@ function TodayColumn({
       <FlexWidget style={{ flex: 1, height: 'match_parent' }}>
         <Placeholder
           p={p}
-          iconName="calendarPlain"
+          iconName="calendar"
           title={f.t('widgets.calendar.no_more_today', 'No more events today')}
           click={open(links.calendar())}
         />
@@ -795,6 +795,26 @@ export const TodayEventsLayout: Layout = ({ s, p, f, now, height }) => {
     </Surface>
   );
 };
+
+// ---------------------------------------------------------------------------
+// Calendar date (1x1)
+
+export const CalendarDateLayout: Layout = ({ s, p, f, now }) => (
+  <Surface p={p} click={open(links.calendar())} style={{ justifyContent: 'center', alignItems: 'center', padding: 6 }}>
+    <TextWidget
+      text={upper(f.weekdayShort(now), s.locale)}
+      maxLines={1}
+      allowFontScaling={false}
+      style={{ color: p.today, fontSize: 11, fontWeight: '700' }}
+    />
+    <TextWidget
+      text={String(new Date(now).getDate())}
+      maxLines={1}
+      allowFontScaling={false}
+      style={{ color: p.fg, fontSize: 28, fontWeight: '700' }}
+    />
+  </Surface>
+);
 
 // ---------------------------------------------------------------------------
 // Next event (2x2)
@@ -942,14 +962,15 @@ function countdown(f: Fmt, e: EventItem, now: number, running: boolean): Countdo
     };
   }
   const hours = Math.round(minutes / 60);
-  if (hours < 24) {
+  const days = daysUntil(e.start, now);
+  // Late the same day it rounds up to 24 hours, which is no day away yet.
+  if (hours < 24 || days < 1) {
     return {
       value: String(hours),
       unit: f.t('widgets.calendar.unit_hours', '{count, plural, one {hour} other {hours}}', { count: hours }),
       fraction: 1,
     };
   }
-  const days = daysUntil(e.start, now);
   return {
     value: String(days),
     unit: f.t('widgets.calendar.unit_days', '{count, plural, one {day} other {days}}', { count: days }),

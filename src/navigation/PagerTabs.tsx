@@ -1,5 +1,5 @@
 import React from 'react';
-import { Dimensions, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Dimensions, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import {
   CommonActions,
   createNavigatorFactory,
@@ -401,6 +401,7 @@ function PagerTabBar({
     }
   };
 
+  const { fontScale } = useWindowDimensions();
   const barStyle = focusedOptions.tabBarStyle as StyleProp<ViewStyle>;
   return (
     <GestureDetector gesture={pan}>
@@ -458,12 +459,21 @@ function PagerTabBar({
                 <View>
                   {o.tabBarIcon?.({ focused, color, size: 24 })}
                   {badge != null ? (
-                    <Text style={[styles.badge, o.tabBarBadgeStyle as TextStyle]} numberOfLines={1}>{String(badge)}</Text>
+                    <Text
+                      style={[styles.badge, o.tabBarBadgeStyle as TextStyle]}
+                      numberOfLines={1}
+                      allowFontScaling={o.tabBarAllowFontScaling !== false}
+                    >
+                      {String(badge)}
+                    </Text>
                   ) : null}
                 </View>
               </View>
               {showLabel ? (
                 <Text
+                  // Measured again when the font size changes while the app is open.
+                  key={Math.round(fontScale * 100)}
+                  maxFontSizeMultiplier={1.35}
                   style={[styles.label, o.tabBarLabelStyle as TextStyle, { color }, focused && styles.labelActive]}
                   numberOfLines={1}
                 >
@@ -496,7 +506,7 @@ const styles = StyleSheet.create({
   labelActive: { fontWeight: '700' },
   unavailable: { opacity: 0.4 },
   badge: {
-    position: 'absolute', top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8,
+    position: 'absolute', top: -4, end: -10, minWidth: 16, height: 16, borderRadius: 8,
     paddingHorizontal: 4, fontSize: 10, lineHeight: 16, textAlign: 'center', overflow: 'hidden',
   },
 });

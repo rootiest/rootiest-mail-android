@@ -7,12 +7,15 @@
 
 import { AuthenticationError, JMAPClient, NetworkError } from '../api/jmap-client';
 import { CAPABILITIES, type Attachment, type CalendarEvent, type Email, type Mailbox } from '../api/types';
-import { seriesCompletionUpdates } from '../lib/calendar-tasks';
+import { seriesCompletionUpdates } from '../lib/calendar-tasks';
 import { normalizeRecurrenceProperties, normalizeTaskProgress } from '../api/calendar';
 import { realAttachments } from '../lib/list-attachments';
+import { archiveFromNotification, notificationActionSettings } from '../lib/notification-mail-actions';
 import { findArchiveMailbox, findJunkMailbox, findTrashMailbox } from '../lib/mailbox-tree';
 import { generateEmailAvatarColor, getEmailInitials } from '../lib/avatar-utils';
 import { isArmoredPreview } from '../lib/encrypted-preview';
+import { shownName } from '../lib/bidi';
+import { subjectLine } from '../lib/single-line';
 import { normalizeHex } from './theme';
 import type { AttachmentGroup, FolderCount, MailItem, Person, QuotaState, VacationState } from './snapshot';
 
@@ -48,17 +51,17 @@ export function toMailItem(
   opts?: { jmapAccountId?: string; threadSize?: number },
 ): MailItem {
   const from = email.from?.[0];
-  const name = from?.name?.trim() || from?.email || '';
+  const name = shownName(from);
   return {
     id: email.id,
     threadId: email.threadId,
     accountId: registryAccountId,
     ...(opts?.jmapAccountId ? { jmapAccountId: opts.jmapAccountId } : {}),
-    fromName: name,
+    fromName: name || from?.email || '',
     fromEmail: from?.email ?? '',
-    initials: getEmailInitials(from?.name ?? '', from?.email) || '?',
-    color: normalizeHex(generateEmailAvatarColor(from?.name ?? '', from?.email)),
-    subject: email.subject ?? '',
+    initials: getEmailInitials(name, from?.email) || '?',
+    color: normalizeHex(generateEmailAvatarColor(name, from?.email)),
+    subject: subjectLine(email.subject),
     preview: isArmoredPreview(email.preview) ? '' : (email.preview ?? '').replace(/\s+/g, ' ').trim(),
     receivedAt: Date.parse(email.receivedAt) || 0,
     unread: !email.keywords?.$seen,
@@ -94,9 +97,9 @@ export function rankPeople(emails: Email[], selfEmails: string[], limit = 4): Pe
     const address = from?.email?.toLowerCase();
     if (!address || self.has(address) || /(^|[.+-])(no-?reply|notifications?|mailer-daemon)@/.test(address)) continue;
     const entry = byEmail.get(address) ?? {
-      name: from?.name?.trim() || address,
+      name: shownName(from) || address,
       email: address,
-      initials: getEmailInitials(from?.name ?? '', address) || '?',
+      initials: getEmailInitials(shownName(from), address) || '?',
       color: normalizeHex(generateEmailAvatarColor(from?.name ?? '', address)),
       unread: 0,
       lastAt: 0,
@@ -226,7 +229,7 @@ export async function fetchMailSection(
       emailId: e.id,
       threadId: e.threadId,
       accountId: registryAccountId,
-      fromName: e.from?.[0]?.name || e.from?.[0]?.email || '',
+      fromName: shownName(e.from?.[0]) || e.from?.[0]?.email || '',
       receivedAt: Date.parse(e.receivedAt) || 0,
       files: realAttachments(e.attachments as Attachment[] | undefined)
         .map((a) => ({ name: a.name ?? '', type: a.type || 'application/octet-stream' })),
@@ -386,7 +389,9 @@ export async function markRead(client: JMAPClient, emailId: string, jmapAccountI
 }
 
 /**
- * Move a message out of its mailboxes into the archive (or trash). Reads the
+ * Move a message out of its mailboxes into the archive (or trash). The
+ * archive goes by the archive layout in the settings (one folder, or folders
+ * by year or month), as from a notification. For the trash, reads the
  * message's current mailboxes first so the patch only drops those.
  */
 export async function moveTo(
@@ -396,19 +401,24 @@ export async function moveTo(
   jmapAccountId?: string,
 ): Promise<boolean> {
   const accountId = emailAccount(client, jmapAccountId);
+  if (target === 'archive') {
+    const { archiveMode } = await notificationActionSettings();
+    const post = async (calls: Call[]) => (await client.request(calls)).methodResponses;
+    return (await archiveFromNotification(post, accountId, emailId, archiveMode)) === 'archived';
+  }
   const res = await client.request([
     ['Mailbox/get', { accountId, properties: MAILBOX_PROPERTIES }, 'm'],
     ['Email/get', { accountId, ids: [emailId], properties: ['id', 'mailboxIds'] }, 'e'],
   ]);
   const mailboxes = (responseOf(res, 'm')?.list ?? []) as Mailbox[];
   const email = (responseOf(res, 'e')?.list ?? [])[0] as Pick<Email, 'id' | 'mailboxIds'> | undefined;
-  const destination = target === 'archive' ? findArchiveMailbox(mailboxes) : findTrashMailbox(mailboxes);
+  const destination = findTrashMailbox(mailboxes);
   if (!email || !destination) return false;
   const patch: Record<string, unknown> = { [`mailboxIds/${destination.id}`]: true };
   for (const id of Object.keys(email.mailboxIds ?? {})) {
     if (id !== destination.id) patch[`mailboxIds/${id}`] = null;
   }
-  if (target === 'trash') patch['keywords/$seen'] = true;
+  patch['keywords/$seen'] = true;
   return setEmail(client, accountId, { [emailId]: patch });
 }
 
@@ -435,13 +445,16 @@ export async function rsvp(
  * Same flip as calendar-store's toggleTaskComplete; progressUpdated is left to
  * the server. A repeating task the widget lists is the series: checking it
  * off moves it to its next due date (seriesCompletionUpdates, #1621) instead
- * of completing every occurrence at once.
+ * of completing every occurrence at once. `occurrence` is the due (or start)
+ * the tapped drawing showed: when the series is past it already, an earlier
+ * tap got through and there is nothing left to do.
  */
 export async function setTaskDone(
   client: JMAPClient,
   taskId: string,
   done: boolean,
   jmapAccountId?: string,
+  occurrence?: string,
 ): Promise<boolean> {
   const accountId = jmapAccountId ?? client.getPrimaryAccountId(CAPABILITIES.CALENDARS);
   const using = [CAPABILITIES.CORE, CAPABILITIES.CALENDARS];
@@ -458,7 +471,10 @@ export async function setTaskDone(
       }, 'g'],
     ], using);
     const raw = (responseOf(got, 'g')?.list ?? [])[0] as CalendarEvent | undefined;
-    const next = raw ? seriesCompletionUpdates(normalizeTaskProgress(normalizeRecurrenceProperties(raw))) : null;
+    const task = raw ? normalizeTaskProgress(normalizeRecurrenceProperties(raw)) : null;
+    // LocalDateTimes compare as text.
+    if (task?.recurrenceRules?.length && occurrence && (task.due || task.start || '') > occurrence) return true;
+    const next = task ? seriesCompletionUpdates(task) : null;
     if (next) update = next;
   }
   const { recurrenceRules, ...rest } = update;

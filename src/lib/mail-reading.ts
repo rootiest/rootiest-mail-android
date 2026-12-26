@@ -6,9 +6,57 @@
  */
 
 import { PAGE_DOM_SOURCE } from './page-dom';
+import type { ReadingWidth } from '../stores/settings-store';
+import type { Layout } from './use-layout';
+
+export const READING_CARD_GUTTER = 20;
+export const READING_MEASURE = '60ch';
+export const MEASURE_RELEASED_ATTR = 'data-bulwark-measure-released';
+
+export type ReadingColumn = 'fill' | 'measure';
+
+export interface ReadingLayout {
+  cardWidth: number;
+  column: ReadingColumn;
+}
+
+export function readingLayout(readingWidth: ReadingWidth, layout: Layout, textFactor: number): ReadingLayout | null {
+  if (!layout.isSplit) return null;
+  if (readingWidth === 'centered') return { cardWidth: 882, column: 'fill' };
+  if (readingWidth === 'comfortable') return { cardWidth: Math.round(mailBaseFontPx(textFactor) * 44 + 32), column: 'measure' };
+  return null;
+}
 
 /** Size of body text in a message, in CSS px at 100 %: what mail used to be fixed at. */
 export const MAIL_BASE_FONT_PX = 14;
+
+/** Persistent per-device zoom levels for message content (#217), as percentages. */
+export const MESSAGE_ZOOM_LEVELS = [75, 85, 90, 100, 110, 125, 150] as const;
+export type MessageZoom = (typeof MESSAGE_ZOOM_LEVELS)[number];
+
+/**
+ * Compute virtual layout width and CSS scale factor for a message body given
+ * available viewport width, measured content width, and base zoom (0.5–2.0).
+ */
+export function computeFitZoom(avail: number, contentWidth: number, baseZoom: number): { layoutW: number; fit: number } {
+  const z = baseZoom > 0 ? Math.min(2, Math.max(0.5, baseZoom)) : 1;
+  if (!(avail > 0)) return { layoutW: Math.max(0, contentWidth), fit: 1 };
+  if (Math.abs(z - 1) < 0.001) {
+    const layoutW = contentWidth > avail + 1 ? contentWidth : avail;
+    return { layoutW, fit: avail / layoutW };
+  }
+  const virtualW = avail / z;
+  const layoutW = Math.max(contentWidth, virtualW);
+  if (z < 1) {
+    // Fluid email lays out at virtualW (> avail) and scales down to z, filling 100% of avail with no blank gap.
+    // Fixed-width email wider than virtualW still shrinks to fit avail.
+    return { layoutW, fit: avail / layoutW };
+  }
+  // z > 1: fluid email wraps at virtualW (< avail) and scales up to z, filling 100% of avail.
+  // Fixed-width email wider than virtualW scales proportionally above auto-fit so zoom-in is honoured (pannable).
+  const fit = contentWidth > virtualW + 1 ? (avail / contentWidth) * z : avail / virtualW;
+  return { layoutW, fit };
+}
 
 const MIN_FACTOR = 0.5;
 const MAX_FACTOR = 3;

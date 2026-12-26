@@ -16,6 +16,7 @@
  *
  * policy.json is written by hand, so everything read here is checked.
  */
+import { parseTrustedAuthservIds } from './trusted-authserv';
 
 export interface SettingRestriction {
   locked?: boolean;
@@ -91,8 +92,9 @@ export const DEFAULT_FEATURE_GATES = {
   crossUnreadViewEnabled: false,
   crossStarredViewEnabled: false,
   crossAllViewEnabled: false,
-  unifiedCrossAccountEnabled: false,
+  unifiedCrossAccountEnabled: true,
   customFromEnabled: true,
+  subAddressingEnabled: true,
   archiveActionEnabled: true,
   structuredMailEnabled: true,
 } as const;
@@ -161,6 +163,9 @@ function sanitizeDefaults(raw: unknown): Record<string, unknown> {
     } else if (key === 'emailKeywords' && Array.isArray(value) && value.length <= 50) {
       // The admin's default tags (webmail #1612), checked in lib/policy-keywords.
       out[key] = value;
+    } else if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
+      // List defaults such as attachmentReminderKeywords (webmail #1672).
+      out[key] = value.map((item) => item.trim()).filter(Boolean).slice(0, 100);
     }
   }
   return out;
@@ -223,7 +228,7 @@ export function sanitizePolicy(raw: unknown): OrgPolicy | null {
 }
 
 /** Organisation sections a scope replaces as a whole instead of per key. */
-const WHOLE_SECTIONS: ReadonlySet<string> = new Set(['labels', 'announcement']);
+const WHOLE_SECTIONS: ReadonlySet<string> = new Set(['labels', 'announcement', 'dataProtection']);
 
 function domainOf(email: string): string {
   const at = email.lastIndexOf('@');
@@ -336,6 +341,24 @@ export function pushWithoutContent(policy: OrgPolicy, subject: PolicySubject | n
   return pushRuleOn(policy.organisation) || policy.scopes.some((scope) => pushRuleOn(scope.policy.organisation));
 }
 
+/**
+ * Whether the organisation disabled onboarding notification prompts
+ * (`organisation.devices.noNotificationPrompt`, webmail #1902). Users can
+ * still enable notifications manually in Settings > Notifications.
+ */
+export function isNotificationPromptSuppressed(policy: OrgPolicy | null | undefined): boolean {
+  const devices = policy?.organisation?.devices;
+  return isRecord(devices) && devices.noNotificationPrompt === true;
+}
+
+function samePolicyValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, i) => item === b[i]);
+  }
+  return false;
+}
+
 /** Whether a gate is on; without a policy (no webmail known) everything is. */
 export function isFeatureEnabled(policy: OrgPolicy | null | undefined, feature: FeatureGate): boolean {
   if (!policy) return true;
@@ -351,6 +374,7 @@ export function isFeatureEnabled(policy: OrgPolicy | null | undefined, feature: 
  * What a policy does to the app's settings, by the app's setting keys.
  *  - defaults: values for settings the user hasn't chosen
  *  - locks: values pinned whatever the user chose
+ *  - locked: settings locked without a value, which stay as they are
  *  - restrictions: allowed values and bounds a value must keep to
  *  - blocked: values a setting may not hold (a disabled theme)
  *  - hidden: settings not offered
@@ -358,6 +382,7 @@ export function isFeatureEnabled(policy: OrgPolicy | null | undefined, feature: 
 export interface SettingsRules {
   defaults: Record<string, unknown>;
   locks: Record<string, unknown>;
+  locked?: string[];
   restrictions: Record<string, SettingRestriction>;
   blocked: Record<string, unknown[]>;
   hidden: string[];
@@ -404,6 +429,7 @@ export function settingsRulesFromPolicy(
     if (restriction.locked !== true) continue;
     const value = hasOwn(restriction, 'value') ? restriction.value : hasOwn(policy.defaults, key) ? policy.defaults[key] : undefined;
     if (value !== undefined) rules.locks[local] = value;
+    else rules.locked = [...(rules.locked ?? []), local];
   }
 
   for (const [gate, key] of GATED_SETTINGS) {
@@ -461,7 +487,7 @@ export function lockedKeys(rules: SettingsRules, explicit: ReadonlySet<string>):
 
 /** Whether the user may not change `key`: locked, and not one of the reading aids. */
 export function isLockedSetting(rules: SettingsRules, key: string): boolean {
-  return hasOwn(rules.locks, key) && !UNLOCKABLE_SETTING_KEYS.has(key);
+  return (hasOwn(rules.locks, key) || !!rules.locked?.includes(key)) && !UNLOCKABLE_SETTING_KEYS.has(key);
 }
 
 function allowedBy(key: string, value: unknown, rules: SettingsRules, ctx: PolicyPatchContext): boolean {
@@ -504,7 +530,7 @@ export function policySettingsPatch(
   const patch: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(rules.defaults)) {
     if (ctx.explicit.has(key) || !allowedBy(key, value, rules, ctx)) continue;
-    if (state[key] !== value) patch[key] = value;
+    if (!samePolicyValue(state[key], value)) patch[key] = value;
   }
   for (const [key, blocked] of Object.entries(rules.blocked)) {
     const current = hasOwn(patch, key) ? patch[key] : state[key];
@@ -515,7 +541,7 @@ export function policySettingsPatch(
   for (const key of lockedKeys(rules, ctx.explicit)) {
     const value = rules.locks[key];
     if (!allowedBy(key, value, rules, ctx)) continue;
-    if (state[key] !== value) patch[key] = value;
+    if (!samePolicyValue(state[key], value)) patch[key] = value;
     else delete patch[key];
   }
   return patch;
@@ -544,7 +570,7 @@ export function policyReleasePatch(
   const patch: Record<string, unknown> = {};
   for (const [key, value] of before) {
     if (after.has(key) || ctx.explicit.has(key) || !hasOwn(ctx.builtIn, key)) continue;
-    if (state[key] === value && value !== ctx.builtIn[key]) patch[key] = ctx.builtIn[key];
+    if (samePolicyValue(state[key], value) && !samePolicyValue(value, ctx.builtIn[key])) patch[key] = ctx.builtIn[key];
   }
   return patch;
 }
@@ -563,6 +589,8 @@ export interface WebmailLinks {
    * `noThirdPartyTraffic`): remote content in mail never loads.
    */
   noThirdPartyTraffic?: boolean;
+  /** Additional trusted authserv-ids from /api/config (`trustedAuthservIds`). */
+  trustedAuthservIds?: string[];
   /**
    * The mail server's own account page (config `accountManagementUrl`,
    * webmail #1570), linked under Settings > Account; http(s) only.
@@ -574,7 +602,7 @@ export interface WebmailLinks {
 
 /** The accessibility and help links, in the webmail's fixed order (lib/help-links.ts). */
 /** The keys of WebmailLinks that hold a help link. */
-export type WebmailLinkKey = Exclude<keyof WebmailLinks, 'companyName' | 'noThirdPartyTraffic' | 'accountManagementUrl' | 'accountManagementLabel'>;
+export type WebmailLinkKey = Exclude<keyof WebmailLinks, 'companyName' | 'noThirdPartyTraffic' | 'trustedAuthservIds' | 'accountManagementUrl' | 'accountManagementLabel'>;
 
 export const HELP_LINK_ORDER: ReadonlyArray<[HelpLinkId, WebmailLinkKey]> = [
   ['statement', 'accessibilityStatementUrl'],
@@ -611,6 +639,8 @@ export function webmailLinksFromConfig(raw: unknown): WebmailLinks {
       out.accountManagementLabel = raw.accountManagementLabel.trim().slice(0, 200);
     }
   }
+  const trusted = parseTrustedAuthservIds(raw.trustedAuthservIds);
+  if (trusted.length > 0) out.trustedAuthservIds = trusted;
   return out;
 }
 

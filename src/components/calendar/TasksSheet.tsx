@@ -4,7 +4,6 @@ import {
   Animated,
   Dimensions,
   Easing,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,9 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from '../../lib/window-controls';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import {
-  Calendar as CalendarIcon,
   Check,
   Clock,
   Flag,
@@ -23,11 +20,15 @@ import {
   Plus,
   Trash2,
   X,
+  CalendarDue,
 } from '../icons';
 import { format, isBefore, startOfDay } from 'date-fns';
 import type { Calendar, CalendarEvent } from '../../api/types';
 import { radius, spacing, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors, useCvdColor } from '../../theme/colors';
+import { useAuthStore } from '../../stores/auth-store';
+import { toast } from '../../stores/toast-store';
+import { currentStoreEpoch, isSameLoginEpoch } from '../../lib/store-epoch';
 import { getCalendarColor, getTaskDueDisplayDate, timePattern, type TimeFormat } from '../../lib/calendar-utils';
 import { displayNow, isDisplayToday } from '../../lib/calendar-timezone';
 import {
@@ -47,6 +48,7 @@ import { useSheetDrag } from '../../lib/use-sheet-drag';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetInsets } from '../../lib/use-layout';
 import { SafeAreaModal } from '../SafeAreaModal';
+import { DateTimePickerDialog } from './DateTimePickerDialog';
 import { useCollectionNames } from '../../lib/use-collection-names';
 import { showButtonName } from '../../lib/button-name';
 
@@ -146,9 +148,12 @@ export function TasksSheet({
   const [showDatePicker, setShowDatePicker] = React.useState(false);
   const [showTimePicker, setShowTimePicker] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  const originRef = React.useRef({ login: activeAccountId, epoch: currentStoreEpoch() });
 
   React.useEffect(() => {
     if (!visible) return;
+    originRef.current = { login: useAuthStore.getState().activeAccountId, epoch: currentStoreEpoch() };
     const initial = initialTaskId ? tasks.find((task) => task.id === initialTaskId) : undefined;
     if (initial) {
       seedEditor(taskEditorFromTask(initial, defaultCalendarId));
@@ -216,8 +221,24 @@ export function TasksSheet({
   const requestClose = () => askBeforeDiscard(dirty, t, onClose, springBack);
   closeRef.current = requestClose;
 
+  // Close the task sheet without saving if the active login changes underneath it (GHSA-4cgp-4pcq-4m7f).
+  React.useEffect(() => {
+    if (!visible) return;
+    if (!isSameLoginEpoch(originRef.current.login, originRef.current.epoch, activeAccountId)) {
+      resetEditor();
+      onClose();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeAccountId, visible]);
+
   const handleSave = async () => {
     if (!editor.title.trim() || !editor.calendarId || saving) return;
+    if (!isSameLoginEpoch(originRef.current.login, originRef.current.epoch, useAuthStore.getState().activeAccountId)) {
+      toast.error(t('account.not_connected', "This account isn't connected"));
+      resetEditor();
+      onClose();
+      return;
+    }
     setSaving(true);
     try {
       const result = await submitTaskEditor(editor, tasks, { onCreate, onUpdate });
@@ -324,7 +345,7 @@ export function TasksSheet({
                   onPress={() => setShowDatePicker(true)}
                   style={[styles.chip, editor.due && styles.chipActive]}
                 >
-                  <CalendarIcon size={14} color={editor.due ? c.primary : c.textMuted} />
+                  <CalendarDue size={14} color={editor.due ? c.primary : c.textMuted} />
                   <Text style={[styles.chipText, editor.due && styles.chipTextActive]}>
                     {editor.due ? formatCalendarDay(editor.due, locale, 'monthDay') : t('calendar.tasks.due_date', 'Due date')}
                   </Text>
@@ -476,37 +497,31 @@ export function TasksSheet({
       </Animated.View>
 
       {showDatePicker && (
-        <DateTimePicker
+        <DateTimePickerDialog
           value={editor.due ?? displayNow()}
           mode="date"
-          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-          onChange={(_, d) => {
-            setShowDatePicker(false);
-            if (d) {
-              setEditor((e) => {
-                const next = new Date(e.due ?? d);
-                next.setFullYear(d.getFullYear(), d.getMonth(), d.getDate());
-                if (!e.withTime) next.setHours(0, 0, 0, 0);
-                return { ...e, due: next };
-              });
-            }
+          onClose={() => setShowDatePicker(false)}
+          onPick={(d) => {
+            setEditor((e) => {
+              const next = new Date(e.due ?? d);
+              next.setFullYear(d.getFullYear(), d.getMonth(), d.getDate());
+              if (!e.withTime) next.setHours(0, 0, 0, 0);
+              return { ...e, due: next };
+            });
           }}
         />
       )}
       {showTimePicker && (
-        <DateTimePicker
+        <DateTimePickerDialog
           value={editor.due ?? displayNow()}
           mode="time"
-          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-          onChange={(_, d) => {
-            setShowTimePicker(false);
-            if (d) {
-              setEditor((e) => {
-                const next = new Date(e.due ?? d);
-                next.setHours(d.getHours(), d.getMinutes(), 0, 0);
-                return { ...e, due: next, withTime: true };
-              });
-            }
+          onClose={() => setShowTimePicker(false)}
+          onPick={(d) => {
+            setEditor((e) => {
+              const next = new Date(e.due ?? d);
+              next.setHours(d.getHours(), d.getMinutes(), 0, 0);
+              return { ...e, due: next, withTime: true };
+            });
           }}
         />
       )}

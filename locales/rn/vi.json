@@ -220,6 +220,10 @@
       "created_on": "Tạo lúc {date}",
       "duplicate_failed": "Không thể nhân bản",
       "duplicate_no_book": "Không thể nhân bản khi không có sổ địa chỉ.",
+      "gender_animate": "Hữu sinh",
+      "gender_common": "Giống chung",
+      "gender_inanimate": "Vô sinh",
+      "gender_neuter": "Giống trung",
       "no_address_book": "Không có sổ địa chỉ",
       "not_found": "Không tìm thấy liên hệ",
       "open_dialer_failed": "Không thể mở trình quay số",
@@ -383,6 +387,7 @@
     "save_draft": "Lưu bản nháp",
     "save_failed_no_drafts": "Không có thư mục Bản nháp để lưu bản nháp này.",
     "save_failed_no_identity": "Không tải được danh tính gửi thư của bạn nên không thể lưu bản nháp này. Hãy kiểm tra kết nối, hoặc sao chép văn bản trước khi đóng.",
+    "save_without_failed_files": "Bản nháp được lưu mà không có các tệp không tải lên được.",
     "schedule_custom": "Chọn ngày và giờ…",
     "schedule_in_1h": "Sau 1 giờ",
     "schedule_in_3h": "Sau 3 giờ",
@@ -402,6 +407,11 @@
     "recipient_has_key": "Đã tìm thấy khóa mã hóa",
     "secure_no_key": "Không có khóa cho {email} trên thiết bị này. Hãy nhập khóa trong Cài đặt → Mã hóa.",
     "secure_offline": "Thư đã ký hoặc mã hóa không thể chờ trong Hộp thư đi. Hãy gửi khi bạn trực tuyến.",
+    "bcc_not_sent": "Chưa gửi đến những người nhận Bcc này: {recipients}",
+    "bcc_unconfirmed": "Chưa xác nhận với những người nhận Bcc này, có thể họ đã nhận được thư: {recipients}",
+    "bcc_not_cancelled": "Những người nhận Bcc này vẫn nhận được thư: {recipients}",
+    "draft_encrypted_note": "Thư nháp được mã hóa. Hãy mở trong Bulwark khi khóa của bạn đã được mở.",
+    "readable_draft_left": "Một phiên bản trước của thư nháp này vẫn còn trong Thư nháp, chưa được mã hóa. Hãy xóa ở đó.",
     "secure_unlock_reason": "Khóa của bạn ký thư này.",
     "send_now": "Gửi ngay",
     "send_timeout_body": "Thư có thể đã được gửi đi. Hãy kiểm tra thư mục Đã gửi trước khi gửi lại.",
@@ -552,7 +562,12 @@
       "no_identity": "Không có danh tính gửi thư nào"
     },
     "view_dark_mode": "Xem ở chế độ tối",
-    "view_light_mode": "Xem ở chế độ sáng"
+    "view_light_mode": "Xem ở chế độ sáng",
+    "link_actions": {
+      "share": "Chia sẻ liên kết",
+      "copy_text": "Sao chép văn bản"
+    },
+    "print_failed": "Không thể in thư này."
   },
   "encryption": {
     "armored_key": "Khóa dạng văn bản (armored)",
@@ -596,6 +611,7 @@
     "backup_understand_words": "Tôi hiểu",
     "backup_wrong_phrase": "Cụm từ khôi phục đó không mở được bản sao lưu này. Hãy kiểm tra từng từ.",
     "banner": {
+      "cert_expired": "Chứng chỉ đã hết hạn sau khi thư được nhận.",
       "checking": "Đang kiểm tra mã hóa và chữ ký…",
       "decrypted": "Đã giải mã ({kind})",
       "failed": "Không thể giải mã: {reason}",
@@ -604,28 +620,33 @@
       "key_offered": "Thư có chứa khóa công khai cho {email}. Dấu vân tay: {fingerprint}",
       "locked": "Đã mã hóa ({kind}). Hãy mở khóa của bạn để đọc.",
       "no_key": "Đã mã hóa ({kind}) bằng một khóa không có trên thiết bị này.",
+      "not_downloaded": "Không thể tải thư xuống nên chưa kiểm tra mã hóa và chữ ký của thư.",
+      "partly_signed": "Chỉ một phần của thư này được ký; chữ ký không bao gồm toàn bộ thư",
       "save_key": "Lưu khóa cho {email}",
       "save_key_failed": "Không thể lưu khóa",
       "self_signed": "Chứng chỉ tự ký, không do tổ chức cấp chứng chỉ đã biết phát hành.",
       "signed": "Chữ ký hợp lệ ({kind})",
       "signed_by": "Chữ ký hợp lệ ({kind}) của {signer}",
       "signer_mismatch": "Người ký không phải là người gửi hiển thị ở mục Từ.",
+      "signer_unnamed": "Khóa hoặc chứng chỉ của người ký không có địa chỉ email nên không thể đối chiếu với người gửi hiển thị ở mục “Từ”.",
+      "signer_unverified": "Chữ ký khớp, người ký chưa được xác minh",
+      "too_large": "Thư lớn hơn {size} nên ứng dụng không giải mã và không kiểm tra chữ ký của thư.",
+      "trust": "Tin cậy",
+      "trust_confirm": "Tin cậy",
+      "trust_failed": "Không thể tin cậy chứng chỉ",
+      "trust_message": "Thư được ký bằng chứng chỉ này sẽ hiển thị là đã xác minh khi đến từ {emails}. Ứng dụng cũng dùng chứng chỉ này để mã hóa thư gửi đến các địa chỉ này. Hãy so sánh dấu vân tay với người gửi trước.\n\nSHA-256: {fingerprint}",
+      "trust_title": "Tin cậy chứng chỉ này?",
+      "unverified": "Chữ ký khớp, người ký chưa được xác minh",
+      "usage": "Chứng chỉ không dùng để ký thư",
+      "weak_digest": "Được ký bằng thuật toán băm yếu (SHA-1 hoặc MD5)",
+      "weak_key": "Một khóa trong chuỗi chứng chỉ quá ngắn (RSA dưới 2048 bit, hoặc đường cong elliptic dưới 256 bit)",
       "unknown_key": "Đã ký ({kind}) bằng một khóa bạn chưa nhập.",
       "unsupported": "Được mã hóa bằng {algorithm}, ứng dụng không thể giải mã.",
       "issuer_trusted": "Được cấp dưới {issuer}, một bên phát hành đáng tin cậy",
       "issuer_untrusted": "Chưa xác minh bên phát hành: không có bên phát hành đáng tin cậy nào bảo đảm cho chứng chỉ này",
       "name_constraints": "Một tổ chức cấp chứng chỉ trong chuỗi giới hạn những địa chỉ mà nó được phép bảo đảm (ràng buộc tên), và chứng chỉ này nằm ngoài giới hạn đó, hoặc các ràng buộc thuộc loại ứng dụng không kiểm tra được. Vì vậy tổ chức đó không được tính.",
       "path_limit": "Thư mang nhiều chứng chỉ hơn số ứng dụng kiểm tra, nên không tìm thấy đường dẫn đến bên phát hành đáng tin cậy.",
-      "signer_trusted": "Bạn tin cậy chứng chỉ này",
-      "trust": "Tin cậy chứng chỉ này",
-      "trust_confirm": "Tin cậy",
-      "trust_failed": "Không thể tin cậy chứng chỉ",
-      "trust_message": "Thư được ký bằng chứng chỉ này sẽ hiển thị là đã xác minh khi đến từ {emails}. Hãy so sánh dấu vân tay với người gửi trước. SHA-256: {fingerprint}",
-      "trust_title": "Tin cậy chứng chỉ này?",
-      "unverified": "Chữ ký khớp, người ký chưa được xác minh",
-      "usage": "Chứng chỉ không dùng để ký thư",
-      "weak_digest": "Được ký bằng thuật toán băm yếu (SHA-1 hoặc MD5)",
-      "weak_key": "Một khóa trong chuỗi chứng chỉ quá ngắn (RSA dưới 2048 bit, hoặc đường cong elliptic dưới 256 bit)"
+      "signer_trusted": "Bạn tin cậy chứng chỉ này"
     },
     "biometric_prompt": "Mở khóa cho khóa mã hóa của bạn",
     "biometric_save_prompt": "Bảo vệ cụm mật khẩu bằng vân tay hoặc khuôn mặt",
@@ -666,11 +687,14 @@
     "find_key_any": "Tìm khóa",
     "import": "Nhập",
     "import_cert": "Nhập chứng chỉ",
+    "import_p12": "Nhập chứng chỉ S/MIME (.p12)",
+    "import_pgp_file": "Nhập tệp khóa PGP",
     "import_public_file": "Nhập tệp khóa công khai",
     "imported": "Đã nhập {key}",
     "lock": "Khóa",
     "lock_all": "Khóa tất cả khóa",
     "lock_all_keys_description": "Khóa mọi khóa đang mở cho đến khi được mở lại.",
+    "lock_all_description": "Quên các khóa đã mở cho đến khi bạn nhập lại cụm mật khẩu.",
     "locked": "Đã khóa",
     "locked_all": "Đã khóa các khóa",
     "lookup_confirm": "Hãy so sánh dấu vân tay này với dấu vân tay chủ sở hữu đưa cho bạn (gặp trực tiếp, qua điện thoại) trước khi nhập.",
@@ -683,14 +707,19 @@
     "no_other_keys": "Chưa có.",
     "no_own_keys": "Chưa có khóa nào.",
     "not_a_key": "Đây không phải là khóa hoặc chứng chỉ mà ứng dụng đọc được.",
+    "others_description": "Khóa công khai và chứng chỉ để mã hóa gửi cho người khác và để kiểm tra chữ ký. Khóa từ thư đã ký và khóa trong danh bạ của bạn cũng được dùng.",
+    "others_title": "Khóa của người khác",
+    "own_description": "Ký và giải mã thư bằng OpenPGP hoặc S/MIME. Khóa riêng được giữ trong kho lưu trữ an toàn của thiết bị này và được mở bằng cụm mật khẩu một lần mỗi phiên ứng dụng.",
     "own_title": "Khóa của bạn",
     "p12_password_check_message": "Nhập mật khẩu đã dùng khi xuất tệp .p12.",
     "p12_opening": "Đang mở chứng chỉ. Việc này có thể mất một lúc…",
     "passphrase_checking": "Đang kiểm tra cụm mật khẩu…",
     "backup_restoring": "Đang khôi phục khóa của bạn…",
+    "p12_password_message": "Nhập mật khẩu đã dùng khi xuất tệp .p12. Bạn sẽ cần lại mật khẩu này để mở khóa sau khi khởi động lại ứng dụng.",
     "p12_password_title": "Mật khẩu chứng chỉ",
     "passphrase": "Cụm mật khẩu",
     "passphrase_check_message": "Nhập cụm mật khẩu của khóa này. Cụm mật khẩu sẽ được kiểm tra ngay.",
+    "passphrase_message": "Nhập cụm mật khẩu của khóa này. Cụm mật khẩu được kiểm tra ngay bây giờ và được hỏi lại một lần mỗi phiên ứng dụng.",
     "passphrase_title": "Cụm mật khẩu của khóa",
     "password": "Mật khẩu",
     "paste_pgp": "Dán khóa PGP",
@@ -1274,13 +1303,17 @@
       "unencrypted": "Kết nối không mã hóa",
       "use_password": "Đăng nhập bằng mật khẩu",
       "username_label": "Email hoặc tên người dùng",
-      "your_server": "máy chủ của bạn"
+      "your_server": "máy chủ của bạn",
+      "client_id_label": "ID ứng dụng khách OAuth",
+      "client_id_show": "Dùng một ID ứng dụng khách OAuth cụ thể",
+      "client_id_hint": "Chỉ khi quản trị viên cung cấp cho bạn. Để trống và Bulwark sẽ chọn giúp bạn."
     }
   },
   "mailbox_context_menu": {
     "import_mail": "Nhập thư (.eml hoặc .zip)"
   },
   "notifications": {
+    "none_in_spam": "Không thay đổi: không có thư nào trong số này nằm trong Thư rác.",
     "vacation_filters_off": "Đã lưu cài đặt vắng mặt, nhưng bộ lọc của bạn đang tắt. Hãy lưu lại để bật lại bộ lọc."
   },
   "offline": {
@@ -1692,7 +1725,8 @@
         "description_synced_mobile": "Nội dung bên ngoài luôn được tải cho người gửi trong danh sách này. {count} được đồng bộ qua sổ địa chỉ của bạn.",
         "sync_add_failed": "Không thể đồng bộ vào sổ địa chỉ",
         "sync_remove_failed": "Không thể gỡ khỏi sổ địa chỉ",
-        "synced_badge": "Đồng bộ qua sổ địa chỉ"
+        "synced_badge": "Đồng bộ qua sổ địa chỉ",
+        "undo_other_account": "Người gửi này nằm trong sổ địa chỉ của một tài khoản khác. Hãy chuyển lại tài khoản đó để thêm lại."
       }
     },
     "experimental": {
@@ -2024,6 +2058,7 @@
         "disable_hint_code": "Nhập mật khẩu và một mã từ ứng dụng xác thực để tắt xác thực hai yếu tố.",
         "enable_error": "Không thể bật xác thực hai yếu tố.",
         "enabled_message": "Bạn sẽ được hỏi mã ở lần đăng nhập tiếp theo.",
+        "enabled_sign_in_again": "Hãy đăng nhập lại bằng mật khẩu và một mã từ ứng dụng xác thực.",
         "enabled_title": "Đã bật xác thực hai yếu tố",
         "enrol_hint": "Thêm mã bí mật này vào ứng dụng xác thực, rồi nhập mã 6 chữ số để xác nhận.",
         "inactive": "Đang tắt",
@@ -2045,7 +2080,8 @@
         "description": "Yêu cầu vân tay, khuôn mặt hoặc khóa màn hình khi mở ứng dụng.",
         "label": "Khóa ứng dụng",
         "no_screen_lock": "Trước tiên, hãy thiết lập khóa màn hình, vân tay hoặc khuôn mặt trên thiết bị này.",
-        "title": "Khóa ứng dụng"
+        "title": "Khóa ứng dụng",
+        "grace_30s": "30 giây"
       }
     },
     "sidebar_apps": {

@@ -98,7 +98,59 @@ check(firstPush.map(\.id) == ["e3", "e2"] && secondPush.isEmpty, "a second push 
 check(NewMail.claim(newest, key: "creds-b/acc", lookUp: true, now: now, defaults: defaults).map(\.id) == ["e3", "e2"], "another login with the same account id keeps its own record")
 let byIdPush = NewMail.claim(later, key: "creds-c/acc", lookUp: false, now: now, defaults: defaults)
 check(byIdPush.map(\.id) == ["e4", "e3", "e2"] && NewMail.claim(later, key: "creds-c/acc", lookUp: true, now: date("2026-11-24T15:00:05Z"), defaults: defaults).isEmpty, "mail shown from a push with ids is not shown again by a push without")
+let again = NewMail.claimed(later, key: "creds-c/acc", lookUp: false, now: now, defaults: defaults)
+check(again.shown.isEmpty && again.repeated?.id == "e4", "a second push with the same ids is a repeat of the newest one")
+let muchLater = NewMail.claimed(later, key: "creds-c/acc", lookUp: true, now: now.addingTimeInterval(600), defaults: defaults)
+check(muchLater.shown.isEmpty && muchLater.repeated == nil, "ten minutes later the push is for something else")
+let nothing = NewMail.claimed([], key: "creds-c/acc", lookUp: true, now: now, defaults: defaults)
+check(nothing.shown.isEmpty && nothing.repeated == nil, "a push that finds no unread mail repeats nothing")
+let oldUnread = PushedEmail(id: "e0", threadId: "t0", sender: "Old", subject: "Last week", preview: "Still unread", receivedAt: date("2026-11-17T09:00:00Z"))
+let freshOne = [PushedEmail(id: "e10", threadId: "t10", sender: "Cleo", subject: "Hello", preview: "Ping", receivedAt: date("2026-11-24T12:00:00Z"))]
+let firstWithOld = NewMail.claimed(freshOne, key: "creds-d/acc", lookUp: false, now: now, defaults: defaults)
+check(firstWithOld.shown.map(\.id) == ["e10"] && firstWithOld.repeated == nil, "first push with id claims the new message")
+let repeatWithOld = NewMail.claimed([freshOne[0], oldUnread], key: "creds-d/acc", lookUp: true, now: now.addingTimeInterval(2), defaults: defaults)
+check(repeatWithOld.shown.isEmpty && repeatWithOld.repeated?.id == "e10", "a repeated lookup push still matches the new message when older unread mail sits in the inbox")
+let onlyOldLeft = NewMail.claimed([oldUnread], key: "creds-d/acc", lookUp: true, now: now.addingTimeInterval(3), defaults: defaults)
+check(onlyOldLeft.shown.isEmpty && onlyOldLeft.repeated == nil, "an older unnotified unread message is never treated as a repeat")
 defaults.removePersistentDomain(forName: suite)
+
+check(VerificationCode.forNotification(subject: "Lunch?", preview: "Are you free at one", receivedAt: now, now: now) == nil, "regular mail returns no verification code without crashing")
+check(VerificationCode.forNotification(subject: "Your login code is 123456", preview: "Ignore if not you", receivedAt: now, now: now) == "123456", "extracts a numeric verification code")
+check(VerificationCode.forNotification(subject: "Sign-in", preview: "Use code 123\u{00ad}\u{200b}\u{200f}\u{2060}\u{feff}\u{034f}456 to continue", receivedAt: now, now: now) == "123456", "strips invisible characters before extracting a verification code")
+check(VerificationCode.forNotification(subject: "Your OTP", preview: "Code: 482-917", receivedAt: now, now: now) == "482917", "extracts grouped verification digits")
+check(VerificationCode.forNotification(subject: "認証番号のお知らせ", preview: "認証番号: 654321", receivedAt: now, now: now) == "654321", "extracts CJK verification codes")
+check(VerificationCode.forNotification(subject: "Security", preview: "Your one-time passcode is AB12-CD34", receivedAt: now, now: now) == "AB12-CD34", "extracts alphanumeric one-time passcodes")
+check(VerificationCode.forNotification(subject: "Verification", preview: "code739201 from https://example.org user@example.org", receivedAt: now, now: now) == "739201", "extracts glued verification digits and strips links and addresses")
+check(VerificationCode.forNotification(subject: "Your code", preview: "Your code is\n2026\n", receivedAt: now, now: now) == "2026", "accepts a linked year on its own line")
+check(["Here is the code for your account\n482913\nIt expires soon", "Your code, requested at 12:30\n482913\nIt expires soon"].allSatisfy {
+  VerificationCode.forNotification(subject: "Sign-in", preview: $0, receivedAt: now, now: now) == "482913"
+}, "finds a code on its own line whatever the line above ends with")
+check(VerificationCode.forNotification(subject: "Receipt", preview: "Order 998877 total $1234 save 20% #12345 12.3456 100px 2026-11-24T12:00:00Z abcd1234 PROMO99 2026...", receivedAt: now, now: now) == nil, "rejects non-code numbers, prices, promos, timestamps, and hex")
+let htmlEmail: [String: Any] = [
+  "htmlBody": [["partId": "p1", "type": "text/html; charset=utf-8"]],
+  "textBody": [["partId": "p2", "type": "text/plain"]],
+  "bodyValues": [
+    "p1": ["value": "<!doctype html><!-- hidden --><style>body{color:red}</style><div><p>Your login code is&nbsp;<b>&#x39;&#56;7654</b><br/>expires soon</p><table><tr><td>ignored</td></tr></table></div>"],
+    "p2": ["value": "Open in browser"],
+  ],
+]
+let extractedBody = VerificationCode.extractBodyText(from: htmlEmail)
+check(extractedBody.contains("987654"), "strips html and decodes entities when extracting body text")
+check(VerificationCode.forNotificationWithBody(subject: "Sign in", preview: "Confirm your sign in", bodyText: extractedBody, receivedAt: now, now: now) == "987654", "falls back to extracted html body text for verification codes")
+
+let refreshRequest = Jmap.refreshTokenRequest(
+  url: URL(string: "https://webmail.example.org/api/auth/pair/token")!,
+  refreshToken: "ab+cd/ef==&g%h i-j_k.l~m",
+  clientId: "client+id&1=2"
+)
+let refreshBody = refreshRequest.httpBody.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+check(refreshRequest.httpMethod == "POST", "refresh request uses POST")
+check(refreshRequest.value(forHTTPHeaderField: "Content-Type") == "application/x-www-form-urlencoded", "refresh request sets form content type")
+check(refreshRequest.value(forHTTPHeaderField: "Accept") == "application/json", "refresh request accepts JSON")
+check(
+  refreshBody == "grant_type=refresh_token&refresh_token=ab%2Bcd%2Fef%3D%3D%26g%25h%20i-j_k.l~m&client_id=client%2Bid%261%3D2",
+  "refresh body form-encodes base64 and reserved characters"
+)
 
 if failures > 0 {
   print("\(failures) failed")

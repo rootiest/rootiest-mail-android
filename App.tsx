@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, AppState, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from 'react-native';
@@ -14,7 +14,7 @@ import { refreshBackClaim } from './src/lib/back-claim';
 import { appShortcuts, syncAppShortcuts } from './src/lib/app-shortcuts';
 import { useLocales } from 'expo-localization';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Mail, Calendar, BookUser, HardDrive, Settings } from './src/components/icons';
+import { Mail, Calendar, Users, Settings, Folder } from './src/components/icons';
 
 import { createStateBaseline, startLiveUpdates, type LiveUpdatesHandle } from './src/api/push-stream';
 import { jmapClient } from './src/api/jmap-client';
@@ -32,6 +32,7 @@ import {
   type CalendarReminderTarget,
 } from './src/navigation/pending-calendar-open';
 import { sweepStaleExportFiles } from './src/lib/email-export';
+import { tabBarBadgeMetrics } from './src/lib/tab-bar-badge';
 import { useFilterStore } from './src/stores/filter-store';
 import { useVacationStore } from './src/stores/vacation-store';
 import {
@@ -68,6 +69,10 @@ import { loadDetail, prefetchMessage } from './src/lib/email-detail-cache';
 import { useHasCalendar, useHasContacts, useHasFiles } from './src/lib/capabilities';
 import { useSettingsStore } from './src/stores/settings-store';
 import { startPolicySync, usePolicyFeature } from './src/stores/policy-store';
+import { resolveVisibleTabs } from './src/lib/visible-tabs';
+import { resolveStartTab } from './src/lib/start-tab';
+import { loadStartSettings, useStartSettingsLoaded } from './src/lib/start-ready';
+import { setPendingCalendarDate } from './src/navigation/pending-calendar-date';
 import { startScreenPrivacySync } from './src/lib/screen-privacy';
 import { useLocaleStore } from './src/stores/locale-store';
 import { useLayout } from './src/lib/use-layout';
@@ -91,15 +96,18 @@ import { startKeyAccountClaims } from './src/lib/crypto/key-account';
 import { draftContextFromEmail } from './src/lib/draft-context';
 import {
   acceptSignInLink,
+  createGuardedNavRefBinder,
   enterLinkAccount,
   handleDeepLink,
   parseDeepLink,
   routeParkedSignInLink,
   shareToDeepLink,
+  waitForNavigationReady,
   type AccountSwitchResult,
   type DeepLink,
 } from './src/navigation/linking';
 import { usePendingSignInLinkStore } from './src/navigation/pending-sign-in-link';
+import { openMessage } from './src/navigation/open-message';
 import { MAX_ACCOUNTS } from './src/lib/account-utils';
 import { addShareListener, getInitialShare, shareAttachments } from './src/lib/share-intent';
 import { OfflineSyncNote } from './src/components/OfflineSyncNote';
@@ -120,6 +128,8 @@ const navigationRef = createNavigationContainerRef<RootStackParamList>();
 // The launch URL is read once per process: Android hands the same intent back
 // on every getInitialURL(), and a sign-in link must not run twice.
 let initialSignInLinkRead = false;
+let initialDeepLinkHandled = false;
+let initialShareHandled = false;
 
 // Move to the account a notification, reminder or link names. An account
 // that was signed out meanwhile has nothing safe to open.
@@ -142,14 +152,14 @@ async function navigateToNotificationTap(payload: NotificationTapPayload): Promi
   // message lands there instead of on the old account's screens.
   if (!(await enterLinkAccount(navigationRef, payload.accountId, switchToAccount))) return;
 
-  prefetchMessage({ id: payload.emailId, threadId: payload.threadId });
-  navigationRef.navigate('EmailThread', {
+  const jmapAccountId = notificationTapJmapAccountId(payload);
+  prefetchMessage({ id: payload.emailId, threadId: payload.threadId }, jmapAccountId);
+  openMessage(navigationRef, {
     emailId: payload.emailId,
     threadId: payload.threadId,
     emailIds: [payload.emailId],
     subject: payload.subject,
-    // A group mailbox's message lives under another JMAP account (#839).
-    jmapAccountId: notificationTapJmapAccountId(payload),
+    jmapAccountId,
     ...(payload.action === 'reply' ? { action: 'reply' as const } : {}),
   });
 }
@@ -172,6 +182,8 @@ async function openCalendarReminder(target: CalendarReminderTarget): Promise<voi
 // Deep links (bulwarkmobile://, webmail https permalinks, mailto:) and
 // Android share-sheet payloads all end up here once the navigator is ready.
 async function openDeepLink(link: DeepLink): Promise<void> {
+  const ready = await waitForNavigationReady(navigationRef);
+  if (!ready) return;
   const opened = await handleDeepLink(link, {
     navigation: navigationRef,
     resolveThreadId: async (emailId, jmapAccountId) => {
@@ -194,6 +206,8 @@ async function openDeepLink(link: DeepLink): Promise<void> {
       }
     },
     switchAccount: switchToAccount,
+    openMessage: (params) => openMessage(navigationRef, params),
+    activeAccount: () => useAuthStore.getState().activeAccountId,
   });
   // A widget or a link elsewhere brought the app up for this; say it failed
   // rather than leave the user wondering why the app just opened.
@@ -241,8 +255,44 @@ function LoadingScreen({ message }: { message: string }) {
   );
 }
 
+// Track cold-start deep links, notification taps, and shares so Open at start
+// never pulls the user away from what they tapped to open the app.
+let externalLaunchClaimed = false;
+let initialLaunchSettled = false;
+const launchSettledListeners = new Set<() => void>();
+let pendingLaunchChecks = 0;
+
+function beginLaunchCheck() {
+  pendingLaunchChecks += 1;
+}
+
+function claimExternalLaunch() {
+  externalLaunchClaimed = true;
+}
+
+function finishLaunchCheck() {
+  pendingLaunchChecks = Math.max(0, pendingLaunchChecks - 1);
+  if (pendingLaunchChecks === 0 && !initialLaunchSettled) {
+    initialLaunchSettled = true;
+    for (const listener of launchSettledListeners) listener();
+    launchSettledListeners.clear();
+  }
+}
+
+function whenInitialLaunchSettled(cb: () => void): () => void {
+  if (initialLaunchSettled) {
+    cb();
+    return () => undefined;
+  }
+  launchSettledListeners.add(cb);
+  return () => {
+    launchSettledListeners.delete(cb);
+  };
+}
+
 function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParamList, 'MainTabs'>) {
   const c = useColors();
+  const { fontScale } = useWindowDimensions();
   // Select the count, not the list: every mailbox fetch sets a new array, and
   // re-rendering here re-renders the mail list with it.
   const inboxUnreadCount = useEmailStore(
@@ -253,10 +303,45 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
   const hasContacts = useHasContacts();
   const hasFiles = useHasFiles();
   // The organisation policy can turn a whole area off (webmail feature
-  // gates); its tab goes away rather than showing as unavailable.
+  // gates); users can also hide Calendar, Contacts, or Files on this device.
   const calendarAllowed = usePolicyFeature('calendarEnabled');
   const contactsAllowed = usePolicyFeature('contactsEnabled');
   const filesAllowed = usePolicyFeature('filesEnabled');
+  const showCalendarTab = useSettingsStore((state) => state.showCalendarTab);
+  const showContactsTab = useSettingsStore((state) => state.showContactsTab);
+  const showFilesTab = useSettingsStore((state) => state.showFilesTab);
+  const openAtStart = useSettingsStore((state) => state.openAtStart);
+  const enableCalendarTasks = useSettingsStore((state) => state.enableCalendarTasks);
+  const settingsHydrated = useSettingsStore((state) => state.hydrated);
+  const visibleTabs = resolveVisibleTabs({
+    policy: { calendar: calendarAllowed, contacts: contactsAllowed, files: filesAllowed },
+    prefs: { calendar: showCalendarTab, contacts: showContactsTab, files: showFilesTab },
+  });
+  const startTabTarget = resolveStartTab(openAtStart, {
+    calendarVisible: visibleTabs.calendar,
+    contactsVisible: visibleTabs.contacts,
+    hasCalendar,
+    hasContacts,
+    enableCalendarTasks,
+  });
+  // Always Mail first: whether a link or a notification opened the app is not
+  // known yet, and Open at start must not take over from those (below).
+  const initialRouteRef = React.useRef('Mail' as const);
+  const [activeTab, setActiveTab] = React.useState<string>(initialRouteRef.current);
+  const appliedStartTabRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!settingsHydrated || appliedStartTabRef.current) return undefined;
+    return whenInitialLaunchSettled(() => {
+      if (appliedStartTabRef.current) return;
+      appliedStartTabRef.current = true;
+      if (externalLaunchClaimed || usePendingSignInLinkStore.getState().pending !== null) return;
+      if (openAtStart === 'mail') return;
+      if (startTabTarget.openTasks) setPendingCalendarDate({ view: 'tasks' });
+      if (startTabTarget.tab !== 'Mail' && navigationRef.isReady()) {
+        navigationRef.navigate('MainTabs', { screen: startTabTarget.tab } as never);
+      }
+    });
+  }, [settingsHydrated, openAtStart, startTabTarget.tab, startTabTarget.openTasks]);
   const t = useLocaleStore((state) => state.t);
   // The webmail's navigation names; a tab the server lacks says so.
   const tabLabels = {
@@ -269,8 +354,8 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
   const unavailable = (name: string) => t('sidebar.tab_unavailable', '{name} (unavailable)', { name });
   // The launcher shortcuts (long-press the app icon), in the app's language.
   React.useEffect(() => {
-    syncAppShortcuts(appShortcuts(t, { calendar: hasCalendar && calendarAllowed, contacts: hasContacts && contactsAllowed }));
-  }, [t, hasCalendar, calendarAllowed, hasContacts, contactsAllowed]);
+    syncAppShortcuts(appShortcuts(t, { calendar: hasCalendar && visibleTabs.calendar, contacts: hasContacts && visibleTabs.contacts }));
+  }, [t, hasCalendar, visibleTabs.calendar, hasContacts, visibleTabs.contacts]);
   // Side by side layouts move the tabs into a rail on the left, like the
   // webmail's navigation rail.
   const { isSplit } = useLayout();
@@ -294,28 +379,32 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
   return (
     <View style={{ flex: 1, backgroundColor: c.background, paddingBottom: isSplit ? bottomInset : 0 }}>
       <UpdateBanner />
-      <PushOnboardingPrompt />
+      <PushOnboardingPrompt active={activeTab === 'Mail'} />
       <EncryptionOnboardingPrompt />
       <AppIconBadge />
       <TeamMentionHost onOpen={(target) => { void navigateToNotificationTap(target); }} />
       <SessionTimeoutGuard />
     <Tab.Navigator
+      initialRouteName={initialRouteRef.current}
       preloadAll={preloadAllTabs(preloadTabs, lowMemoryDevice)}
       // The offline sync's note, over the pages so the header never moves.
       overlay={<OfflineSyncNote />}
       screenLayout={besideRail}
-      screenListeners={perfMarksEnabled() ? ({ route }) => ({
-        tabPress: () => perfStart('tab-switch'),
-        focus: () => perfEndAfterPaint('tab-switch', { to: route.name }),
-      }) : undefined}
+      screenListeners={({ route }) => ({
+        ...(perfMarksEnabled() ? { tabPress: () => perfStart('tab-switch') } : null),
+        focus: () => {
+          setActiveTab(route.name);
+          if (perfMarksEnabled()) perfEndAfterPaint('tab-switch', { to: route.name });
+        },
+      })}
       screenOptions={{
         headerShown: false,
         // Tabs out of view stop re-rendering until they are shown again.
         freezeOnBlur: true,
         tabBarPosition: isSplit ? 'left' : 'bottom',
         tabBarShowLabel: showTabLabels,
-        tabBarActiveTintColor: c.text,
-        tabBarInactiveTintColor: c.textSecondary,
+        tabBarActiveTintColor: c.navActive,
+        tabBarInactiveTintColor: c.navInactive,
         // The Material 3 highlight behind the current tab's icon.
         tabBarActiveBackgroundColor: c.primaryBg,
         tabBarStyle: isSplit ? {
@@ -334,19 +423,14 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
           tabBarButtonTestID: 'tab-mail',
           // TalkBack read the unread count with the name; keep it.
           ...iconOnlyTabName(inboxUnreadCount > 0 ? `${inboxUnreadCount > 99 ? '99+' : inboxUnreadCount}, ${tabLabels.mail}` : tabLabels.mail),
-          tabBarIcon: ({ color, size }) => <Mail size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <TabIcon Icon={Mail} color={color} size={size} />,
+          tabBarAllowFontScaling: false,
           tabBarBadge: inboxUnreadCount > 0 ? (inboxUnreadCount > 99 ? '99+' : inboxUnreadCount) : undefined,
           tabBarBadgeStyle: {
-            backgroundColor: c.error,
-            color: c.primaryForeground,
-            fontSize: 10,
+            backgroundColor: c.navBadge,
+            color: c.errorForeground,
             fontWeight: '700',
-            minWidth: 16,
-            height: 16,
-            lineHeight: 16,
-            borderRadius: 8,
-            top: -2,
-            right: -6,
+            ...tabBarBadgeMetrics(fontScale),
           },
         }}
       >
@@ -358,14 +442,14 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
         options={{
           title: tabLabels.calendar,
           tabBarButtonTestID: 'tab-calendar',
-          tabBarIcon: ({ color, size }) => <Calendar size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <TabIcon Icon={Calendar} color={color} size={size} />,
           tabUnavailable: !hasCalendar,
           tabBarAccessibilityLabel: hasCalendar ? tabLabels.calendar : unavailable(tabLabels.calendar),
-          tabHidden: !calendarAllowed,
+          tabHidden: !visibleTabs.calendar,
         }}
         listeners={{
           tabPress: (e) => {
-            if (!hasCalendar || !calendarAllowed) e.preventDefault();
+            if (!hasCalendar || !visibleTabs.calendar) e.preventDefault();
           },
         }}
       />
@@ -375,14 +459,14 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
         options={{
           title: tabLabels.contacts,
           tabBarButtonTestID: 'tab-contacts',
-          tabBarIcon: ({ color, size }) => <BookUser size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <TabIcon Icon={Users} color={color} size={size} />,
           tabUnavailable: !hasContacts,
           tabBarAccessibilityLabel: hasContacts ? tabLabels.contacts : unavailable(tabLabels.contacts),
-          tabHidden: !contactsAllowed,
+          tabHidden: !visibleTabs.contacts,
         }}
         listeners={{
           tabPress: (e) => {
-            if (!hasContacts || !contactsAllowed) e.preventDefault();
+            if (!hasContacts || !visibleTabs.contacts) e.preventDefault();
           },
         }}
       />
@@ -392,14 +476,14 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
         options={{
           title: tabLabels.files,
           tabBarButtonTestID: 'tab-files',
-          tabBarIcon: ({ color, size }) => <HardDrive size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <TabIcon Icon={Folder} color={color} size={size} />,
           tabUnavailable: !hasFiles,
           tabBarAccessibilityLabel: hasFiles ? tabLabels.files : unavailable(tabLabels.files),
-          tabHidden: !filesAllowed,
+          tabHidden: !visibleTabs.files,
         }}
         listeners={{
           tabPress: (e) => {
-            if (!hasFiles || !filesAllowed) e.preventDefault();
+            if (!hasFiles || !visibleTabs.files) e.preventDefault();
           },
         }}
       />
@@ -409,7 +493,7 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
           title: tabLabels.settings,
           tabBarButtonTestID: 'tab-settings',
           ...iconOnlyTabName(tabLabels.settings),
-          tabBarIcon: ({ color, size }) => <Settings size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <TabIcon Icon={Settings} color={color} size={size} />,
         }}
       >
         {() => <SettingsScreen onLogout={logout} />}
@@ -419,7 +503,16 @@ function MainTabsNavigator({ navigation }: NativeStackScreenProps<RootStackParam
   );
 }
 
+function TabIcon({ Icon, color, size }: { Icon: React.ComponentType<{ size?: number; color?: string }>; color: string; size: number }) {
+  return <Icon size={size} color={color} />;
+}
+
+// Before the first render, so the wait for them (useStartSettingsLoaded) is short.
+loadStartSettings();
+
 export default function App() {
+  const startSettingsLoaded = useStartSettingsLoaded();
+  const bindNavigationRef = React.useMemo(() => createGuardedNavRefBinder(navigationRef), []);
   // A new device language, or one picked for this app in Android's settings
   // (Android 13 and newer, res/xml/locales_config.xml).
   const deviceLocales = useLocales();
@@ -462,8 +555,6 @@ export default function App() {
   }, [hasRestoredSession, restoreSession]);
 
   React.useEffect(() => {
-    void useSettingsStore.getState().hydrate();
-    void useLocaleStore.getState().hydrate();
     // Calendar reminders are kept scheduled from launch, not only once the
     // Calendar tab has been opened.
     startCalendarNotificationSync();
@@ -600,10 +691,16 @@ export default function App() {
     if (!isAuthenticated) return;
 
     let cancelled = false;
+    beginLaunchCheck();
     void (async () => {
-      const initial = await getInitialNotificationTap();
-      if (cancelled || !initial) return;
-      await navigateToNotificationTap(initial);
+      try {
+        const initial = await getInitialNotificationTap();
+        if (cancelled || !initial) return;
+        claimExternalLaunch();
+        await navigateToNotificationTap(initial);
+      } finally {
+        finishLaunchCheck();
+      }
     })();
 
     const unsubscribe = addNotificationTapListener((payload) => {
@@ -621,6 +718,7 @@ export default function App() {
   React.useEffect(() => {
     if (!isAuthenticated) return;
     return startCalendarReminderTapHandling((target) => {
+      claimExternalLaunch();
       void openCalendarReminder(target);
     });
   }, [isAuthenticated]);
@@ -632,38 +730,50 @@ export default function App() {
     let cancelled = false;
     const open = (link: DeepLink | null) => {
       if (!link || cancelled) return;
-      // Give the navigator a tick to mount after the auth gate flips.
-      setTimeout(() => { void openDeepLink(link); }, 50);
+      void openDeepLink(link);
     };
-    void Linking.getInitialURL().then((url) => open(url ? parseDeepLink(url) : null));
-    void getInitialShare().then((share) => {
-      if (!share) return;
+    const openShared = (share: Parameters<typeof shareToDeepLink>[0]) => {
       const link = shareToDeepLink(share);
       if (link.kind === 'compose' && share.uris?.length) {
-        navigationRef.isReady() && navigationRef.navigate('Compose', {
-          prefillTo: link.to,
-          prefillSubject: link.subject,
-          prefillBody: link.body,
-          prefillAttachments: shareAttachments(share),
+        void waitForNavigationReady(navigationRef).then((ready) => {
+          if (!ready || cancelled) return;
+          navigationRef.navigate('Compose', {
+            prefillTo: link.to,
+            prefillSubject: link.subject,
+            prefillBody: link.body,
+            prefillAttachments: shareAttachments(share),
+          });
         });
         return;
       }
       open(link);
-    });
+    };
+    if (!initialDeepLinkHandled) {
+      initialDeepLinkHandled = true;
+      beginLaunchCheck();
+      void Linking.getInitialURL()
+        .then((url) => {
+          const link = url ? parseDeepLink(url) : null;
+          if (link) {
+            claimExternalLaunch();
+            open(link);
+          }
+        })
+        .finally(finishLaunchCheck);
+    }
+    if (!initialShareHandled) {
+      initialShareHandled = true;
+      beginLaunchCheck();
+      void getInitialShare()
+        .then((share) => {
+          if (!share) return;
+          claimExternalLaunch();
+          openShared(share);
+        })
+        .finally(finishLaunchCheck);
+    }
     const urlSub = Linking.addEventListener('url', ({ url }) => open(parseDeepLink(url)));
-    const shareSub = addShareListener((share) => {
-      const link = shareToDeepLink(share);
-      if (link.kind === 'compose' && share.uris?.length && navigationRef.isReady()) {
-        navigationRef.navigate('Compose', {
-          prefillTo: link.to,
-          prefillSubject: link.subject,
-          prefillBody: link.body,
-          prefillAttachments: shareAttachments(share),
-        });
-        return;
-      }
-      open(link);
-    });
+    const shareSub = addShareListener((share) => openShared(share));
     return () => {
       cancelled = true;
       urlSub.remove();
@@ -860,6 +970,7 @@ export default function App() {
       const extra: Promise<unknown>[] = [];
       if (own?.SieveScript) extra.push(useFilterStore.getState().fetchFilters().catch(() => undefined));
       if (own?.VacationResponse) extra.push(useVacationStore.getState().fetch().catch(() => undefined));
+      if (own?.Identity) extra.push(useSettingsStore.getState().fetchIdentities().catch(() => undefined));
       dispatchStateChange(change);
       await Promise.all([
         useEmailStore.getState().handleStateChange(change),
@@ -888,12 +999,17 @@ export default function App() {
       }
     };
 
+    let lastIdentitiesRefresh = Date.now();
     const refreshAfterResume = () => {
       const email = useEmailStore.getState();
       void email.fetchMailboxes();
       if (email.currentMailboxId) void email.refreshEmails();
       void useOutboxStore.getState().flush();
       void pruneEmailSubmissions();
+      if (Date.now() - lastIdentitiesRefresh > 30_000) {
+        lastIdentitiesRefresh = Date.now();
+        void useSettingsStore.getState().fetchIdentities();
+      }
     };
 
     // Foreground liveness for the per-account connection dot: the open
@@ -955,6 +1071,16 @@ export default function App() {
     };
   }, [client, isAuthenticated, haveLiveSession, activeAccountId]);
 
+  // Nothing is drawn from the default settings (#258), only the background.
+  if (!startSettingsLoaded) {
+    return (
+      <>
+        <StatusBar style={statusBarStyle} />
+        <View style={{ flex: 1, backgroundColor: background }} />
+      </>
+    );
+  }
+
   // Skip the "Restoring session" flash for returning users: if we already
   // have a persisted active account, render the main UI immediately with
   // whatever the email-store hydrated from cache. restoreSession still runs
@@ -986,8 +1112,7 @@ export default function App() {
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics} style={{ backgroundColor: background }}>
       <WindowControlsSafeArea>
-        <NavigationContainer
-          ref={navigationRef}
+        <NavigationContainer ref={bindNavigationRef}
           theme={navigationTheme}
           // Whether Back goes back in the app or home depends on the screens open.
           onReady={refreshBackClaim}
@@ -1010,7 +1135,7 @@ export default function App() {
             <Stack.Screen name="EmailSource" getComponent={() => require('./src/screens/EmailSourceScreen').default} />
             <Stack.Screen
               name="Compose"
-              getComponent={() => require('./src/screens/ComposeScreen').default}
+              getComponent={() => require('./src/screens/ComposeRoute').default}
               // A tablet shows the composer as a panel over the screen it came
               // from, so that screen stays drawn behind the dimmed backdrop.
               options={isSplit
@@ -1044,9 +1169,9 @@ export default function App() {
               )}
             </Stack.Screen>
           </Stack.Navigator>
-          <AppLockGate />
         </NavigationContainer>
       </WindowControlsSafeArea>
+      <AppLockGate />
     </SafeAreaProvider>
   );
 }

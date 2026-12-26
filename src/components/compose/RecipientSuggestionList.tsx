@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Lock, Search, Users, X } from '../icons';
+import { Lock, Search, UsersGroup, X } from '../icons';
 import { useColors } from '../../theme/colors';
 import { radius, spacing, typography, type ThemePalette } from '../../theme/tokens';
 import { useLocaleStore } from '../../stores/locale-store';
@@ -37,7 +37,7 @@ export function RecipientChip({
     : recipient.name || recipient.email;
   return (
     <Pressable onLongPress={onLongPress} delayLongPress={350} style={[styles.chip, invalid && styles.chipInvalid]}>
-      {recipient.group && <Users size={12} color={c.textSecondary} />}
+      {recipient.group && <UsersGroup size={12} color={c.textSecondary} />}
       {hasKey && !invalid && (
         <View accessible accessibilityLabel={t('email_composer.recipient_has_key', 'Encryption key found')}>
           <Lock size={12} color={c.success} />
@@ -94,7 +94,7 @@ export function RecipientSuggestionList({
         >
           <View style={styles.suggestionAvatar}>
             {s.group
-              ? <Users size={14} color={c.primary} />
+              ? <UsersGroup size={14} color={c.primary} />
               : <Text style={styles.suggestionAvatarText}>{getEmailInitials(s.name.trim(), s.email)}</Text>}
           </View>
           <View style={styles.suggestionText}>

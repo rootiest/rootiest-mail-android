@@ -105,9 +105,11 @@ a device that has moved to the new key:
 The lineage holds only certificates and a signature made with the debug key, so
 it is not secret. It is stored as a secret only so the workflow can find it.
 
-### 3. Repository secrets
+### 3. Secrets of the release environment
 
-Settings → Secrets and variables → Actions:
+Settings → Environments → `release`. Only release tags may use it, so a run
+started by hand needs the tag as its ref:
+`gh workflow run release-android.yml --ref <tag>`.
 
 | Secret | Value |
 | --- | --- |
@@ -120,11 +122,11 @@ Settings → Secrets and variables → Actions:
 With the GitHub CLI, from the checkout and in the same shell as step 1:
 
 ```bash
-base64 -w0 bulwark-release.p12 | gh secret set ANDROID_KEYSTORE_BASE64
-printf %s "$BULWARK_KS_PASS" | gh secret set ANDROID_KEYSTORE_PASSWORD
-printf %s "$BULWARK_KS_PASS" | gh secret set ANDROID_KEY_PASSWORD
-gh secret set ANDROID_KEY_ALIAS --body bulwark
-base64 -w0 bulwark.lineage | gh secret set ANDROID_SIGNING_LINEAGE_BASE64
+base64 -w0 bulwark-release.p12 | gh secret set ANDROID_KEYSTORE_BASE64 --env release
+printf %s "$BULWARK_KS_PASS" | gh secret set ANDROID_KEYSTORE_PASSWORD --env release
+printf %s "$BULWARK_KS_PASS" | gh secret set ANDROID_KEY_PASSWORD --env release
+gh secret set ANDROID_KEY_ALIAS --env release --body bulwark
+base64 -w0 bulwark.lineage | gh secret set ANDROID_SIGNING_LINEAGE_BASE64 --env release
 ```
 
 Or copy a file as base64 for the web form:
@@ -227,12 +229,12 @@ first upload. The two flavors therefore have different signers too.
 The `play-bundle` job builds `bundlePlayRelease` for arm64-v8a, armeabi-v7a and
 x86_64 (Play splits the bundle per ABI), checks the signer, the package name and
 the permissions, and keeps the AAB and its R8 mapping as a workflow artifact.
-With the `PLAY_SERVICE_ACCOUNT_JSON` secret set (vault: "Google Play – service
-account bulwark-google-play-api") it also uploads the bundle and rolls it out
-on the internal and closed (beta) testing tracks, so testers get every release
-without a step in the Play Console; closed testing may wait for Google's
-review. Play only accepts API uploads once a first bundle has been uploaded by
-hand in the Play Console.
+With the `PLAY_SERVICE_ACCOUNT_JSON` secret of the `release` environment set
+(vault: "Google Play – service account bulwark-google-play-api") it also uploads
+the bundle and rolls it out on the internal and closed (beta) testing tracks, so
+testers get every release without a step in the Play Console; closed testing may
+wait for Google's review. Play only accepts API uploads once a first bundle has
+been uploaded by hand in the Play Console.
 
 The `github` flavor stays on the old Firebase project until the app registers
 its new FCM token with the relay when the token changes; moving it before that
@@ -276,6 +278,25 @@ either.
 
 With neither, a release build stops and lists what is missing. Debug builds and
 `npx expo run:android` never need any of this.
+
+## TLS library
+
+The Android app bundles its own TLS stack, Conscrypt with BoringSSL inside
+(`org.conscrypt:conscrypt-android` in `android/app/build.gradle`), for the
+post-quantum key exchange. Android's monthly updates no longer fix TLS bugs
+for the app: only a new Conscrypt version in a new app release does.
+
+- Dependabot opens a pull request when Conscrypt has a new version
+  (`.github/dependabot.yml`). It changes only `build.gradle`, so the licences
+  test fails on it. Check out the Dependabot branch, run
+  `node scripts/generate-licences.mjs` (it reads the version from
+  `build.gradle`), push the updated `src/lib/licences.json` to the same pull
+  request, and merge once CI is green.
+- Before each release, check
+  [Conscrypt's releases](https://github.com/google/conscrypt/releases) for a
+  newer version.
+- A Conscrypt release that fixes a security issue in the client side of TLS
+  is a reason for an app release of its own.
 
 ## Stack traces
 

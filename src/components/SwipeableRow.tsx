@@ -6,7 +6,7 @@ import Animated, {
   useAnimatedStyle, useSharedValue, withSpring, withTiming,
 } from 'react-native-reanimated';
 import {
-  Archive, Trash2, ShieldAlert, ShieldCheck, MailOpen, Mail, Star, Pin, PinOff, FolderInput,
+  Archive, Inbox, Trash2, ShieldAlert, ShieldCheck, MailOpen, Mail, Star, Pin, PinOff, FolderInput,
   type AppIcon,
 } from './icons';
 import { typography, type ThemePalette } from '../theme/tokens';
@@ -20,6 +20,7 @@ import {
   CLAIM_DX, COMMIT_THRESHOLD, DISARM_THRESHOLD, REVEAL_WIDTH, SETTLE_SPRING,
   type SwipeConfig,
 } from './swipe-gesture';
+import { createSwipePressGuard } from './swipe-press-guard';
 import { SwipeScrollGestureContext, SwipeScrollLockContext } from './SwipeLockedFlatList';
 
 interface SwipeableRowProps {
@@ -45,6 +46,7 @@ export interface SwipeContext {
   pinned: boolean;
   /** Inside Junk the spam band flips to "Not spam" (webmail 1.7.7). */
   inJunk?: boolean;
+  inArchive?: boolean;
 }
 
 // Distance the row flies off-screen by before the action callback fires.
@@ -69,7 +71,7 @@ function actionLabel(action: SwipeAction, context: SwipeContext, t: Translate): 
     case 'star': return context.starred ? t('context_menu.unstar', 'Unstar') : t('context_menu.star', 'Star');
     case 'pin': return context.pinned ? t('context_menu.unpin', 'Unpin') : t('context_menu.pin', 'Pin');
     case 'spam': return context.inJunk ? t('context_menu.not_spam', 'Not spam') : t('email_list.swipe_spam', 'Spam');
-    case 'archive': return t('context_menu.archive', 'Archive');
+    case 'archive': return context.inArchive ? t('mail_p3_actions.move_to_inbox', 'Move to Inbox') : t('context_menu.archive', 'Archive');
     case 'delete': return t('context_menu.delete', 'Delete');
     case 'move': return t('email_list.swipe_move', 'Move');
   }
@@ -77,6 +79,7 @@ function actionLabel(action: SwipeAction, context: SwipeContext, t: Translate): 
 
 function actionIcon(action: Exclude<SwipeAction, 'none'>, context: SwipeContext): AppIcon {
   if (action === 'spam' && context.inJunk) return ShieldCheck;
+  if (action === 'archive' && context.inArchive) return Inbox;
   if (action === 'read' && !context.unread) return Mail;
   if (action === 'pin' && context.pinned) return PinOff;
   return ACTION_META[action].icon;
@@ -188,6 +191,10 @@ export const SwipeableRow = React.memo(function SwipeableRow({
   const [openSide, setOpenSide] = useState<'left' | 'right' | null>(null);
   const [leaving, setLeaving] = useState(false);
   const comeBackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressGuard = React.useMemo(
+    () => createSwipePressGuard(() => latest.current, () => openSideRef.current),
+    [],
+  );
 
   const js = React.useMemo(() => {
     let releaseHeld: (() => void) | null = null;
@@ -247,6 +254,7 @@ export const SwipeableRow = React.memo(function SwipeableRow({
     const begin = () => {
       releaseScroll();
       releaseHeld = scrollLockRef.current.hold();
+      pressGuard.claim();
       touching.current = true;
       dragging.current = true;
       setBandsMounted(true);
@@ -259,7 +267,7 @@ export const SwipeableRow = React.memo(function SwipeableRow({
       releaseScroll, unmountBandsAtRest, close, setOpen, startLeaving, afterFly, fireInPlace,
       fireFromBandTap, prepare, begin, endDrag,
     };
-  }, [tx, armed, armedProgress, armedSide]);
+  }, [tx, armed, armedProgress, armedSide, pressGuard]);
   const {
     releaseScroll, unmountBandsAtRest, close, setOpen, startLeaving, afterFly, fireInPlace,
     fireFromBandTap, prepare, begin, endDrag,
@@ -476,7 +484,7 @@ export const SwipeableRow = React.memo(function SwipeableRow({
         >
           {bandsMounted ? renderRevealBand(rightAction, 'left') : null}
           {bandsMounted ? renderRevealBand(leftAction, 'right') : null}
-          <Animated.View style={[styles.content, contentStyle]}>
+          <Animated.View style={[styles.content, contentStyle]} {...pressGuard.handlers}>
             {children}
             {openSide ? (
               <Pressable
@@ -537,7 +545,7 @@ export const SwipeableRow = React.memo(function SwipeableRow({
             {renderInstantBand(leftAction, 'right')}
           </Animated.View>
         ) : null}
-        <Animated.View style={[styles.content, contentStyle]}>
+        <Animated.View style={[styles.content, contentStyle]} {...pressGuard.handlers}>
           {children}
         </Animated.View>
       </Animated.View>

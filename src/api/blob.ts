@@ -1,6 +1,6 @@
 import { File } from 'expo-file-system';
 import type * as LegacyFileSystemTypes from 'expo-file-system/legacy';
-import { jmapClient } from './jmap-client';
+import { jmapClient, type RequestLogin } from './jmap-client';
 import { batched } from './jmap-result';
 import { downloadNameSegment } from './download-name';
 import { CAPABILITIES } from './types';
@@ -74,6 +74,21 @@ function uploadUrlFor(accountId: string): string {
   return session.uploadUrl.replace('{accountId}', encodeURIComponent(accountId));
 }
 
+/**
+ * One upload, sent with the Authorization of `login`: its token is renewed
+ * first when it runs out, and the upload goes out once more after a 401 a
+ * new token answers.
+ */
+async function sendWithFreshToken<T extends { status: number } | null | undefined>(
+  login: RequestLogin | null,
+  send: (authorization: string) => Promise<T>,
+): Promise<T> {
+  await jmapClient.ensureFreshToken();
+  const result = await send(jmapClient.authHeaderFor(login));
+  if (result?.status !== 401 || !(await jmapClient.forceRefreshToken(login))) return result;
+  return send(jmapClient.authHeaderFor(login));
+}
+
 // Upload a local file to the JMAP upload endpoint.
 //
 // The default path streams the file from disk through expo-file-system's
@@ -89,19 +104,20 @@ export async function uploadBlob(
 ): Promise<UploadResult> {
   const accountId = jmapClient.accountId;
   const uploadUrl = uploadUrlFor(accountId);
+  const { login } = jmapClient;
   const contentType = type || 'application/octet-stream';
   const { signal } = options;
   if (signal?.aborted) throw abortError();
 
-  const alias = await getClientCertAlias();
+  const alias = await getClientCertAlias(uploadUrl);
   if (alias) {
-    return uploadBlobBuffered(uri, contentType, accountId, uploadUrl, signal);
+    return uploadBlobBuffered(uri, contentType, accountId, uploadUrl, login, signal);
   }
 
   const LegacyFileSystem = await loadLegacyFileSystem();
   const cacheCopy = await copyContentUriToCache(LegacyFileSystem, uri);
   try {
-    return await uploadFileStreamed(LegacyFileSystem, cacheCopy ?? uri, contentType, accountId, uploadUrl, options);
+    return await uploadFileStreamed(LegacyFileSystem, cacheCopy ?? uri, contentType, accountId, uploadUrl, login, options);
   } finally {
     if (cacheCopy) {
       await LegacyFileSystem.deleteAsync(cacheCopy, { idempotent: true }).catch(() => undefined);
@@ -148,33 +164,35 @@ async function uploadFileStreamed(
   contentType: string,
   accountId: string,
   uploadUrl: string,
+  login: RequestLogin | null,
   { onProgress, signal }: UploadBlobOptions,
 ): Promise<UploadResult> {
-  if (signal?.aborted) throw abortError();
-  const task = LegacyFileSystem.createUploadTask(
-    uploadUrl,
-    fileUri,
-    {
-      httpMethod: 'POST',
-      uploadType: LegacyFileSystem.FileSystemUploadType.BINARY_CONTENT,
-      headers: {
-        'Content-Type': contentType,
-        Authorization: jmapClient.authHeader,
+  const result = await sendWithFreshToken(login, async (authorization) => {
+    if (signal?.aborted) throw abortError();
+    const task = LegacyFileSystem.createUploadTask(
+      uploadUrl,
+      fileUri,
+      {
+        httpMethod: 'POST',
+        uploadType: LegacyFileSystem.FileSystemUploadType.BINARY_CONTENT,
+        headers: {
+          'Content-Type': contentType,
+          Authorization: authorization,
+        },
       },
-    },
-    onProgress
-      ? (data) => onProgress(data.totalBytesSent, data.totalBytesExpectedToSend)
-      : undefined,
-  );
+      onProgress
+        ? (data) => onProgress(data.totalBytesSent, data.totalBytesExpectedToSend)
+        : undefined,
+    );
 
-  const onAbort = () => void task.cancelAsync();
-  signal?.addEventListener('abort', onAbort);
-  let result: LegacyFileSystemTypes.FileSystemUploadResult | null | undefined;
-  try {
-    result = await task.uploadAsync();
-  } finally {
-    signal?.removeEventListener('abort', onAbort);
-  }
+    const onAbort = () => void task.cancelAsync();
+    signal?.addEventListener('abort', onAbort);
+    try {
+      return await task.uploadAsync();
+    } finally {
+      signal?.removeEventListener('abort', onAbort);
+    }
+  });
   if (signal?.aborted || !result) throw abortError();
 
   if (result.status < 200 || result.status >= 300) {
@@ -196,6 +214,7 @@ async function uploadBlobBuffered(
   contentType: string,
   accountId: string,
   uploadUrl: string,
+  login: RequestLogin | null,
   signal?: AbortSignal,
 ): Promise<UploadResult> {
   // Read via the file-system API so this works for both `file://` (image
@@ -206,15 +225,15 @@ async function uploadBlobBuffered(
   const bytes = await new File(uri).bytes();
   if (signal?.aborted) throw abortError();
 
-  const response = await secureFetch(uploadUrl, {
+  const response = await sendWithFreshToken(login, (authorization) => secureFetch(uploadUrl, {
     method: 'POST',
     headers: {
       'Content-Type': contentType,
-      Authorization: jmapClient.authHeader,
+      Authorization: authorization,
     },
     body: bytes.buffer as ArrayBuffer,
     signal,
-  });
+  }));
 
   if (!response.ok) {
     const detail = await response.text().catch(() => '');
@@ -237,14 +256,14 @@ export async function uploadBytes(
   const targetAccountId = accountId ?? jmapClient.accountId;
   const uploadUrl = uploadUrlFor(targetAccountId);
 
-  const response = await secureFetch(uploadUrl, {
+  const response = await sendWithFreshToken(jmapClient.login, (authorization) => secureFetch(uploadUrl, {
     method: 'POST',
     headers: {
       'Content-Type': type || 'application/octet-stream',
-      Authorization: jmapClient.authHeader,
+      Authorization: authorization,
     },
     body: bytes.buffer as ArrayBuffer,
-  });
+  }));
 
   if (!response.ok) {
     const detail = await response.text().catch(() => '');

@@ -33,6 +33,9 @@ const { fsState } = vi.hoisted(() => ({
     deleted: [] as string[],
     copies: [] as Array<[string, string]>,
     listings: new Map<string, Array<{ uri: string }>>(),
+    // Android's folder picker: what it answers, and what was saved there.
+    picker: { cancel: false, asked: [] as Array<string | undefined> },
+    saved: [] as Array<{ folder: string; name: string; mimeType: string | null; bytes: number }>,
   },
 }));
 
@@ -58,6 +61,7 @@ vi.mock('expo-file-system', () => {
     delete() { fsState.deleted.push(this.uri); }
     write() {}
     copy(dest: { uri: string }) { fsState.copies.push([this.uri, dest.uri]); }
+    async bytes() { return new Uint8Array(3); }
     static downloadFileAsync = vi.fn(async () => undefined);
   }
   class Directory {
@@ -73,13 +77,22 @@ vi.mock('expo-file-system', () => {
     list() {
       return (fsState.listings.get(this.uri) ?? []).filter((e) => !fsState.deleted.includes(e.uri));
     }
+    createFile(name: string, mimeType: string | null) {
+      const folder = this.uri;
+      return { uri: `${folder}${name}`, write: (b: Uint8Array) => fsState.saved.push({ folder, name, mimeType, bytes: b.length }) };
+    }
+    static pickDirectoryAsync = vi.fn(async (initialUri?: string) => {
+      fsState.picker.asked.push(initialUri);
+      if (fsState.picker.cancel) throw Object.assign(new Error('The file picker was cancelled by the user'), { code: 'ERR_PICKER_CANCELLED' });
+      return new Directory({ uri: 'content://tree/' }, 'Download');
+    });
   }
   return {
     File,
     Directory,
     Paths: {
       cache: { uri: 'file:///cache/', list: () => fsState.listings.get('file:///cache/') ?? [] },
-      document: { uri: 'file:///documents/' },
+      document: { uri: 'file:///documents/', list: () => fsState.listings.get('file:///documents/') ?? [] },
     },
   };
 });
@@ -101,6 +114,12 @@ vi.mock('../client-cert', () => ({
 const { jmapClientMock } = vi.hoisted(() => ({
   jmapClientMock: {
     authHeader: 'Bearer token',
+    login: { serverUrl: 'https://mail.example.com', username: 'user' },
+    // As the client does: only for the login it holds now.
+    authHeaderFor(login: unknown) {
+      if (login !== this.login) throw Object.assign(new Error('Another account was opened'), { name: 'SessionSupersededError' });
+      return this.authHeader;
+    },
     ensureFreshToken: vi.fn(async () => undefined),
     forceRefreshToken: vi.fn(async () => false),
   },
@@ -123,6 +142,12 @@ import {
   shareAttachment, downloadAttachment, cachePreviewFile, discardPreviewFile, saveLocalFileCopy,
   shareLocalFile, writePreviewFile,
 } from '../email-export';
+
+/** A temp file's path: a folder of its own in the exports cache. */
+const tempFile = (name: string) => expect.stringMatching(
+  new RegExp(`^file:///cache/bulwark-exports/preview-[^/]+/${name.replace('.', '\\.')}$`),
+);
+const tempDir = expect.stringMatching(/^file:\/\/\/cache\/bulwark-exports\/preview-[^/]+\/$/);
 
 const VIEW = 'android.intent.action.VIEW';
 const FLAG_GRANT_READ_URI_PERMISSION = 0x00000001;
@@ -154,10 +179,28 @@ describe('shareAttachment (preview)', () => {
     await shareAttachment('blob-2', 'weird.xyz', 'application/x-weird');
 
     // file:// — expo-sharing rejects content:// URLs outright.
-    expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///cache/bulwark-exports/weird.xyz', {
+    expect(Sharing.shareAsync).toHaveBeenCalledWith(tempFile('weird.xyz'), {
       mimeType: 'application/x-weird',
       dialogTitle: 'weird.xyz',
     });
+  });
+
+  it('keeps a file shared a second time until the second app had time to read it', async () => {
+    vi.mocked(IntentLauncher.startActivityAsync).mockRejectedValue(new Error('No Activity found to handle Intent'));
+    vi.useFakeTimers();
+    try {
+      fsState.deleted.length = 0;
+      await shareAttachment('blob-2', 'weird.xyz', 'application/x-weird');
+      vi.advanceTimersByTime(50_000);
+      await shareAttachment('blob-2', 'weird.xyz', 'application/x-weird');
+      vi.advanceTimersByTime(10_000);
+
+      const [[first], [second]] = vi.mocked(Sharing.shareAsync).mock.calls;
+      expect(first).not.toBe(second);
+      expect(fsState.deleted).toEqual([first.replace('weird.xyz', '')]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('surfaces a download failure instead of silently falling back', async () => {
@@ -182,8 +225,25 @@ describe('shareAttachment (preview)', () => {
 
     expect(jmapClientMock.ensureFreshToken).toHaveBeenCalledTimes(1);
     expect(jmapClientMock.forceRefreshToken).toHaveBeenCalledTimes(1);
+    expect(jmapClientMock.forceRefreshToken).toHaveBeenCalledWith(jmapClientMock.login);
     expect(File.downloadFileAsync).toHaveBeenCalledTimes(2);
     expect(IntentLauncher.startActivityAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a download with the account it was started for', async () => {
+    const { File } = await import('expo-file-system');
+    vi.mocked(File.downloadFileAsync).mockClear();
+    const { login } = jmapClientMock;
+    jmapClientMock.ensureFreshToken.mockImplementationOnce(async () => {
+      jmapClientMock.login = { serverUrl: 'https://mail.example.net', username: 'other' };
+      return undefined;
+    });
+    try {
+      await expect(shareAttachment('blob-8', 'x.pdf', 'application/pdf')).rejects.toMatchObject({ name: 'SessionSupersededError' });
+    } finally {
+      jmapClientMock.login = login;
+    }
+    expect(File.downloadFileAsync).not.toHaveBeenCalled();
   });
 
   it('gives up when the 401 persists after a refresh', async () => {
@@ -200,7 +260,7 @@ describe('shareAttachment (preview)', () => {
     await shareAttachment('blob-4', 'photo.jpg', 'image/jpeg');
 
     expect(IntentLauncher.startActivityAsync).not.toHaveBeenCalled();
-    expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///cache/bulwark-exports/photo.jpg', {
+    expect(Sharing.shareAsync).toHaveBeenCalledWith(tempFile('photo.jpg'), {
       mimeType: 'image/jpeg',
       dialogTitle: 'photo.jpg',
     });
@@ -210,18 +270,49 @@ describe('shareAttachment (preview)', () => {
 describe('downloadAttachment (save a copy)', () => {
   beforeEach(() => {
     platform.OS = 'android';
+    fsState.saved.length = 0;
+    fsState.deleted.length = 0;
+    fsState.picker.cancel = false;
+    fsState.picker.asked.length = 0;
+    vi.mocked(File.downloadFileAsync).mockClear();
     vi.mocked(IntentLauncher.startActivityAsync).mockClear().mockResolvedValue({ resultCode: -1 });
     vi.mocked(Sharing.shareAsync).mockClear();
   });
 
-  it('keeps the share sheet on Android so the save dialog stays reachable', async () => {
+  it('saves into the folder picked on Android instead of opening the share sheet (#207)', async () => {
     await downloadAttachment('blob-5', 'report.pdf', 'application/pdf');
 
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
     expect(IntentLauncher.startActivityAsync).not.toHaveBeenCalled();
-    expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///documents/report.pdf', {
+    expect(fsState.saved).toEqual([{ folder: 'content://tree/Download/', name: 'report.pdf', mimeType: 'application/pdf', bytes: 3 }]);
+    // The download it copied from is gone.
+    expect(fsState.deleted).toEqual([tempDir]);
+
+    await downloadAttachment('blob-6', 'other.pdf', 'application/pdf');
+    expect(fsState.picker.asked).toEqual([undefined, 'content://tree/Download/']);
+  });
+
+  it('downloads nothing when the folder picker is cancelled', async () => {
+    fsState.picker.cancel = true;
+    await downloadAttachment('blob-7', 'report.pdf', 'application/pdf');
+
+    expect(File.downloadFileAsync).not.toHaveBeenCalled();
+    expect(fsState.saved).toEqual([]);
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+  });
+
+  it('offers the share sheet on iOS, where Save to Files keeps it', async () => {
+    platform.OS = 'ios';
+    await downloadAttachment('blob-8', 'report.pdf', 'application/pdf');
+
+    expect(fsState.picker.asked).toEqual([]);
+    expect(fsState.saved).toEqual([]);
+    expect(Sharing.shareAsync).toHaveBeenCalledWith(tempFile('report.pdf'), {
       mimeType: 'application/pdf',
       dialogTitle: 'report.pdf',
     });
+    // The app keeps no copy of its own.
+    expect(fsState.deleted).toEqual([tempDir]);
   });
 });
 
@@ -256,6 +347,12 @@ describe('cachePreviewFile (in-app preview)', () => {
   it('makes the name safe for the file system', async () => {
     const file = await cachePreviewFile('blob-n', 'a:b?.txt', 'text/plain');
     expect(file.name).toBe('a_b_.txt');
+  });
+
+  it('shortens a long name to the bytes a file system takes, and keeps its extension', async () => {
+    const file = await cachePreviewFile('blob-l', `${'报告'.repeat(90)}.docx`, 'application/octet-stream');
+    expect(new TextEncoder().encode(file.name).length).toBeLessThanOrEqual(255);
+    expect(file.name).toMatch(/^报告.*\.docx$/);
   });
 
   it('drops direction-override characters, so the real extension is the one the file gets shown with', async () => {
@@ -316,26 +413,45 @@ describe('discardPreviewFile', () => {
 
 describe('saveLocalFileCopy (Download from a preview)', () => {
   beforeEach(() => {
-    platform.OS = 'android';
+    platform.OS = 'ios';
     fsState.copies.length = 0;
+    fsState.saved.length = 0;
+    fsState.picker.cancel = false;
     vi.mocked(File.downloadFileAsync).mockClear();
     vi.mocked(IntentLauncher.startActivityAsync).mockClear();
     vi.mocked(Sharing.shareAsync).mockClear();
   });
 
-  it('copies the file into documents and offers the share sheet without downloading again', async () => {
+  it('saves the previewed file into the folder picked on Android, without downloading again (#207)', async () => {
+    platform.OS = 'android';
     const preview = await cachePreviewFile('blob-s', 'report.pdf', 'application/pdf');
     vi.mocked(File.downloadFileAsync).mockClear();
 
     await saveLocalFileCopy(preview, 'application/pdf');
 
-    expect(fsState.copies).toEqual([[preview.uri, 'file:///documents/report.pdf']]);
+    expect(File.downloadFileAsync).not.toHaveBeenCalled();
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+    expect(fsState.saved).toEqual([{ folder: 'content://tree/Download/', name: 'report.pdf', mimeType: 'application/pdf', bytes: 3 }]);
+  });
+
+  it('offers a temporary copy in the share sheet on iOS without downloading again', async () => {
+    const preview = await cachePreviewFile('blob-s', 'report.pdf', 'application/pdf');
+    vi.mocked(File.downloadFileAsync).mockClear();
+    fsState.deleted.length = 0;
+
+    await saveLocalFileCopy(preview, 'application/pdf');
+
+    const [[from, copy]] = fsState.copies;
+    expect(from).toBe(preview.uri);
+    expect(copy).toMatch(/^file:\/\/\/cache\/bulwark-exports\/preview-[^/]+\/report\.pdf$/);
     expect(File.downloadFileAsync).not.toHaveBeenCalled();
     expect(IntentLauncher.startActivityAsync).not.toHaveBeenCalled();
-    expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///documents/report.pdf', {
+    expect(Sharing.shareAsync).toHaveBeenCalledWith(copy, {
       mimeType: 'application/pdf',
       dialogTitle: 'report.pdf',
     });
+    // Only the copy goes: the preview still shows its own file.
+    expect(fsState.deleted).toEqual([copy.replace(/report\.pdf$/, '')]);
   });
 });
 
@@ -488,5 +604,23 @@ describe('sweepStaleExportFiles', () => {
     await sweepStaleExportFiles();
 
     expect(fsState.deleted).toEqual(['file:///cache/upload-old-1']);
+  });
+
+  it('removes files left in the documents folder on iOS, and keeps the folders there', async () => {
+    vi.resetModules();
+    platform.OS = 'ios';
+    const fsMod = await import('expo-file-system');
+    const { sweepStaleExportFiles } = await import('../email-export');
+    fsState.deleted.length = 0;
+    fsState.listings.clear();
+    const documents = { uri: 'file:///documents/' };
+    fsState.listings.set(documents.uri, [
+      new fsMod.File(documents as never, 'report.pdf'),
+      new fsMod.Directory(documents as never, 'offline-attachments'),
+    ]);
+
+    await sweepStaleExportFiles();
+
+    expect(fsState.deleted).toEqual(['file:///documents/report.pdf']);
   });
 });

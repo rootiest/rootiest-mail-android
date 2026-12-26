@@ -187,6 +187,10 @@
       "created_on": "Loodud {date}",
       "duplicate_failed": "Dubleerimine ebaõnnestus",
       "duplicate_no_book": "Ilma aadressiraamatuta ei saa dubleerida.",
+      "gender_animate": "Elus",
+      "gender_common": "Ühissugu",
+      "gender_inanimate": "Elutu",
+      "gender_neuter": "Kesksugu",
       "no_address_book": "Aadressiraamat puudub",
       "not_found": "Kontakti ei leitud",
       "open_dialer_failed": "Telefonirakendust ei saa avada",
@@ -359,7 +363,12 @@
       "title": "Rakenduse pakett e-kirjast",
       "message": "„{name}“ on Androidi rakenduse pakett. E-kirjast paigaldatud rakendus võib selle seadme üle võtta. Jätka ainult siis, kui ootasid seda faili.",
       "continue": "Jätka"
-    }
+    },
+    "link_actions": {
+      "share": "Jaga linki",
+      "copy_text": "Kopeeri tekst"
+    },
+    "print_failed": "Seda kirja ei õnnestunud printida."
   },
   "files": {
     "batch_delete_confirm_message": "Kas oled kindel, et soovid kustutada {count, plural, one {# üksuse} other {# üksust}}? Seda ei saa tagasi võtta.",
@@ -483,7 +492,8 @@
         "description_synced_mobile": "Selle loendi saatjate väline sisu laaditakse alati. {count} on sünkroonitud sinu aadressiraamatu kaudu.",
         "sync_add_failed": "Aadressiraamatuga sünkroonimine ebaõnnestus",
         "sync_remove_failed": "Aadressiraamatust eemaldamine ebaõnnestus",
-        "synced_badge": "Sünkroonitud aadressiraamatu kaudu"
+        "synced_badge": "Sünkroonitud aadressiraamatu kaudu",
+        "undo_other_account": "See saatja oli teise konto aadressiraamatus. Uuesti lisamiseks lülitu tagasi sellele kontole."
       }
     },
     "filters": {
@@ -1116,6 +1126,7 @@
         "disable_hint_code": "Kaheastmelise autentimise väljalülitamiseks sisesta oma parool ja autentimisrakenduse kood.",
         "enable_error": "Kaheastmelise autentimise lubamine ebaõnnestus.",
         "enabled_message": "Järgmisel sisselogimisel küsitakse sinult koodi.",
+        "enabled_sign_in_again": "Logi uuesti sisse oma parooli ja autentimisrakenduse koodiga.",
         "enabled_title": "Kaheastmeline autentimine lubatud",
         "enrol_hint": "Lisa see saladus oma autentimisrakendusse ja sisesta kinnitamiseks 6-kohaline kood.",
         "inactive": "Mitteaktiivne",
@@ -1137,7 +1148,8 @@
         "description": "Küsi rakenduse avamisel sõrmejälge, nägu või ekraanilukku.",
         "label": "Lukusta rakendus",
         "no_screen_lock": "Seadista selles seadmes esmalt ekraanilukk, sõrmejälg või nägu.",
-        "title": "Rakenduse lukk"
+        "title": "Rakenduse lukk",
+        "grace_30s": "30 sekundit"
       }
     },
     "sidebar_apps": {
@@ -1337,6 +1349,7 @@
     "save_draft": "Salvesta mustand",
     "save_failed_no_drafts": "Pole kausta Mustandid, kuhu see mustand salvestada.",
     "save_failed_no_identity": "Sinu saatja identiteete ei õnnestunud laadida, seega seda mustandit ei saa salvestada. Kontrolli ühendust või kopeeri oma tekst enne sulgemist.",
+    "save_without_failed_files": "Mustand salvestatakse ilma failideta, mida ei õnnestunud üles laadida.",
     "schedule_custom": "Vali kuupäev ja kellaaeg…",
     "schedule_in_1h": "1 tunni pärast",
     "schedule_in_3h": "3 tunni pärast",
@@ -1356,6 +1369,11 @@
     "recipient_has_key": "Krüpteerimisvõti leitud",
     "secure_no_key": "Aadressi {email} võtit selles seadmes pole. Impordi see menüüs Seaded → Krüpteerimine.",
     "secure_offline": "Allkirjastatud või krüpteeritud kirjad ei saa kaustas Väljuvad oodata. Saada kiri, kui oled võrgus.",
+    "bcc_not_sent": "Ei saadetud neile Bcc saajatele: {recipients}",
+    "bcc_unconfirmed": "Kinnitamata neile Bcc saajatele, kellel võib kiri juba olla: {recipients}",
+    "bcc_not_cancelled": "Need Bcc saajad saavad kirja ikkagi: {recipients}",
+    "draft_encrypted_note": "Krüpteeritud mustand. Ava see Bulwarkis, kui su võti on lukust lahti.",
+    "readable_draft_left": "Selle mustandi varasem versioon on endiselt mustandite kaustas krüpteerimata. Kustuta see seal.",
     "secure_unlock_reason": "Sinu võti allkirjastab selle kirja.",
     "send_now": "Saada kohe",
     "send_timeout_body": "Kiri võib olla juba välja läinud. Enne uuesti saatmist kontrolli kausta Saadetud.",
@@ -1477,10 +1495,12 @@
       "invalid_reason": "Vigane allkiri ({kind}): {reason}",
       "locked": "Krüpteeritud ({kind}). Lugemiseks ava oma võti.",
       "no_key": "Krüpteeritud ({kind}) võtmega, mida selles seadmes pole.",
+      "not_downloaded": "Kirja ei saanud alla laadida, seega selle krüpteeringut ja allkirja ei kontrollitud.",
       "self_signed": "Sertifikaat on iseallkirjastatud, mitte tunnustatud sertifitseerija väljastatud.",
       "signed": "Kehtiv allkiri ({kind})",
       "signed_by": "Kehtiv allkiri ({kind}), allkirjastaja {signer}",
       "signer_mismatch": "Allkirjastaja ei ole väljal Saatja näidatud saatja.",
+      "too_large": "Kiri on suurem kui {size}, seega rakendus ei dekrüpteeri seda ega kontrolli selle allkirja.",
       "unknown_key": "Allkirjastatud ({kind}) võtmega, mida sa pole importinud.",
       "unsupported": "Krüpteeritud algoritmiga {algorithm}, mida rakendus ei suuda dekrüpteerida.",
       "key_offered": "Kiri sisaldab avalikku võtit aadressile {email}. Sõrmejälg: {fingerprint}",
@@ -1491,15 +1511,19 @@
       "name_constraints": "Üks ahelas olev sertifitseerija piirab, milliseid aadresse ta võib tagada (nimepiirangud), ja see sertifikaat jääb neist välja või on need sellist tüüpi, mida rakendus ei suuda kontrollida. Seega seda sertifitseerijat ei arvestata.",
       "path_limit": "Kirjas on rohkem sertifikaate, kui rakendus kontrollib, seega ei leitud teed usaldusväärse väljaandjani.",
       "signer_trusted": "Sa usaldad seda sertifikaati",
-      "trust": "Usalda seda sertifikaati",
-      "trust_confirm": "Usalda",
-      "trust_failed": "Sertifikaati ei õnnestunud usaldusväärseks märkida",
-      "trust_message": "Selle sertifikaadiga allkirjastatud kirju näidatakse kontrollituna, kui need tulevad aadressilt {emails}. Võrdle enne sõrmejälge saatjaga. SHA-256: {fingerprint}",
+      "signer_unverified": "Allkiri klapib, allkirjastaja pole kinnitatud",
       "trust_title": "Kas usaldada seda sertifikaati?",
       "unverified": "Allkiri klapib, allkirjastaja pole kontrollitud",
       "usage": "Sertifikaat ei ole mõeldud kirjade allkirjastamiseks",
       "weak_digest": "Allkirjastatud nõrga räsialgoritmiga (SHA-1 või MD5)",
-      "weak_key": "Mõni sertifikaadiahela võti on liiga lühike (RSA alla 2048 biti või elliptiline kõver alla 256 biti)"
+      "weak_key": "Mõni sertifikaadiahela võti on liiga lühike (RSA alla 2048 biti või elliptiline kõver alla 256 biti)",
+      "trust_message": "Selle sertifikaadiga allkirjastatud kirjad kuvatakse kinnitatuna, kui need tulevad aadressilt {emails}. Rakendus krüpteerib sellega ka nendele aadressidele saadetavad kirjad. Võrrelge enne sõrmejälge saatjaga.\n\nSHA-256: {fingerprint}",
+      "trust": "Usalda",
+      "trust_confirm": "Usalda",
+      "trust_failed": "Sertifikaati ei õnnestunud usaldusväärseks märkida",
+      "signer_unnamed": "Allkirjastaja võtmel või sertifikaadil pole e-posti aadressi, seega ei saa seda seostada väljal „Saatja“ kuvatud saatjaga.",
+      "partly_signed": "Ainult osa sellest kirjast on allkirjastatud; allkiri ei kehti kogu kirja kohta",
+      "cert_expired": "Sertifikaat aegus pärast kirja saabumist."
     },
     "biometric_prompt": "Ava oma krüpteerimisvõti",
     "biometric_save_prompt": "Hoia oma paroolfraasi sõrmejälje või näo taga",
@@ -1540,11 +1564,14 @@
     "find_key_any": "Otsi võtit",
     "import": "Impordi",
     "import_cert": "Impordi sertifikaat",
+    "import_p12": "Impordi S/MIME sertifikaat (.p12)",
+    "import_pgp_file": "Impordi PGP-võtme fail",
     "import_public_file": "Impordi avaliku võtme fail",
     "imported": "Imporditud: {key}",
     "lock": "Lukusta",
     "lock_all": "Lukusta kõik võtmed",
     "lock_all_keys_description": "Lukustab kõik avatud võtmed, kuni need uuesti avatakse.",
+    "lock_all_description": "Unusta avatud võtmed, kuni sisestad uuesti nende paroolfraasi.",
     "locked": "Lukustatud",
     "locked_all": "Võtmed lukustatud",
     "lookup_confirm": "Enne importimist võrdle seda sõrmejälge sellega, mille omanik sulle andis (isiklikult või telefoni teel).",
@@ -1557,14 +1584,19 @@
     "no_other_keys": "Veel pole.",
     "no_own_keys": "Võtmeid veel pole.",
     "not_a_key": "See ei ole võti ega sertifikaat, mida rakendus suudab lugeda.",
+    "others_description": "Avalikud võtmed ja sertifikaadid, millega kirju krüpteerida ja allkirju kontrollida. Kasutatakse ka allkirjastatud kirjadest ja sinu kontaktidest pärit võtmeid.",
+    "others_title": "Teiste inimeste võtmed",
+    "own_description": "Allkirjasta ja dekrüpteeri kirju OpenPGP või S/MIME abil. Privaatvõtmed jäävad selle seadme turvalisse hoidlasse ja need avatakse paroolfraasiga üks kord rakenduse seansi jooksul.",
     "own_title": "Sinu võtmed",
     "p12_password_check_message": "Sisesta parool, millega .p12-fail eksporditi.",
     "p12_opening": "Sertifikaadi avamine. See võib veidi aega võtta…",
     "passphrase_checking": "Parooli kontrollimine…",
     "backup_restoring": "Võtmete taastamine…",
+    "p12_password_message": "Sisesta parool, millega .p12-fail eksporditi. Seda on uuesti vaja, et võti pärast rakenduse taaskäivitamist avada.",
     "p12_password_title": "Sertifikaadi parool",
     "passphrase": "Parool",
     "passphrase_check_message": "Sisesta selle võtme paroolfraas. Seda kontrollitakse kohe.",
+    "passphrase_message": "Sisesta selle võtme paroolfraas. Seda kontrollitakse kohe ja küsitakse uuesti üks kord rakenduse seansi jooksul.",
     "passphrase_title": "Võtme paroolfraas",
     "password": "Parool",
     "paste_pgp": "Kleebi PGP-võti",
@@ -2092,10 +2124,14 @@
       "unencrypted": "Krüpteerimata ühendus",
       "use_password": "Logi hoopis parooliga sisse",
       "username_label": "E-post või kasutajanimi",
-      "your_server": "sinu server"
+      "your_server": "sinu server",
+      "client_id_label": "OAuthi kliendi ID",
+      "client_id_show": "Kasuta kindlat OAuthi kliendi ID-d",
+      "client_id_hint": "Ainult siis, kui administraator andis selle sulle. Jäta tühjaks ja Bulwark valib selle ise."
     }
   },
   "notifications": {
+    "none_in_spam": "Muutmata: ükski neist kirjadest ei ole kaustas Rämpspost.",
     "vacation_filters_off": "Puhkusevastaja seaded salvestati, kuid sinu filtrid on välja lülitatud. Nende uuesti sisselülitamiseks salvesta veel kord."
   },
   "offline": {

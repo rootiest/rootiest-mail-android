@@ -63,6 +63,33 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
     }
 
     @ReactMethod
+    fun copySensitive(value: String, promise: Promise) {
+        try {
+            BulwarkNotificationActionReceiver.copyCode(reactApplicationContext, value, null)
+            promise.resolve(null)
+        } catch (err: Exception) {
+            promise.reject("copy_sensitive_failed", err)
+        }
+    }
+
+    @ReactMethod
+    fun acquireOAuthRefreshLease(credentialsKey: String, waitMs: Double, promise: Promise) {
+        thread(name = "bulwark-oauth-lock") {
+            try {
+                val leaseId = OAuthRefreshCoordinator.acquire(credentialsKey, waitMs.toLong().coerceAtLeast(0L))
+                promise.resolve(leaseId)
+            } catch (err: Exception) {
+                promise.reject("oauth_lock_failed", err)
+            }
+        }
+    }
+
+    @ReactMethod
+    fun releaseOAuthRefreshLease(credentialsKey: String, leaseId: String) {
+        OAuthRefreshCoordinator.release(credentialsKey, leaseId)
+    }
+
+    @ReactMethod
     fun showNotification(options: ReadableMap, promise: Promise) {
         val notificationId = options.getString("notificationId")
         if (notificationId.isNullOrBlank()) {
@@ -240,11 +267,18 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        val codeLine = copyCode?.code?.takeIf {
+            subject?.contains(it) != true && preview?.contains(it) != true
+        }?.let { "Code: $it" }
         val bigText = buildString {
             if (!subject.isNullOrBlank()) append(subject)
             if (!preview.isNullOrBlank()) {
                 if (isNotEmpty()) append("\n")
                 append(preview)
+            }
+            if (codeLine != null) {
+                if (isNotEmpty()) append("\n")
+                append(codeLine)
             }
         }
 
@@ -282,7 +316,24 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
             builder.setGroup(groupKey)
             builder.setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
         }
+        if (BulwarkAppLockModule.isAppLockEnabled(ctx)) {
+            builder
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(ctx, channel)
+                        .setSmallIcon(R.drawable.ic_notification)
+                        .setContentTitle(ctx.getString(R.string.app_name))
+                        .apply { if (aboutMail) setContentText(ctx.getString(R.string.notification_new_email)) }
+                        .build()
+                )
+        }
 
+        if (copyCode != null) {
+            builder.addExtras(Bundle().apply {
+                putBoolean(EXTRA_HAS_CODE, true)
+                putString(EXTRA_COPY_CODE_LABEL, copyCode.label)
+            })
+        }
         if (aboutMail && emailId != null && accountId != null) {
             fun actionFor(name: String): NotificationCompat.Action = when (name) {
                 "copyCode" -> copyCodeAction(ctx, notificationId, copyCode!!)
@@ -496,7 +547,7 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val summary = NotificationCompat.Builder(ctx, BulwarkMessagingService.channelId(ctx))
+        val summaryBuilder = NotificationCompat.Builder(ctx, BulwarkMessagingService.channelId(ctx))
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(groupTitle)
             .setContentText(countText)
@@ -507,7 +558,18 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setAutoCancel(true)
             .setContentIntent(pending)
-            .build()
+        if (BulwarkAppLockModule.isAppLockEnabled(ctx)) {
+            summaryBuilder
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(ctx, BulwarkMessagingService.channelId(ctx))
+                        .setSmallIcon(R.drawable.ic_notification)
+                        .setContentTitle(ctx.getString(R.string.app_name))
+                        .setContentText(ctx.getString(R.string.notification_new_email))
+                        .build()
+                )
+        }
+        val summary = summaryBuilder.build()
         manager.notify(groupKey, groupKey.hashCode(), summary)
     }
 
@@ -592,6 +654,8 @@ class BulwarkFcmModule(reactContext: ReactApplicationContext)
         const val ACTION_COPY_CODE = "com.anonymous.bulwarkmobile.ACTION_COPY_CODE"
         const val EXTRA_CODE = "bulwark.notification.code"
         const val EXTRA_CODE_COPIED_LABEL = "bulwark.notification.codeCopiedLabel"
+        const val EXTRA_HAS_CODE = "bulwark.notification.hasCode"
+        const val EXTRA_COPY_CODE_LABEL = "bulwark.notification.copyCodeLabel"
 
         /**
          * The buttons of a mail notification, in the webmail's order (Copy

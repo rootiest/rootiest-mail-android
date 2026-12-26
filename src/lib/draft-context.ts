@@ -5,24 +5,34 @@ import type { Email } from '../api/types';
 import type { ComposeDraftContext } from '../navigation/types';
 import { messagePriorityFromHeaders } from './message-priority';
 import { labelSourceHeaders } from './classification-labels';
+import { draftSignatureAtEnd } from './draft-signature';
+import { pickEmailBody } from './email-body';
+import { sealedText } from './crypto/sealed-draft';
 
 /**
- * Pick the draft's bodies by MIME type. A plain-text-only message lists its
- * text/plain part under `htmlBody` too (RFC 8621 §4.1.4), so only treat the
- * html part as HTML when it really is (webmail #649).
+ * The draft's bodies, by MIME type. A plain-text-only message lists its
+ * text/plain part under `htmlBody` too (RFC 8621 §4.1.4), so only an html
+ * part counts as HTML (webmail #649). Every text part is in: the composer
+ * saves what it was given over the draft.
  */
 export function draftBodies(email: Pick<Email, 'textBody' | 'htmlBody' | 'bodyValues'>): { htmlBody?: string; textBody?: string } {
-  const htmlPart = email.htmlBody?.[0];
-  const textPart = email.textBody?.[0];
-  const htmlIsHtml = !!htmlPart?.partId && (!htmlPart.type || htmlPart.type.toLowerCase() === 'text/html');
-  const textIsText = !!textPart?.partId && (!textPart.type || textPart.type.toLowerCase() === 'text/plain');
-  const htmlBody = htmlIsHtml && htmlPart?.partId ? email.bodyValues?.[htmlPart.partId]?.value : undefined;
-  const textBody = textIsText && textPart?.partId ? email.bodyValues?.[textPart.partId]?.value : undefined;
-  return { htmlBody: htmlBody || undefined, textBody: textBody || undefined };
+  const { html, text } = pickEmailBody(email);
+  return { htmlBody: html || undefined, textBody: text || undefined };
+}
+
+/** Whether the composer has to decrypt it first: a draft saved encrypted, or an encrypted message back from Sent. */
+function encryptedDraft(email: Email, bodies: { htmlBody?: string; textBody?: string }): ComposeDraftContext['encrypted'] {
+  const sealed = bodies.htmlBody ? null : sealedText(bodies.textBody);
+  if (sealed) return { kind: 'draft', mode: sealed.mode };
+  const type = email.bodyStructure?.type?.toLowerCase();
+  if (type === 'multipart/encrypted') return { kind: 'message', mode: 'pgp', blobId: email.blobId };
+  if (type === 'application/pkcs7-mime' || type === 'application/x-pkcs7-mime') return { kind: 'message', mode: 'smime', blobId: email.blobId };
+  return undefined;
 }
 
 export function draftContextFromEmail(email: Email, jmapAccountId?: string): ComposeDraftContext {
   const { htmlBody, textBody } = draftBodies(email);
+  const encrypted = encryptedDraft(email, { htmlBody, textBody });
   return {
     id: email.id,
     jmapAccountId,
@@ -44,6 +54,8 @@ export function draftContextFromEmail(email: Email, jmapAccountId?: string): Com
     keywords: email.keywords ?? undefined,
     // And its classification label.
     labelHeaders: labelSourceHeaders(email.headers),
+    signatureAtEnd: draftSignatureAtEnd(email.headers),
+    ...(encrypted ? { encrypted } : {}),
   };
 }
 

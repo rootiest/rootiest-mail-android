@@ -15,6 +15,7 @@ import okhttp3.FormBody
 import okhttp3.JavaNetCookieJar
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
@@ -26,6 +27,7 @@ import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
@@ -33,9 +35,6 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.X509TrustManager
 import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 
 /**
  * Handles incoming mail push notifications directly in native Kotlin.
@@ -80,9 +79,6 @@ object BulwarkNativePushFetcher {
     private const val EXTEND_SUBSCRIPTION_BELOW_MS = 6L * 24 * 60 * 60 * 1000
 
     private val secureStoreLock = Any()
-    // Held across a token refresh, so two native refreshes (a push and a
-    // notification action) never spend the same refresh token.
-    private val refreshLock = Any()
     private val refreshBackoff = RefreshBackoff()
 
     /**
@@ -113,40 +109,46 @@ object BulwarkNativePushFetcher {
         .followSslRedirects(false)
         .build()
 
-    /** The JMAP and the token client for a client certificate, kept per alias. */
-    @Volatile private var certClients: Triple<String, OkHttpClient, OkHttpClient>? = null
+    /** The JMAP and the token client for a client certificate, kept while it stays picked. */
+    @Volatile private var certClients: Triple<ClientCertificate, OkHttpClient, OkHttpClient>? = null
 
     /**
      * The JMAP and the token client, presenting the client certificate the
-     * user picked when there is one (#3). Without it a server behind a proxy
-     * that asks for one refuses the handshake, and every push and action fell
-     * back to the JS task.
+     * user picked to the server it was picked for (#3). Without it a server
+     * behind a proxy that asks for one refuses the handshake, and every push
+     * and action fell back to the JS task.
      */
     private fun clientsFor(context: Context): Pair<OkHttpClient, OkHttpClient> =
-        clientsFor(BulwarkClientCertModule.storedAlias(context)) { alias ->
-            BulwarkClientCertModule.sslFor(context, alias)
+        clientsFor(BulwarkClientCertModule.storedCertificate(context)) { certificate ->
+            BulwarkClientCertModule.sslFor(context, certificate)
         }
 
     internal fun clientsFor(
-        alias: String?,
-        ssl: (String) -> Pair<SSLSocketFactory, X509TrustManager>,
+        certificate: ClientCertificate?,
+        ssl: (ClientCertificate) -> Pair<SSLSocketFactory, X509TrustManager>,
     ): Pair<OkHttpClient, OkHttpClient> {
-        if (alias.isNullOrBlank()) return httpClient to tokenClient
-        certClients?.let { if (it.first == alias) return it.second to it.third }
+        if (certificate == null) return httpClient to tokenClient
+        certClients?.let { if (it.first == certificate) return it.second to it.third }
         val (factory, trust) = try {
-            ssl(alias)
+            ssl(certificate)
         } catch (_: Exception) {
             // Without it the handshake fails and the JS task takes over, as before.
             return httpClient to tokenClient
         }
         val clients = Triple(
-            alias,
-            httpClient.newBuilder().sslSocketFactory(factory, trust).build(),
-            tokenClient.newBuilder().sslSocketFactory(factory, trust).build(),
+            certificate,
+            certificateClient(httpClient, factory, trust),
+            certificateClient(tokenClient, factory, trust),
         )
         certClients = clients
         return clients.second to clients.third
     }
+
+    // HTTP/1.1 only: OkHttp sends requests for a second host over an HTTP/2
+    // connection made for the first when the server's certificate covers both,
+    // and the client certificate would apply to both.
+    private fun certificateClient(base: OkHttpClient, factory: SSLSocketFactory, trust: X509TrustManager): OkHttpClient =
+        base.newBuilder().sslSocketFactory(factory, trust).protocols(listOf(Protocol.HTTP_1_1)).build()
 
     /** Runs [request], giving up at [deadlineMs]. */
     internal inline fun <T> executeBefore(
@@ -364,6 +366,118 @@ object BulwarkNativePushFetcher {
         }
     }
 
+    private val HH_MM = Regex("^([01]\\d|2[0-3]):([0-5]\\d)\\z")
+
+    private fun parseMinutes(hhmm: String): Int? {
+        val m = HH_MM.matchEntire(hhmm.trim()) ?: return null
+        return m.groupValues[1].toInt() * 60 + m.groupValues[2].toInt()
+    }
+
+    /** True when Do Not Disturb is on or [now] falls inside the device's quiet hours window. */
+    fun isQuietNow(settingsJson: String?, now: ZonedDateTime = ZonedDateTime.now()): Boolean {
+        if (settingsJson.isNullOrBlank()) return false
+        return try {
+            val obj = JSONObject(settingsJson)
+            if (obj.optBoolean("doNotDisturb", false)) return true
+            if (!obj.optBoolean("quietHoursEnabled", false)) return false
+            val start = parseMinutes(obj.optString("quietHoursStart", "22:00")) ?: return false
+            val end = parseMinutes(obj.optString("quietHoursEnd", "07:00")) ?: return false
+            if (start == end) return false
+            val current = now.hour * 60 + now.minute
+            if (start < end) current in start until end else current >= start || current < end
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Matches src/lib/notification-mutes.ts: an email is muted when every one of its
+     * mailboxes is muted (per-folder override wins over the account flag), or when
+     * it has no mailboxes and its account is muted.
+     */
+    fun isEmailMutedInSettings(settingsJson: String?, jmapAccountId: String, mailboxIds: List<String>): Boolean {
+        if (settingsJson.isNullOrBlank()) return false
+        return try {
+            val mutes = JSONObject(settingsJson).optJSONObject("notificationMutes") ?: return false
+            val accounts = mutes.optJSONArray("accounts")
+            var accountMuted = false
+            if (accounts != null) {
+                for (i in 0 until accounts.length()) {
+                    if (accounts.optString(i) == jmapAccountId) {
+                        accountMuted = true
+                        break
+                    }
+                }
+            }
+            val mailboxes = mutes.optJSONObject("mailboxes")
+            if (mailboxIds.isEmpty()) return accountMuted
+            mailboxIds.all { mbId ->
+                val key = "$jmapAccountId/$mbId"
+                if (mailboxes != null && mailboxes.has(key) && !mailboxes.isNull(key)) {
+                    mailboxes.optBoolean(key, accountMuted)
+                } else {
+                    accountMuted
+                }
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Bounded Email/get body fetch for fresh messages whose subject and preview had no code. */
+    fun buildJmapBodyFetchRequest(jmapAccountId: String, emailIds: List<String>): JSONObject {
+        val idsJson = JSONArray().apply { emailIds.take(5).forEach { put(it) } }
+        val props = JSONArray().apply {
+            put("id")
+            put("textBody")
+            put("htmlBody")
+            put("bodyValues")
+        }
+        val args = JSONObject().apply {
+            put("accountId", jmapAccountId)
+            put("ids", idsJson)
+            put("properties", props)
+            put("fetchTextBodyValues", true)
+            put("fetchHTMLBodyValues", true)
+            put("maxBodyValueBytes", 65_536)
+        }
+        return JSONObject().apply {
+            put("using", JSONArray().apply {
+                put("urn:ietf:params:jmap:core")
+                put("urn:ietf:params:jmap:mail")
+            })
+            put("methodCalls", JSONArray().apply {
+                put(JSONArray().apply {
+                    put("Email/get")
+                    put(args)
+                    put("b0")
+                })
+            })
+        }
+    }
+
+    /** Extracts plain text per email ID from a [buildJmapBodyFetchRequest] response. */
+    fun parseJmapBodyTexts(responseBody: String): Map<String, String> = try {
+        val root = JSONObject(responseBody)
+        val responses = root.optJSONArray("methodResponses") ?: return emptyMap()
+        val out = mutableMapOf<String, String>()
+        for (i in 0 until responses.length()) {
+            val resp = responses.optJSONArray(i) ?: continue
+            if (resp.optString(0) != "Email/get" || resp.optString(2) != "b0") continue
+            val list = resp.optJSONObject(1)?.optJSONArray("list") ?: continue
+            for (j in 0 until list.length()) {
+                val item = list.optJSONObject(j) ?: continue
+                val id = item.optString("id")
+                if (id.isBlank()) continue
+                val text = VerificationCode.extractBodyText(item)
+                if (text.isNotBlank()) out[id] = text
+            }
+        }
+        out
+    } catch (_: Exception) {
+        emptyMap()
+    }
+
     /**
      * Whether the organisation lets the account archive, as the app shared
      * it (shareAccountWithExtension in push-notifications.ts); on when the
@@ -516,28 +630,32 @@ object BulwarkNativePushFetcher {
         return "?"
     }
 
-    fun generateEmailAvatarColorHex(name: String?, email: String?): String {
-        val str = name?.takeIf { it.isNotEmpty() } ?: email?.takeIf { it.isNotEmpty() } ?: ""
-        var hash = 0
-        for (i in 0 until str.length) {
-            hash = str[i].code + ((hash shl 5) - hash)
-        }
-        // Maintain identical 32-bit signed/unsigned modulus behavior with JS `Math.abs(hash) % 360`
-        val hue = abs(hash.toLong()) % 360L
-        return hslToHex(hue.toInt(), 70, 50)
+    private val ACCOUNT_AVATAR_PALETTE = listOf(
+        "#2563eb", "#7c3aed", "#db2777", "#dc2626", "#ea580c", "#d97706",
+        "#65a30d", "#16a34a", "#0d9488", "#0891b2", "#6366f1", "#9333ea",
+    )
+
+    private fun isAddress(value: String): Boolean {
+        val v = value.trim()
+        return v.contains('@') && v.none { it.isWhitespace() }
     }
 
-    fun hslToHex(h: Int, sPercent: Int, lPercent: Int): String {
-        val s = sPercent / 100.0
-        val l = lPercent / 100.0
-        val a = s * min(l, 1.0 - l)
-        fun component(n: Int): String {
-            val k = (n + h / 30.0) % 12.0
-            val c = l - a * max(-1.0, min(min(k - 3.0, 9.0 - k), 1.0))
-            val byteVal = (255.0 * c).roundToInt().coerceIn(0, 255)
-            return byteVal.toString(16).padStart(2, '0')
+    /** Matches `src/lib/avatar-utils.ts` `generateEmailAvatarColor` byte-for-byte. */
+    fun generateEmailAvatarColorHex(name: String?, email: String?): String {
+        val trimmedEmail = email?.trim().orEmpty()
+        val trimmedName = name?.trim().orEmpty()
+        val key = when {
+            trimmedEmail.isNotEmpty() -> trimmedEmail.lowercase()
+            trimmedName.isNotEmpty() && isAddress(trimmedName) -> trimmedName.lowercase()
+            trimmedName.isNotEmpty() -> trimmedName
+            else -> ""
         }
-        return "#${component(0)}${component(8)}${component(4)}"
+        var hash = 0
+        for (i in 0 until key.length) {
+            hash = ((hash shl 5) - hash) + key[i].code
+        }
+        val index = (abs(hash.toLong()) % ACCOUNT_AVATAR_PALETTE.size).toInt()
+        return ACCOUNT_AVATAR_PALETTE[index]
     }
 
     private val MULTI_PART_TLDS = setOf(
@@ -714,7 +832,8 @@ object BulwarkNativePushFetcher {
 
                 val keywords = email.optJSONObject("keywords")
                 if (keywords?.optBoolean("\$seen", false) == true ||
-                    keywords?.optBoolean("\$junk", false) == true
+                    keywords?.optBoolean("\$junk", false) == true ||
+                    keywords?.optBoolean("\$draft", false) == true
                 ) {
                     continue
                 }
@@ -1144,12 +1263,12 @@ object BulwarkNativePushFetcher {
     fun storedTokensReplace(stale: StoredCredentials, stored: StoredCredentials, nowMs: Long): Boolean =
         !stored.accessToken.isNullOrBlank() &&
             stored.accessToken != stale.accessToken &&
-            stored.expiresAt > stale.expiresAt &&
-            stored.expiresAt - nowMs > TOKEN_REFRESH_LEEWAY_MS
+            stored.expiresAt - nowMs > TOKEN_REFRESH_LEEWAY_MS &&
+            (stored.expiresAt > stale.expiresAt || (!stored.refreshToken.isNullOrBlank() && stored.refreshToken != stale.refreshToken))
 
     /**
      * Credentials with a usable access token in place of [stale]'s, or null.
-     * Storage is read again first, under [refreshLock]: the app or another
+     * Storage is read again first, under [OAuthRefreshCoordinator]: the app or another
      * push may have refreshed already, and on a server that rotates refresh
      * tokens the one in [stale] is then spent. Refreshing with it would fail
      * at best and, with reuse detection, revoke the sign-in. Only when storage
@@ -1162,21 +1281,27 @@ object BulwarkNativePushFetcher {
         stale: StoredCredentials,
         deadlineMs: Long,
     ): StoredCredentials? {
-        synchronized(refreshLock) {
+        return OAuthRefreshCoordinator.withLock(
+            key = credentialsKey,
+            onTimeout = {
+                Log.w(TAG, "Timed out waiting for OAuth refresh lock for $credentialsKey")
+                null
+            },
+        ) {
             // Signed out meanwhile: nothing to refresh.
-            val stored = readCredentialsFromSecureStore(context, credentialsKey) ?: return null
+            val stored = readCredentialsFromSecureStore(context, credentialsKey) ?: return@withLock null
             val now = System.currentTimeMillis()
-            if (storedTokensReplace(stale, stored, now)) return stored
-            val refreshToken = stored.refreshToken ?: return null
-            val tokenEndpoint = stored.tokenEndpoint ?: return null
+            if (storedTokensReplace(stale, stored, now)) return@withLock stored
+            val refreshToken = stored.refreshToken ?: return@withLock null
+            val tokenEndpoint = stored.tokenEndpoint ?: return@withLock null
             val waitMs = refreshBackoff.waitingMs(refreshToken, now)
             if (waitMs > 0) {
                 Log.w(TAG, "Token refresh for $credentialsKey failed recently; next try in ${waitMs / 1000} s")
-                return null
+                return@withLock null
             }
             val fresh = refreshOAuthToken(clientsFor(context).second, tokenEndpoint, refreshToken, stored.clientId, deadlineMs)
-                ?: return null
-            return updateTokensInSecureStore(
+                ?: return@withLock null
+            updateTokensInSecureStore(
                 context = context,
                 credentialsKey = credentialsKey,
                 expectedUsername = stale.username,
@@ -1314,6 +1439,10 @@ object BulwarkNativePushFetcher {
                 Log.i(TAG, "Push received while email notifications are disabled; skipping")
                 return true
             }
+            if (isQuietNow(settingsJson)) {
+                Log.i(TAG, "Push received during Do Not Disturb / quiet hours; skipping")
+                return true
+            }
 
             // Extract email IDs; legacy state-change payloads without IDs fall back to JS
             val rawEmailIds = extractEmailIds(data)
@@ -1366,8 +1495,50 @@ object BulwarkNativePushFetcher {
                     val groupKey = "bulwark-mail:$localAccountId"
                     val groupTitle = label ?: localAccountId.substringBefore('@').ifBlank { localAccountId }
 
+                    val unmutedEmails = emails.filter { !isEmailMutedInSettings(settingsJson, jmapAccountId, it.mailboxIds) }
+                    if (unmutedEmails.isEmpty()) {
+                        Log.i(TAG, "Native push: all fetched messages are in muted folders; nothing to show")
+                        return true
+                    }
+
+                    // Body fallback for fresh messages whose subject/preview had no code (non-fatal).
+                    val nowMs = System.currentTimeMillis()
+                    val needBodyIds = if (codesShown && deadlineMs - nowMs >= 2_000L) {
+                        unmutedEmails
+                            .filter { it.verificationCode == null && VerificationCode.isFresh(it.receivedAtEpochMs, nowMs) }
+                            .take(5)
+                            .map { it.id }
+                    } else {
+                        emptyList()
+                    }
+                    val bodyCodes: Map<String, String> = if (needBodyIds.isNotEmpty()) {
+                        try {
+                            val bodyResp = executeAuthenticatedJmapPost(
+                                context = context,
+                                apiUrl = apiUrl,
+                                credentialsKey = credentialsKey,
+                                creds = creds,
+                                bodyJson = buildJmapBodyFetchRequest(jmapAccountId, needBodyIds),
+                                deadlineMs = deadlineMs,
+                            )
+                            val texts = if (bodyResp != null) parseJmapBodyTexts(bodyResp) else emptyMap()
+                            unmutedEmails.mapNotNull { em ->
+                                val txt = texts[em.id] ?: return@mapNotNull null
+                                val found = VerificationCode.forNotificationWithBody(
+                                    em.subject, em.preview, txt, em.receivedAtEpochMs, nowMs,
+                                ) ?: return@mapNotNull null
+                                em.id to found
+                            }.toMap()
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Body code lookup failed (non-fatal): ${e.message}")
+                            emptyMap()
+                        }
+                    } else {
+                        emptyMap()
+                    }
+
                     var posted = 0
-                    for (email in emails) {
+                    for (email in unmutedEmails) {
                         val title = email.senderName.ifBlank {
                             email.senderEmail.ifBlank { strings.newEmail }
                         }
@@ -1403,7 +1574,7 @@ object BulwarkNativePushFetcher {
                             replyLabel = strings.reply,
                             deleteNeedsUnlock = !result.hasTrash,
                             archiveLabel = archiveLabel,
-                            copyCode = email.verificationCode?.takeIf { codesShown }?.let {
+                            copyCode = (email.verificationCode ?: bodyCodes[email.id])?.takeIf { codesShown }?.let {
                                 NotificationCopyCode(it, strings.copyCode.replace("{code}", it), strings.codeCopied)
                             },
                         )

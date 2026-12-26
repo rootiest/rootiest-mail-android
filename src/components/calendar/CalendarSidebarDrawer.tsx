@@ -7,7 +7,9 @@ import {
   View,
 } from 'react-native';
 import {
-  Check, X, Upload, Rss, Shuffle, Star, Plus, Pencil, Share2, Eraser, Trash2, RefreshCw, ArrowUp, ArrowDown,
+  Check, X, Upload, Rss, Shuffle, Star, Plus, Pencil, Trash2, RefreshCw, ArrowUp, ArrowDown,
+  TrashX,
+  Share,
   type AppIcon,
 } from '../icons';
 import type { Calendar } from '../../api/types';
@@ -51,6 +53,8 @@ interface CalendarSidebarDrawerProps {
   // to the user's own calendars; color change applies to own calendars
   // (server-side) and shared calendars (per-viewer recolor).
   onSetDefault?: (calendar: Calendar) => void;
+  /** The shared calendar the user made their default, in place of their own. */
+  chosenDefaultId?: string;
   onSetColor?: (calendar: Calendar, color: string) => void;
   onResetColor?: (calendar: Calendar) => void;
   onRename?: (calendar: Calendar) => void;
@@ -79,6 +83,7 @@ export function CalendarSidebarDrawer({
   onManageSubscriptions,
   onCreate,
   onSetDefault,
+  chosenDefaultId,
   onSetColor,
   onResetColor,
   onRename,
@@ -110,6 +115,7 @@ export function CalendarSidebarDrawer({
     expandedId,
     onExpand: setExpandedId,
     onSetDefault,
+    chosenDefaultId,
     onSetColor,
     onResetColor,
     onRename,
@@ -241,6 +247,7 @@ function Section({
   expandedId,
   onExpand,
   onSetDefault,
+  chosenDefaultId,
   onSetColor,
   onResetColor,
   onRename,
@@ -257,6 +264,7 @@ function Section({
   expandedId: string | null;
   onExpand: (id: string | null) => void;
   onSetDefault?: (calendar: Calendar) => void;
+  chosenDefaultId?: string;
   onSetColor?: (calendar: Calendar, color: string) => void;
   onResetColor?: (calendar: Calendar) => void;
   onRename?: (calendar: Calendar) => void;
@@ -281,12 +289,14 @@ function Section({
         const isBirthday = cal.id === BIRTHDAY_CALENDAR_ID;
         const isSubscription = !!isSubscriptionCalendar?.(cal.id);
         const isOwn = !cal.isShared && !isBirthday && !isSubscription;
-        const canSetDefault = !!onSetDefault && isOwn && !cal.isDefault;
+        // A shared calendar's own isDefault is its owner's.
+        const isDefault = chosenDefaultId ? cal.id === chosenDefaultId : !!cal.isDefault && !cal.isShared;
+        const canSetDefault = !!onSetDefault && !isBirthday && !isSubscription && isWritableCalendar(cal) && !isDefault;
         // Own calendars recolour server-side; shared ones and the birthdays
         // locally (#345).
         const canRecolor = !!onSetColor && (!!cal.isShared || isOwn || isBirthday);
         const canRename = !!onRename && isOwn;
-        const canShare = !!onShare && isOwn && (!cal.myRights || cal.myRights.mayShare !== false);
+        const canShare = !!onShare && !isBirthday && !isSubscription && (cal.myRights ? cal.myRights.mayShare === true : isOwn);
         const canClear = !!onClear && isOwn && isWritableCalendar(cal);
         // Like webmail: the default calendar and shared calendars can't be deleted.
         const canDelete = !!onDelete && isOwn && !cal.isDefault && (!cal.myRights || cal.myRights.mayDelete !== false);
@@ -322,7 +332,7 @@ function Section({
               <Text style={[styles.rowName, !visible && styles.rowNameMuted]} numberOfLines={1}>
                 {collectionNames.calendar(cal)}
               </Text>
-              {cal.isDefault && !cal.isShared && (
+              {isDefault && (
                 <Star size={14} color={c.textMuted} fill={c.textMuted} />
               )}
             </Pressable>
@@ -407,7 +417,7 @@ function Section({
                     onPress={() => { onExpand(null); onShare!(cal); }}
                     style={({ pressed }) => [styles.panelRow, pressed && styles.rowPressed]}
                   >
-                    <Share2 size={16} color={c.textSecondary} />
+                    <Share size={16} color={c.textSecondary} />
                     <Text style={styles.panelRowText}>{t('calendar.management.share', 'Share calendar')}</Text>
                   </Pressable>
                 )}
@@ -416,7 +426,7 @@ function Section({
                     onPress={() => { onExpand(null); onClear!(cal); }}
                     style={({ pressed }) => [styles.panelRow, pressed && styles.rowPressed]}
                   >
-                    <Eraser size={16} color={c.textSecondary} />
+                    <TrashX size={16} color={c.textSecondary} />
                     <Text style={styles.panelRowText}>{t('calendar.management.clear_events', 'Clear events')}</Text>
                   </Pressable>
                 )}

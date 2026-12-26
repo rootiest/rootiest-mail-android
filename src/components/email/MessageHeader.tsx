@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import {
-  Star, ChevronDown, ChevronUp, Reply, Forward, ShieldCheck, ShieldAlert, ShieldQuestion,
+  Star, ChevronDown, ChevronUp, Reply, Forward,
+  CheckCircle2, AlertTriangle, CircleDashed,
 } from '../icons';
 import type { Email, EmailAddress, Identity } from '../../api/types';
 import { spacing, radius, typography, typography as tokenTypography, componentSizes, type ThemePalette } from '../../theme/tokens';
@@ -12,6 +13,7 @@ import { useColors } from '../../theme/colors';
 import SenderAvatar from '../SenderAvatar';
 import { useSettingsStore } from '../../stores/settings-store';
 import { useLocaleStore } from '../../stores/locale-store';
+import { useAuthStore } from '../../stores/auth-store';
 import { useAccountKeywordDefs, useKeywordsStore } from '../../stores/keywords-store';
 import { formatKeyword } from '../../lib/keyword-nesting';
 import { emailDisplayDate, formatHeaderDate, formatHeaderTime, formatFullDateTime } from '../../lib/email-date';
@@ -25,6 +27,7 @@ import { resolveEmailTags } from '../../lib/thread-utils';
 import { findVerificationCode, verificationCodeBodyText } from '../../lib/verification-code';
 import { VerificationCodeChip } from './VerificationCodeChip';
 import { useOwnDomainAddress } from '../../lib/use-own-domain-address';
+import { shownName } from '../../lib/bidi';
 import { brandIndicatorDomain } from '../../lib/avatar-bimi';
 import { useInternalMailDomains } from '../../lib/avatar-internal-domains';
 import { ExternalSenderChip } from './ExternalSenderChip';
@@ -44,7 +47,13 @@ interface Props {
 }
 
 function addressLabel(a: EmailAddress): string {
-  return a.name || a.email;
+  return shownName(a) || a.email;
+}
+
+/** The address with its name in front, as the details list it. */
+function fullAddress(a: EmailAddress): string {
+  const name = shownName(a);
+  return name ? `${name} <${a.email}>` : a.email;
 }
 
 function AddressList({
@@ -79,7 +88,7 @@ function AuthChip({ label, result, styles, c }: { label: string; result?: string
   const t = useLocaleStore((s) => s.t);
   const tone = authTone(result);
   const color = tone === 'ok' ? c.success : tone === 'bad' ? c.error : tone === 'warn' ? c.warning : c.textMuted;
-  const Icon = tone === 'ok' ? ShieldCheck : tone === 'bad' ? ShieldAlert : ShieldQuestion;
+  const Icon = tone === 'ok' ? CheckCircle2 : tone === 'bad' ? AlertTriangle : CircleDashed;
   return (
     <View style={[styles.chip, { borderColor: color }]}>
       <Icon size={12} color={color} />
@@ -122,6 +131,7 @@ export function MessageHeader({ email, identities, headerInfo, onToggleStar, onA
   // An address on one of the user's own IDN domains reads as written (#1100).
   const formatAddress = useOwnDomainAddress();
   const fromEmail = from?.email ? formatAddress(from.email) : '';
+  const fromName = shownName(from);
   const starred = !!email.keywords?.$flagged;
   const displayDate = emailDisplayDate(email);
   const spoofed = isAuthenticationSpoofed(info.auth);
@@ -133,6 +143,7 @@ export function MessageHeader({ email, identities, headerInfo, onToggleStar, onA
   );
   const verificationText = verification ? describeSenderVerification(verification, t) : null;
   const internalDomains = useInternalMailDomains();
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
   // The sign-in code of the message, offered for copying. Looked up again
   // only when the message or its loaded body changes, not on a keyword change.
   const verificationCode = React.useMemo(
@@ -189,22 +200,22 @@ export function MessageHeader({ email, identities, headerInfo, onToggleStar, onA
           onPress={from ? () => onAddressPress(from) : undefined}
           hitSlop={4}
           accessibilityRole="button"
-          accessibilityLabel={from?.name || fromEmail || t('email_viewer.unknown_sender', 'Unknown')}
+          accessibilityLabel={fromName || fromEmail || t('email_viewer.unknown_sender', 'Unknown')}
         >
           <SenderAvatar
             name={from?.name}
             email={from?.email}
             size={compact ? componentSizes.avatarSm : componentSizes.avatarMd}
             senderWarning={verificationText?.label}
-            brandDomain={brandIndicatorDomain(email, internalDomains)}
+            brandDomain={brandIndicatorDomain(email, internalDomains, activeAccountId)}
           />
         </Pressable>
         <View style={styles.info}>
           <Pressable onPress={from ? () => onAddressPress(from) : undefined}>
             <Text style={styles.name} numberOfLines={1}>
-              {from?.name || fromEmail || t('email_viewer.unknown_sender', 'Unknown')}
+              {fromName || fromEmail || t('email_viewer.unknown_sender', 'Unknown')}
             </Text>
-            {from?.name && fromEmail ? (
+            {fromName && fromEmail ? (
               <Text style={styles.email} numberOfLines={1}>{fromEmail}</Text>
             ) : null}
           </Pressable>
@@ -213,7 +224,7 @@ export function MessageHeader({ email, identities, headerInfo, onToggleStar, onA
               style={[styles.badge, styles.verificationBadge, { backgroundColor: verificationBg }]}
               accessibilityLabel={verificationText.message}
             >
-              <ShieldAlert size={11} color={verificationColor} />
+              <AlertTriangle size={12} color={verificationColor} />
               <Text style={[styles.badgeText, { color: verificationColor }]}>{verificationText.label}</Text>
             </View>
           )}
@@ -239,7 +250,7 @@ export function MessageHeader({ email, identities, headerInfo, onToggleStar, onA
           {onToggleStar && (
             <Pressable
               onPress={() => onToggleStar(email)}
-              hitSlop={8}
+              hitSlop={13}
               style={styles.star}
               accessibilityRole="button"
               onLongPress={showButtonName}
@@ -269,13 +280,13 @@ export function MessageHeader({ email, identities, headerInfo, onToggleStar, onA
           })}
           {answered && (
             <View style={styles.badge}>
-              <Reply size={11} color={c.textMuted} />
+              <Reply size={12} color={c.textMuted} />
               <Text style={styles.badgeText}>{t('email_viewer.replied', 'Replied')}</Text>
             </View>
           )}
           {forwarded && (
             <View style={styles.badge}>
-              <Forward size={11} color={c.textMuted} />
+              <Forward size={12} color={c.textMuted} />
               <Text style={styles.badgeText}>{t('email_viewer.forwarded', 'Forwarded')}</Text>
             </View>
           )}
@@ -293,7 +304,7 @@ export function MessageHeader({ email, identities, headerInfo, onToggleStar, onA
 
       {!compact && verificationText && (
         <View style={[styles.verificationNotice, { borderColor: verificationColor }]} accessibilityRole="alert">
-          <ShieldAlert size={18} color={verificationColor} />
+          <AlertTriangle size={18} color={verificationColor} />
           <View style={styles.verificationBody}>
             <Text style={[styles.verificationLabel, { color: verificationColor }]}>{verificationText.label}</Text>
             <Text style={styles.verificationMessage}>{verificationText.message}</Text>
@@ -305,7 +316,7 @@ export function MessageHeader({ email, identities, headerInfo, onToggleStar, onA
       )}
 
       {!compact && (
-        <Pressable onPress={() => setShowDetails((v) => !v)} style={styles.detailsToggle} hitSlop={6}>
+        <Pressable onPress={() => setShowDetails((v) => !v)} style={styles.detailsToggle} hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}>
           {showDetails ? <ChevronUp size={14} color={c.primary} /> : <ChevronDown size={14} color={c.primary} />}
           <Text style={styles.detailsToggleText}>
             {showDetails ? t('email_viewer.hide_details', 'Hide details') : t('email_viewer.show_details', 'Show details')}
@@ -316,10 +327,10 @@ export function MessageHeader({ email, identities, headerInfo, onToggleStar, onA
       {showDetails && (
         <View style={styles.details}>
           <Text style={styles.detailsSection}>{t('email_viewer.details.recipients_routing', 'Recipients & routing')}</Text>
-          <DetailRow label={t('email_viewer.from', 'From')} value={from ? `${from.name ? `${from.name} ` : ''}<${from.email}>` : undefined} styles={styles} />
-          <DetailRow label={t('email_viewer.to', 'To')} value={email.to?.map((a) => a.name ? `${a.name} <${a.email}>` : a.email).join(', ')} styles={styles} />
-          <DetailRow label={t('email_viewer.cc', 'CC')} value={email.cc?.map((a) => a.name ? `${a.name} <${a.email}>` : a.email).join(', ')} styles={styles} />
-          <DetailRow label={t('email_viewer.bcc', 'BCC')} value={email.bcc?.map((a) => a.name ? `${a.name} <${a.email}>` : a.email).join(', ')} styles={styles} />
+          <DetailRow label={t('email_viewer.from', 'From')} value={from ? `${fromName ? `${fromName} ` : ''}<${from.email}>` : undefined} styles={styles} />
+          <DetailRow label={t('email_viewer.to', 'To')} value={email.to?.map(fullAddress).join(', ')} styles={styles} />
+          <DetailRow label={t('email_viewer.cc', 'CC')} value={email.cc?.map(fullAddress).join(', ')} styles={styles} />
+          <DetailRow label={t('email_viewer.bcc', 'BCC')} value={email.bcc?.map(fullAddress).join(', ')} styles={styles} />
           <DetailRow label={t('email_viewer.details.sent', 'Sent')} value={formatFullDateTime(email.sentAt, timeFormat, locale)} styles={styles} />
           <DetailRow
             label={t('email_viewer.details.received', 'Received')}
@@ -353,7 +364,9 @@ export function MessageHeader({ email, identities, headerInfo, onToggleStar, onA
               />
               <DetailRow
                 label={t('email_viewer.details.ai_verdict', 'AI verdict')}
-                value={info.spamLLM ? `${info.spamLLM.verdict} - ${info.spamLLM.explanation}` : undefined}
+                value={info.spamLLM
+                  ? (info.spamLLM.explanation ? `${info.spamLLM.verdict} - ${info.spamLLM.explanation}` : info.spamLLM.verdict)
+                  : undefined}
                 styles={styles}
               />
             </>

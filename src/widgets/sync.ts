@@ -71,7 +71,7 @@ export function startWidgetSync(): () => void {
   const { useSettingsStore } = require('../stores/settings-store') as typeof import('../stores/settings-store');
   const { useAccountStore } = require('../stores/account-store') as typeof import('../stores/account-store');
 
-  schedule(3000, true);
+  schedule(8000, true);
   const unsubscribers = [
     useEmailStore.subscribe((state, prev) => {
       if (state.mailboxes !== prev.mailboxes || state.emails !== prev.emails) schedule(5000);
@@ -83,8 +83,12 @@ export function startWidgetSync(): () => void {
       if (
         state.theme !== prev.theme
         || state.timeFormat !== prev.timeFormat
+        || state.calendarTimeFormat !== prev.calendarTimeFormat
         || state.calendarFirstDayOfWeek !== prev.calendarFirstDayOfWeek
+        || state.calendarTimeZone !== prev.calendarTimeZone
         || state.enableCalendarTasks !== prev.enableCalendarTasks
+        || state.widgetOpacity !== prev.widgetOpacity
+        || state.widgetOpacities !== prev.widgetOpacities
       ) {
         schedule(500, true);
       }

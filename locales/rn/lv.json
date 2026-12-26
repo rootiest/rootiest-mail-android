@@ -222,6 +222,10 @@
       "created_on": "Izveidots {date}",
       "duplicate_failed": "Neizdevās dublēt",
       "duplicate_no_book": "Bez adrešu grāmatas nevar dublēt.",
+      "gender_animate": "Dzīvs",
+      "gender_common": "Kopdzimte",
+      "gender_inanimate": "Nedzīvs",
+      "gender_neuter": "Nekatrā dzimte",
       "no_address_book": "Nav adrešu grāmatas",
       "not_found": "Kontakts nav atrasts",
       "open_dialer_failed": "Nevar atvērt zvanītāju",
@@ -392,6 +396,7 @@
     "save_draft": "Saglabāt melnrakstu",
     "save_failed_no_drafts": "Nav mapes Melnraksti, kurā saglabāt šo melnrakstu.",
     "save_failed_no_identity": "Neizdevās ielādēt jūsu sūtītāja identitātes, tāpēc šo melnrakstu nevar saglabāt. Pārbaudiet savienojumu vai pirms aizvēršanas nokopējiet tekstu.",
+    "save_without_failed_files": "Melnraksts tiek saglabāts bez failiem, kurus neizdevās augšupielādēt.",
     "schedule_custom": "Izvēlēties datumu un laiku…",
     "schedule_in_1h": "Pēc 1 stundas",
     "schedule_in_3h": "Pēc 3 stundām",
@@ -436,6 +441,11 @@
     "recipient_has_key": "Atrasta šifrēšanas atslēga",
     "secure_no_key": "Šajā ierīcē nav atslēgas adresei {email}. Importējiet to sadaļā Iestatījumi → Šifrēšana.",
     "secure_offline": "Parakstītas vai šifrētas vēstules nevar gaidīt mapē Izsūtne. Nosūtiet vēstuli, kad būsiet tiešsaistē.",
+    "bcc_not_sent": "Nav nosūtīts šiem slepenās kopijas saņēmējiem: {recipients}",
+    "bcc_unconfirmed": "Nav apstiprināts šiem slepenās kopijas saņēmējiem, kuriem ziņojums, iespējams, jau ir: {recipients}",
+    "bcc_not_cancelled": "Šie slepenās kopijas saņēmēji ziņojumu tik un tā saņems: {recipients}",
+    "draft_encrypted_note": "Šifrēts melnraksts. Atveriet to Bulwark ar atbloķētu atslēgu.",
+    "readable_draft_left": "Šī melnraksta iepriekšējā versija joprojām ir Melnrakstos, nešifrēta. Izdzēsiet to tur.",
     "secure_unlock_reason": "Jūsu atslēga paraksta šo vēstuli.",
     "send_unconfirmed_body": "Serveris neapstiprināja nosūtīšanu. Pirms sūtāt vēlreiz, pārbaudiet mapi Nosūtītie. Jūsu melnraksts ir saglabāts.",
     "send_unconfirmed_title": "Nosūtīšana nav apstiprināta",
@@ -588,7 +598,12 @@
       "title": "Lietotnes pakotne no e-pasta",
       "message": "“{name}” ir Android lietotnes pakotne. No e-pasta instalēta lietotne var pārņemt šo ierīci. Turpiniet tikai tad, ja gaidījāt šo failu.",
       "continue": "Turpināt"
-    }
+    },
+    "link_actions": {
+      "share": "Kopīgot saiti",
+      "copy_text": "Kopēt tekstu"
+    },
+    "print_failed": "Šo ziņojumu neizdevās izdrukāt."
   },
   "files": {
     "delete_cascade_hint": "Mapes tiek dzēstas kopā ar visu to saturu. To nevar atsaukt.",
@@ -800,7 +815,10 @@
       "server_cert_active": "Pierakstīšanās ar klienta sertifikātu “{alias}”. Pieskarieties, lai izvēlētos citu.",
       "server_cert_clear": "Pierakstīties bez sertifikāta",
       "server_cert_failed": "Neizdevās izvēlēties sertifikātu",
-      "server_cert_hint": "Vai jūsu serveris pieprasa klienta sertifikātu? Izvēlieties kādu, kas instalēts šajā ierīcē."
+      "server_cert_hint": "Vai jūsu serveris pieprasa klienta sertifikātu? Izvēlieties kādu, kas instalēts šajā ierīcē.",
+      "client_id_label": "OAuth klienta ID",
+      "client_id_show": "Izmantot noteiktu OAuth klienta ID",
+      "client_id_hint": "Tikai tad, ja to iedeva administrators. Atstājiet tukšu, un Bulwark to izvēlēsies."
     }
   },
   "offline": {
@@ -1081,7 +1099,8 @@
         "description_synced_mobile": "Šī saraksta sūtītājiem ārējais saturs vienmēr tiek ielādēts. Sinhronizēti ar adrešu grāmatu: {count}.",
         "sync_add_failed": "Neizdevās sinhronizēt ar adrešu grāmatu",
         "sync_remove_failed": "Neizdevās noņemt no adrešu grāmatas",
-        "synced_badge": "Sinhronizēts ar adrešu grāmatu"
+        "synced_badge": "Sinhronizēts ar adrešu grāmatu",
+        "undo_other_account": "Šis sūtītājs bija cita konta adrešu grāmatā. Lai to atkal pievienotu, pārslēdzieties atpakaļ uz to kontu."
       },
       "disable_threading": {
         "description": "Rādīt vēstules kā atsevišķus ziņojumus, nevis sērijveidā",
@@ -1395,6 +1414,7 @@
         "disable_hint": "Ievadiet paroli, lai izslēgtu divfaktoru autentifikāciju.",
         "enable_error": "Neizdevās iespējot divfaktoru autentifikāciju.",
         "enabled_message": "Nākamajā pierakstīšanās reizē jums tiks prasīts kods.",
+        "enabled_sign_in_again": "Pierakstieties vēlreiz ar paroli un kodu no autentifikācijas lietotnes.",
         "enabled_title": "Divfaktoru autentifikācija iespējota",
         "enrol_hint": "Pievienojiet šo noslēpumu autentifikācijas lietotnei, pēc tam ievadiet 6 ciparu kodu, lai apstiprinātu.",
         "inactive": "Neaktīva",
@@ -1417,7 +1437,8 @@
         "description": "Prasīt pirksta nospiedumu, seju vai ekrāna bloķēšanu, kad lietotne tiek atvērta.",
         "label": "Bloķēt lietotni",
         "no_screen_lock": "Vispirms šajā ierīcē iestatiet ekrāna bloķēšanu, pirksta nospiedumu vai seju.",
-        "title": "Lietotnes bloķēšana"
+        "title": "Lietotnes bloķēšana",
+        "grace_30s": "30 sekundes"
       },
       "restricted": "Jūsu serveris ļauj mainīt paroli, divfaktoru pierakstīšanos, lietotņu paroles un API atslēgas tikai administratora apstiprinātām lietotnēm. Bulwark pierakstījās bez šāda apstiprinājuma, tāpēc pasts, kontakti, kalendāri un faili darbojas, bet šie iestatījumi ne. Mainiet tos sava servera tīmekļa saskarnē vai Bulwark tīmekļa pastā.",
       "restricted_sign_in_again": "Bulwark pierakstījās, pirms jūsu serveris ļāva lietotnēm pārvaldīt šos iestatījumus. Pierakstieties vēlreiz, lai šeit pārvaldītu paroli, divfaktoru pierakstīšanos, lietotņu paroles un API atslēgas.",
@@ -1809,10 +1830,12 @@
       "invalid_reason": "Nederīgs paraksts ({kind}): {reason}",
       "locked": "Šifrēts ({kind}). Atbloķējiet savu atslēgu, lai to izlasītu.",
       "no_key": "Šifrēts ({kind}) ar atslēgu, kuras šajā ierīcē nav.",
+      "not_downloaded": "Ziņojumu neizdevās lejupielādēt, tāpēc tā šifrēšana un paraksts nav pārbaudīti.",
       "self_signed": "Sertifikāts ir pašparakstīts, to nav izdevusi zināma sertificēšanas iestāde.",
       "signed": "Derīgs paraksts ({kind})",
       "signed_by": "Derīgs paraksts ({kind}), parakstītājs: {signer}",
       "signer_mismatch": "Parakstītājs nav laukā No norādītais sūtītājs.",
+      "too_large": "Ziņojums ir lielāks par {size}, tāpēc lietotne to neatšifrē un nepārbauda tā parakstu.",
       "unknown_key": "Parakstīts ({kind}) ar atslēgu, kuru neesat importējis.",
       "unsupported": "Šifrēts ar {algorithm}, ko lietotne nevar atšifrēt.",
       "key_offered": "Ziņojumā ir publiskā atslēga adresei {email}. Pirkstu nospiedums: {fingerprint}",
@@ -1823,15 +1846,19 @@
       "name_constraints": "Sertifikācijas iestāde ķēdē ierobežo, par kurām adresēm tā drīkst galvot (nosaukumu ierobežojumi), un šis sertifikāts ir ārpus tiem, vai arī tie ir tāda veida, ko lietotne nevar pārbaudīt. Tāpēc šī iestāde netiek ņemta vērā.",
       "path_limit": "Ziņojumā ir vairāk sertifikātu, nekā lietotne pārbauda, tāpēc netika atrasts ceļš līdz uzticamam izdevējam.",
       "signer_trusted": "Jūs uzticaties šim sertifikātam",
-      "trust": "Uzticēties šim sertifikātam",
-      "trust_confirm": "Uzticēties",
-      "trust_failed": "Neizdevās uzticēties sertifikātam",
-      "trust_message": "Ar šo sertifikātu parakstīti ziņojumi tiks rādīti kā pārbaudīti, ja tie nāk no {emails}. Vispirms salīdziniet nospiedumu ar sūtītāju. SHA-256: {fingerprint}",
+      "signer_unverified": "Paraksts atbilst, parakstītājs nav pārbaudīts",
       "trust_title": "Uzticēties šim sertifikātam?",
       "unverified": "Paraksts atbilst, parakstītājs nav pārbaudīts",
       "usage": "Sertifikāts nav paredzēts e-pasta parakstīšanai",
       "weak_digest": "Parakstīts ar vāju jaucējalgoritmu (SHA-1 vai MD5)",
-      "weak_key": "Kāda sertifikātu ķēdes atslēga ir par īsu (RSA zem 2048 bitiem vai eliptiskā līkne zem 256 bitiem)"
+      "weak_key": "Kāda sertifikātu ķēdes atslēga ir par īsu (RSA zem 2048 bitiem vai eliptiskā līkne zem 256 bitiem)",
+      "trust_message": "Ar šo sertifikātu parakstīti ziņojumi tiks rādīti kā pārbaudīti, ja tie nāk no {emails}. Lietotne ar to arī šifrē ziņojumus uz šīm adresēm. Vispirms salīdziniet nospiedumu ar sūtītāju.\n\nSHA-256: {fingerprint}",
+      "trust": "Uzticēties",
+      "trust_confirm": "Uzticēties",
+      "trust_failed": "Neizdevās uzticēties sertifikātam",
+      "signer_unnamed": "Parakstītāja atslēgā vai sertifikātā nav e-pasta adreses, tāpēc to nevar saistīt ar laukā “No” norādīto sūtītāju.",
+      "partly_signed": "Parakstīta ir tikai daļa šī ziņojuma; paraksts neattiecas uz visu ziņojumu",
+      "cert_expired": "Sertifikāta derīguma termiņš beidzās pēc ziņojuma saņemšanas."
     },
     "biometric_prompt": "Atbloķējiet savu šifrēšanas atslēgu",
     "biometric_save_prompt": "Aizsargājiet paroli ar pirksta nospiedumu vai seju",
@@ -1872,11 +1899,14 @@
     "find_key_any": "Meklēt atslēgu",
     "import": "Importēt",
     "import_cert": "Importēt sertifikātu",
+    "import_p12": "Importēt S/MIME sertifikātu (.p12)",
+    "import_pgp_file": "Importēt PGP atslēgas failu",
     "import_public_file": "Importēt publiskās atslēgas failu",
     "imported": "Importēta: {key}",
     "lock": "Bloķēt",
     "lock_all": "Bloķēt visas atslēgas",
     "lock_all_keys_description": "Bloķē visas atbloķētās atslēgas, līdz tās atkal tiek atbloķētas.",
+    "lock_all_description": "Aizmirst atbloķētās atslēgas, līdz atkal ievadīsiet to paroles.",
     "locked": "Bloķēta",
     "locked_all": "Atslēgas bloķētas",
     "lookup_confirm": "Pirms importējat, salīdziniet šo nospiedumu ar to, ko jums iedeva īpašnieks (klātienē, pa tālruni).",
@@ -1889,14 +1919,19 @@
     "no_other_keys": "Vēl nav.",
     "no_own_keys": "Atslēgu vēl nav.",
     "not_a_key": "Tā nav atslēga vai sertifikāts, ko lietotne var nolasīt.",
+    "others_description": "Publiskās atslēgas un sertifikāti, ar kuriem šifrēt un pārbaudīt parakstus. Tiek izmantotas arī atslēgas no parakstītām vēstulēm un jūsu kontaktos esošās atslēgas.",
+    "others_title": "Citu cilvēku atslēgas",
+    "own_description": "Parakstiet un atšifrējiet pastu ar OpenPGP vai S/MIME. Privātās atslēgas paliek šīs ierīces drošajā krātuvē, un tās atbloķē ar paroli vienu reizi lietotnes sesijā.",
     "own_title": "Jūsu atslēgas",
     "p12_password_check_message": "Ievadiet paroli, ar kuru tika eksportēts .p12 fails.",
     "p12_opening": "Atver sertifikātu. Tas var aizņemt kādu laiku…",
     "passphrase_checking": "Pārbauda paroli…",
     "backup_restoring": "Atjauno jūsu atslēgas…",
+    "p12_password_message": "Ievadiet paroli, ar kuru tika eksportēts .p12 fails. Tā būs vajadzīga atkal, lai atbloķētu atslēgu pēc lietotnes restartēšanas.",
     "p12_password_title": "Sertifikāta parole",
     "passphrase": "Parole",
     "passphrase_check_message": "Ievadiet šīs atslēgas paroli. Tā tiek pārbaudīta uzreiz.",
+    "passphrase_message": "Ievadiet šīs atslēgas paroli. Tā tiek pārbaudīta tagad un vēlreiz pieprasīta vienu reizi lietotnes sesijā.",
     "passphrase_title": "Atslēgas parole",
     "password": "Parole",
     "paste_pgp": "Ielīmēt PGP atslēgu",
@@ -2280,6 +2315,7 @@
     "publish_summary_sent": "nosūtītas {count}"
   },
   "notifications": {
+    "none_in_spam": "Nav mainīts: neviens no šiem ziņojumiem nav mapē Mēstules.",
     "vacation_filters_off": "Prombūtnes iestatījumi saglabāti, taču jūsu filtri ir izslēgti. Saglabājiet vēlreiz, lai tos atkal ieslēgtu."
   },
   "offlineWipe": {

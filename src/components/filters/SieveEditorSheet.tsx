@@ -1,10 +1,10 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Pressable, TextInput,
+  Alert, View, Text, StyleSheet, ScrollView, Pressable, TextInput,
   KeyboardAvoidingView, Platform, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from '../../lib/window-controls';
-import { X, AlertTriangle, CheckCircle } from '../icons';
+import { X, AlertTriangle, CheckCircle, AlertCircle } from '../icons';
 import { spacing, radius, typography, componentSizes, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import Button from '../Button';
@@ -17,7 +17,8 @@ import { seedsOnRender } from '../../lib/sieve/editor-seed';
 interface SieveEditorSheetProps {
   visible: boolean;
   content: string;
-  onSave: (content: string) => void;
+  /** Settles when the save is done; the editor stays open until the parent closes it. */
+  onSave: (content: string) => Promise<void>;
   onClose: () => void;
   onValidate: (content: string) => Promise<{ isValid: boolean; errors?: string[] }>;
 }
@@ -30,9 +31,12 @@ export function SieveEditorSheet({ visible, content, onSave, onClose, onValidate
   const keyboardPadding = useModalKeyboardPadding(visible);
 
   const [script, setScript] = useState(content);
+  // The text the editor was opened with.
+  const [opened, setOpened] = useState(content);
   const [isValidating, setIsValidating] = useState(false);
   const [validationResult, setValidationResult] = useState<{ isValid: boolean; errors?: string[] } | null>(null);
   const [showSaveWarning, setShowSaveWarning] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Seed the editor when it opens, with the script as it is then. A new
   // `content` while it is open (a store refresh) must not wipe what was
@@ -41,11 +45,28 @@ export function SieveEditorSheet({ visible, content, onSave, onClose, onValidate
   React.useEffect(() => {
     if (seedsOnRender(wasVisible.current, visible)) {
       setScript(content);
+      setOpened(content);
       setValidationResult(null);
       setShowSaveWarning(false);
     }
     wasVisible.current = visible;
   }, [visible, content]);
+
+  const requestClose = () => {
+    if (script === opened) {
+      onClose();
+      return;
+    }
+    Alert.alert(
+      t('settings.discard_changes', 'Discard changes?'),
+      undefined,
+      [
+        { text: t('settings.keep_editing', 'Keep editing'), style: 'cancel' },
+        { text: t('settings.discard', 'Discard'), style: 'destructive', onPress: onClose },
+      ],
+      { cancelable: true },
+    );
+  };
 
   const lineCount = script.split('\n').length;
 
@@ -62,20 +83,25 @@ export function SieveEditorSheet({ visible, content, onSave, onClose, onValidate
     }
   }, [script, onValidate, t]);
 
-  const handleSave = useCallback(() => {
+  const handleSave = useCallback(async () => {
     if (!showSaveWarning) {
       setShowSaveWarning(true);
       return;
     }
-    onSave(script);
+    setIsSaving(true);
+    try {
+      await onSave(script);
+    } finally {
+      setIsSaving(false);
+    }
   }, [script, showSaveWarning, onSave]);
 
   return (
-    <SafeAreaModal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <SafeAreaModal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} animationType="slide" onRequestClose={requestClose} statusBarTranslucent>
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
         <View style={styles.header}>
           <Pressable
-            onPress={onClose}
+            onPress={requestClose}
             hitSlop={8}
             style={styles.headerClose}
             accessibilityRole="button"
@@ -108,6 +134,7 @@ export function SieveEditorSheet({ visible, content, onSave, onClose, onValidate
                   setShowSaveWarning(false);
                 }}
                 style={styles.editor}
+                editable={!isSaving}
                 multiline
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -134,7 +161,7 @@ export function SieveEditorSheet({ visible, content, onSave, onClose, onValidate
                   </>
                 ) : (
                   <>
-                    <AlertTriangle size={16} color={c.error} />
+                    <AlertCircle size={16} color={c.error} />
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.resultText, { color: c.error, fontWeight: '600' }]}>
                         {t('settings.filters.sieve_editor.invalid', 'Script has errors')}
@@ -171,10 +198,10 @@ export function SieveEditorSheet({ visible, content, onSave, onClose, onValidate
               : t('settings.filters.sieve_editor.validate', 'Validate')}
           </Button>
           <View style={styles.footerRight}>
-            <Button variant="outline" onPress={onClose}>
+            <Button variant="outline" onPress={requestClose}>
               {t('settings.filters.sieve_editor.cancel', 'Cancel')}
             </Button>
-            <Button onPress={handleSave} disabled={!script.trim()}>
+            <Button onPress={() => { void handleSave(); }} disabled={!script.trim()} loading={isSaving}>
               {showSaveWarning
                 ? t('settings.filters.sieve_editor.confirm_save', 'Confirm save')
                 : t('settings.filters.sieve_editor.save', 'Save')}

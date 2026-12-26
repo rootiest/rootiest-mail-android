@@ -222,6 +222,10 @@
       "created_on": "建立於 {date}",
       "duplicate_failed": "建立副本失敗",
       "duplicate_no_book": "沒有通訊錄，無法建立副本。",
+      "gender_animate": "有生命",
+      "gender_common": "通性",
+      "gender_inanimate": "無生命",
+      "gender_neuter": "中性",
       "no_address_book": "無通訊錄",
       "not_found": "找不到聯絡人",
       "open_dialer_failed": "無法開啟撥號程式",
@@ -392,6 +396,7 @@
     "save_draft": "儲存草稿",
     "save_failed_no_drafts": "沒有可儲存這份草稿的草稿信件匣。",
     "save_failed_no_identity": "無法載入您的寄件身分，因此無法儲存這份草稿。請檢查連線，或在關閉前先複製您的文字。",
+    "save_without_failed_files": "草稿會在不含無法上傳檔案的情況下儲存。",
     "schedule_custom": "選擇日期與時間…",
     "schedule_in_1h": "1 小時後",
     "schedule_in_3h": "3 小時後",
@@ -436,6 +441,11 @@
     "recipient_has_key": "已找到加密金鑰",
     "secure_no_key": "此裝置上沒有 {email} 的金鑰。請在「設定 → 加密」中匯入。",
     "secure_offline": "已簽章或加密的郵件無法在寄件匣中等待。請在連上網路後寄出。",
+    "bcc_not_sent": "未傳送給以下密件副本收件者：{recipients}",
+    "bcc_unconfirmed": "以下密件副本收件者的傳送未獲確認，他們可能已收到郵件：{recipients}",
+    "bcc_not_cancelled": "以下密件副本收件者仍會收到郵件：{recipients}",
+    "draft_encrypted_note": "已加密的草稿。請解鎖您的金鑰後在 Bulwark 中開啟。",
+    "readable_draft_left": "此草稿的較早版本仍在草稿匣中，且未加密。請在該處刪除。",
     "secure_unlock_reason": "您的金鑰會為這封郵件簽章。",
     "send_unconfirmed_body": "伺服器未確認已寄出。再次寄送前，請先檢查「寄件備份」信件匣。您的草稿已保留。",
     "send_unconfirmed_title": "未確認寄出",
@@ -588,7 +598,12 @@
       "title": "來自郵件的應用程式套件",
       "message": "「{name}」是 Android 應用程式套件。從郵件安裝的應用程式可能會控制此裝置。只有在你預期收到這個檔案時才繼續。",
       "continue": "繼續"
-    }
+    },
+    "link_actions": {
+      "share": "分享連結",
+      "copy_text": "複製文字"
+    },
+    "print_failed": "無法列印此郵件。"
   },
   "files": {
     "delete_cascade_hint": "資料夾會連同其中的所有內容一併刪除。此動作無法復原。",
@@ -800,7 +815,10 @@
       "server_cert_active": "正在使用用戶端憑證「{alias}」登入。點一下可選擇其他憑證。",
       "server_cert_clear": "不使用憑證登入",
       "server_cert_failed": "無法選擇憑證",
-      "server_cert_hint": "您的伺服器要求用戶端憑證嗎？請選擇此裝置上已安裝的憑證。"
+      "server_cert_hint": "您的伺服器要求用戶端憑證嗎？請選擇此裝置上已安裝的憑證。",
+      "client_id_label": "OAuth 用戶端 ID",
+      "client_id_show": "使用指定的 OAuth 用戶端 ID",
+      "client_id_hint": "僅在管理員提供時填寫。留空則由 Bulwark 自動選擇。"
     }
   },
   "offline": {
@@ -1081,7 +1099,8 @@
         "description_synced_mobile": "此清單中寄件者的外部內容一律會載入。其中 {count} 位透過通訊錄同步。",
         "sync_add_failed": "無法同步至通訊錄",
         "sync_remove_failed": "無法從通訊錄移除",
-        "synced_badge": "已透過通訊錄同步"
+        "synced_badge": "已透過通訊錄同步",
+        "undo_other_account": "此寄件者在另一個帳號的通訊錄中。請切換回該帳號再重新加入。"
       },
       "disable_threading": {
         "description": "將郵件個別顯示，而不是依對話串分組",
@@ -1395,6 +1414,7 @@
         "disable_hint": "請輸入密碼以關閉雙因素驗證。",
         "enable_error": "無法啟用雙因素驗證。",
         "enabled_message": "下次登入時將要求您輸入驗證碼。",
+        "enabled_sign_in_again": "請使用您的密碼和驗證器應用程式中的驗證碼重新登入。",
         "enabled_title": "已啟用雙因素驗證",
         "enrol_hint": "請將此密鑰新增至驗證器應用程式，然後輸入 6 位數驗證碼以確認。",
         "inactive": "未啟用",
@@ -1417,7 +1437,8 @@
         "description": "開啟應用程式時要求驗證指紋、人臉或螢幕鎖定。",
         "label": "鎖定應用程式",
         "no_screen_lock": "請先在此裝置上設定螢幕鎖定、指紋或人臉。",
-        "title": "應用程式鎖定"
+        "title": "應用程式鎖定",
+        "grace_30s": "30 秒"
       },
       "restricted": "您的伺服器只允許管理員核准的應用程式變更密碼、雙因素驗證、應用程式密碼和 API 金鑰。Bulwark 登入時未獲得此核准，因此郵件、聯絡人、行事曆和檔案都能正常使用，但這些設定無法變更。請在伺服器的網頁介面或 Bulwark 網頁郵件中變更。",
       "restricted_sign_in_again": "Bulwark 在您的伺服器允許應用程式管理這些設定之前就已登入。請重新登入，以便在此管理密碼、雙因素驗證、應用程式密碼和 API 金鑰。",
@@ -1809,10 +1830,12 @@
       "invalid_reason": "簽章無效（{kind}）：{reason}",
       "locked": "已加密（{kind}）。請解鎖您的金鑰以閱讀。",
       "no_key": "已加密（{kind}），使用的金鑰不在此裝置上。",
+      "not_downloaded": "無法下載郵件，因此未檢查其加密與簽章。",
       "self_signed": "此憑證為自我簽署，並非由已知的憑證機構核發。",
       "signed": "簽章有效（{kind}）",
       "signed_by": "簽章有效（{kind}），簽署者：{signer}",
       "signer_mismatch": "簽署者不是「寄件者」欄位中顯示的人。",
+      "too_large": "郵件超過 {size}，因此應用程式不會解密，也不會檢查其簽章。",
       "unknown_key": "已簽章（{kind}），但使用的金鑰您尚未匯入。",
       "unsupported": "以 {algorithm} 加密，應用程式無法解密。",
       "key_offered": "此郵件包含 {email} 的公開金鑰。指紋：{fingerprint}",
@@ -1823,15 +1846,19 @@
       "name_constraints": "憑證鏈中的某個憑證授權單位限制了它可以擔保的地址（名稱限制），而此憑證超出了這些限制，或者這些限制屬於應用程式無法檢查的類型。因此不計入該單位。",
       "path_limit": "郵件中的憑證多於應用程式檢查的數量，因此找不到通往受信任簽發者的路徑。",
       "signer_trusted": "您已信任此憑證",
-      "trust": "信任此憑證",
-      "trust_confirm": "信任",
-      "trust_failed": "無法信任此憑證",
-      "trust_message": "以此憑證簽署的郵件來自 {emails} 時會顯示為已驗證。請先與寄件者核對指紋。SHA-256：{fingerprint}",
-      "trust_title": "要信任此憑證嗎？",
+      "signer_unverified": "簽章相符，但簽署者未經驗證",
+      "trust_title": "信任此憑證？",
       "unverified": "簽章相符，但簽署者未經驗證",
       "usage": "此憑證不是用來簽署郵件的",
       "weak_digest": "使用弱雜湊演算法簽署（SHA-1 或 MD5）",
-      "weak_key": "憑證鏈中的某個金鑰過短（RSA 少於 2048 位元，或橢圓曲線少於 256 位元）"
+      "weak_key": "憑證鏈中的某個金鑰過短（RSA 少於 2048 位元，或橢圓曲線少於 256 位元）",
+      "trust_message": "以此憑證簽署的郵件來自 {emails} 時會顯示為已驗證。應用程式也會用它加密寄往這些地址的郵件。請先與寄件者核對指紋。\n\nSHA-256：{fingerprint}",
+      "trust": "信任",
+      "trust_confirm": "信任",
+      "trust_failed": "無法信任此憑證",
+      "signer_unnamed": "簽署者的金鑰或憑證沒有電子郵件地址，因此無法與「寄件者」中顯示的寄件者對應。",
+      "partly_signed": "此郵件僅部分內容已簽章；簽章並未涵蓋整封郵件",
+      "cert_expired": "此憑證在郵件送達之後已過期。"
     },
     "biometric_prompt": "解鎖您的加密金鑰",
     "biometric_save_prompt": "以指紋或人臉保護您的密碼片語",
@@ -1872,11 +1899,14 @@
     "find_key_any": "尋找金鑰",
     "import": "匯入",
     "import_cert": "匯入憑證",
+    "import_p12": "匯入 S/MIME 憑證（.p12）",
+    "import_pgp_file": "匯入 PGP 金鑰檔案",
     "import_public_file": "匯入公開金鑰檔案",
     "imported": "已匯入 {key}",
     "lock": "鎖定",
     "lock_all": "鎖定所有金鑰",
     "lock_all_keys_description": "鎖定所有已解鎖的金鑰，直到再次解鎖為止。",
+    "lock_all_description": "忘記已解鎖的金鑰，直到您再次輸入其密碼片語。",
     "locked": "已鎖定",
     "locked_all": "金鑰已鎖定",
     "lookup_confirm": "匯入前，請將此指紋與金鑰擁有者（當面或透過電話）提供給您的指紋進行比對。",
@@ -1889,14 +1919,19 @@
     "no_other_keys": "尚無。",
     "no_own_keys": "尚無金鑰。",
     "not_a_key": "這不是應用程式能讀取的金鑰或憑證。",
+    "others_description": "用來加密郵件及驗證簽章的公開金鑰與憑證。已簽章郵件中的金鑰和聯絡人中的金鑰也會使用。",
+    "others_title": "其他人的金鑰",
+    "own_description": "使用 OpenPGP 或 S/MIME 為郵件簽章及解密。私密金鑰存放在此裝置的安全儲存空間中，每個應用程式工作階段以密碼片語解鎖一次。",
     "own_title": "您的金鑰",
     "p12_password_check_message": "請輸入匯出 .p12 檔案時設定的密碼。",
     "p12_opening": "正在開啟憑證，可能需要一些時間…",
     "passphrase_checking": "正在檢查密碼片語…",
     "backup_restoring": "正在還原您的金鑰…",
+    "p12_password_message": "請輸入匯出 .p12 檔案時使用的密碼。應用程式重新啟動後，解鎖金鑰時還需要再次輸入。",
     "p12_password_title": "憑證密碼",
     "passphrase": "密碼片語",
     "passphrase_check_message": "請輸入此金鑰的密碼片語。系統會立即檢查。",
+    "passphrase_message": "請輸入此金鑰的密碼片語。現在會進行驗證，之後每個應用程式工作階段會再詢問一次。",
     "passphrase_title": "金鑰密碼片語",
     "password": "密碼",
     "paste_pgp": "貼上 PGP 金鑰",
@@ -2280,6 +2315,7 @@
     "publish_summary_sent": "已傳送 {count} 個"
   },
   "notifications": {
+    "none_in_spam": "未變更：這些郵件都不在垃圾郵件中。",
     "vacation_filters_off": "外出設定已儲存，但您的篩選規則已關閉。再次儲存即可重新開啟。"
   },
   "offlineWipe": {

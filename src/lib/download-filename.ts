@@ -1,13 +1,21 @@
 import type { Email } from '../api/types';
+import { fitToBytes, MAX_LOCAL_NAME_BYTES } from './file-name-rules';
 
 // Ported from the webmail `lib/download-filename.ts` so exported `.eml` files and
 // downloaded attachments get the same templated, cross-platform-safe filenames.
 
-// Allow any Unicode letter or digit (so umlauts, accents, CJK survive) plus a
-// small set of safe punctuation. Everything else - emojis, RTL/zero-width
+// Allow any Unicode letter, digit or combining mark (so umlauts, accents, CJK
+// and the vowel signs of Hindi or Thai survive) plus a small set of safe punctuation. Everything else - emojis, RTL/zero-width
 // marks, control chars, and the filesystem-reserved `<>:"/\|?*` - collapses
 // to `_`. Keeps filenames usable across Android/iOS/desktop.
-const SAFE_CHARS = /[^\p{L}\p{N} _\-().,!@#&+=[\]{}']/gu;
+const SAFE_CHARS = /[^\p{L}\p{M}\p{N} _\-().,!@#&+=[\]{}']/gu;
+// They are combining marks too, but only pick an emoji's look.
+const VARIATION_SELECTORS = /[\uFE00-\uFE0F]/g;
+
+// Composed first (NFC), as macOS hands on decomposed names.
+function replaceUnsafeChars(input: string): string {
+  return input.normalize('NFC').replace(VARIATION_SELECTORS, '').replace(SAFE_CHARS, '_');
+}
 
 export type SpaceReplacement = 'keep' | 'underscore' | 'dash';
 
@@ -56,13 +64,20 @@ export const ATTACHMENT_TOKENS: { token: string; description: string }[] = [
 ];
 
 function sanitizePart(input: string, maxLen = 80): string {
-  const cleaned = input
-    .replace(SAFE_CHARS, '_')
+  const cleaned = replaceUnsafeChars(input)
     .replace(/_+/g, '_')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^[._-]+|[._-]+$/g, '');
   return cleaned.slice(0, maxLen);
+}
+
+/** A whole file name, shortened before its extension when it is too long. */
+function sanitizeFilename(input: string, maxLen = 200): string {
+  const cleaned = sanitizePart(input, Infinity);
+  if (cleaned.length <= maxLen) return cleaned;
+  const ext = /\.[^\s.]{1,16}$/.exec(cleaned)?.[0] ?? '';
+  return cleaned.slice(0, maxLen - ext.length).replace(/[\s._-]+$/, '') + ext;
 }
 
 function applyTransforms(input: string, opts: FilenameTransformOptions): string {
@@ -177,7 +192,7 @@ export function emailExportFilename(
   const cleaned = sanitizePart(rendered, 200);
   const transformed = applyTransforms(cleaned, opts);
   const stem = transformed.slice(0, 200) || 'email';
-  return `${stem}.eml`;
+  return fitToBytes(`${stem}.eml`, MAX_LOCAL_NAME_BYTES);
 }
 
 export function attachmentDownloadFilename(
@@ -189,8 +204,8 @@ export function attachmentDownloadFilename(
   const template = opts.template ?? DEFAULT_ATTACHMENT_TEMPLATE;
   if (!email) {
     const filename = (attachment.name || 'attachment').trim();
-    const cleaned = sanitizePart(filename, 200) || 'attachment';
-    return applyTransforms(cleaned, opts) || cleaned;
+    const cleaned = sanitizeFilename(filename) || 'attachment';
+    return fitToBytes(applyTransforms(cleaned, opts) || cleaned, MAX_LOCAL_NAME_BYTES);
   }
   const vars = attachmentVars(email, attachment);
   const rendered = template.replace(/\{(\w+)\}/g, (_, key: string) => {
@@ -198,18 +213,18 @@ export function attachmentDownloadFilename(
     if (value === undefined) return '';
     // Preserve dots in {filename} so the original extension survives the
     // sanitiser (it strips trailing dots otherwise).
-    return key === 'filename' ? value.replace(SAFE_CHARS, '_') : sanitizePart(value);
+    return key === 'filename' ? replaceUnsafeChars(value) : sanitizePart(value);
   });
   const templateMentionsExt = /\{(ext|filename)\}/.test(template);
-  const cleaned = sanitizePart(rendered, 200) || 'attachment';
+  const cleaned = (templateMentionsExt ? sanitizeFilename(rendered) : sanitizePart(rendered, 200)) || 'attachment';
   if (templateMentionsExt) {
-    return applyTransforms(cleaned, opts) || cleaned;
+    return fitToBytes(applyTransforms(cleaned, opts) || cleaned, MAX_LOCAL_NAME_BYTES);
   }
   const transformedStem = applyTransforms(cleaned, opts) || cleaned;
   const ext = vars.ext;
-  if (!ext) return transformedStem;
+  if (!ext) return fitToBytes(transformedStem, MAX_LOCAL_NAME_BYTES);
   const transformedExt = opts.lowercase ? ext.toLocaleLowerCase() : ext;
-  return `${transformedStem}.${transformedExt}`;
+  return fitToBytes(`${transformedStem}.${transformedExt}`, MAX_LOCAL_NAME_BYTES);
 }
 
 // Build a synthetic email for previewing templates in the settings UI.

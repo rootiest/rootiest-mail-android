@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { createPersistStorage } from './persist-storage';
@@ -10,6 +10,7 @@ import {
   setPolicyLockedWriteListener,
   useSettingsStore,
 } from './settings-store';
+import { useNetworkStore } from './network-store';
 import { useToastStore } from './toast-store';
 import { useLocaleStore } from './locale-store';
 import { jmapClient } from '../api/jmap-client';
@@ -32,6 +33,7 @@ import {
   type SettingsRules,
   type WebmailLinks,
 } from '../lib/org-policy';
+import { setTrustedAuthservIds } from '../lib/trusted-authserv';
 import { BUILTIN_THEMES } from '../theme/builtin-themes';
 import { startOrgPolicyEffects } from '../lib/org-policy-effects';
 
@@ -56,11 +58,13 @@ export interface CachedPolicy {
   /** Only in policies cached before configByAccount; the config now has its own entry. */
   links?: WebmailLinks;
   /**
-   * The rule pushWithoutContent, kept from the last full policy for the
-   * account while the webmail answers without saying what the rule is (the
-   * public subset, or anything else): only a full policy turns it off again.
+   * The rule pushWithoutContent, kept while the webmail answers without
+   * saying what the rule is. `true` is from a full policy for the account,
+   * and only a full policy turns it off again. 'everyone' is from the public
+   * subset, which knows only the rule for everyone (password logins get no
+   * other answer), and any answer that says the rule is off ends it.
    */
-  pushWithoutContent?: true;
+  pushWithoutContent?: true | 'everyone';
 }
 
 /** The last answer of the webmail's /api/config, kept apart from the policy (an older webmail has no policy route). */
@@ -88,8 +92,12 @@ interface PolicyState {
 
   /** Resolve and apply the cached policy of this account (the active one). */
   activate: (accountId: string | null) => void;
-  /** Fetch the account's policy from its webmail, cache it, and apply it when it is the active one. */
-  refresh: (accountId: string) => Promise<void>;
+  /**
+   * Fetch the account's policy and config from its webmail, cache them, and
+   * apply them when it is the active one. Resolves to false when either did
+   * not come, so that it is worth asking again.
+   */
+  refresh: (accountId: string) => Promise<boolean>;
   /** Drop the cached policies of accounts no longer in the registry. */
   prune: (accountIds: readonly string[]) => void;
 }
@@ -176,10 +184,31 @@ export function pushSubjectsFor(account: AccountEntry): PolicySubject[] {
  * rule is a boolean there; an answer without it says nothing about it.
  */
 function isFullAnswer(answer: { policy: OrgPolicy; partial: boolean }): boolean {
-  if (answer.partial) return false;
-  const devices = answer.policy.organisation?.devices;
-  return !!devices && typeof devices === 'object'
-    && typeof (devices as Record<string, unknown>).pushWithoutContent === 'boolean';
+  return !answer.partial && statedPushRule(answer.policy) !== undefined;
+}
+
+/** What an answer says the rule pushWithoutContent is for everyone; undefined when it doesn't say. */
+function statedPushRule(policy: OrgPolicy): boolean | undefined {
+  const devices = policy.organisation?.devices;
+  const rule = devices && typeof devices === 'object'
+    ? (devices as Record<string, unknown>).pushWithoutContent
+    : undefined;
+  return typeof rule === 'boolean' ? rule : undefined;
+}
+
+/** The rule to keep beside `fetched` from what was cached before (CachedPolicy.pushWithoutContent). */
+function keptPushRule(
+  fetched: { policy: OrgPolicy; partial: boolean },
+  previous: CachedPolicy,
+  account: AccountEntry,
+): CachedPolicy['pushWithoutContent'] {
+  if (isFullAnswer(fetched)) return undefined;
+  if (previous.pushWithoutContent === true) return true;
+  if (isFullAnswer(previous)) {
+    return pushSubjectsFor(account).some((subject) => pushWithoutContent(previous.policy, subject)) ? true : undefined;
+  }
+  if (statedPushRule(fetched.policy) !== undefined) return undefined;
+  return previous.pushWithoutContent ?? (statedPushRule(previous.policy) ? 'everyone' : undefined);
 }
 
 function isSecureUrl(url: string): boolean {
@@ -253,9 +282,10 @@ export async function fetchWebmailLinks(webmailUrl: string): Promise<WebmailLink
 /** The account's Authorization header when the live client serves it with a token. */
 async function bearerFor(account: AccountEntry): Promise<{ authorization: string; serverUrl: string } | null> {
   if (!sameClientAccount(account) || !jmapClient.usesBearerAuth) return null;
+  const { login } = jmapClient;
   try {
     await jmapClient.ensureFreshToken();
-    return { authorization: jmapClient.authHeader, serverUrl: account.serverUrl };
+    return { authorization: jmapClient.authHeaderFor(login), serverUrl: account.serverUrl };
   } catch {
     return null;
   }
@@ -282,7 +312,7 @@ function shareNotificationRuleWithExtension(accountId: string, account: AccountE
     .catch(() => undefined);
 }
 
-const refreshes = new Map<string, Promise<void>>();
+const refreshes = new Map<string, Promise<boolean>>();
 
 export const usePolicyStore = create<PolicyState>()(
   persist(
@@ -313,6 +343,7 @@ export const usePolicyStore = create<PolicyState>()(
           links: links ?? {},
           configPending: !!account?.webmailUrl && !links,
         });
+        setTrustedAuthservIds(links?.trustedAuthservIds);
         useSettingsStore.getState().applyPolicyRules(rules);
       },
 
@@ -322,23 +353,19 @@ export const usePolicyStore = create<PolicyState>()(
         const run = (async () => {
           const account = useAccountStore.getState().getAccountById(accountId);
           const webmailUrl = account?.webmailUrl;
-          if (!account || !webmailUrl) return;
+          if (!account || !webmailUrl) return true;
           const auth = await bearerFor(account);
           const [fetched, links] = await Promise.all([fetchOrgPolicy(webmailUrl, auth), fetchWebmailLinks(webmailUrl)]);
           // Offline: keep what is cached. A webmail without the policy route
           // still has its config.
-          if (!fetched && !links) return;
+          if (!fetched && !links) return false;
           // Signed out of the account meanwhile.
-          if (!useAccountStore.getState().getAccountById(accountId)) return;
+          if (!useAccountStore.getState().getAccountById(accountId)) return true;
           const previous = get().byAccount[accountId];
           const legacyLinks = previous?.webmailUrl === webmailUrl ? previous.links : undefined;
-          // Only a full answer, one that says what the rule is, decides it;
-          // the public subset, or any other answer without it, leaves the
-          // stored rule as it is.
-          const holdsPushRule = !!fetched && !isFullAnswer(fetched) && previous?.webmailUrl === webmailUrl && (
-            previous.pushWithoutContent === true
-            || (isFullAnswer(previous) && pushSubjectsFor(account).some((subject) => pushWithoutContent(previous.policy, subject)))
-          );
+          const pushRule = fetched && previous?.webmailUrl === webmailUrl
+            ? keptPushRule(fetched, previous, account)
+            : undefined;
           set({
             ...(fetched ? {
               byAccount: {
@@ -348,7 +375,7 @@ export const usePolicyStore = create<PolicyState>()(
                   partial: fetched.partial,
                   fetchedAt: Date.now(),
                   webmailUrl,
-                  ...(holdsPushRule ? { pushWithoutContent: true as const } : {}),
+                  ...(pushRule ? { pushWithoutContent: pushRule } : {}),
                 },
               },
             } : {}),
@@ -362,6 +389,7 @@ export const usePolicyStore = create<PolicyState>()(
           });
           if (useAuthStore.getState().activeAccountId === accountId) get().activate(accountId);
           if (fetched) shareNotificationRuleWithExtension(accountId, account);
+          return !!fetched && !!links;
         })().finally(() => refreshes.delete(accountId));
         refreshes.set(accountId, run);
         return run;
@@ -422,7 +450,8 @@ let syncStarted = false;
  * Keep the policy following the active account: the cached one applies at
  * once (also offline), and it is fetched again on start and on every
  * account switch, once the account's session is up (its token is needed).
- * Returns the unsubscribe.
+ * When the webmail didn't answer, it is asked again as soon as the app or the
+ * network comes back. Returns the unsubscribe.
  */
 export function startPolicySync(): () => void {
   if (syncStarted) return () => undefined;
@@ -449,7 +478,9 @@ export function startPolicySync(): () => void {
     }
     if (id && auth.session && fetchedFor !== id) {
       fetchedFor = id;
-      void usePolicyStore.getState().refresh(id);
+      void usePolicyStore.getState().refresh(id).then((answered) => {
+        if (!answered && fetchedFor === id) fetchedFor = null;
+      });
     }
   };
 
@@ -481,11 +512,20 @@ export function startPolicySync(): () => void {
     }
   });
 
+  const appState = AppState.addEventListener('change', (next) => {
+    if (next === 'active') whenHydrated(follow);
+  });
+  const offNetwork = useNetworkStore.subscribe((state, prev) => {
+    if (state.online && !prev.online) whenHydrated(follow);
+  });
+
   const offEffects = startOrgPolicyEffects();
 
   return () => {
     offAuth();
     offAccounts();
+    appState.remove();
+    offNetwork();
     offEffects();
     setPolicyLockedWriteListener(null);
     syncStarted = false;

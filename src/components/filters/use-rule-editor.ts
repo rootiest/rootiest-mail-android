@@ -11,7 +11,7 @@ import { hasPeriod } from '../../lib/sieve/period';
 import { periodError, periodFromInput, periodToInput } from '../../lib/sieve/rule-period';
 import { ruleForwards, ruleStops } from '../../lib/sieve/forward-limit';
 import { buildMailboxTargets } from '../../lib/sieve/rule-actions';
-import { appliesToExisting, skipsJunk, type ApplyScope } from '../../lib/sieve/rule-scope';
+import { appliesToExisting, includesJunk, skipsJunk, type ApplyScope } from '../../lib/sieve/rule-scope';
 import type { RulePreview } from '../../lib/sieve/rule-preview';
 import {
   inputStringToValue,
@@ -28,6 +28,7 @@ import {
   formatSize,
   keepActionOrder,
   parseSize,
+  sizeInBytes,
   type Checklist,
   type ChecklistKey,
   type ChecklistProblem,
@@ -89,8 +90,25 @@ function regexInvalid(c: FilterCondition): boolean {
   return (Array.isArray(c.value) ? c.value : [c.value]).some((v) => !isValidSieveRegex(v));
 }
 
-export function editedConditions(conditions: FilterCondition[]): FilterCondition[] {
+/** A condition in the editor. */
+export interface EditedCondition extends FilterCondition {
+  /** The unit picked for a size whose amount is empty, which `value` cannot hold. */
+  sizeUnit?: SizeUnit;
+}
+
+function sizeOf(c: EditedCondition): { amount: string; unit: SizeUnit } {
+  const value = valueToInputString(c.value);
+  const size = parseSize(value);
+  return c.sizeUnit !== undefined && sizeInBytes(value) === null ? { ...size, unit: c.sizeUnit } : size;
+}
+
+function withSize(c: EditedCondition, value: string, unit: SizeUnit): EditedCondition {
+  return { ...c, value, sizeUnit: sizeInBytes(value) === null ? unit : undefined };
+}
+
+export function editedConditions(conditions: EditedCondition[]): FilterCondition[] {
   return conditions
+    .map(({ sizeUnit: _sizeUnit, ...c }): FilterCondition => c)
     .map((c) => {
       if (takesNoValue(c) || c.field === 'size' || typeof c.value !== 'string' || usesRegex(c)) return c;
       return { ...c, value: inputStringToValue(c.value) };
@@ -117,7 +135,7 @@ export interface RuleEditorOptions {
   regexSupported?: boolean;
   offerApplyToExisting?: boolean;
   applyExistingFolder?: string;
-  previewMatches?: (rule: FilterRule, options: { skipJunk: boolean }) => Promise<RulePreview | null>;
+  previewMatches?: (rule: FilterRule, options: { skipJunk: boolean; includeJunk: boolean }) => Promise<RulePreview | null>;
   confirmTrash?: (question: { title: string; message: string; confirm: string; cancel: string }) => Promise<boolean>;
   onSave: (rule: FilterRule, options: { applyTo: ApplyScope }) => void;
 }
@@ -147,7 +165,7 @@ export function useRuleEditor(options: RuleEditorOptions) {
 
   const [name, setName] = useState(start?.name || '');
   const [matchType, setMatchType] = useState<'all' | 'any'>(start?.matchType || 'all');
-  const [conditions, setConditions] = useState<FilterCondition[]>(() =>
+  const [conditions, setConditions] = useState<EditedCondition[]>(() =>
     start?.conditions.length ? start.conditions.map((c) => ({ ...c })) : [emptyCondition()]);
   const [folded] = useState(() => foldStopAction(start?.actions ?? [], start?.stopProcessing ?? false));
   const [checklist, setChecklist] = useState<Checklist>(() => checklistFromActions(folded.actions));
@@ -269,17 +287,20 @@ export function useRuleEditor(options: RuleEditorOptions) {
   const problem: ChecklistProblem | null = checklistProblem(resolvedChecklist);
 
   const guardJunk = skipsJunk({ actions, includeSpam: includeSpam && filing });
+  const withJunk = includesJunk({ actions, includeSpam: includeSpam && filing });
   const newMailOnly = validConditions.some((c) => c.field === 'delivered_to');
   const previewKey = previewMatches && validConditions.length > 0 && !newMailOnly
     && !validConditions.some(regexInvalid) && activeFrom !== null && activeUntil !== null
-    ? JSON.stringify([matchType, validConditions, guardJunk, activeFrom ?? null, activeUntil ?? null])
+    ? JSON.stringify([matchType, validConditions, guardJunk, withJunk, activeFrom ?? null, activeUntil ?? null])
     : null;
   const [preview, setPreview] = useState<{ key: string; result: RulePreview | null } | null>(null);
   const previewRef = useRef(previewMatches);
   previewRef.current = previewMatches;
   useEffect(() => {
     if (!previewKey || !previewRef.current) return;
-    const [type, conds, junk, from, until] = JSON.parse(previewKey) as [FilterRule['matchType'], FilterCondition[], boolean, string | null, string | null];
+    const [type, conds, skipJunk, includeJunk, from, until] = JSON.parse(previewKey) as [
+      FilterRule['matchType'], FilterCondition[], boolean, boolean, string | null, string | null,
+    ];
     let stale = false;
     const timer = setTimeout(() => {
       previewRef.current!(
@@ -287,7 +308,7 @@ export function useRuleEditor(options: RuleEditorOptions) {
           id: 'preview', name: '', enabled: true, matchType: type, conditions: conds, actions: [], stopProcessing: false,
           activeFrom: from ?? undefined, activeUntil: until ?? undefined,
         },
-        { skipJunk: junk },
+        { skipJunk, includeJunk },
       )
         .then((result) => { if (!stale) setPreview({ key: previewKey, result }); })
         .catch(() => { if (!stale) setPreview({ key: previewKey, result: null }); });
@@ -387,7 +408,7 @@ export function useRuleEditor(options: RuleEditorOptions) {
       kind,
       kindLabel: kindLabel(kind),
       comparators,
-      size: condition.field === 'size' ? parseSize(valueToInputString(condition.value)) : null,
+      size: condition.field === 'size' ? sizeOf(condition) : null,
       takesValue: !takesNoValue(condition),
       text: valueToInputString(condition.value),
       placeholder: kind === 'attachment_type'
@@ -402,7 +423,7 @@ export function useRuleEditor(options: RuleEditorOptions) {
     };
   });
 
-  const updateCondition = (index: number, next: FilterCondition) =>
+  const updateCondition = (index: number, next: EditedCondition) =>
     setConditions((prev) => prev.map((c, i) => (i === index ? next : c)));
 
   const conditionActions = {
@@ -417,12 +438,12 @@ export function useRuleEditor(options: RuleEditorOptions) {
       if (JSON.stringify(parsed) !== JSON.stringify(condition.value)) updateCondition(index, { ...condition, value: parsed });
     },
     setSizeAmount: (index: number, amount: string) => {
-      const size = parseSize(valueToInputString(conditions[index].value));
-      updateCondition(index, { ...conditions[index], value: formatSize(amount, size.unit) || amount });
+      const { unit } = sizeOf(conditions[index]);
+      updateCondition(index, withSize(conditions[index], formatSize(amount, unit) || amount, unit));
     },
     setSizeUnit: (index: number, unit: SizeUnit) => {
-      const size = parseSize(valueToInputString(conditions[index].value));
-      updateCondition(index, { ...conditions[index], value: formatSize(size.amount, unit) });
+      const { amount } = sizeOf(conditions[index]);
+      updateCondition(index, withSize(conditions[index], formatSize(amount, unit), unit));
     },
     add: () => setConditions((prev) => [...prev, emptyCondition()]),
     remove: (index: number) => setConditions((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== index))),

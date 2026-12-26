@@ -23,7 +23,10 @@ const calendarStore = vi.hoisted(() => ({
   fetchCalendars: vi.fn(async () => undefined),
   refresh: vi.fn(async () => undefined),
 }));
-const { CalendarAccountChangedError } = vi.hoisted(() => ({
+const { CalendarAccountChangedError, ImportRefusedError } = vi.hoisted(() => ({
+  ImportRefusedError: class ImportRefusedError extends Error {
+    constructor(message: string, readonly interrupted = false) { super(message); }
+  },
   CalendarAccountChangedError: class CalendarAccountChangedError extends Error {
     constructor() {
       super('The account changed while the calendar was loading or saving.');
@@ -34,6 +37,7 @@ vi.mock('../calendar-store', () => ({
   useCalendarStore: { getState: () => calendarStore },
   calendarStoreGeneration: () => calendarStore.generation,
   CalendarAccountChangedError,
+  ImportRefusedError,
 }));
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
@@ -253,6 +257,17 @@ describe('subscriptions of a server that was replaced (0.16.23 to 1.0)', () => {
     expect(calendarApi.deleteCalendar).toHaveBeenCalledWith('c', 'acc-1');
   });
 
+  it('leaves the subscription of another account alone', async () => {
+    const theirs = mine({ localAccountId: OTHER });
+    useCalendarSubscriptionsStore.setState({ subscriptions: [theirs] });
+
+    await useCalendarSubscriptionsStore.getState().updateSubscription('mine', { url: 'https://feeds.example/other.ics' });
+    await useCalendarSubscriptionsStore.getState().removeSubscription('mine');
+
+    expect(useCalendarSubscriptionsStore.getState().subscriptions).toEqual([theirs]);
+    expect(calendarApi.deleteCalendar).not.toHaveBeenCalled();
+  });
+
   it('renames only a calendar that carries the subscription name', async () => {
     vi.mocked(calendarApi.getCalendarName).mockResolvedValue('Personal');
     useCalendarSubscriptionsStore.setState({ subscriptions: [mine()] });
@@ -456,6 +471,25 @@ describe('refreshing a subscription', () => {
     expect(calendarStore.importEvents).not.toHaveBeenCalled();
   });
 
+  it('is done when the server takes none of the events still missing, and says so', async () => {
+    calendarStore.importEvents.mockRejectedValueOnce(new ImportRefusedError('The event could not be imported'));
+
+    await useCalendarSubscriptionsStore.getState().syncSubscription('feed');
+
+    expect(only().lastSyncAt).toBeGreaterThan(5);
+    expect(only().lastError).toBe('The event could not be imported');
+    // What the sync changed itself still shows.
+    expect(calendarStore.refresh).toHaveBeenCalled();
+  });
+
+  it('stays due when the connection broke while the events were imported', async () => {
+    calendarStore.importEvents.mockRejectedValueOnce(new ImportRefusedError('Network request failed', true));
+
+    await useCalendarSubscriptionsStore.getState().syncSubscription('feed');
+
+    expect(only()).toMatchObject({ lastSyncAt: 5, lastError: 'Network request failed' });
+  });
+
   it('counts the calendar store stopping for an account switch as no failure of the subscription', async () => {
     calendarStore.importEvents.mockRejectedValueOnce(new CalendarAccountChangedError());
 
@@ -499,6 +533,26 @@ describe('refreshing a subscription', () => {
       expect(calendarApi.deleteEvents).not.toHaveBeenCalled();
       expect(calendarApi.updateEvent).not.toHaveBeenCalled();
       expect(only().lastError).toMatch(/6 of the 10/);
+    });
+
+    it('drops them when the subscription was given another address', async () => {
+      const others = [{ uid: 'n1', title: 'Other feed', start: '2027-01-02T10:00:00' }];
+      vi.mocked(calendarApi.parseCalendarBlob).mockResolvedValue(others as never);
+
+      // The first try fails: the next one still drops them.
+      vi.mocked(globalThis.fetch).mockResolvedValueOnce({ ok: false, status: 503, headers: { get: () => null } } as unknown as Response);
+      await useCalendarSubscriptionsStore.getState().updateSubscription('feed', { url: 'https://feeds.example/other.ics' });
+      expect(calendarApi.deleteEvents).not.toHaveBeenCalled();
+
+      await useCalendarSubscriptionsStore.getState().syncSubscription('feed');
+      expect(calendarApi.deleteEvents).toHaveBeenCalledWith(mirror.map((e) => e.id), undefined, 'acc-1');
+      expect(only().lastError).toBeNull();
+
+      // From then on the new feed is watched as any other.
+      vi.mocked(calendarApi.deleteEvents).mockClear();
+      await useCalendarSubscriptionsStore.getState().syncSubscription('feed');
+      expect(calendarApi.deleteEvents).not.toHaveBeenCalled();
+      expect(only().lastError).toMatch(/10 of the 10/);
     });
 
     it('drops them when half of them left', async () => {

@@ -4,8 +4,15 @@
 
 import { addDays, startOfDay } from './format';
 import type { EventItem, TaskItem, WidgetSnapshot } from './snapshot';
+import type { FirstDayOfWeek } from '../stores/settings-store';
+import { toZonedDisplayDate } from '../lib/calendar-timezone';
 
 const DAY = 86400000;
+
+/** `now` as the calendar shows it: what event and task times are compared with. */
+export function calendarNow(s: Pick<WidgetSnapshot, 'calendarTimeZone'>, now: number): number {
+  return s.calendarTimeZone ? toZonedDisplayDate(new Date(now), s.calendarTimeZone).getTime() : now;
+}
 
 /** Events overlapping [dayStart, dayStart + 1 day), all-day first, then by start. */
 export function eventsOnDay(events: EventItem[], dayStart: number): EventItem[] {
@@ -15,9 +22,9 @@ export function eventsOnDay(events: EventItem[], dayStart: number): EventItem[] 
     .sort((a, b) => (a.allDay === b.allDay ? a.start - b.start : a.allDay ? -1 : 1));
 }
 
-/** Timed events that have not ended yet, soonest first. */
+/** Timed events that have not ended yet, soonest first, without the ones the user declined. */
 export function upcomingTimed(events: EventItem[], now: number): EventItem[] {
-  return events.filter((e) => !e.allDay && e.end > now).sort((a, b) => a.start - b.start);
+  return events.filter((e) => !e.allDay && e.end > now && e.myStatus !== 'declined').sort((a, b) => a.start - b.start);
 }
 
 /** The next timed event (running or upcoming) and whether it has started. */
@@ -47,8 +54,8 @@ export function agendaDays(events: EventItem[], now: number, maxDays: number, ho
   return out;
 }
 
-/** Start of the week containing `ms` for the given first weekday (0 Sun, 1 Mon). */
-export function startOfWeek(ms: number, weekStart: 0 | 1): number {
+/** Start of the week containing `ms` for the given first weekday (0 Sun, 1 Mon, 6 Sat). */
+export function startOfWeek(ms: number, weekStart: FirstDayOfWeek): number {
   const day = startOfDay(ms);
   const dow = new Date(day).getDay();
   const diff = (dow - weekStart + 7) % 7;
@@ -65,7 +72,7 @@ export interface MonthCell {
 }
 
 /** The month containing `now` as whole weeks (5 or 6 rows). */
-export function monthGrid(events: EventItem[], now: number, weekStart: 0 | 1): MonthCell[][] {
+export function monthGrid(events: EventItem[], now: number, weekStart: FirstDayOfWeek): MonthCell[][] {
   const first = new Date(now);
   first.setDate(1);
   first.setHours(0, 0, 0, 0);
@@ -118,6 +125,11 @@ export function busyBlocks(events: EventItem[], dayStart: number, startHour = 8,
       to: (Math.min(e.end, winEnd) - winStart) / span,
       color: e.color,
     }));
+}
+
+/** The events that take time out of the day: not the declined ones, nor those shown as free. */
+export function blockingEvents(events: EventItem[]): EventItem[] {
+  return events.filter((e) => e.myStatus !== 'declined' && !e.free);
 }
 
 export interface FreeTime {
@@ -187,11 +199,12 @@ export function tasksDueNow(tasks: TaskItem[], now: number): TaskItem[] {
 
 /**
  * The event a countdown should point at: the next all-day or multi-day event
- * that starts after today, else the next timed event on a later day.
+ * that starts after today, else the next timed event on a later day. Not one
+ * the user declined.
  */
 export function countdownTarget(events: EventItem[], now: number): EventItem | null {
   const tomorrow = addDays(startOfDay(now), 1);
-  const later = events.filter((e) => e.start >= tomorrow).sort((a, b) => a.start - b.start);
+  const later = events.filter((e) => e.start >= tomorrow && e.myStatus !== 'declined').sort((a, b) => a.start - b.start);
   return later.find((e) => e.allDay || e.end - e.start >= DAY) ?? later[0] ?? null;
 }
 

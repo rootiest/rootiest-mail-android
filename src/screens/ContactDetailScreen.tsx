@@ -11,19 +11,23 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ArrowLeft, Pencil, Trash2, Mail, Phone, MessageSquare, Share2, MapPin,
-  Building, Cake, Heart, Globe, Tag, Users, FileText, BookUser,
-  Copy, MoreHorizontal, Calendar as CalendarIcon, UserCircle, Languages,
-  Clock, KeyRound, FolderInput, Plus,
+  Building, Cake, Heart, Globe, Tag, Users, UsersGroup,
+  Copy, Calendar as CalendarIcon, UserCircle, Languages,
+  Clock, KeyRound, FolderInput,
+  Download, StickyNote,
+  CopyPlus,
+  Book, UsersPlus,
+  MoreVertical,
 } from '../components/icons';
 import type { RootStackParamList } from '../navigation/types';
 import { openExternalUrl } from '../lib/open-url';
 import type { ContactCard } from '../api/types';
-import { useContactsStore } from '../stores/contacts-store';
+import { selectGroupMembers, selectGroupsForContact, useContactsStore } from '../stores/contacts-store';
 import {
   getContactDisplayName, getContactPrimaryEmail, getContactPhotoRef,
   getPrimaryOrg, formatPartialDate, formatAddress,
   getContactKeywords, isGroup, getCompletedYears, getPhoneFeatures,
-  getActiveContexts, getPrimaryNickname,
+  getActiveContexts, getPrimaryNickname, copiedContactName,
 } from '../lib/contact-utils';
 import { inlineContactMedia, inlineContactMediaForExport } from '../lib/contact-media';
 import { contactToVCard } from '../lib/vcard';
@@ -97,6 +101,10 @@ function genderLabel(value: string, t: TranslateFn): string {
   switch (value) {
     case 'masculine': return t('contacts.detail.gender_masculine', 'Male');
     case 'feminine': return t('contacts.detail.gender_feminine', 'Female');
+    case 'neuter': return t('contacts.detail.gender_neuter', 'Neuter');
+    case 'common': return t('contacts.detail.gender_common', 'Common');
+    case 'animate': return t('contacts.detail.gender_animate', 'Animate');
+    case 'inanimate': return t('contacts.detail.gender_inanimate', 'Inanimate');
     case 'other': return t('contacts.detail.gender_other', 'Other');
     case 'none': return t('contacts.detail.gender_none', 'Not applicable');
     case 'unknown': return t('contacts.detail.gender_unknown', 'Unknown');
@@ -165,14 +173,15 @@ export default function ContactDetailScreen() {
   // Every hook runs before the not-found return: deleting the contact (or a
   // sync removing it) re-renders this screen without it, and a hook that only
   // ran with a contact crashed React with "fewer hooks than expected".
-  const members = contact?.members;
-  const memberContacts = React.useMemo(() => {
-    if (!members) return [];
-    const memberIds = Object.keys(members).filter((k) => members[k]);
-    return memberIds
-      .map((mid) => allContacts.find((c) => c.id === mid || c.uid === mid))
-      .filter(Boolean) as ContactCard[];
-  }, [members, allContacts]);
+  const memberContacts = React.useMemo(
+    () => (contact?.members ? selectGroupMembers({ contacts: allContacts }, contact.id) : []),
+    [contact, allContacts],
+  );
+  const memberOfGroups = React.useMemo(
+    () => (contact && !isGroup(contact) ? selectGroupsForContact({ contacts: allContacts }, contact) : []),
+    [contact, allContacts],
+  );
+  const updateContact = useContactsStore((s) => s.updateContact);
 
   if (!contact) {
     return (
@@ -324,11 +333,9 @@ export default function ContactDetailScreen() {
       updated: _updated,
       ...rest
     } = contact;
-    const baseName =
-      t('contacts.detail.copy_name', '{name} (Copy)', { name: rest.name?.full || name });
     const draft: Partial<ContactCard> = {
       ...rest,
-      name: rest.name ? { ...rest.name, full: baseName } : { full: baseName },
+      name: copiedContactName(rest.name, name, (original) => t('contacts.detail.copy_name', '{name} (Copy)', { name: original })),
     };
     try {
       // A blobId names the bytes embedded in the source card (Stalwart 1.0);
@@ -354,13 +361,18 @@ export default function ContactDetailScreen() {
   // In an address book shared read-only: no Edit, Move or Delete.
   const readOnly = isContactReadOnly(contact, addressBooks);
   const moreItems = [
+    !!phone && {
+      icon: <MessageSquare size={16} color={c.text} />,
+      label: t('contacts.detail.sms', 'SMS'),
+      onPress: () => openSms(phone),
+    },
     !isGroup(contact) && {
-      icon: <Copy size={16} color={c.text} />,
+      icon: <CopyPlus size={16} color={c.text} />,
       label: t('contacts.context_menu.duplicate', 'Duplicate'),
       onPress: () => { void doDuplicate(); },
     },
     !isGroup(contact) && {
-      icon: <Users size={16} color={c.text} />,
+      icon: <UsersPlus size={16} color={c.text} />,
       label: t('contacts.context_menu.add_to_group', 'Add to group'),
       onPress: () => setGroupPickerOpen(true),
     },
@@ -370,7 +382,7 @@ export default function ContactDetailScreen() {
       onPress: () => setMoveOpen(true),
     },
     {
-      icon: <Share2 size={16} color={c.text} />,
+      icon: <Download size={16} color={c.text} />,
       label: t('contacts.context_menu.export_vcard', 'Export as vCard'),
       onPress: () => { void doShare(); },
     },
@@ -402,70 +414,82 @@ export default function ContactDetailScreen() {
         <Text style={styles.headerTitle} numberOfLines={1}>
           {isGroup(contact) ? t('contacts.group', 'Group') : t('contacts.contact', 'Contact')}
         </Text>
-        <View style={styles.headerActions}>
-          {!readOnly && (
-            <Pressable
-              onPress={() => navigation.navigate('ContactForm', { contactId: contact.id })}
-              style={styles.headerBtn}
-              hitSlop={8}
-              accessibilityRole="button"
-              onLongPress={showButtonName}
-              accessibilityLabel={t('contacts.context_menu.edit', 'Edit')}
-            >
-              <Pencil size={18} color={c.text} />
-            </Pressable>
-          )}
-          <Pressable
-            onPress={() => setMoreOpen(true)}
-            style={styles.headerBtn}
-            hitSlop={8}
-            accessibilityRole="button"
-            onLongPress={showButtonName}
-            accessibilityLabel={t('contacts.detail.more_actions', 'More actions')}
-          >
-            <MoreHorizontal size={20} color={c.text} />
-          </Pressable>
-        </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.hero}>
-          {photo ? (
-            <ContactPhoto
-              photo={photo}
-              style={styles.heroPhoto}
-              fallback={<SenderAvatar name={name} email={email} size={96} photo={null} />}
-            />
-          ) : (
-            <SenderAvatar name={name} email={email} size={96} photo={null} />
-          )}
-          <Text style={styles.heroName}>{name}</Text>
-          {!!nickname && <Text style={styles.heroNickname}>“{nickname}”</Text>}
-          {subtitleParts.length > 0 && (
-            <Text style={styles.heroSubtitle}>{subtitleParts.join(' · ')}</Text>
-          )}
-          {isGroup(contact) && groupMembersCount > 0 && (
-            <Text style={styles.heroSubtitle}>
-              {t('contacts.groups.member_count', '{count, plural, =0 {No members} one {1 member} other {# members}}', { count: groupMembersCount })}
-            </Text>
-          )}
-        </View>
+        <View style={styles.identityBlock}>
+          <View style={styles.identityRow}>
+            {photo ? (
+              <ContactPhoto
+                photo={photo}
+                style={styles.heroPhoto}
+                fallback={<SenderAvatar name={name} email={email} size={56} photo={null} />}
+              />
+            ) : (
+              <SenderAvatar name={name} email={email} size={56} photo={null} />
+            )}
+            <View style={styles.identityText}>
+              <Text style={styles.heroName} numberOfLines={2}>{name}</Text>
+              {!!nickname && <Text style={styles.heroNickname} numberOfLines={1}>“{nickname}”</Text>}
+              {subtitleParts.length > 0 && (
+                <Text style={styles.heroSubtitle} numberOfLines={1}>{subtitleParts.join(' · ')}</Text>
+              )}
+              {isGroup(contact) && groupMembersCount > 0 && (
+                <Text style={styles.heroSubtitle} numberOfLines={1}>
+                  {t('contacts.groups.member_count', '{count, plural, =0 {No members} one {1 member} other {# members}}', { count: groupMembersCount })}
+                </Text>
+              )}
+            </View>
+          </View>
 
-        <View style={styles.quickActions}>
-          {!!email && (
-            <QuickAction icon={<Mail size={18} color={c.primary} />} label={t('contacts.detail.email_default_label', 'Email')} onPress={() => openMail(email)} />
-          )}
-          {!!phone && (
-            <QuickAction icon={<Phone size={18} color={c.primary} />} label={t('contacts.context_menu.call', 'Call')} onPress={() => openTel(phone)} />
-          )}
-          {!!phone && (
-            <QuickAction icon={<MessageSquare size={18} color={c.primary} />} label={t('contacts.detail.sms', 'SMS')} onPress={() => openSms(phone)} />
-          )}
-          <QuickAction
-            icon={<Share2 size={18} color={c.primary} />}
-            label={t('contacts.detail.share', 'Share')}
-            onPress={() => { void doShare(); }}
-          />
+          <View style={styles.quickActions}>
+            {!!email && (
+              <Pressable
+                style={({ pressed }) => [styles.outlineActionBtn, pressed && styles.quickBtnPressed]}
+                onPress={() => openMail(email)}
+                accessibilityRole="button"
+              >
+                <Mail size={16} color={c.text} />
+                <Text style={styles.outlineActionLabel}>
+                  {t('contacts.context_menu.send_email', 'Send email')}
+                </Text>
+              </Pressable>
+            )}
+            {!!phone && (
+              <Pressable
+                style={({ pressed }) => [styles.outlineActionBtn, pressed && styles.quickBtnPressed]}
+                onPress={() => openTel(phone)}
+                accessibilityRole="button"
+              >
+                <Phone size={16} color={c.text} />
+                <Text style={styles.outlineActionLabel}>
+                  {t('contacts.context_menu.call', 'Call')}
+                </Text>
+              </Pressable>
+            )}
+            {!readOnly && (
+              <Pressable
+                style={({ pressed }) => [styles.outlineIconBtn, pressed && styles.quickBtnPressed]}
+                onPress={() => navigation.navigate('ContactForm', { contactId: contact.id })}
+                hitSlop={6}
+                accessibilityRole="button"
+                onLongPress={showButtonName}
+                accessibilityLabel={t('contacts.context_menu.edit', 'Edit')}
+              >
+                <Pencil size={16} color={c.text} />
+              </Pressable>
+            )}
+            <Pressable
+              style={({ pressed }) => [styles.outlineIconBtn, pressed && styles.quickBtnPressed]}
+              onPress={() => setMoreOpen(true)}
+              hitSlop={6}
+              accessibilityRole="button"
+              onLongPress={showButtonName}
+              accessibilityLabel={t('contacts.detail.more_actions', 'More actions')}
+            >
+              <MoreVertical size={18} color={c.text} />
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.sections}>
@@ -553,9 +577,9 @@ export default function ContactDetailScreen() {
             <Section icon={<Building size={16} color={c.textMuted} />} label={t('contacts.detail.section_work', 'Work')}>
               {orgs.map((o, i) => (
                 <DetailRow key={`org-${i}`} label={t('contacts.detail.organization_label', 'Organization')}>
-                  <Text style={styles.value}>{o.name}</Text>
+                  {!!o.name && <Text style={styles.value}>{o.name}</Text>}
                   {!!(o.units && o.units.length) && (
-                    <Text style={styles.subValue}>{o.units.map((u) => u.name).join(', ')}</Text>
+                    <Text style={o.name ? styles.subValue : styles.value}>{o.units.map((u) => u.name).join(', ')}</Text>
                   )}
                 </DetailRow>
               ))}
@@ -714,7 +738,25 @@ export default function ContactDetailScreen() {
                         <Text style={[styles.value, styles.linkText]} numberOfLines={2}>{relatedName}</Text>
                       </Pressable>
                     ) : (
-                      <Text style={styles.value} numberOfLines={2}>{uri}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+                        <Text style={[styles.value, { flex: 1 }]} numberOfLines={2}>{uri}</Text>
+                        {!readOnly && (
+                          <Pressable
+                            onPress={() => {
+                              const next = { ...(contact.relatedTo ?? {}) };
+                              delete next[uri];
+                              void updateContact(contact.id, { relatedTo: next }).catch((err) =>
+                                Alert.alert(t('common.error', 'Error'), err instanceof Error ? err.message : String(err)),
+                              );
+                            }}
+                            hitSlop={8}
+                            accessibilityRole="button"
+                            accessibilityLabel={t('common.remove', 'Remove')}
+                          >
+                            <Text style={[styles.linkText, { fontSize: typography.caption.fontSize }]}>{t('common.remove', 'Remove')}</Text>
+                          </Pressable>
+                        )}
+                      </View>
                     )}
                   </DetailRow>
                 );
@@ -722,8 +764,24 @@ export default function ContactDetailScreen() {
             </Section>
           )}
 
+          {memberOfGroups.length > 0 && (
+            <Section icon={<UsersGroup size={16} color={c.textMuted} />} label={t('contacts.groups.title', 'Groups')}>
+              {memberOfGroups.map((g) => (
+                <Pressable
+                  key={g.id}
+                  style={styles.memberRow}
+                  onPress={() => navigation.push('GroupDetail', { groupId: g.id })}
+                  accessibilityRole="button"
+                >
+                  <UsersGroup size={18} color={c.textSecondary} />
+                  <Text style={styles.memberName} numberOfLines={1}>{getContactDisplayName(g) || t('contacts.group', 'Group')}</Text>
+                </Pressable>
+              ))}
+            </Section>
+          )}
+
           {memberContacts.length > 0 && (
-            <Section icon={<Users size={16} color={c.textMuted} />} label={t('contacts.groups.members_with_count', 'Members ({count})', { count: memberContacts.length })}>
+            <Section icon={<UsersGroup size={16} color={c.textMuted} />} label={t('contacts.groups.members_with_count', 'Members ({count})', { count: memberContacts.length })}>
               {memberContacts.map((m) => (
                 <Pressable
                   key={m.id}
@@ -747,7 +805,7 @@ export default function ContactDetailScreen() {
           )}
 
           {notes.length > 0 && (
-            <Section icon={<FileText size={16} color={c.textMuted} />} label={t('contacts.detail.notes', 'Notes')}>
+            <Section icon={<StickyNote size={16} color={c.textMuted} />} label={t('contacts.detail.notes', 'Notes')}>
               {notes.map((n, i) => (
                 <Text key={i} style={styles.noteText}>{n.note}</Text>
               ))}
@@ -755,7 +813,7 @@ export default function ContactDetailScreen() {
           )}
 
           {bookNames.length > 0 && (
-            <Section icon={<BookUser size={16} color={c.textMuted} />} label={t('contacts.address_books.address_book', 'Address Book')}>
+            <Section icon={<Book size={16} color={c.textMuted} />} label={t('contacts.address_books.address_book', 'Address Book')}>
               {bookNames.map((n, i) => (
                 <Text key={i} style={styles.value}>{n}</Text>
               ))}
@@ -800,7 +858,7 @@ export default function ContactDetailScreen() {
         onClose={() => setGroupPickerOpen(false)}
         items={[
           ...groups.map((g): MoreItem => ({
-            icon: <Users size={16} color={c.text} />,
+            icon: <UsersGroup size={16} color={c.text} />,
             label: getContactDisplayName(g) || t('contacts.group', 'Group'),
             onPress: () => {
               addContactsToGroup(g.id, [contact.id]).catch((err) => {
@@ -810,7 +868,7 @@ export default function ContactDetailScreen() {
           })),
           ...(groups.length > 0 ? [{ separator: true } as MoreItem] : []),
           {
-            icon: <Plus size={16} color={c.text} />,
+            icon: <UsersPlus size={16} color={c.text} />,
             label: t('contacts.groups.create_ellipsis', 'New group…'),
             onPress: () => navigation.navigate('ContactForm', { asGroup: true, memberIds: [contact.id] }),
           },
@@ -936,27 +994,6 @@ function DetailRow({
   );
 }
 
-function QuickAction({
-  icon, label, onPress,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  onPress: () => void;
-}) {
-  const c = useColors();
-  const styles = React.useMemo(() => makeStyles(c), [c]);
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.quickBtn, pressed && styles.quickBtnPressed]}
-      onPress={onPress}
-      accessibilityRole="button"
-    >
-      <View style={styles.quickIcon}>{icon}</View>
-      <Text style={styles.quickLabel}>{label}</Text>
-    </Pressable>
-  );
-}
-
 function makeStyles(c: ThemePalette) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: c.background },
@@ -980,45 +1017,65 @@ function makeStyles(c: ThemePalette) {
     headerTitle: { ...typography.h3, color: c.text, flex: 1, marginLeft: spacing.xs },
     headerActions: { flexDirection: 'row', gap: spacing.xs },
 
-    hero: {
-      alignItems: 'center',
-      paddingVertical: spacing.xl,
+    identityBlock: {
       paddingHorizontal: spacing.lg,
-      gap: 4,
+      paddingTop: spacing.lg,
+      paddingBottom: spacing.md,
+      gap: spacing.md,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.borderLight,
+      marginBottom: spacing.md,
+    },
+    identityRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    identityText: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
     },
     heroPhoto: {
-      width: 96,
-      height: 96,
-      borderRadius: 48,
+      width: 56,
+      height: 56,
+      borderRadius: 28,
       backgroundColor: c.surface,
     },
-    heroName: { ...typography.h2, color: c.text, textAlign: 'center', marginTop: spacing.sm },
-    heroNickname: { ...typography.body, color: c.textSecondary, fontStyle: 'italic', textAlign: 'center' },
-    heroSubtitle: { ...typography.body, color: c.textSecondary, textAlign: 'center' },
+    heroName: { ...typography.h2, color: c.text },
+    heroNickname: { ...typography.body, color: c.textSecondary, fontStyle: 'italic' },
+    heroSubtitle: { ...typography.body, color: c.textSecondary },
 
     quickActions: {
       flexDirection: 'row',
-      justifyContent: 'center',
-      gap: spacing.sm,
-      paddingHorizontal: spacing.lg,
-      paddingBottom: spacing.lg,
-    },
-    quickBtn: {
-      flex: 1,
       alignItems: 'center',
-      paddingVertical: spacing.md,
-      borderRadius: radius.md,
-      backgroundColor: c.surface,
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    outlineActionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
       gap: spacing.xs,
+      height: 36,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.background,
+    },
+    outlineActionLabel: {
+      ...typography.bodyMedium,
+      color: c.text,
+    },
+    outlineIconBtn: {
+      width: 36,
+      height: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.md,
     },
     quickBtnPressed: { backgroundColor: c.surfaceHover },
-    quickIcon: {
-      width: 32, height: 32,
-      alignItems: 'center', justifyContent: 'center',
-      borderRadius: radius.full,
-      backgroundColor: c.primaryBg,
-    },
-    quickLabel: { ...typography.caption, color: c.textSecondary },
 
     sections: {
       paddingHorizontal: spacing.lg,
@@ -1033,14 +1090,11 @@ function makeStyles(c: ThemePalette) {
     },
     sectionIcon: { width: 16 },
     sectionLabel: {
-      // Fill the row: shrink-wrapped, Android measured the letter-spaced
-      // label a few px short and wrapped its last word out of sight ("WOR").
       flex: 1,
-      ...typography.bodyMedium,
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: '600',
       color: c.textSecondary,
-      textTransform: 'uppercase',
-      fontSize: 11,
-      letterSpacing: 0.6,
     },
     sectionBody: {
       paddingLeft: spacing.lg + spacing.xs,

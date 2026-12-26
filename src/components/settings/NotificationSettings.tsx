@@ -8,10 +8,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { CheckCircle2, RefreshCw, XCircle } from '../icons';
+import { CheckCircle2, RefreshCw, AlertCircle } from '../icons';
 import Button from '../Button';
 import Dialog from '../Dialog';
-import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
+import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import { radius, spacing, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useAccountStore } from '../../stores/account-store';
@@ -52,6 +52,7 @@ import {
   saveUnifiedPushDistributor,
 } from '../../lib/unified-push';
 import { canBadgeAppIcon } from '../../lib/app-badge';
+import { intlLocale } from '../../lib/intl-locale';
 import { isAccountMuted, setAccountMuted } from '../../lib/notification-mutes';
 import { jmapClient } from '../../api/jmap-client';
 import { APP_NAME } from './AboutSettings';
@@ -81,10 +82,23 @@ const PHASE_KEYS: Record<PushSetupPhase, { key: string; fallback: string }> = {
   verify: { key: 'settings.notifications.push.phase_verify', fallback: 'Verification' },
 };
 
+function hourOptions(timeFormat: '12h' | '24h'): { value: string; label: string }[] {
+  return Array.from({ length: 24 }, (_, h) => {
+    const value = `${String(h).padStart(2, '0')}:00`;
+    if (timeFormat === '12h') {
+      const hour12 = h % 12 === 0 ? 12 : h % 12;
+      const suffix = h < 12 ? 'AM' : 'PM';
+      return { value, label: `${hour12}:00 ${suffix}` };
+    }
+    return { value, label: value };
+  });
+}
+
 export function NotificationSettings() {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
+  const locale = useLocaleStore((s) => s.locale);
   const username = useAuthStore((s) => s.username);
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const client = useAuthStore((s) => s.client);
@@ -93,6 +107,11 @@ export function NotificationSettings() {
   const hydrate = useSettingsStore((s) => s.hydrate);
   const update = useSettingsStore((s) => s.updateSetting);
   const emailEnabled = useSettingsStore((s) => s.emailNotificationsEnabled);
+  const doNotDisturb = useSettingsStore((s) => s.doNotDisturb);
+  const quietHoursEnabled = useSettingsStore((s) => s.quietHoursEnabled);
+  const quietHoursStart = useSettingsStore((s) => s.quietHoursStart);
+  const quietHoursEnd = useSettingsStore((s) => s.quietHoursEnd);
+  const timeFormat = useSettingsStore((s) => s.timeFormat);
   const notificationMutes = useSettingsStore((s) => s.notificationMutes);
   // Muting works through the server's emailPush filter (#78): offered only
   // where it exists, for the account this screen shows. Single folders are
@@ -112,6 +131,8 @@ export function NotificationSettings() {
   // Settings the organisation pins or hides (webmail notification-settings.tsx).
   const emailEnabledLocked = useSettingLocked('emailNotificationsEnabled');
   const emailEnabledHidden = useSettingHidden('emailNotificationsEnabled');
+  const doNotDisturbLocked = useSettingLocked('doNotDisturb');
+  const doNotDisturbHidden = useSettingHidden('doNotDisturb');
   const inboxOnlyLocked = useSettingLocked('pushNotifyInboxOnly');
   const inboxOnlyHidden = useSettingHidden('pushNotifyInboxOnly');
   const calEnabledLocked = useSettingLocked('calendarNotificationsEnabled');
@@ -123,6 +144,15 @@ export function NotificationSettings() {
   const inboxOnlyAvailable = supported && !!client && serverSupportsEmailPush();
   const upSupported = isUnifiedPushSupported();
   const [relayUrl, setRelayUrl] = useState(DEFAULT_RELAY_BASE_URL);
+  // The address last put into the field by the app: while the field holds
+  // anything else, someone is typing a new one, and a re-read leaves it.
+  const loadedRelayUrl = React.useRef(DEFAULT_RELAY_BASE_URL);
+  const relayUrlNow = React.useRef(relayUrl);
+  relayUrlNow.current = relayUrl;
+  const showRelayUrl = (url: string) => {
+    loadedRelayUrl.current = url;
+    setRelayUrl(url);
+  };
   const [transport, setTransport] = useState<PushTransport>(supportsFcm ? 'fcm' : 'unifiedpush');
   const [distributors, setDistributors] = useState<string[]>([]);
   const [savedDistributor, setSavedDistributor] = useState<string | null>(null);
@@ -149,15 +179,31 @@ export function NotificationSettings() {
     return () => sub.remove();
   }, []);
 
+  // A setup or disable that ends after an account switch says nothing about
+  // the account shown now: its own state is read instead.
+  const accountLeft = (accountId: string | null) => useAuthStore.getState().activeAccountId !== accountId;
+  const settledForOther = (accountId: string | null) => {
+    if (!accountLeft(accountId)) return false;
+    setPushStatus({ kind: 'idle' });
+    setRecheck((n) => n + 1);
+    return true;
+  };
+
   useEffect(() => {
     let cancelled = false;
+    // An error is never read over (shouldRecheckPushState), so one left here
+    // belongs to the account just left.
+    if (pushStatusKind.current === 'error') {
+      pushStatusKind.current = 'idle';
+      setPushStatus({ kind: 'idle' });
+    }
     void (async () => {
       const stored = await getStoredRelayBaseUrl();
       const enabled = activeAccountId ? await isPushActiveForAccount(activeAccountId) : false;
       // An enable or disable that started meanwhile has the final word.
       if (!shouldRecheckPushState(pushStatusKind.current)) return;
       if (cancelled) return;
-      if (stored) setRelayUrl(stored);
+      if (stored && relayUrlNow.current === loadedRelayUrl.current) showRelayUrl(stored);
       setPushEnabled(enabled);
       setPushStatus(enabled ? { kind: 'enabled' } : { kind: 'idle' });
       const storedTransport = await getStoredPushTransport();
@@ -178,14 +224,22 @@ export function NotificationSettings() {
 
   // `relay` is the relay an enable run just settled on: the field's state
   // has not caught up with it yet.
+  // Only the newest read sets the list, and only for the account shown: ids
+  // repeat across accounts, and Revoke acts on them.
+  const devicesRead = React.useRef(0);
   const refreshDevices = useCallback(async (relay?: string) => {
-    if (!activeAccountId || !client) return;
+    if (useAuthStore.getState().activeAccountId !== activeAccountId) return;
+    const read = ++devicesRead.current;
+    if (!activeAccountId || !client) {
+      setDevices({ kind: 'idle' });
+      return;
+    }
     setDevices({ kind: 'loading' });
     try {
       const list = await listPushDevices({ accountId: activeAccountId, relayBaseUrl: relay ?? trimmed });
-      setDevices({ kind: 'loaded', devices: list });
+      if (read === devicesRead.current) setDevices({ kind: 'loaded', devices: list });
     } catch {
-      setDevices({ kind: 'error' });
+      if (read === devicesRead.current) setDevices({ kind: 'error' });
     }
   }, [activeAccountId, client, trimmed]);
 
@@ -260,11 +314,24 @@ export function NotificationSettings() {
       accountLabel: username ?? undefined,
       forceRecreate,
     });
-    setRelayUrl(outcome.relayBaseUrl);
+    showRelayUrl(outcome.relayBaseUrl);
+    if (settledForOther(activeAccountId)) return;
     setPushEnabled(outcome.enabled);
     setPushStatus(outcome.error
       ? { kind: 'error', message: describeError(outcome.error) }
       : { kind: 'enabled' });
+    // A Google-free device falls back to UnifiedPush during setup (#186);
+    // re-read transport and distributors so the picker appears immediately.
+    const nextTransport = await getStoredPushTransport();
+    setTransport(supportsFcm ? nextTransport ?? 'fcm' : 'unifiedpush');
+    if (upSupported) {
+      const [upDistributors, upSaved] = await Promise.all([
+        getUnifiedPushDistributors(),
+        getSavedUnifiedPushDistributor(),
+      ]);
+      setDistributors(upDistributors);
+      setSavedDistributor(upSaved);
+    }
     void refreshDevices(outcome.relayBaseUrl);
   };
 
@@ -305,11 +372,13 @@ export function NotificationSettings() {
       const remaining = await readPushAccountIds();
       if (remaining.length === 0) {
         await setStoredRelayBaseUrl(null);
-        setRelayUrl(DEFAULT_RELAY_BASE_URL);
+        showRelayUrl(DEFAULT_RELAY_BASE_URL);
       }
+      if (settledForOther(activeAccountId)) return;
       setPushEnabled(false);
       setPushStatus({ kind: 'idle' });
     } catch (error) {
+      if (settledForOther(activeAccountId)) return;
       setPushStatus({ kind: 'error', message: describeError(error) });
     } finally {
       void refreshDevices();
@@ -323,11 +392,13 @@ export function NotificationSettings() {
     setRevokingId(device.id);
     try {
       await revokePushDevice({ accountId: activeAccountId, device, relayBaseUrl: trimmed });
-      if (device.isThisDevice) {
+      // A revoke never showed as busy, so the account shown now has its own state already, or a setup under way.
+      if (device.isThisDevice && !accountLeft(activeAccountId)) {
         setPushEnabled(false);
         setPushStatus({ kind: 'idle' });
       }
     } catch (error) {
+      if (accountLeft(activeAccountId)) return;
       setPushStatus({ kind: 'error', message: describeError(error) });
     } finally {
       setRevokingId(null);
@@ -351,6 +422,61 @@ export function NotificationSettings() {
 
   return (
     <View style={styles.container}>
+      {/* Pausing covers mail and calendar alike, so it has its own section on
+          top, as in the webmail (#253). */}
+      <SettingsSection title={t('ux_p3_words.dnd_title', 'Do not disturb')}>
+        {!doNotDisturbHidden && (
+          <SettingItem
+            label={t('settings.notifications.email.do_not_disturb', 'Pause notifications')}
+            description={t(
+              'settings.notifications.email.do_not_disturb_desc',
+              'Silence mail notifications and calendar reminders until you turn this off',
+            )}
+            locked={doNotDisturbLocked}
+          >
+            <ToggleSwitch
+              checked={doNotDisturb}
+              onChange={(v) => update('doNotDisturb', v)}
+              accessibilityLabel={t('settings.notifications.email.do_not_disturb', 'Pause notifications')}
+            />
+          </SettingItem>
+        )}
+        <SettingItem
+          label={t('settings.notifications.email.quiet_hours', 'Quiet hours')}
+          description={t(
+            'settings.notifications.email.quiet_hours_desc',
+            'Silence mail notifications on this device during a daily window',
+          )}
+          noBorder={quietHoursEnabled}
+        >
+          <ToggleSwitch
+            checked={quietHoursEnabled}
+            onChange={(v) => update('quietHoursEnabled', v)}
+            accessibilityLabel={t('settings.notifications.email.quiet_hours', 'Quiet hours')}
+          />
+        </SettingItem>
+        {quietHoursEnabled && (
+          <View style={styles.quietHoursRow}>
+            <View style={styles.quietHoursField}>
+              <Text style={styles.fieldDescription}>{t('settings.notifications.email.quiet_hours_start', 'Start')}</Text>
+              <Select
+                value={quietHoursStart}
+                onChange={(v) => update('quietHoursStart', v)}
+                options={hourOptions(timeFormat)}
+              />
+            </View>
+            <View style={styles.quietHoursField}>
+              <Text style={styles.fieldDescription}>{t('settings.notifications.email.quiet_hours_end', 'End')}</Text>
+              <Select
+                value={quietHoursEnd}
+                onChange={(v) => update('quietHoursEnd', v)}
+                options={hourOptions(timeFormat)}
+              />
+            </View>
+          </View>
+        )}
+      </SettingsSection>
+
       <SettingsSection
         title={t('settings.notifications.push.title', 'Notifications when {appName} is closed', { appName: APP_NAME })}
         description={t(
@@ -386,14 +512,18 @@ export function NotificationSettings() {
           <>
             {/* A build without FCM has only UnifiedPush: nothing to choose. */}
             {supportsFcm && (
-              <SettingItem
-                label={t('settings.notifications.push.transport_label', 'Delivery method')}
-                description={t(
-                  'settings.notifications.push.transport_desc',
-                  'How notifications reach this device: Google’s Firebase Cloud Messaging, or a UnifiedPush distributor app (such as ntfy) for Google-free delivery.',
-                )}
-              >
-                <View style={styles.row}>
+              <>
+                <SettingItem
+                  label={t('settings.notifications.push.transport_label', 'Delivery method')}
+                  description={t(
+                    'settings.notifications.push.transport_desc',
+                    'How notifications reach this device: Google’s Firebase Cloud Messaging, or a UnifiedPush distributor app (such as ntfy) for Google-free delivery.',
+                  )}
+                  noBorder
+                >
+                  <View />
+                </SettingItem>
+                <View style={styles.transportActions}>
                   <Button
                     variant={transport === 'fcm' ? 'default' : 'outline'}
                     size="sm"
@@ -411,7 +541,7 @@ export function NotificationSettings() {
                     {t('settings.notifications.push.transport_unifiedpush', 'UnifiedPush')}
                   </Button>
                 </View>
-              </SettingItem>
+              </>
             )}
             {transport === 'unifiedpush' && distributors.length === 0 && (
               <Text style={styles.errorText}>
@@ -488,7 +618,7 @@ export function NotificationSettings() {
         )}
         {pushStatus.kind === 'error' && (
           <View style={styles.errorRow} accessibilityRole="alert">
-            <XCircle size={14} color={c.error} />
+            <AlertCircle size={14} color={c.error} />
             <Text style={[styles.errorText, { flex: 1 }]}>{pushStatus.message}</Text>
           </View>
         )}
@@ -537,7 +667,7 @@ export function NotificationSettings() {
                       {relayStatusLabel(device.relayStatus)}
                       {device.expires
                         ? ` · ${t('settings.notifications.push.device_expires', 'Expires {date}', {
-                          date: new Date(device.expires).toLocaleDateString(),
+                          date: new Date(device.expires).toLocaleDateString(intlLocale(locale)),
                         })}`
                         : ''}
                     </Text>
@@ -764,6 +894,25 @@ function makeStyles(c: ThemePalette) {
     errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: spacing.sm },
     errorText: { ...typography.caption, color: c.error },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+    transportActions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+      paddingBottom: spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: c.border,
+    },
+    quietHoursRow: {
+      flexDirection: 'row',
+      gap: spacing.md,
+      paddingBottom: spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: c.border,
+    },
+    quietHoursField: {
+      flex: 1,
+      gap: spacing.xs,
+    },
     devicesHeader: {
       flexDirection: 'row',
       alignItems: 'center',

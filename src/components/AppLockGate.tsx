@@ -1,81 +1,151 @@
 import React from 'react';
-import { AppState, BackHandler, Modal, StyleSheet, Text, View } from 'react-native';
-import Button from './Button';
+import { AppState, BackHandler, Modal, StyleSheet, Text, View, type AppStateStatus } from 'react-native';
 import { Lock } from './icons';
-import { useColors } from '../theme/colors';
-import { spacing, typography, type ThemePalette } from '../theme/tokens';
-import { useLocaleStore } from '../stores/locale-store';
+import Button from './Button';
+import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
+import {
+  authenticateDevice,
+  getInitialAppLockEnabled,
+  isDeviceAuthInProgress,
+  isDevicePromptOpen,
+  isLeavingApp,
+  shouldLockAfterBackground,
+  syncNativeAppLockEnabled,
+} from '../lib/app-lock';
 import { useSettingsStore } from '../stores/settings-store';
-import { appLockChecking, checkAppLock, lockDue } from '../lib/app-lock';
+import { useLocaleStore } from '../stores/locale-store';
+import { useColors } from '../theme/colors';
 import { isRootiest, ROOTIEST_APP_NAME } from '../lib/rootiest';
+import { spacing, typography, type ThemePalette } from '../theme/tokens';
 
 const APP_NAME = isRootiest ? ROOTIEST_APP_NAME : 'Bulwark';
 
 /**
- * App lock (Settings > Security): covers the app when it opens, and when it
- * comes back after the chosen time in the background, until a fingerprint,
- * face or the device PIN unlocks it. Until the settings are loaded the app is
- * covered too, so nothing shows before the lock does.
+ * Full-screen device-credential lock gate (#203). Uses a native Modal so it
+ * covers every screen and open sheet, and raises an opaque cover while inactive
+ * so app-switcher snapshots never expose mail content. Until the settings are
+ * loaded the app is covered too, so nothing shows before the lock does.
  */
 export function AppLockGate() {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
   const hydrated = useSettingsStore((s) => s.hydrated);
-  const appLock = useSettingsStore((s) => s.appLock);
-  const [locked, setLocked] = React.useState(false);
-  const startedRef = React.useRef(false);
-  const backgroundSinceRef = React.useRef<number | null>(null);
+  const appLockEnabled = useSettingsStore((s) => s.appLockEnabled);
+  const appLockGraceSeconds = useSettingsStore((s) => s.appLockGraceSeconds);
 
-  // Locked from the start when the setting is on.
-  React.useEffect(() => {
-    if (!hydrated || startedRef.current) return;
-    startedRef.current = true;
-    if (appLock) setLocked(true);
-  }, [hydrated, appLock]);
+  const [locked, setLocked] = React.useState(() => getInitialAppLockEnabled());
+  const [privacyCover, setPrivacyCover] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [unlocking, setUnlocking] = React.useState(false);
 
-  // Turned off: nothing stays locked.
-  React.useEffect(() => {
-    if (!appLock) setLocked(false);
-  }, [appLock]);
+  const lockedRef = React.useRef(locked);
+  lockedRef.current = locked;
+  const initializedRef = React.useRef(false);
+  const backgroundedAtRef = React.useRef<number | null>(null);
+  const authenticatingRef = React.useRef(false);
+  const appStateRef = React.useRef<AppStateStatus>(AppState.currentState);
+
+  const promptUnlock = React.useCallback(async () => {
+    if (authenticatingRef.current) return;
+    authenticatingRef.current = true;
+    setUnlocking(true);
+    setError(null);
+    try {
+      const ok = await authenticateDevice(
+        t('app_lock.prompt', 'Unlock {app}', { app: APP_NAME }),
+        t('app_lock.description', 'Unlock with your fingerprint, face or screen lock.'),
+      );
+      if (ok) {
+        backgroundedAtRef.current = null;
+        setLocked(false);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('settings.security.app_lock.failed', 'Could not verify your device credentials.'));
+    } finally {
+      authenticatingRef.current = false;
+      setUnlocking(false);
+    }
+  }, [t]);
 
   React.useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'background') {
-        if (!appLockChecking() && backgroundSinceRef.current == null) backgroundSinceRef.current = Date.now();
-      } else if (state === 'active') {
-        const since = backgroundSinceRef.current;
-        backgroundSinceRef.current = null;
-        const settings = useSettingsStore.getState();
-        if (settings.appLock && lockDue(since, Date.now(), settings.appLockAfterSeconds)) setLocked(true);
+    if (!hydrated) return;
+    void syncNativeAppLockEnabled(appLockEnabled);
+    if (!appLockEnabled) {
+      initializedRef.current = true;
+      backgroundedAtRef.current = null;
+      setLocked(false);
+      setPrivacyCover(false);
+      setError(null);
+      return;
+    }
+    if (!initializedRef.current) {
+      initializedRef.current = true;
+      setLocked(true);
+      void promptUnlock();
+    }
+  }, [hydrated, appLockEnabled, promptUnlock]);
+
+  React.useEffect(() => {
+    if (!hydrated || !appLockEnabled) return undefined;
+    const sub = AppState.addEventListener('change', (next) => {
+      const prev = appStateRef.current;
+      appStateRef.current = next;
+      if (next !== 'active') {
+        if (!authenticatingRef.current && isLeavingApp(next)) {
+          if (backgroundedAtRef.current === null) backgroundedAtRef.current = Date.now();
+          setPrivacyCover(true);
+        }
+        return;
+      }
+      if (prev !== 'active') {
+        setPrivacyCover(false);
+        if (authenticatingRef.current || isDevicePromptOpen()) return;
+        // Still locked: the prompt was just dismissed, so it isn't opened again at once.
+        if (lockedRef.current && isDeviceAuthInProgress()) return;
+        const mustLock = shouldLockAfterBackground(appLockEnabled, appLockGraceSeconds, backgroundedAtRef.current, Date.now());
+        if (mustLock) {
+          setLocked(true);
+          void promptUnlock();
+        } else {
+          backgroundedAtRef.current = null;
+        }
       }
     });
     return () => sub.remove();
-  }, []);
+  }, [hydrated, appLockEnabled, appLockGraceSeconds, promptUnlock]);
 
-  const unlock = React.useCallback(async () => {
-    if (await checkAppLock(t('app_lock.prompt', 'Unlock {app}', { app: APP_NAME }))) setLocked(false);
-  }, [t]);
+  if (!locked && !privacyCover) {
+    // The lock itself follows one render after the settings say it is on.
+    const known = hydrated && (!appLockEnabled || initializedRef.current);
+    return known ? null : <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} />;
+  }
 
-  // Ask as soon as the lock shows.
-  React.useEffect(() => {
-    if (locked && AppState.currentState === 'active') void unlock();
-  }, [locked, unlock]);
-
-  if (!hydrated) return <View style={[StyleSheet.absoluteFill, { backgroundColor: c.background }]} />;
-  if (!locked) return null;
   return (
     <Modal
       visible
+      transparent={false}
       animationType="none"
       statusBarTranslucent
-      onRequestClose={() => BackHandler.exitApp()}
+      supportedOrientations={MODAL_ORIENTATIONS}
+      onRequestClose={() => { if (locked) BackHandler.exitApp(); }}
     >
-      <View style={styles.screen}>
-        <Lock size={48} color={c.textMuted} />
-        <Text style={styles.title} accessibilityRole="header">{t('app_lock.title', '{app} is locked', { app: APP_NAME })}</Text>
-        <Text style={styles.text}>{t('app_lock.description', 'Unlock with your fingerprint, face or screen lock.')}</Text>
-        <Button onPress={() => void unlock()}>{t('app_lock.unlock', 'Unlock')}</Button>
+      <View style={styles.screen} testID="app-lock-gate">
+        {locked && (
+          <View style={styles.content}>
+            <Lock size={32} color={c.text} />
+            <Text style={styles.title} accessibilityRole="header">{t('app_lock.title', '{app} is locked', { app: APP_NAME })}</Text>
+            <Text style={styles.text}>{t('app_lock.description', 'Unlock with your fingerprint, face or screen lock.')}</Text>
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+            <Button
+              size="lg"
+              disabled={unlocking}
+              onPress={() => { void promptUnlock(); }}
+            >
+              {t('app_lock.unlock', 'Unlock')}
+            </Button>
+          </View>
+        )}
       </View>
     </Modal>
   );
@@ -83,8 +153,32 @@ export function AppLockGate() {
 
 function makeStyles(c: ThemePalette) {
   return StyleSheet.create({
-    screen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl, backgroundColor: c.background },
-    title: { ...typography.h3, color: c.text, textAlign: 'center' },
-    text: { ...typography.body, color: c.textMuted, textAlign: 'center', marginBottom: spacing.md },
+    screen: {
+      flex: 1,
+      backgroundColor: c.background,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.xxxl,
+    },
+    content: {
+      alignItems: 'center',
+      gap: spacing.xl,
+      maxWidth: 320,
+    },
+    title: {
+      ...typography.h2,
+      color: c.text,
+      textAlign: 'center',
+    },
+    text: {
+      ...typography.body,
+      color: c.textMuted,
+      textAlign: 'center',
+    },
+    error: {
+      ...typography.caption,
+      color: c.error,
+      textAlign: 'center',
+    },
   });
 }

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from '../../lib/window-controls';
-import { AlertTriangle, ArrowLeft, CalendarDays, Clock, FileText, Folder, Repeat, Search, X } from '../icons';
+import { ArrowLeft, FileText, Folder, Repeat, Search, X, CalendarEvent, History, AlertCircle } from '../icons';
 import SenderAvatar from '../SenderAvatar';
 import { SafeAreaModal } from '../SafeAreaModal';
 import { SearchSnippetText } from '../email/SearchSnippetText';
@@ -71,7 +71,8 @@ export function GlobalSearchSheet({ visible, initialQuery = '', onClose, navigat
   const [scope, setScope] = React.useState<SearchScope>('all');
   const [accountId, setAccountId] = React.useState<string | null>(null);
   const [expanded, setExpanded] = React.useState<Set<SearchKind>>(() => new Set());
-  const pending = React.useRef<GlobalSearchHit | null>(null);
+  // The hits go along: once the sheet is hidden, the search has none.
+  const pending = React.useRef<{ hit: GlobalSearchHit; hits: GlobalSearchHit[] } | null>(null);
 
   React.useEffect(() => {
     if (!visible) return;
@@ -100,7 +101,7 @@ export function GlobalSearchSheet({ visible, initialQuery = '', onClose, navigat
     if (trimmed) addRecentSearch(trimmed);
     // iOS presents the next screen only once this modal is gone.
     if (Platform.OS === 'ios') {
-      pending.current = hit;
+      pending.current = { hit, hits: allHits };
       onClose();
       return;
     }
@@ -125,7 +126,7 @@ export function GlobalSearchSheet({ visible, initialQuery = '', onClose, navigat
     if (hit.kind === 'contacts') {
       return <SenderAvatar name={getContactDisplayName(hit.contact) || undefined} email={getContactPrimaryEmail(hit.contact) || undefined} size={28} />;
     }
-    const Icon = hit.kind === 'calendar' ? CalendarDays : hit.isFolder ? Folder : FileText;
+    const Icon = hit.kind === 'calendar' ? CalendarEvent : hit.isFolder ? Folder : FileText;
     return (
       <View style={styles.iconChip}>
         <Icon size={14} color={c.textSecondary} />
@@ -211,9 +212,9 @@ export function GlobalSearchSheet({ visible, initialQuery = '', onClose, navigat
       presentationStyle="fullScreen"
       onRequestClose={onClose}
       onDismiss={() => {
-        const hit = pending.current;
+        const opened = pending.current;
         pending.current = null;
-        if (hit) void openHit(hit, navigation, allHits);
+        if (opened) void openHit(opened.hit, navigation, opened.hits);
       }}
     >
       <SafeAreaView style={styles.container} edges={['top', 'bottom', 'left', 'right']}>
@@ -273,7 +274,7 @@ export function GlobalSearchSheet({ visible, initialQuery = '', onClose, navigat
               </View>
               {recentSearches.map((term) => (
                 <Pressable key={term} style={({ pressed }) => [styles.recentRow, pressed && styles.rowPressed]} onPress={() => setQuery(term)} accessibilityRole="button">
-                  <Clock size={14} color={c.textMuted} />
+                  <History size={14} color={c.textMuted} />
                   <Text style={styles.recentText} numberOfLines={1}>{term}</Text>
                 </Pressable>
               ))}
@@ -282,7 +283,7 @@ export function GlobalSearchSheet({ visible, initialQuery = '', onClose, navigat
           {trimmed ? kinds.map(renderGroup) : null}
           {errors.map((error) => (
             <View key={`${error.localAccountId}:${error.message}`} style={styles.errorRow}>
-              <AlertTriangle size={14} color={c.warning} />
+              <AlertCircle size={14} color={c.warning} />
               <Text style={styles.rowSub}>{t('global_search.account_error', "Couldn't search {account}", { account: accountLabelOf(error.localAccountId, error.accountLabel) })}</Text>
             </View>
           ))}

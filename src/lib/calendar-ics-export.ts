@@ -1,5 +1,8 @@
 import type { CalendarEvent } from '../api/types';
+import { formatUntil } from '../device-sync/calendar/rrule';
 import { t } from '../stores/locale-store';
+import { seriesOccursAt } from './recurrence-expansion';
+import { applyOverridePatch } from './recurrence-instances';
 
 // Port of the webmail's lib/calendar-ics-export.ts: serialise one event as
 // an RFC 5545 VCALENDAR so it can be shared as a .ics file.
@@ -57,9 +60,23 @@ function formatNow(): string {
   return stripDateSeparators(new Date().toISOString().replace(/\.\d{3}/, ''));
 }
 
+function uriIn(value: string): string | null {
+  const trimmed = value.trim();
+  if (/^[a-z][a-z0-9+.-]*:[^\s]+$/i.test(trimmed)) return trimmed;
+  const link = /https?:\/\/[^\s<>"']+/i.exec(trimmed)?.[0];
+  return link ? link.replace(/[).,;:!?\]]+$/, '') : null;
+}
+
+function attendeeRole(p: { roles?: Record<string, boolean> }): string {
+  if (p.roles?.chair) return ';ROLE=CHAIR';
+  if (p.roles?.optional) return ';ROLE=OPT-PARTICIPANT';
+  if (p.roles?.informational) return ';ROLE=NON-PARTICIPANT';
+  return '';
+}
+
 function pushDateProp(
   lines: string[],
-  prop: 'DTSTART' | 'DTEND',
+  prop: 'DTSTART' | 'DTEND' | 'EXDATE' | 'RDATE' | 'RECURRENCE-ID',
   value: string,
   showWithoutTime: boolean,
   tz?: string | null,
@@ -80,13 +97,23 @@ function pushDateProp(
   }
 }
 
+/**
+ * RFC 5545, 3.3.10: UNTIL is a date next to an all-day start and an instant in
+ * UTC next to one with a zone. Next to a floating start it is floating too.
+ */
+function untilValue(until: string, event: CalendarEvent): string {
+  const zoned = event.showWithoutTime || event.timeZone;
+  return (zoned && formatUntil(until, { allDay: !!event.showWithoutTime, zone: event.timeZone ?? '' }))
+    || stripDateSeparators(until);
+}
+
 function pushFrequencyRule(lines: string[], event: CalendarEvent): void {
   const rule = event.recurrenceRules?.[0];
   if (!rule) return;
   const parts: string[] = [`FREQ=${rule.frequency.toUpperCase()}`];
   if (rule.interval && rule.interval > 1) parts.push(`INTERVAL=${rule.interval}`);
   if (rule.count != null) parts.push(`COUNT=${rule.count}`);
-  if (rule.until) parts.push(`UNTIL=${stripDateSeparators(rule.until)}`);
+  if (rule.until) parts.push(`UNTIL=${untilValue(rule.until, event)}`);
   if (rule.byDay?.length) {
     const days = rule.byDay
       .map((d) => `${d.nthOfPeriod ?? ''}${d.day.toUpperCase()}`)
@@ -95,6 +122,14 @@ function pushFrequencyRule(lines: string[], event: CalendarEvent): void {
   }
   if (rule.byMonthDay?.length) parts.push(`BYMONTHDAY=${rule.byMonthDay.join(',')}`);
   if (rule.byMonth?.length) parts.push(`BYMONTH=${rule.byMonth.join(',')}`);
+  if (rule.byYearDay?.length) parts.push(`BYYEARDAY=${rule.byYearDay.join(',')}`);
+  if (rule.byWeekNo?.length) parts.push(`BYWEEKNO=${rule.byWeekNo.join(',')}`);
+  if (rule.byHour?.length) parts.push(`BYHOUR=${rule.byHour.join(',')}`);
+  if (rule.byMinute?.length) parts.push(`BYMINUTE=${rule.byMinute.join(',')}`);
+  if (rule.bySecond?.length) parts.push(`BYSECOND=${rule.bySecond.join(',')}`);
+  if (rule.bySetPosition?.length) parts.push(`BYSETPOS=${rule.bySetPosition.join(',')}`);
+  // Monday is the default in both formats.
+  if (rule.firstDayOfWeek && rule.firstDayOfWeek !== 'mo') parts.push(`WKST=${rule.firstDayOfWeek.toUpperCase()}`);
   lines.push(`RRULE:${parts.join(';')}`);
 }
 
@@ -117,6 +152,31 @@ function pushAlerts(lines: string[], event: CalendarEvent): void {
   }
 }
 
+function pushExcludedDates(lines: string[], event: CalendarEvent): void {
+  if (!event.recurrenceRules?.length || !event.recurrenceOverrides) return;
+  for (const [recurrenceId, override] of Object.entries(event.recurrenceOverrides)) {
+    if (!(override as { excluded?: boolean } | null)?.excluded) continue;
+    pushDateProp(lines, 'EXDATE', recurrenceId, !!event.showWithoutTime, event.timeZone);
+  }
+}
+
+type Override = Partial<CalendarEvent> & { excluded?: boolean };
+
+/** The series' entries for single occurrences, without the days taken out; an occurrence itself has none. */
+function changedOccurrences(event: CalendarEvent): [string, Override][] {
+  if (event.recurrenceId || !event.start) return [];
+  return Object.entries((event.recurrenceOverrides ?? {}) as Record<string, Override | null>)
+    .filter((entry): entry is [string, Override] => !!entry[1] && !entry[1].excluded);
+}
+
+// The days added to a series beside its rule (RFC 5545 RDATE).
+function pushAddedDates(lines: string[], event: CalendarEvent): void {
+  for (const [recurrenceId] of changedOccurrences(event)) {
+    if (seriesOccursAt(event.start, event.recurrenceRules, recurrenceId)) continue;
+    pushDateProp(lines, 'RDATE', recurrenceId, !!event.showWithoutTime, event.timeZone);
+  }
+}
+
 function participantEmail(p: { email?: string; calendarAddress?: string; sendTo?: Record<string, string> }): string | undefined {
   return (
     p.email
@@ -126,17 +186,32 @@ function participantEmail(p: { email?: string; calendarAddress?: string; sendTo?
 }
 
 export function eventToICS(event: CalendarEvent): string {
-  const now = formatNow();
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'PRODID:-//Bulwark Mobile//EN',
     'VERSION:2.0',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'BEGIN:VEVENT',
-    `UID:${event.uid}`,
-    `DTSTAMP:${now}`,
   ];
+  pushEvent(lines, event);
+  // Each changed occurrence is an event of its own that replaces the one the
+  // rule gives (RFC 5545 §3.8.4.4).
+  for (const [recurrenceId, override] of changedOccurrences(event)) {
+    if (Object.keys(override).length === 0) continue;
+    const planned: CalendarEvent = { ...event, start: recurrenceId, utcStart: undefined, utcEnd: undefined };
+    pushEvent(lines, applyOverridePatch(planned, override as Record<string, unknown>), { series: event, recurrenceId });
+  }
+  lines.push('END:VCALENDAR');
+
+  return lines.map(foldLine).join('\r\n') + '\r\n';
+}
+
+/** The VEVENT of an event or a series, or with `replaces` that of one changed occurrence. */
+function pushEvent(lines: string[], event: CalendarEvent, replaces?: { series: CalendarEvent; recurrenceId: string }): void {
+  lines.push('BEGIN:VEVENT', `UID:${event.uid}`, `DTSTAMP:${formatNow()}`);
+  if (replaces) {
+    pushDateProp(lines, 'RECURRENCE-ID', replaces.recurrenceId, !!replaces.series.showWithoutTime, replaces.series.timeZone);
+  }
 
   if (event.created) lines.push(`CREATED:${stripDateSeparators(event.created)}`);
   if (event.updated) lines.push(`LAST-MODIFIED:${stripDateSeparators(event.updated)}`);
@@ -146,7 +221,10 @@ export function eventToICS(event: CalendarEvent): string {
   if (event.start) {
     pushDateProp(lines, 'DTSTART', event.start, allDay, event.timeZone);
   }
-  if (event.utcEnd && !allDay) {
+  // A series' utcEnd can be that of a later occurrence once its first one was
+  // changed (0.16.23), so its length is written.
+  const isSeries = !!event.recurrenceRules?.length && !event.recurrenceId;
+  if (event.utcEnd && !allDay && !(isSeries && event.duration)) {
     pushDateProp(lines, 'DTEND', event.utcEnd, allDay, event.timeZone);
   } else if (event.duration) {
     lines.push(`DURATION:${event.duration}`);
@@ -155,6 +233,8 @@ export function eventToICS(event: CalendarEvent): string {
   if (event.title) lines.push(`SUMMARY:${escapeText(event.title)}`);
   if (event.description) lines.push(`DESCRIPTION:${escapeText(event.description)}`);
   if (event.status) lines.push(`STATUS:${event.status.toUpperCase()}`);
+  // iCalendar's word for secret (RFC 5545 §3.8.1.3); others are not known to every app.
+  if (event.privacy) lines.push(`CLASS:${event.privacy === 'secret' ? 'CONFIDENTIAL' : event.privacy.toUpperCase()}`);
   if (event.freeBusyStatus) {
     lines.push(`TRANSP:${event.freeBusyStatus === 'free' ? 'TRANSPARENT' : 'OPAQUE'}`);
   }
@@ -163,11 +243,10 @@ export function eventToICS(event: CalendarEvent): string {
     const first = Object.values(event.locations)[0];
     if (first?.name) lines.push(`LOCATION:${escapeText(first.name)}`);
   }
-  if (event.virtualLocations) {
-    for (const loc of Object.values(event.virtualLocations)) {
-      if (loc.uri) lines.push(`URL:${loc.uri}`);
-    }
-  }
+  const url = Object.values(event.virtualLocations ?? {})
+    .map((loc) => (loc?.uri ? uriIn(loc.uri) : null))
+    .find((uri): uri is string => uri !== null);
+  if (url) lines.push(`URL:${url}`);
 
   if (event.participants) {
     const organizerEmail = event.organizerCalendarAddress?.replace(/^mailto:/i, '').toLowerCase();
@@ -188,17 +267,18 @@ export function eventToICS(event: CalendarEvent): string {
         ? `;PARTSTAT=${p.participationStatus.toUpperCase()}`
         : ';PARTSTAT=NEEDS-ACTION';
       const rsvp = p.expectReply ? ';RSVP=TRUE' : '';
-      lines.push(`ATTENDEE${cn}${partstat}${rsvp}:mailto:${email}`);
+      lines.push(`ATTENDEE${cn}${attendeeRole(p)}${partstat}${rsvp}:mailto:${email}`);
     }
   }
 
-  pushFrequencyRule(lines, event);
+  if (!replaces) {
+    pushFrequencyRule(lines, event);
+    pushExcludedDates(lines, event);
+    pushAddedDates(lines, event);
+  }
   pushAlerts(lines, event);
 
   lines.push('END:VEVENT');
-  lines.push('END:VCALENDAR');
-
-  return lines.map(foldLine).join('\r\n') + '\r\n';
 }
 
 export function icsFilename(event: CalendarEvent): string {

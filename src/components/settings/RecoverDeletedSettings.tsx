@@ -14,6 +14,8 @@ import { listArchivedEmails, restoreArchivedItems } from '../../api/archived-ite
 import { servedLoginOf } from '../../lib/draft-login';
 import { loginMovedFrom } from '../../lib/compose-login';
 import { formatListDate } from '../../lib/date-format';
+import { shownName } from '../../lib/bidi';
+import { subjectLine } from '../../lib/single-line';
 import {
   classifyArchiveError,
   restoreOutcome,
@@ -52,6 +54,7 @@ export function RecoverDeletedSettings() {
   const t = useLocaleStore((s) => s.t);
   const locale = useLocaleStore((s) => s.locale);
   const timeFormat = useSettingsStore((s) => s.timeFormat);
+  const dateLocale = useSettingsStore((s) => s.dateLocale);
   const { available, accountId, key } = useDeletedItemsRecovery();
   const days = usePolicyStore((s) => recoveryPolicy(s.effective).days);
   const record = useRecoveryStore((s) => s.record);
@@ -175,7 +178,7 @@ export function RecoverDeletedSettings() {
     }
   };
 
-  const dateOf = (iso: string | null) => (iso ? formatListDate(iso, { dateFormat: 'full', timeFormat, locale, t }) : '');
+  const dateOf = (iso: string | null) => (iso ? formatListDate(iso, { dateFormat: 'full', dateLocale, timeFormat, locale, t }) : '');
   const outcomeLines = [
     outcome.restored > 0
       ? t('recover_deleted.restored', '{count, plural, one {# message is} other {# messages are}} on the way back to your Inbox.', { count: outcome.restored })
@@ -271,9 +274,9 @@ export function RecoverDeletedSettings() {
 
               <View style={styles.list}>
                 {items.map((item, index) => {
-                  const sender = item.fromName || item.fromEmail || t('recover_deleted.unknown_sender', 'Unknown sender');
+                  const sender = shownName({ name: item.fromName }) || item.fromEmail || t('recover_deleted.unknown_sender', 'Unknown sender');
                   const checked = selected.has(item.id);
-                  const subject = item.subject || t('recover_deleted.no_subject', '(no subject)');
+                  const subject = subjectLine(item.subject) || t('recover_deleted.no_subject', '(no subject)');
                   const deleted = t('recover_deleted.deleted_on', 'Deleted {date}', { date: dateOf(item.archivedAt) });
                   return (
                     <Pressable

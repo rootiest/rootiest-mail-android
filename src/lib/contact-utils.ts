@@ -1,5 +1,4 @@
 import type {
-  CalendarEvent,
   ContactCard,
   ContactMedia,
   AnniversaryDate,
@@ -7,9 +6,7 @@ import type {
   PartialDate,
   Timestamp,
 } from '../api/types';
-import { format, parseISO } from 'date-fns';
 import { getEmailInitials } from './avatar-utils';
-import { timePattern, type TimeFormat } from './time-pattern';
 
 export function getContactDisplayName(contact: ContactCard): string {
   if (contact.name) {
@@ -37,6 +34,23 @@ export function getContactDisplayName(contact: ContactCard): string {
     if (email?.address) return email.address;
   }
   return '';
+}
+
+/**
+ * The name of a duplicated contact: `label` marks the copy ("Smith (Copy)")
+ * in the part the lists read, the surname or else the given name, and in the
+ * display name. `displayName` is what an unnamed card is shown as.
+ */
+export function copiedContactName(
+  name: ContactCard['name'],
+  displayName: string,
+  label: (name: string) => string,
+): NonNullable<ContactCard['name']> {
+  const full = label(name?.full || displayName);
+  const components = name?.components;
+  const shown = components?.find((c) => c.kind === 'surname' && c.value) ?? components?.find((c) => c.kind === 'given' && c.value);
+  if (!shown) return { ...name, full };
+  return { ...name, components: components!.map((c) => (c === shown ? { ...c, value: label(c.value) } : c)), full };
 }
 
 // Name used to order (and letter-group) the contact list. With `byLastName`
@@ -305,17 +319,6 @@ export function formatPartialDate(dateInput: AnniversaryDate | string | undefine
   return typeof dateInput === 'string' ? dateInput : JSON.stringify(dateInput);
 }
 
-/** A contact's event time in the 12- or 24-hour setting (#1616); an all-day event says so. */
-export function formatContactEventTime(
-  event: Pick<CalendarEvent, 'start' | 'showWithoutTime'>,
-  timeFormat: TimeFormat,
-  allDayLabel: string,
-): string {
-  if (event.showWithoutTime) return allDayLabel;
-  const d = parseISO(event.start);
-  return isNaN(d.getTime()) ? '' : format(d, timePattern(timeFormat));
-}
-
 export function getBirthday(contact: ContactCard): AnniversaryDate | undefined {
   if (!contact.anniversaries) return undefined;
   for (const ann of Object.values(contact.anniversaries)) {
@@ -344,7 +347,9 @@ export function getDateParts(dateInput: AnniversaryDate): { year?: number; month
   }
   const d = new Date(s);
   if (!isNaN(d.getTime())) {
-    return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() };
+    // Use UTC components so date-only strings and midnight timestamps stay on
+    // their own calendar day west of UTC (#1726).
+    return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
   }
   return {};
 }
@@ -395,12 +400,14 @@ export function formatAddress(address: {
       byKind[c.kind].push(c.value);
     }
     const street = [byKind.name, byKind.number].flat().filter(Boolean).join(' ').trim();
+    const box = (byKind.postOfficeBox || []).join(' ');
+    const apartment = (byKind.apartment || []).join(' ');
     const locality = (byKind.locality || []).join(' ');
     const region = (byKind.region || []).join(' ');
     const postcode = (byKind.postcode || []).join(' ');
     const country = (byKind.country || []).join(' ');
     const cityRegion = [locality, region, postcode].filter(Boolean).join(' ');
-    return [street, cityRegion, country].filter(Boolean).join(', ');
+    return [box, street, apartment, cityRegion, country].filter(Boolean).join(', ');
   }
   return [
     address.street,
@@ -411,7 +418,7 @@ export function formatAddress(address: {
 
 export function getContactKeywords(contact: ContactCard): string[] {
   if (!contact.keywords) return [];
-  return Object.keys(contact.keywords).filter((k) => contact.keywords![k]);
+  return Object.keys(contact.keywords).filter((k) => contact.keywords![k] && k.trim().length > 0);
 }
 
 export function isGroup(contact: ContactCard): boolean {

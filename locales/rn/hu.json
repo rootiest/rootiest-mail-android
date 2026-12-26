@@ -222,6 +222,10 @@
       "created_on": "Létrehozva: {date}",
       "duplicate_failed": "Nem sikerült a duplikálás",
       "duplicate_no_book": "Címjegyzék nélkül nem duplikálható.",
+      "gender_animate": "Élő",
+      "gender_common": "Közös nem",
+      "gender_inanimate": "Élettelen",
+      "gender_neuter": "Semleges nem",
       "no_address_book": "Nincs címjegyzék",
       "not_found": "A névjegy nem található",
       "open_dialer_failed": "Nem nyitható meg a tárcsázó",
@@ -389,6 +393,7 @@
     "save_draft": "Piszkozat mentése",
     "save_failed_no_drafts": "Nincs Piszkozatok mappa, ahová ezt a piszkozatot menteni lehetne.",
     "save_failed_no_identity": "Nem sikerült betölteni a feladói azonosságaidat, ezért ez a piszkozat nem menthető. Ellenőrizd a kapcsolatot, vagy bezárás előtt másold ki a szöveget.",
+    "save_without_failed_files": "A piszkozat a sikertelenül feltöltött fájlok nélkül lesz mentve.",
     "schedule_custom": "Dátum és idő kiválasztása…",
     "schedule_in_1h": "1 óra múlva",
     "schedule_in_3h": "3 óra múlva",
@@ -433,6 +438,11 @@
     "recipient_has_key": "Titkosítási kulcs megtalálva",
     "secure_no_key": "Ezen az eszközön nincs kulcs a következőhöz: {email}. Importálj egyet a Beállítások → Titkosítás alatt.",
     "secure_offline": "Az aláírt vagy titkosított üzenetek nem várakozhatnak a Postázandó mappában. Küldd el, amikor online vagy.",
+    "bcc_not_sent": "Nem lett elküldve ezeknek a titkos másolatot kapó címzetteknek: {recipients}",
+    "bcc_unconfirmed": "Nincs megerősítve ezeknél a titkos másolatot kapó címzetteknél, akik talán már megkapták az üzenetet: {recipients}",
+    "bcc_not_cancelled": "Ezek a titkos másolatot kapó címzettek így is megkapják az üzenetet: {recipients}",
+    "draft_encrypted_note": "Titkosított piszkozat. Nyisd meg a Bulwarkban feloldott kulccsal.",
+    "readable_draft_left": "A piszkozat egy korábbi változata még titkosítatlanul a Piszkozatokban van. Töröld ott.",
     "secure_unlock_reason": "A kulcsod írja alá ezt az üzenetet.",
     "send_unconfirmed_body": "A szerver nem erősítette meg a küldést. Mielőtt újra elküldöd, nézd meg az Elküldött mappát. A piszkozatot megtartottuk.",
     "send_unconfirmed_title": "A küldés nincs megerősítve",
@@ -585,7 +595,12 @@
       "title": "Alkalmazáscsomag egy levélből",
       "message": "A(z) „{name}” egy Android-alkalmazáscsomag. Egy levélből telepített alkalmazás átveheti az irányítást az eszköz felett. Csak akkor folytasd, ha vártad ezt a fájlt.",
       "continue": "Folytatás"
-    }
+    },
+    "link_actions": {
+      "share": "Hivatkozás megosztása",
+      "copy_text": "Szöveg másolása"
+    },
+    "print_failed": "Az üzenetet nem sikerült kinyomtatni."
   },
   "files": {
     "delete_cascade_hint": "A mappák a teljes tartalmukkal együtt törlődnek. Ez nem vonható vissza.",
@@ -797,7 +812,10 @@
       "server_cert_active": "Bejelentkezés a(z) „{alias}” klienstanúsítvánnyal. Koppints, ha másikat választanál.",
       "server_cert_clear": "Bejelentkezés tanúsítvány nélkül",
       "server_cert_failed": "Nem sikerült tanúsítványt választani",
-      "server_cert_hint": "A szervered klienstanúsítványt kér? Válassz egyet az eszközre telepítettek közül."
+      "server_cert_hint": "A szervered klienstanúsítványt kér? Válassz egyet az eszközre telepítettek közül.",
+      "client_id_label": "OAuth-kliensazonosító",
+      "client_id_show": "Adott OAuth-kliensazonosító használata",
+      "client_id_hint": "Csak akkor, ha a rendszergazda adott egyet. Hagyja üresen, és a Bulwark kiválasztja."
     }
   },
   "offline": {
@@ -1078,7 +1096,8 @@
         "description_synced_mobile": "A listán szereplő feladóknál a külső tartalom mindig betöltődik. A címjegyzéken keresztül szinkronizálva: {count}.",
         "sync_add_failed": "Nem sikerült szinkronizálni a címjegyzékkel",
         "sync_remove_failed": "Nem sikerült eltávolítani a címjegyzékből",
-        "synced_badge": "A címjegyzéken keresztül szinkronizálva"
+        "synced_badge": "A címjegyzéken keresztül szinkronizálva",
+        "undo_other_account": "Ez a feladó egy másik fiók címjegyzékében volt. Az ismételt hozzáadáshoz válts vissza arra a fiókra."
       },
       "disable_threading": {
         "description": "E-mailek megjelenítése egyedi üzenetként ahelyett, hogy beszélgetésekbe lennének csoportosítva",
@@ -1392,6 +1411,7 @@
         "disable_hint": "A kétfaktoros hitelesítés kikapcsolásához add meg a jelszavadat.",
         "enable_error": "Nem sikerült engedélyezni a kétfaktoros hitelesítést.",
         "enabled_message": "A következő bejelentkezéskor kódot kérünk tőled.",
+        "enabled_sign_in_again": "Jelentkezz be újra a jelszavaddal és egy kóddal a hitelesítő alkalmazásodból.",
         "enabled_title": "Kétfaktoros hitelesítés engedélyezve",
         "enrol_hint": "Add hozzá ezt a titkos kulcsot a hitelesítő alkalmazásodhoz, majd a megerősítéshez írd be a 6 jegyű kódot.",
         "inactive": "Inaktív",
@@ -1414,7 +1434,8 @@
         "description": "Ujjlenyomatot, arcot vagy képernyőzárat kér az alkalmazás megnyitásakor.",
         "label": "Az alkalmazás zárolása",
         "no_screen_lock": "Előbb állíts be képernyőzárat, ujjlenyomatot vagy arcot ezen az eszközön.",
-        "title": "Alkalmazászár"
+        "title": "Alkalmazászár",
+        "grace_30s": "30 másodperc"
       },
       "restricted": "A szervered csak a rendszergazda által jóváhagyott alkalmazásoknak engedi módosítani a jelszót, a kétfaktoros bejelentkezést, az alkalmazásjelszavakat és az API-kulcsokat. A Bulwark e jóváhagyás nélkül jelentkezett be, ezért a levelek, névjegyek, naptárak és fájlok működnek, ezek a beállítások azonban nem. Módosítsd őket a szervered webes felületén vagy a Bulwark webmailben.",
       "restricted_sign_in_again": "A Bulwark azelőtt jelentkezett be, hogy a szervered engedte volna az alkalmazásoknak ezeknek a beállításoknak a kezelését. Jelentkezz be újra, hogy itt kezelhesd a jelszót, a kétfaktoros bejelentkezést, az alkalmazásjelszavakat és az API-kulcsokat.",
@@ -1806,10 +1827,12 @@
       "invalid_reason": "Érvénytelen aláírás ({kind}): {reason}",
       "locked": "Titkosítva ({kind}). Az olvasáshoz oldd fel a kulcsodat.",
       "no_key": "Titkosítva ({kind}) egy olyan kulcshoz, amely nincs ezen az eszközön.",
+      "not_downloaded": "Az üzenetet nem sikerült letölteni, ezért a titkosítása és az aláírása nem lett ellenőrizve.",
       "self_signed": "A tanúsítvány önaláírt, nem ismert hitelesítésszolgáltató adta ki.",
       "signed": "Érvényes aláírás ({kind})",
       "signed_by": "Érvényes aláírás ({kind}), aláíró: {signer}",
       "signer_mismatch": "Az aláíró nem azonos a Feladó mezőben látható feladóval.",
+      "too_large": "Az üzenet nagyobb, mint {size}, ezért az alkalmazás nem fejti vissza, és nem ellenőrzi az aláírását.",
       "unknown_key": "Aláírva ({kind}) egy olyan kulccsal, amelyet nem importáltál.",
       "unsupported": "Titkosítva ezzel: {algorithm}. Ezt az alkalmazás nem tudja visszafejteni.",
       "key_offered": "Az üzenet nyilvános kulcsot tartalmaz ehhez: {email}. Ujjlenyomat: {fingerprint}",
@@ -1820,15 +1843,19 @@
       "name_constraints": "A láncban egy hitelesítésszolgáltató korlátozza, mely címekért kezeskedhet (névkorlátozások), és ez a tanúsítvány kívül esik rajtuk, vagy olyan fajtájúak, amelyet az alkalmazás nem tud ellenőrizni. Ezért ez a szolgáltató nem számít.",
       "path_limit": "Az üzenet több tanúsítványt tartalmaz, mint amennyit az alkalmazás ellenőriz, ezért nem található út megbízható kibocsátóhoz.",
       "signer_trusted": "Megbízhatóként jelölted meg ezt a tanúsítványt",
-      "trust": "Tanúsítvány megjelölése megbízhatóként",
-      "trust_confirm": "Megjelölés",
-      "trust_failed": "Nem sikerült megbízhatóként megjelölni a tanúsítványt",
-      "trust_message": "Az ezzel a tanúsítvánnyal aláírt üzenetek ellenőrzöttként jelennek meg, ha innen érkeznek: {emails}. Előbb vesd össze az ujjlenyomatot a feladóval. SHA-256: {fingerprint}",
-      "trust_title": "Megjelölöd megbízhatóként ezt a tanúsítványt?",
+      "signer_unverified": "Az aláírás egyezik, az aláíró nincs ellenőrizve",
+      "trust_title": "Megjelöli megbízhatóként ezt a tanúsítványt?",
       "unverified": "Az aláírás egyezik, az aláíró nincs ellenőrizve",
       "usage": "A tanúsítvány nem levelek aláírására szolgál",
       "weak_digest": "Gyenge hash-algoritmussal aláírva (SHA-1 vagy MD5)",
-      "weak_key": "A tanúsítványlánc egyik kulcsa túl rövid (2048 bitnél rövidebb RSA vagy 256 bitnél kisebb elliptikus görbe)"
+      "weak_key": "A tanúsítványlánc egyik kulcsa túl rövid (2048 bitnél rövidebb RSA vagy 256 bitnél kisebb elliptikus görbe)",
+      "trust_message": "Az ezzel a tanúsítvánnyal aláírt üzenetek ellenőrzöttként jelennek meg, ha innen érkeznek: {emails}. Az alkalmazás ezzel titkosítja az ezekre a címekre küldött üzeneteket is. Előbb vesse össze az ujjlenyomatot a feladóval.\n\nSHA-256: {fingerprint}",
+      "trust": "Megjelölés",
+      "trust_confirm": "Megjelölés",
+      "trust_failed": "Nem sikerült megbízhatóként megjelölni a tanúsítványt",
+      "signer_unnamed": "Az aláíró kulcsában vagy tanúsítványában nincs e-mail-cím, ezért nem párosítható a Feladó mezőben látható feladóval.",
+      "partly_signed": "Az üzenetnek csak egy része van aláírva; az aláírás nem terjed ki a teljes üzenetre",
+      "cert_expired": "A tanúsítvány az üzenet beérkezése után járt le."
     },
     "biometric_prompt": "Oldd fel a titkosítási kulcsodat",
     "biometric_save_prompt": "Védd a jelszavadat ujjlenyomattal vagy arccal",
@@ -1869,11 +1896,14 @@
     "find_key_any": "Kulcs keresése",
     "import": "Importálás",
     "import_cert": "Tanúsítvány importálása",
+    "import_p12": "S/MIME-tanúsítvány importálása (.p12)",
+    "import_pgp_file": "PGP-kulcsfájl importálása",
     "import_public_file": "Nyilvános kulcsfájl importálása",
     "imported": "Importálva: {key}",
     "lock": "Zárolás",
     "lock_all": "Minden kulcs zárolása",
     "lock_all_keys_description": "Minden feloldott kulcsot zárol, amíg újra fel nem oldod.",
+    "lock_all_description": "A feloldott kulcsok elfelejtése, amíg újra meg nem adod a jelszavukat.",
     "locked": "Zárolva",
     "locked_all": "Kulcsok zárolva",
     "lookup_confirm": "Importálás előtt hasonlítsd össze ezt az ujjlenyomatot azzal, amelyet a tulajdonos adott meg neked (személyesen, telefonon).",
@@ -1886,14 +1916,19 @@
     "no_other_keys": "Még nincs.",
     "no_own_keys": "Még nincsenek kulcsok.",
     "not_a_key": "Ez nem olyan kulcs vagy tanúsítvány, amelyet az alkalmazás be tud olvasni.",
+    "others_description": "Nyilvános kulcsok és tanúsítványok, amelyekkel titkosíthatsz és aláírásokat ellenőrizhetsz. Az aláírt levelekből és a névjegyeidből származó kulcsokat is használjuk.",
+    "others_title": "Mások kulcsai",
+    "own_description": "Levelek aláírása és visszafejtése OpenPGP-vel vagy S/MIME-mal. A privát kulcsok az eszköz biztonságos tárolójában maradnak, és alkalmazás-munkamenetenként egyszer, a jelszavukkal oldhatók fel.",
     "own_title": "A kulcsaid",
     "p12_password_check_message": "Add meg a jelszót, amellyel a .p12 fájlt exportálták.",
     "p12_opening": "A tanúsítvány megnyitása. Ez eltarthat egy ideig…",
     "passphrase_checking": "A jelszó ellenőrzése…",
     "backup_restoring": "A kulcsaid visszaállítása…",
+    "p12_password_message": "Add meg azt a jelszót, amellyel a .p12 fájlt exportálták. Az alkalmazás újraindítása után a kulcs feloldásához ismét szükséged lesz rá.",
     "p12_password_title": "Tanúsítvány jelszava",
     "passphrase": "Jelszó",
     "passphrase_check_message": "Add meg ennek a kulcsnak a jelszavát. Azonnal ellenőrizzük.",
+    "passphrase_message": "Add meg a kulcs jelszavát. Most ellenőrizzük, és alkalmazás-munkamenetenként egyszer újra kérjük.",
     "passphrase_title": "Kulcs jelszava",
     "password": "Jelszó",
     "paste_pgp": "PGP-kulcs beillesztése",
@@ -2277,6 +2312,7 @@
     "publish_summary_sent": "{count} elküldve"
   },
   "notifications": {
+    "none_in_spam": "Nincs változás: ezek közül egyik üzenet sincs a Spam mappában.",
     "vacation_filters_off": "Távolléti beállítások elmentve, de a szűrőid ki vannak kapcsolva. Mentsd újra, hogy visszakapcsold őket."
   },
   "offlineWipe": {

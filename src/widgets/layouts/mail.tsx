@@ -236,10 +236,10 @@ export const LatestMessageLayout: Layout = ({ s, p, f, now, height }) => {
 
 const FOLDER_ICON: Record<FolderCount['role'], IconName> = {
   inbox: 'inbox',
-  drafts: 'file',
+  drafts: 'filePencil',
   sent: 'send',
   archive: 'archive',
-  junk: 'ban',
+  junk: 'shieldExclamation',
   trash: 'trash',
   scheduled: 'calendarClock',
 };
@@ -337,9 +337,9 @@ export const MailShortcutsLayout: Layout = ({ p, f }) => {
       </FlexWidget>
       <Spacer size={8} />
       <FlexWidget style={{ flexDirection: 'row', flex: 1, width: 'match_parent' }}>
-        {tile('contacts', 'addressBook', f.t('widgets.shortcuts.contacts', 'Contacts'), links.contacts())}
+        {tile('contacts', 'users', f.t('widgets.shortcuts.contacts', 'Contacts'), links.contacts())}
         <Spacer size={8} horizontal />
-        {tile('files', 'server', f.t('widgets.shortcuts.files', 'Files'), links.files())}
+        {tile('files', 'folder', f.t('widgets.shortcuts.files', 'Files'), links.files())}
       </FlexWidget>
     </Surface>
   );

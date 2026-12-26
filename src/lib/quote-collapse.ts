@@ -3,7 +3,7 @@
  * `lib/quote-collapse.ts`).
  *
  * When a reply carries the original message as a trailing quote, hide it by
- * default and inject a Gmail-style "•••" pill that toggles it.
+ * default and inject a Gmail-style pill with Tabler's dots that toggles it.
  *
  * The HTML path runs inside the WebView, so it ships as an injected script
  * (`buildQuoteCollapseScript`) rather than a DOM function - the page has no
@@ -20,6 +20,10 @@
  */
 
 import { PAGE_DOM_SOURCE } from './page-dom';
+import { htmlIcon } from './html-glyphs';
+
+/** Tabler's dots, the pill's only content. */
+const DOTS = htmlIcon('dots', 14).replace('<svg ', '<svg style="display:block" ');
 
 export interface QuoteCollapseLabels {
   /** Accessible label while collapsed, e.g. "Show quoted text". */
@@ -92,6 +96,13 @@ export function buildQuoteCollapseScript(labels: QuoteCollapseLabels): string {
   // with <input name="closest"> has that input as its closest.
   function isText(node) { return nodePart(node, 'nodeType') === Node.TEXT_NODE; }
   function textOf(node) { return (nodePart(node, 'nodeValue') || '').trim(); }
+  // An image counts as content (image-only replies exist), but not a hidden
+  // one or the placeholder of a blocked image.
+  function isVisibleImage(node) {
+    return nodePart(node, 'tagName') === 'IMG'
+      && !nodeCall(node, 'hasAttribute', ['data-blocked-src'])
+      && nodePart(node, 'style').display !== 'none';
+  }
   function hasVisibleContent(marker, side) {
     var bit = side === 'before' ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
     var walker = pageCall(doc, 'createTreeWalker', [body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT]);
@@ -101,8 +112,8 @@ export function buildQuoteCollapseScript(labels: QuoteCollapseLabels): string {
       if (!(rel & bit)) continue;
       if (isText(node)) {
         if (textOf(node) !== '') return true;
-      } else if (nodePart(node, 'tagName') === 'IMG') {
-        if (!nodeCall(node, 'hasAttribute', ['data-blocked-src']) && nodePart(node, 'style').display !== 'none') return true;
+      } else if (isVisibleImage(node)) {
+        return true;
       }
     }
     return false;
@@ -121,7 +132,7 @@ export function buildQuoteCollapseScript(labels: QuoteCollapseLabels): string {
       var text = isText(node);
       var visible = text
         ? textOf(node) !== ''
-        : nodePart(node, 'tagName') === 'IMG' && !nodeCall(node, 'hasAttribute', ['data-blocked-src']);
+        : isVisibleImage(node);
       if (!visible) continue;
       var el = text ? nodePart(node, 'parentElement') : node;
       if (!el || !nodeCall(el, 'closest', [containers])) return false;
@@ -183,11 +194,11 @@ export function buildQuoteCollapseScript(labels: QuoteCollapseLabels): string {
   button.setAttribute('aria-expanded', 'false');
   button.setAttribute('aria-label', C.show);
   button.title = C.show;
-  button.textContent = '\\u2022\\u2022\\u2022';
+  button.innerHTML = '${DOTS}';
   button.style.cssText =
     'display:inline-block;margin:12px 0 4px;padding:6px 14px;border:none;' +
     'border-radius:999px;background:#e3e6ea;color:#3c4043;font-size:11px;' +
-    'line-height:1;letter-spacing:2px;cursor:pointer;font-family:inherit;';
+    'line-height:1;cursor:pointer;font-family:inherit;';
   var markerParent = nodePart(marker, 'parentNode');
   if (markerParent) nodeCall(markerParent, 'insertBefore', [button, marker]);
   hidden.forEach(hideElement);
@@ -270,6 +281,6 @@ export function collapsePlainTextQuotes(safeHtml: string, labels: QuoteCollapseL
     `<summary title="${escapeAttr(labels.show)}" style="display:inline-block;` +
     'list-style:none;margin:4px 0;padding:6px 14px;border-radius:999px;' +
     'background:#e3e6ea;color:#3c4043;font-size:11px;line-height:1;' +
-    'letter-spacing:2px;cursor:pointer;">•••</summary>';
+    `cursor:pointer;">${DOTS}</summary>`;
   return `${before}\n<details>${summary}${quoted}</details>${after ? '\n' + after : ''}`;
 }

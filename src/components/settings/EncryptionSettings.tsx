@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Alert, Share, Modal, TextInput, Pressable, Scro
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { SettingsSection, SettingItem, ToggleSwitch, Select } from './settings-section';
+import { AlertCircle, CheckCircle2 } from '../icons';
 import { useSettingsStore } from '../../stores/settings-store';
 import Button from '../Button';
 import Dialog from '../Dialog';
@@ -29,7 +30,7 @@ import { isStalwartSupported } from '../../api/account-security';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
 import { useLocaleStore } from '../../stores/locale-store';
-import { isRecordCurrent, type CryptoKeyRecord, type PgpKeyRecord } from '../../stores/crypto-keys-store';
+import { isChosenCertificate, isRecordCurrent, type CryptoKeyRecord, type PgpKeyRecord, type SmimeCertRecord } from '../../stores/crypto-keys-store';
 import { useVisibleCryptoKeys } from '../../lib/crypto/key-account';
 import { toast } from '../../stores/toast-store';
 import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
@@ -47,11 +48,12 @@ import { biometricPrompt, keyUnlockMode, rememberTypedPassphrase, unlockWithoutT
 import { signWithOf } from '../../lib/crypto/secure-format';
 import { canUseBiometricSecrets } from '../../lib/crypto/secret-store';
 import { formatFingerprint, keyLabel, shortDate, shortFingerprint, shortKeyName } from '../../lib/crypto/key-labels';
+import { base64Decode } from '../../lib/crypto/mime';
 import { lookupKey, type KeyLookupResult } from '../../lib/crypto/keyserver';
 import { PgpWrongPassphraseError } from '../../lib/crypto/pgp';
 import type { SelfTestResult } from '../../lib/crypto/self-test';
 import {
-  addTrustedIssuers, readIssuerFile, removeTrusted, trustedList, IssuerRefusedError, type IssuerCandidate, type TrustedView,
+  addTrustedIssuers, readIssuerFile, removeTrusted, trustedList, trustSignerCertificate, IssuerRefusedError, type IssuerCandidate, type TrustedView,
 } from '../../lib/crypto/smime-trusted';
 import { commonName } from '../../lib/crypto/banner-rows';
 import { useSmimeTrustStore } from '../../stores/smime-trust-store';
@@ -62,7 +64,13 @@ async function pickFileBytes(types: string[]): Promise<{ bytes: Uint8Array; name
   const picked = await DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true, multiple: false });
   if (picked.canceled || !picked.assets?.[0]) return null;
   const asset = picked.assets[0];
-  return { bytes: await new File(asset.uri).bytes(), name: asset.name ?? '' };
+  // The picker's copy of the file, which may hold a private key.
+  const copy = new File(asset.uri);
+  try {
+    return { bytes: await copy.bytes(), name: asset.name ?? '' };
+  } finally {
+    try { copy.delete(); } catch { /* already gone */ }
+  }
 }
 
 function errorText(err: unknown, t: Translate): string {
@@ -147,6 +155,7 @@ export function EncryptionSettings() {
   const [busy, setBusy] = React.useState(false);
   const [unlockRecord, setUnlockRecord] = React.useState<CryptoKeyRecord | null>(null);
   const [deleteRecord, setDeleteRecord] = React.useState<CryptoKeyRecord | null>(null);
+  const [trustRecord, setTrustRecord] = React.useState<SmimeCertRecord | null>(null);
   const [pasteMode, setPasteMode] = React.useState<'private' | 'public' | null>(null);
   const [pendingPrivate, setPendingPrivate] = React.useState<string | null>(null);
   const [pendingP12, setPendingP12] = React.useState<Uint8Array | null>(null);
@@ -295,17 +304,17 @@ export function EncryptionSettings() {
       : t('encryption.passphrase_checking', 'Checking the passphrase…'));
     try {
       await nextFrame();
-      let record: CryptoKeyRecord;
+      let imported: CryptoKeyRecord[];
       if (pendingPrivate) {
-        [record] = await importKeyFile(pendingPrivate, secret, unlockMode, biometricPrompt());
+        imported = (await importKeyFile(pendingPrivate, secret, unlockMode, biometricPrompt())).slice(0, 1);
       } else {
-        record = await importPkcs12File(pendingP12!, secret);
-        await rememberTypedPassphrase(record, secret);
+        imported = await importPkcs12File(pendingP12!, secret);
+        for (const record of imported) await rememberTypedPassphrase(record, secret);
       }
       setPendingPrivate(null);
       setPendingP12(null);
       setSecret('');
-      toast.success(t('encryption.imported', 'Imported {key}', { key: keyLabel(record) }));
+      toast.success(t('encryption.imported', 'Imported {key}', { key: imported.map(keyLabel).join(', ') }));
     } catch (err) {
       setSecretError(errorText(err, t));
     } finally {
@@ -494,6 +503,9 @@ export function EncryptionSettings() {
             <Button size="sm" variant="outline" onPress={() => toggleAddresses(rowId)}>
               {addressesShown ? t('encryption.rootiest_cert.hide_addresses', 'Hide addresses') : t('encryption.rootiest_cert.show_addresses', 'Show addresses')}
             </Button>
+          )}
+          {record.kind === 'smime' && !isChosenCertificate(record) && (
+            <Button size="sm" variant="outline" onPress={() => setTrustRecord(record)}>{t('encryption.banner.trust', 'Trust')}</Button>
           )}
           <Button size="sm" variant="outline" onPress={() => share(record)}>
             {record.kind === 'pgp' ? t('encryption.share_key', 'Share public key') : t('encryption.share_cert', 'Share certificate')}
@@ -713,9 +725,12 @@ export function EncryptionSettings() {
           <Button size="sm" variant="outline" loading={selfTestRunning} disabled={selfTestRunning} onPress={() => void runSelfTest()}>{t('encryption.check_run', 'Run check')}</Button>
         </View>
         {selfTest && selfTest.map((r) => (
-          <Text key={r.name} style={[styles.checkRow, { color: r.ok ? c.success : c.error }]}>
-            {`${r.ok ? '✓' : '✗'} ${r.name}${r.error ? ` — ${r.error}` : ''}`}
-          </Text>
+          <View key={r.name} style={styles.checkRow}>
+            {r.ok ? <CheckCircle2 size={14} color={c.success} /> : <AlertCircle size={14} color={c.error} />}
+            <Text style={[styles.checkText, { color: r.ok ? c.success : c.error }]}>
+              {`${r.name}${r.error ? ` — ${r.error}` : ''}`}
+            </Text>
+          </View>
         ))}
       </SettingsSection>
     </>
@@ -808,6 +823,18 @@ export function EncryptionSettings() {
         confirmText={t('common.delete', 'Delete')}
         onConfirm={() => { const r = deleteRecord; setDeleteRecord(null); if (r) void run(() => deleteKey(r)); }}
         onCancel={() => setDeleteRecord(null)}
+      />
+
+      <Dialog
+        visible={!!trustRecord}
+        title={t('encryption.banner.trust_title', 'Trust this certificate?')}
+        message={trustRecord ? t('encryption.banner.trust_message', 'Messages signed with this certificate will show as verified when they come from {emails}. The app also encrypts mail to these addresses with it. Compare the fingerprint with the sender first.\n\nSHA-256: {fingerprint}', {
+          emails: trustRecord.emails.join(', '),
+          fingerprint: formatFingerprint(trustRecord.fingerprint),
+        }) : undefined}
+        confirmText={t('encryption.banner.trust', 'Trust')}
+        onConfirm={() => { const r = trustRecord; setTrustRecord(null); if (r) void run(() => trustSignerCertificate(base64Decode(r.certificate), r.emails[0])); }}
+        onCancel={() => setTrustRecord(null)}
       />
 
       <PasteKeySheet
@@ -953,7 +980,8 @@ function makeStyles(c: ThemePalette) {
     empty: { ...typography.body, color: c.textMuted, paddingVertical: spacing.sm },
     buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.md },
     rowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'flex-end' },
-    checkRow: { ...typography.caption, paddingVertical: 2 },
+    checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
+    checkText: { ...typography.caption, flexShrink: 1 },
     setupCard: { borderWidth: 1, borderColor: c.primary, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs, marginBottom: spacing.md },
     setupTitle: { ...typography.bodyMedium, color: c.text },
     setupText: { ...typography.body, color: c.textMuted },

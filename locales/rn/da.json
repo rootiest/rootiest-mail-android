@@ -222,6 +222,10 @@
       "created_on": "Oprettet {date}",
       "duplicate_failed": "Kunne ikke duplikere",
       "duplicate_no_book": "Kan ikke duplikere uden en adressebog.",
+      "gender_animate": "Levende",
+      "gender_common": "Fælleskøn",
+      "gender_inanimate": "Ikke-levende",
+      "gender_neuter": "Intetkøn",
       "no_address_book": "Ingen adressebog",
       "not_found": "Kontakten blev ikke fundet",
       "open_dialer_failed": "Kan ikke åbne telefonappen",
@@ -390,6 +394,7 @@
     "save_draft": "Gem kladde",
     "save_failed_no_drafts": "Der er ingen Kladder-mappe at gemme denne kladde i.",
     "save_failed_no_identity": "Dine afsenderidentiteter kunne ikke indlæses, så denne kladde kan ikke gemmes. Tjek din forbindelse, eller kopiér din tekst, før du lukker.",
+    "save_without_failed_files": "Kladden gemmes uden de filer, der ikke kunne uploades.",
     "schedule_custom": "Vælg dato og tid…",
     "schedule_in_1h": "Om 1 time",
     "schedule_in_3h": "Om 3 timer",
@@ -434,6 +439,11 @@
     "recipient_has_key": "Krypteringsnøgle fundet",
     "secure_no_key": "Der er ingen nøgle til {email} på denne enhed. Importér en under Indstillinger → Kryptering.",
     "secure_offline": "Signerede eller krypterede beskeder kan ikke vente i Udbakke. Send beskeden, når du er online.",
+    "bcc_not_sent": "Ikke sendt til disse Bcc-modtagere: {recipients}",
+    "bcc_unconfirmed": "Ikke bekræftet for disse Bcc-modtagere, som måske allerede har beskeden: {recipients}",
+    "bcc_not_cancelled": "Disse Bcc-modtagere får beskeden alligevel: {recipients}",
+    "draft_encrypted_note": "Krypteret kladde. Åbn den i Bulwark med din nøgle låst op.",
+    "readable_draft_left": "En tidligere version af denne kladde ligger stadig i Kladder, ukrypteret. Slet den der.",
     "secure_unlock_reason": "Din nøgle signerer denne besked.",
     "send_unconfirmed_body": "Serveren bekræftede ikke afsendelsen. Tjek mappen Sendt, før du sender igen. Din kladde er bevaret.",
     "send_unconfirmed_title": "Afsendelse ikke bekræftet",
@@ -586,7 +596,12 @@
       "title": "Apppakke fra en mail",
       "message": "\"{name}\" er en Android-apppakke. En app, der installeres fra en mail, kan overtage denne enhed. Fortsæt kun, hvis du ventede denne fil.",
       "continue": "Fortsæt"
-    }
+    },
+    "link_actions": {
+      "share": "Del link",
+      "copy_text": "Kopiér tekst"
+    },
+    "print_failed": "Meddelelsen kunne ikke udskrives."
   },
   "files": {
     "delete_cascade_hint": "Mapper slettes sammen med alt deres indhold. Dette kan ikke fortrydes.",
@@ -798,7 +813,10 @@
       "server_cert_active": "Logger ind med klientcertifikatet \"{alias}\". Tryk for at vælge et andet.",
       "server_cert_clear": "Log ind uden certifikatet",
       "server_cert_failed": "Kunne ikke vælge et certifikat",
-      "server_cert_hint": "Beder din server om et klientcertifikat? Vælg et, der er installeret på denne enhed."
+      "server_cert_hint": "Beder din server om et klientcertifikat? Vælg et, der er installeret på denne enhed.",
+      "client_id_label": "OAuth-klient-id",
+      "client_id_show": "Brug et bestemt OAuth-klient-id",
+      "client_id_hint": "Kun hvis din administrator har givet dig et. Lad feltet være tomt, så vælger Bulwark det for dig."
     }
   },
   "offline": {
@@ -1079,7 +1097,8 @@
         "description_synced_mobile": "Eksternt indhold indlæses altid for afsendere på denne liste. {count} synkroniseret via din adressebog.",
         "sync_add_failed": "Kunne ikke synkronisere til adressebogen",
         "sync_remove_failed": "Kunne ikke fjerne fra adressebogen",
-        "synced_badge": "Synkroniseret via adressebog"
+        "synced_badge": "Synkroniseret via adressebog",
+        "undo_other_account": "Denne afsender stod i adressebogen for en anden konto. Skift tilbage til den konto for at tilføje afsenderen igen."
       },
       "disable_threading": {
         "description": "Vis e-mails som individuelle beskeder i stedet for grupperet efter samtale",
@@ -1393,6 +1412,7 @@
         "disable_hint": "Indtast din adgangskode for at slå to-faktor-godkendelse fra.",
         "enable_error": "Kunne ikke aktivere to-faktor-godkendelse.",
         "enabled_message": "Du bliver bedt om en kode ved næste login.",
+        "enabled_sign_in_again": "Log ind igen med din adgangskode og en kode fra din godkendelsesapp.",
         "enabled_title": "To-faktor-godkendelse aktiveret",
         "enrol_hint": "Tilføj denne hemmelighed til din autentificeringsapp, og indtast derefter den 6-cifrede kode for at bekræfte.",
         "inactive": "Inaktiv",
@@ -1415,7 +1435,8 @@
         "description": "Bed om fingeraftryk, ansigt eller skærmlås, når appen åbnes.",
         "label": "Lås appen",
         "no_screen_lock": "Opsæt først en skærmlås, et fingeraftryk eller ansigt på denne enhed.",
-        "title": "Applås"
+        "title": "Applås",
+        "grace_30s": "30 sekunder"
       },
       "restricted": "Din server lader kun apps, som administratoren har godkendt, ændre adgangskoden, to-faktor-godkendelse, app-adgangskoder og API-nøgler. Bulwark loggede ind uden den godkendelse, så mail, kontakter, kalendere og filer virker, men disse indstillinger gør ikke. Ændr dem i serverens webgrænseflade eller i Bulwark-webmailen.",
       "restricted_sign_in_again": "Bulwark loggede ind, før din server lod apps administrere disse indstillinger. Log ind igen for at administrere adgangskoden, to-faktor-godkendelse, app-adgangskoder og API-nøgler her.",
@@ -1807,10 +1828,12 @@
       "invalid_reason": "Ugyldig signatur ({kind}): {reason}",
       "locked": "Krypteret ({kind}). Lås din nøgle op for at læse beskeden.",
       "no_key": "Krypteret ({kind}) til en nøgle, der ikke findes på denne enhed.",
+      "not_downloaded": "Beskeden kunne ikke downloades, så dens kryptering og signatur er ikke kontrolleret.",
       "self_signed": "Certifikatet er selvsigneret og ikke udstedt af en kendt udsteder.",
       "signed": "Gyldig signatur ({kind})",
       "signed_by": "Gyldig signatur ({kind}) fra {signer}",
       "signer_mismatch": "Underskriveren er ikke den afsender, der vises i Fra.",
+      "too_large": "Beskeden er større end {size}, så appen dekrypterer den ikke og kontrollerer ikke dens signatur.",
       "unknown_key": "Signeret ({kind}) med en nøgle, du ikke har importeret.",
       "unsupported": "Krypteret med {algorithm}, som appen ikke kan dekryptere.",
       "key_offered": "Beskeden indeholder en offentlig nøgle til {email}. Fingeraftryk: {fingerprint}",
@@ -1821,15 +1844,19 @@
       "name_constraints": "En certifikatudsteder på vejen begrænser, hvilke adresser den må stå inde for (navnebegrænsninger), og dette certifikat ligger uden for dem, eller de er af en slags, appen ikke kan kontrollere. Så den udsteder tæller ikke.",
       "path_limit": "Beskeden indeholder flere certifikater, end appen kontrollerer, så der blev ikke fundet nogen vej til en betroet udsteder.",
       "signer_trusted": "Du stoler på dette certifikat",
-      "trust": "Stol på dette certifikat",
-      "trust_confirm": "Stol på",
-      "trust_failed": "Kunne ikke stole på certifikatet",
-      "trust_message": "Beskeder, der er signeret med dette certifikat, vises som bekræftede, når de kommer fra {emails}. Sammenlign først fingeraftrykket med afsenderen. SHA-256: {fingerprint}",
+      "signer_unverified": "Signaturen passer, underskriver ikke bekræftet",
       "trust_title": "Stol på dette certifikat?",
       "unverified": "Signaturen passer, underskriver ikke bekræftet",
       "usage": "Certifikatet er ikke beregnet til at signere mail",
       "weak_digest": "Signeret med en svag hashalgoritme (SHA-1 eller MD5)",
-      "weak_key": "En nøgle i certifikatkæden er for kort (RSA under 2048 bit eller en elliptisk kurve under 256 bit)"
+      "weak_key": "En nøgle i certifikatkæden er for kort (RSA under 2048 bit eller en elliptisk kurve under 256 bit)",
+      "trust_message": "Beskeder, der er signeret med dette certifikat, vises som bekræftede, når de kommer fra {emails}. Appen bruger det også til at kryptere beskeder til disse adresser. Sammenlign først fingeraftrykket med afsenderen.\n\nSHA-256: {fingerprint}",
+      "trust": "Stol på",
+      "trust_confirm": "Stol på",
+      "trust_failed": "Kunne ikke stole på certifikatet",
+      "signer_unnamed": "Underskriverens nøgle eller certifikat har ingen e-mailadresse og kan derfor ikke knyttes til afsenderen vist under Fra.",
+      "partly_signed": "Kun en del af denne besked er signeret; signaturen dækker ikke hele beskeden",
+      "cert_expired": "Certifikatet er udløbet, efter at beskeden blev modtaget."
     },
     "biometric_prompt": "Lås din krypteringsnøgle op",
     "biometric_save_prompt": "Beskyt din adgangssætning med fingeraftryk eller ansigt",
@@ -1870,11 +1897,14 @@
     "find_key_any": "Find en nøgle",
     "import": "Importér",
     "import_cert": "Importér certifikat",
+    "import_p12": "Importér S/MIME-certifikat (.p12)",
+    "import_pgp_file": "Importér PGP-nøglefil",
     "import_public_file": "Importér fil med offentlig nøgle",
     "imported": "{key} er importeret",
     "lock": "Lås",
     "lock_all": "Lås alle nøgler",
     "lock_all_keys_description": "Lås alle oplåste nøgler, indtil de låses op igen.",
+    "lock_all_description": "Glem de oplåste nøgler, indtil du indtaster deres adgangssætning igen.",
     "locked": "Låst",
     "locked_all": "Nøgler låst",
     "lookup_confirm": "Sammenlign dette fingeraftryk med det, ejeren gav dig (personligt eller pr. telefon), før du importerer nøglen.",
@@ -1887,14 +1917,19 @@
     "no_other_keys": "Ingen endnu.",
     "no_own_keys": "Ingen nøgler endnu.",
     "not_a_key": "Dette er ikke en nøgle eller et certifikat, som appen kan læse.",
+    "others_description": "Offentlige nøgler og certifikater, som du krypterer til og kontrollerer signaturer med. Nøgler fra signerede mails og nøgler i dine kontakter bruges også.",
+    "others_title": "Andres nøgler",
+    "own_description": "Signér og dekryptér mail med OpenPGP eller S/MIME. Private nøgler bliver i enhedens sikre lager og låses op med deres adgangssætning én gang pr. app-session.",
     "own_title": "Dine nøgler",
     "p12_password_check_message": "Indtast den adgangskode, .p12-filen blev eksporteret med.",
     "p12_opening": "Åbner certifikatet. Det kan tage et stykke tid…",
     "passphrase_checking": "Kontrollerer adgangssætningen…",
     "backup_restoring": "Gendanner dine nøgler…",
+    "p12_password_message": "Indtast den adgangskode, .p12-filen blev eksporteret med. Du skal bruge den igen for at låse nøglen op, når appen genstartes.",
     "p12_password_title": "Certifikatets adgangskode",
     "passphrase": "Adgangssætning",
     "passphrase_check_message": "Indtast adgangssætningen til denne nøgle. Den kontrolleres med det samme.",
+    "passphrase_message": "Indtast nøglens adgangssætning. Den kontrolleres nu, og du bliver bedt om den igen én gang pr. app-session.",
     "passphrase_title": "Nøglens adgangssætning",
     "password": "Adgangskode",
     "paste_pgp": "Indsæt PGP-nøgle",
@@ -2278,6 +2313,7 @@
     "publish_summary_sent": "{count} sendt"
   },
   "notifications": {
+    "none_in_spam": "Ikke ændret: Ingen af disse beskeder ligger i Spam.",
     "vacation_filters_off": "Fraværsindstillinger gemt, men dine filtre er slået fra. Gem igen for at slå dem til igen."
   },
   "offlineWipe": {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Check, Users } from '../icons';
+import { Check, UsersGroup } from '../icons';
 import type { ContactCard } from '../../api/types';
 import {
   getContactDisplayName,
@@ -19,6 +19,7 @@ interface ContactListRowProps {
   contact: ContactCard;
   onPress?: () => void;
   onLongPress?: () => void;
+  onToggleSelect?: () => void;
   selected?: boolean;
   /** The contact open in the detail pane of a split view. */
   active?: boolean;
@@ -30,6 +31,7 @@ export default function ContactListRow({
   contact,
   onPress,
   onLongPress,
+  onToggleSelect,
   selected,
   active = false,
   selectionMode,
@@ -45,16 +47,66 @@ export default function ContactListRow({
   const group = isGroup(contact);
 
   const subtitle = secondaryText ?? (email || org);
-  const tertiary = email && org && org !== name ? org : undefined;
   // Also what a photo shows while it downloads (Stalwart 1.0 blobs) or when
   // it can't be loaded. The card's own photo is the only one it may show.
   const fallbackAvatar = group ? (
     <View style={styles.groupAvatar}>
-      <Users size={18} color={c.primary} />
+      <UsersGroup size={18} color={c.primary} />
     </View>
   ) : (
     <SenderAvatar name={name} email={email} size={componentSizes.avatarMd} photo={null} />
   );
+
+  const avatar = selected ? (
+    <View style={styles.selectedAvatar}>
+      <Check size={18} color={c.primaryForeground} />
+    </View>
+  ) : photo ? (
+    <ContactPhoto photo={photo} style={styles.avatarImage} fallback={fallbackAvatar} />
+  ) : fallbackAvatar;
+
+  const info = (
+    <>
+      <Text style={styles.name} numberOfLines={1}>{name}</Text>
+      {!!subtitle && (
+        <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>
+      )}
+    </>
+  );
+
+  if (onToggleSelect) {
+    return (
+      <View
+        style={[
+          styles.rowSplit,
+          active && styles.rowActive,
+          selected && styles.rowSelected,
+        ]}
+      >
+        <Pressable
+          onPress={onToggleSelect}
+          hitSlop={6}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: !!selected }}
+          accessibilityLabel={selected
+            ? t('contacts.deselect_contact', 'Deselect {name}', { name })
+            : t('contacts.select_contact', 'Select {name}', { name })}
+          style={styles.avatarTap}
+        >
+          {avatar}
+        </Pressable>
+        <Pressable
+          onPress={onPress}
+          onLongPress={onLongPress}
+          accessibilityRole={selectionMode ? 'checkbox' : 'button'}
+          accessibilityState={selectionMode ? { checked: !!selected } : undefined}
+          style={({ pressed }) => [styles.infoBtn, pressed && styles.rowPressed]}
+        >
+          {info}
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <Pressable
@@ -69,25 +121,8 @@ export default function ContactListRow({
         selected && styles.rowSelected,
       ]}
     >
-      {selectionMode && (
-        <View style={[styles.checkbox, selected && styles.checkboxSelected]}>
-          {selected && <Check size={14} color={c.primaryForeground} />}
-        </View>
-      )}
-
-      {photo ? (
-        <ContactPhoto photo={photo} style={styles.avatarImage} fallback={fallbackAvatar} />
-      ) : fallbackAvatar}
-
-      <View style={styles.info}>
-        <Text style={styles.name} numberOfLines={1}>{name}</Text>
-        {!!subtitle && (
-          <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>
-        )}
-        {!!tertiary && (
-          <Text style={styles.tertiary} numberOfLines={1}>{tertiary}</Text>
-        )}
-      </View>
+      {avatar}
+      <View style={styles.info}>{info}</View>
     </Pressable>
   );
 }
@@ -101,8 +136,23 @@ function makeStyles(c: ThemePalette) {
     paddingVertical: spacing.md,
     gap: spacing.md,
   },
+  rowSplit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: spacing.lg,
+    gap: spacing.md,
+  },
+  avatarTap: {
+    paddingVertical: spacing.md,
+  },
+  infoBtn: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: spacing.md,
+    paddingRight: spacing.lg,
+  },
   rowPressed: { backgroundColor: c.surfaceHover },
-  rowSelected: { backgroundColor: c.primaryBg },
+  rowSelected: { backgroundColor: c.selection },
   // Same as the open message in the mail list (webmail bg-selection + bar).
   rowActive: {
     backgroundColor: c.selection,
@@ -110,18 +160,13 @@ function makeStyles(c: ThemePalette) {
     borderLeftColor: c.primary,
     paddingLeft: spacing.lg - 2,
   },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: radius.xs,
-    borderWidth: 2,
-    borderColor: c.border,
+  selectedAvatar: {
+    width: componentSizes.avatarMd,
+    height: componentSizes.avatarMd,
+    borderRadius: componentSizes.avatarMd / 2,
+    backgroundColor: c.primary,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  checkboxSelected: {
-    backgroundColor: c.primary,
-    borderColor: c.primary,
   },
   avatarImage: {
     width: componentSizes.avatarMd,
@@ -140,6 +185,5 @@ function makeStyles(c: ThemePalette) {
   info: { flex: 1, minWidth: 0 },
   name: { ...typography.bodyMedium, color: c.text },
   subtitle: { ...typography.caption, color: c.textMuted, marginTop: 1 },
-  tertiary: { ...typography.caption, color: c.mutedForeground, marginTop: 1 },
   });
 }

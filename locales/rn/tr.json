@@ -222,6 +222,10 @@
       "created_on": "Oluşturulma: {date}",
       "duplicate_failed": "Çoğaltılamadı",
       "duplicate_no_book": "Adres defteri olmadan çoğaltılamaz.",
+      "gender_animate": "Canlı",
+      "gender_common": "Ortak",
+      "gender_inanimate": "Cansız",
+      "gender_neuter": "Nötr",
       "no_address_book": "Adres defteri yok",
       "not_found": "Kişi bulunamadı",
       "open_dialer_failed": "Telefon uygulaması açılamıyor",
@@ -394,6 +398,7 @@
     "save_draft": "Taslağı kaydet",
     "save_failed_no_drafts": "Bu taslağın kaydedileceği bir Taslaklar klasörü yok.",
     "save_failed_no_identity": "Gönderen kimlikleriniz yüklenemediği için bu taslak kaydedilemiyor. Bağlantınızı kontrol edin veya kapatmadan önce metninizi kopyalayın.",
+    "save_without_failed_files": "Taslak, yüklenemeyen dosyalar olmadan kaydedilir.",
     "schedule_custom": "Tarih ve saat seç…",
     "schedule_in_1h": "1 saat sonra",
     "schedule_in_3h": "3 saat sonra",
@@ -438,6 +443,11 @@
     "recipient_has_key": "Şifreleme anahtarı bulundu",
     "secure_no_key": "Bu cihazda {email} için anahtar yok. Ayarlar → Şifreleme bölümünden bir anahtar içe aktarın.",
     "secure_offline": "İmzalı veya şifreli iletiler Giden Kutusu'nda bekleyemez. Çevrimiçi olduğunuzda gönderin.",
+    "bcc_not_sent": "Şu Bcc alıcılara gönderilmedi: {recipients}",
+    "bcc_unconfirmed": "Şu Bcc alıcılar için onaylanmadı, ileti onlara ulaşmış olabilir: {recipients}",
+    "bcc_not_cancelled": "Şu Bcc alıcılar iletiyi yine de alır: {recipients}",
+    "draft_encrypted_note": "Şifreli taslak. Anahtarınızın kilidi açıkken Bulwark'ta açın.",
+    "readable_draft_left": "Bu taslağın önceki bir sürümü hâlâ şifrelenmemiş olarak Taslaklar klasöründe. Oradan silin.",
     "secure_unlock_reason": "Anahtarınız bu iletiyi imzalar.",
     "send_unconfirmed_body": "Sunucu gönderimi onaylamadı. Tekrar göndermeden önce Gönderilenler klasörünüzü kontrol edin. Taslağınız saklandı.",
     "send_unconfirmed_title": "Gönderim onaylanmadı",
@@ -590,7 +600,12 @@
       "title": "E-postadan gelen uygulama paketi",
       "message": "\"{name}\" bir Android uygulama paketidir. Bir e-postadan yüklenen uygulama bu cihazın kontrolünü ele geçirebilir. Yalnızca bu dosyayı bekliyorsanız devam edin.",
       "continue": "Devam et"
-    }
+    },
+    "link_actions": {
+      "share": "Bağlantıyı paylaş",
+      "copy_text": "Metni kopyala"
+    },
+    "print_failed": "Bu ileti yazdırılamadı."
   },
   "files": {
     "delete_cascade_hint": "Klasörler, içindeki her şeyle birlikte silinir. Bu işlem geri alınamaz.",
@@ -802,7 +817,10 @@
       "server_cert_active": "\"{alias}\" istemci sertifikasıyla giriş yapılıyor. Başka birini seçmek için dokunun.",
       "server_cert_clear": "Sertifika olmadan giriş yap",
       "server_cert_failed": "Sertifika seçilemedi",
-      "server_cert_hint": "Sunucunuz istemci sertifikası mı istiyor? Bu cihazda yüklü olan birini seçin."
+      "server_cert_hint": "Sunucunuz istemci sertifikası mı istiyor? Bu cihazda yüklü olan birini seçin.",
+      "client_id_label": "OAuth istemci kimliği",
+      "client_id_show": "Belirli bir OAuth istemci kimliği kullan",
+      "client_id_hint": "Yalnızca yöneticiniz verdiyse girin. Boş bırakırsanız Bulwark sizin için seçer."
     }
   },
   "offline": {
@@ -1083,7 +1101,8 @@
         "description_synced_mobile": "Bu listedeki göndericiler için harici içerik her zaman yüklenir. Adres defteriniz aracılığıyla senkronize edilen: {count}.",
         "sync_add_failed": "Adres defteriyle senkronize edilemedi",
         "sync_remove_failed": "Adres defterinden kaldırılamadı",
-        "synced_badge": "Adres defteri aracılığıyla senkronize edildi"
+        "synced_badge": "Adres defteri aracılığıyla senkronize edildi",
+        "undo_other_account": "Bu gönderen başka bir hesabın adres defterindeydi. Yeniden eklemek için o hesaba geri dönün."
       },
       "disable_threading": {
         "description": "E-postaları konuşmaya göre gruplamak yerine ayrı iletiler olarak göster",
@@ -1397,6 +1416,7 @@
         "disable_hint": "İki faktörlü kimlik doğrulamayı kapatmak için parolanızı girin.",
         "enable_error": "İki faktörlü kimlik doğrulama etkinleştirilemedi.",
         "enabled_message": "Bir sonraki girişte sizden kod istenecek.",
+        "enabled_sign_in_again": "Parolanız ve kimlik doğrulayıcı uygulamanızdan bir kodla tekrar giriş yapın.",
         "enabled_title": "İki faktörlü doğrulama etkin",
         "enrol_hint": "Bu gizli anahtarı kimlik doğrulayıcı uygulamanıza ekleyin, ardından onaylamak için 6 haneli kodu girin.",
         "inactive": "Devre dışı",
@@ -1419,7 +1439,8 @@
         "description": "Uygulama açıldığında parmak izi, yüz veya ekran kilidi ister.",
         "label": "Uygulamayı kilitle",
         "no_screen_lock": "Önce bu cihazda bir ekran kilidi, parmak izi veya yüz ayarlayın.",
-        "title": "Uygulama kilidi"
+        "title": "Uygulama kilidi",
+        "grace_30s": "30 saniye"
       },
       "restricted": "Sunucunuz parolayı, iki aşamalı girişi, uygulama parolalarını ve API anahtarlarını yalnızca yöneticisinin onayladığı uygulamaların değiştirmesine izin veriyor. Bulwark bu onay olmadan giriş yaptı; bu yüzden posta, kişiler, takvimler ve dosyalar çalışır, ancak bu ayarlar çalışmaz. Bunları sunucunuzun web arayüzünden veya Bulwark webmail'den değiştirin.",
       "restricted_sign_in_again": "Bulwark, sunucunuz uygulamaların bu ayarları yönetmesine izin vermeden önce giriş yaptı. Parolayı, iki aşamalı girişi, uygulama parolalarını ve API anahtarlarını burada yönetmek için tekrar giriş yapın.",
@@ -1811,10 +1832,12 @@
       "invalid_reason": "Geçersiz imza ({kind}): {reason}",
       "locked": "Şifreli ({kind}). Okumak için anahtarınızın kilidini açın.",
       "no_key": "Bu cihazda olmayan bir anahtar için şifrelenmiş ({kind}).",
+      "not_downloaded": "İleti indirilemedi, bu yüzden şifrelemesi ve imzası kontrol edilmedi.",
       "self_signed": "Sertifika kendi kendine imzalanmış; bilinen bir yetkili tarafından verilmemiş.",
       "signed": "Geçerli imza ({kind})",
       "signed_by": "Geçerli imza ({kind}), imzalayan: {signer}",
       "signer_mismatch": "İmzalayan, Kimden alanında gösterilen gönderici değil.",
+      "too_large": "İleti {size} sınırını aşıyor, bu yüzden uygulama şifresini çözmüyor ve imzasını kontrol etmiyor.",
       "unknown_key": "İçe aktarmadığınız bir anahtarla imzalanmış ({kind}).",
       "unsupported": "Uygulamanın çözemediği {algorithm} ile şifrelenmiş.",
       "key_offered": "İleti, {email} için bir ortak anahtar içeriyor. Parmak izi: {fingerprint}",
@@ -1825,15 +1848,19 @@
       "name_constraints": "Yoldaki bir sertifika yetkilisi hangi adreslere kefil olabileceğini sınırlıyor (ad kısıtlamaları) ve bu sertifika bu sınırların dışında kalıyor ya da kısıtlamalar uygulamanın denetleyemediği türden. Bu yüzden bu yetkili sayılmaz.",
       "path_limit": "İleti, uygulamanın denetlediğinden fazla sertifika içeriyor; bu yüzden güvenilir bir verene giden yol bulunamadı.",
       "signer_trusted": "Bu sertifikaya güveniyorsunuz",
-      "trust": "Bu sertifikaya güven",
-      "trust_confirm": "Güven",
-      "trust_failed": "Sertifikaya güvenilemedi",
-      "trust_message": "Bu sertifikayla imzalanan iletiler {emails} adresinden geldiğinde doğrulanmış olarak gösterilir. Önce parmak izini gönderenle karşılaştırın. SHA-256: {fingerprint}",
+      "signer_unverified": "İmza eşleşiyor, imzalayan doğrulanmadı",
       "trust_title": "Bu sertifikaya güvenilsin mi?",
       "unverified": "İmza eşleşiyor, imzalayan doğrulanmadı",
       "usage": "Sertifika e-posta imzalamak için değil",
       "weak_digest": "Zayıf bir karma algoritmasıyla imzalanmış (SHA-1 veya MD5)",
-      "weak_key": "Sertifika zincirindeki bir anahtar çok kısa (2048 bitten kısa RSA veya 256 bitten küçük eliptik eğri)"
+      "weak_key": "Sertifika zincirindeki bir anahtar çok kısa (2048 bitten kısa RSA veya 256 bitten küçük eliptik eğri)",
+      "trust_message": "Bu sertifikayla imzalanan iletiler {emails} adresinden geldiğinde doğrulanmış olarak gösterilir. Uygulama bu adreslere gönderilen iletileri de bu sertifikayla şifreler. Önce parmak izini gönderenle karşılaştırın.\n\nSHA-256: {fingerprint}",
+      "trust": "Güven",
+      "trust_confirm": "Güven",
+      "trust_failed": "Sertifikaya güvenilemedi",
+      "signer_unnamed": "İmzalayanın anahtarında veya sertifikasında e-posta adresi yok; bu nedenle Kimden alanında gösterilen gönderenle eşleştirilemiyor.",
+      "partly_signed": "Bu iletinin yalnızca bir kısmı imzalı; imza iletinin tamamını kapsamıyor",
+      "cert_expired": "Sertifikanın süresi, ileti geldikten sonra doldu."
     },
     "biometric_prompt": "Şifreleme anahtarınızın kilidini açın",
     "biometric_save_prompt": "Parolanızı parmak izi veya yüzünüzle koruyun",
@@ -1874,11 +1901,14 @@
     "find_key_any": "Anahtar bul",
     "import": "İçe Aktar",
     "import_cert": "Sertifika içe aktar",
+    "import_p12": "S/MIME sertifikası içe aktar (.p12)",
+    "import_pgp_file": "PGP anahtar dosyası içe aktar",
     "import_public_file": "Ortak anahtar dosyası içe aktar",
     "imported": "İçe aktarıldı: {key}",
     "lock": "Kilitle",
     "lock_all": "Tüm anahtarları kilitle",
     "lock_all_keys_description": "Kilidi açık tüm anahtarları, kilitleri yeniden açılana kadar kilitler.",
+    "lock_all_description": "Kilidi açık anahtarları, parolalarını yeniden girene kadar unut.",
     "locked": "Kilitli",
     "locked_all": "Anahtarlar kilitlendi",
     "lookup_confirm": "İçe aktarmadan önce bu parmak izini, sahibinin size (yüz yüze, telefonla) verdiği parmak iziyle karşılaştırın.",
@@ -1891,14 +1921,19 @@
     "no_other_keys": "Henüz yok.",
     "no_own_keys": "Henüz anahtar yok.",
     "not_a_key": "Bu, uygulamanın okuyabileceği bir anahtar veya sertifika değil.",
+    "others_description": "Şifreleme yapmak ve imzaları doğrulamak için ortak anahtarlar ve sertifikalar. İmzalı postalardaki anahtarlar ve kişilerinizdeki anahtarlar da kullanılır.",
+    "others_title": "Diğer kişilerin anahtarları",
+    "own_description": "Postaları OpenPGP veya S/MIME ile imzalayın ve şifrelerini çözün. Özel anahtarlar bu cihazın güvenli depolama alanında kalır ve her uygulama oturumunda bir kez parolalarıyla açılır.",
     "own_title": "Anahtarlarınız",
     "p12_password_check_message": ".p12 dosyası dışa aktarılırken kullanılan parolayı girin.",
     "p12_opening": "Sertifika açılıyor. Bu biraz sürebilir…",
     "passphrase_checking": "Parola denetleniyor…",
     "backup_restoring": "Anahtarlarınız geri yükleniyor…",
+    "p12_password_message": ".p12 dosyası dışa aktarılırken kullanılan parolayı girin. Uygulama yeniden başladıktan sonra anahtarın kilidini açmak için buna yeniden ihtiyacınız olacak.",
     "p12_password_title": "Sertifika parolası",
     "passphrase": "Parola",
     "passphrase_check_message": "Bu anahtarın parolasını girin. Parola hemen kontrol edilir.",
+    "passphrase_message": "Bu anahtarın parolasını girin. Parola şimdi kontrol edilir ve her uygulama oturumunda bir kez yeniden sorulur.",
     "passphrase_title": "Anahtar parolası",
     "password": "Şifre",
     "paste_pgp": "PGP anahtarı yapıştır",
@@ -2282,6 +2317,7 @@
     "publish_summary_sent": "{count} gönderildi"
   },
   "notifications": {
+    "none_in_spam": "Değiştirilmedi: Bu iletilerin hiçbiri Spam klasöründe değil.",
     "vacation_filters_off": "Ofis dışında ayarları kaydedildi, ancak filtreleriniz kapalı. Yeniden açmak için tekrar kaydedin."
   },
   "offlineWipe": {

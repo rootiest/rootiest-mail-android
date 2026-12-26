@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Ban, MailOpen, Plus, Tag } from '../icons';
+import { Ban, MailOpen, Plus, Tag, FolderInput } from '../icons';
 import { ActionSheet, type ActionSheetItem } from '../email/ActionSheet';
 import { MoveSheet } from '../MoveSheet';
 import { RuleEditorSheet } from './RuleEditorSheet';
@@ -14,6 +14,7 @@ import { applyRuleToScope, type ApplyScope } from '../../lib/sieve/rule-scope';
 import { localizeMailboxName } from '../../lib/mailbox-label';
 import { useEmailStore } from '../../stores/email-store';
 import { servedLoginOf } from '../../lib/draft-login';
+import { stayInLogin } from '../../lib/login-guard';
 import { supportsPeriods } from '../../lib/sieve/period';
 import { supportsRegex } from '../../lib/sieve/regex';
 import {
@@ -31,6 +32,7 @@ import {
 } from '../../lib/sieve/quick-rules';
 import type { FilterRule } from '../../lib/sieve/types';
 import { generateUUID } from '../../lib/uuid';
+import { shownName } from '../../lib/bidi';
 import { useAccountStore } from '../../stores/account-store';
 import { useFilterStore } from '../../stores/filter-store';
 import { FALLBACK_KEYWORD_COLOR, useKeywordsStore } from '../../stores/keywords-store';
@@ -123,7 +125,7 @@ export function QuickRuleSheet({ visible, email, mailboxes, sourceMailboxId = nu
 
   const [sender] = subject.senders;
   const senderLabel = subject.senders.length === 1
-    ? (sender.name || sender.email)
+    ? (shownName(sender) || sender.email)
     : t('context_menu.rules.senders_count', '{count, plural, one {# sender} other {# senders}}', { count: subject.senders.length });
 
   const finish = () => {
@@ -176,13 +178,14 @@ export function QuickRuleSheet({ visible, email, mailboxes, sourceMailboxId = nu
   };
 
   const saveEditorRule = async (rule: FilterRule, applyTo: ApplyScope) => {
+    const stay = stayInLogin(jmapClient, openedIn.current.login);
     finish();
     // As built in the editor: at the top, never merged into another rule.
     if (!(await write((rules) => insertRuleAtTop(rules, rule)))) return;
     let applied: number | null = null;
     if (applyTo !== 'new') {
       try {
-        applied = await applyRuleToScope(previewTarget, rule, applyTo, sourceMailboxId);
+        applied = await applyRuleToScope(previewTarget, rule, applyTo, sourceMailboxId, stay);
         void useEmailStore.getState().refreshEmails();
       } catch (err) {
         toast.error(t('notifications.rule_apply_failed', 'Could not apply the rule to existing messages'), err instanceof Error ? err.message : undefined);
@@ -199,7 +202,7 @@ export function QuickRuleSheet({ visible, email, mailboxes, sourceMailboxId = nu
     items.push({
       key: 'move_sender',
       label: t('context_menu.rules.move_from', 'Always move messages from {sender}', { sender: senderLabel }),
-      icon: <ArrowRight size={18} color={c.textSecondary} />,
+      icon: <FolderInput size={18} color={c.textSecondary} />,
       onPress: () => setStep({ kind: 'folder', preset: 'move_sender' }),
     });
   }
@@ -207,7 +210,7 @@ export function QuickRuleSheet({ visible, email, mailboxes, sourceMailboxId = nu
     items.push({
       key: 'move_domain',
       label: t('context_menu.rules.move_from_domain', 'Always move messages from @{domain}', { domain: subject.domain }),
-      icon: <ArrowRight size={18} color={c.textSecondary} />,
+      icon: <FolderInput size={18} color={c.textSecondary} />,
       onPress: () => setStep({ kind: 'folder', preset: 'move_domain' }),
     });
   }
@@ -215,7 +218,7 @@ export function QuickRuleSheet({ visible, email, mailboxes, sourceMailboxId = nu
     items.push({
       key: 'move_list',
       label: t('context_menu.rules.move_from_list', 'Always move messages from this list'),
-      icon: <ArrowRight size={18} color={c.textSecondary} />,
+      icon: <FolderInput size={18} color={c.textSecondary} />,
       onPress: () => setStep({ kind: 'folder', preset: 'move_list' }),
     });
   }

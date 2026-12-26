@@ -222,6 +222,10 @@
       "created_on": "Criado em {date}",
       "duplicate_failed": "Falha ao duplicar",
       "duplicate_no_book": "Não é possível duplicar sem um catálogo de endereços.",
+      "gender_animate": "Animado",
+      "gender_common": "Comum",
+      "gender_inanimate": "Inanimado",
+      "gender_neuter": "Neutro",
       "no_address_book": "Nenhum catálogo de endereços",
       "not_found": "Contato não encontrado",
       "open_dialer_failed": "Não é possível abrir o discador",
@@ -396,6 +400,7 @@
     "save_draft": "Salvar rascunho",
     "save_failed_no_drafts": "Não há uma pasta Rascunhos para salvar este rascunho.",
     "save_failed_no_identity": "Não foi possível carregar suas identidades de remetente, então este rascunho não pode ser salvo. Verifique sua conexão ou copie seu texto antes de fechar.",
+    "save_without_failed_files": "O rascunho é salvo sem os arquivos que não puderam ser enviados.",
     "schedule_custom": "Escolher data e hora…",
     "schedule_in_1h": "Em 1 hora",
     "schedule_in_3h": "Em 3 horas",
@@ -440,6 +445,11 @@
     "recipient_has_key": "Chave de criptografia encontrada",
     "secure_no_key": "Não há nenhuma chave para {email} neste dispositivo. Importe uma em Configurações → Criptografia.",
     "secure_offline": "Mensagens assinadas ou criptografadas não podem esperar na Caixa de saída. Envie quando estiver online.",
+    "bcc_not_sent": "Não enviado a estes destinatários em Cco: {recipients}",
+    "bcc_unconfirmed": "Não confirmado para estes destinatários em Cco, que talvez já tenham a mensagem: {recipients}",
+    "bcc_not_cancelled": "Estes destinatários em Cco recebem a mensagem mesmo assim: {recipients}",
+    "draft_encrypted_note": "Rascunho criptografado. Abra-o no Bulwark com sua chave desbloqueada.",
+    "readable_draft_left": "Uma versão anterior deste rascunho ainda está em Rascunhos, sem criptografia. Exclua-a lá.",
     "secure_unlock_reason": "Sua chave assina esta mensagem.",
     "send_unconfirmed_body": "O servidor não confirmou o envio. Verifique a pasta Enviados antes de enviar de novo. Seu rascunho foi mantido.",
     "send_unconfirmed_title": "Envio não confirmado",
@@ -592,7 +602,12 @@
       "title": "Pacote de app de um e-mail",
       "message": "\"{name}\" é um pacote de app Android. Um app instalado a partir de um e-mail pode assumir o controle deste dispositivo. Só continue se você estava esperando este arquivo.",
       "continue": "Continuar"
-    }
+    },
+    "link_actions": {
+      "share": "Partilhar ligação",
+      "copy_text": "Copiar texto"
+    },
+    "print_failed": "Não foi possível imprimir esta mensagem."
   },
   "files": {
     "delete_cascade_hint": "As pastas são excluídas junto com tudo o que há dentro delas. Esta ação não pode ser desfeita.",
@@ -804,7 +819,10 @@
       "server_cert_active": "Entrando com o certificado de cliente “{alias}”. Toque para escolher outro.",
       "server_cert_clear": "Entrar sem o certificado",
       "server_cert_failed": "Não foi possível escolher um certificado",
-      "server_cert_hint": "Seu servidor pede um certificado de cliente? Escolha um instalado neste dispositivo."
+      "server_cert_hint": "Seu servidor pede um certificado de cliente? Escolha um instalado neste dispositivo.",
+      "client_id_label": "ID de cliente OAuth",
+      "client_id_show": "Usar um ID de cliente OAuth específico",
+      "client_id_hint": "Apenas se o administrador lhe tiver dado um. Deixe vazio e o Bulwark escolhe por si."
     }
   },
   "offline": {
@@ -1085,7 +1103,8 @@
         "description_synced_mobile": "O conteúdo externo sempre é carregado para os remetentes desta lista. {count, plural, one {# sincronizado} other {# sincronizados}} pelo seu catálogo de endereços.",
         "sync_add_failed": "Não foi possível sincronizar com o catálogo de endereços",
         "sync_remove_failed": "Não foi possível remover do catálogo de endereços",
-        "synced_badge": "Sincronizado pelo catálogo de endereços"
+        "synced_badge": "Sincronizado pelo catálogo de endereços",
+        "undo_other_account": "Este remetente estava no catálogo de endereços de outra conta. Volte para essa conta para adicioná-lo novamente."
       },
       "disable_threading": {
         "description": "Mostrar e-mails como mensagens individuais em vez de agrupados por conversa",
@@ -1399,6 +1418,7 @@
         "disable_hint": "Digite sua senha para desativar a autenticação de dois fatores.",
         "enable_error": "Falha ao ativar a autenticação de dois fatores.",
         "enabled_message": "Um código será solicitado no seu próximo login.",
+        "enabled_sign_in_again": "Entre novamente com sua senha e um código do aplicativo de autenticação.",
         "enabled_title": "Autenticação de dois fatores ativada",
         "enrol_hint": "Adicione este segredo ao seu aplicativo de autenticação e depois digite o código de 6 dígitos para confirmar.",
         "inactive": "Inativa",
@@ -1421,7 +1441,8 @@
         "description": "Pede sua impressão digital, rosto ou bloqueio de tela quando o app é aberto.",
         "label": "Bloquear o app",
         "no_screen_lock": "Primeiro configure um bloqueio de tela, impressão digital ou rosto neste dispositivo.",
-        "title": "Bloqueio do app"
+        "title": "Bloqueio do app",
+        "grace_30s": "30 segundos"
       },
       "restricted": "Seu servidor só permite que apps aprovados pelo administrador alterem a senha, a autenticação de dois fatores, as senhas de aplicativo e as chaves de API. O Bulwark entrou sem essa aprovação, então e-mails, contatos, calendários e arquivos funcionam, mas essas configurações não. Altere-as na interface web do seu servidor ou no webmail do Bulwark.",
       "restricted_sign_in_again": "O Bulwark entrou antes de o seu servidor permitir que apps gerenciassem essas configurações. Entre novamente para gerenciar aqui a senha, a autenticação de dois fatores, as senhas de aplicativo e as chaves de API.",
@@ -1813,10 +1834,12 @@
       "invalid_reason": "Assinatura inválida ({kind}): {reason}",
       "locked": "Criptografada ({kind}). Desbloqueie sua chave para ler.",
       "no_key": "Criptografada ({kind}) para uma chave que não está neste dispositivo.",
+      "not_downloaded": "Não foi possível baixar a mensagem, por isso a criptografia e a assinatura não foram verificadas.",
       "self_signed": "O certificado é autoassinado, não foi emitido por uma autoridade conhecida.",
       "signed": "Assinatura válida ({kind})",
       "signed_by": "Assinatura válida ({kind}) de {signer}",
       "signer_mismatch": "Quem assinou não é o remetente mostrado em De.",
+      "too_large": "A mensagem passa de {size}, por isso o aplicativo não a descriptografa nem verifica a assinatura.",
       "unknown_key": "Assinada ({kind}) com uma chave que você não importou.",
       "unsupported": "Criptografada com {algorithm}, que o aplicativo não consegue descriptografar.",
       "key_offered": "A mensagem contém uma chave pública para {email}. Impressão digital: {fingerprint}",
@@ -1827,15 +1850,19 @@
       "name_constraints": "Uma autoridade certificadora no caminho limita os endereços que pode garantir (restrições de nome), e este certificado fica fora delas, ou elas são de um tipo que o aplicativo não consegue verificar. Então essa autoridade não conta.",
       "path_limit": "A mensagem traz mais certificados do que o aplicativo verifica, então nenhum caminho até um emissor confiável foi encontrado.",
       "signer_trusted": "Você confia neste certificado",
-      "trust": "Confiar neste certificado",
-      "trust_confirm": "Confiar",
-      "trust_failed": "Não foi possível confiar no certificado",
-      "trust_message": "Mensagens assinadas com este certificado aparecerão como verificadas quando vierem de {emails}. Compare antes a impressão digital com o remetente. SHA-256: {fingerprint}",
+      "signer_unverified": "A assinatura confere, signatário não verificado",
       "trust_title": "Confiar neste certificado?",
       "unverified": "A assinatura confere, signatário não verificado",
       "usage": "O certificado não se destina a assinar e-mails",
       "weak_digest": "Assinado com um algoritmo de hash fraco (SHA-1 ou MD5)",
-      "weak_key": "Uma chave na cadeia de certificados é curta demais (RSA abaixo de 2048 bits ou curva elíptica abaixo de 256 bits)"
+      "weak_key": "Uma chave na cadeia de certificados é curta demais (RSA abaixo de 2048 bits ou curva elíptica abaixo de 256 bits)",
+      "trust_message": "Mensagens assinadas com este certificado aparecerão como verificadas quando vierem de {emails}. O app também o usa para criptografar mensagens para esses endereços. Compare antes a impressão digital com o remetente.\n\nSHA-256: {fingerprint}",
+      "trust": "Confiar",
+      "trust_confirm": "Confiar",
+      "trust_failed": "Não foi possível confiar no certificado",
+      "signer_unnamed": "A chave ou o certificado do signatário não tem endereço de e-mail e, por isso, não pode ser associado ao remetente mostrado em “De”.",
+      "partly_signed": "Só uma parte desta mensagem está assinada; a assinatura não cobre a mensagem inteira",
+      "cert_expired": "O certificado expirou depois da chegada da mensagem."
     },
     "biometric_prompt": "Desbloqueie sua chave de criptografia",
     "biometric_save_prompt": "Proteja sua frase secreta com sua impressão digital ou rosto",
@@ -1876,11 +1903,14 @@
     "find_key_any": "Procurar uma chave",
     "import": "Importar",
     "import_cert": "Importar certificado",
+    "import_p12": "Importar certificado S/MIME (.p12)",
+    "import_pgp_file": "Importar arquivo de chave PGP",
     "import_public_file": "Importar arquivo de chave pública",
     "imported": "{key} importada",
     "lock": "Bloquear",
     "lock_all": "Bloquear todas as chaves",
     "lock_all_keys_description": "Bloqueia todas as chaves desbloqueadas até que sejam desbloqueadas novamente.",
+    "lock_all_description": "Esquecer as chaves desbloqueadas até você digitar a frase secreta delas de novo.",
     "locked": "Bloqueada",
     "locked_all": "Chaves bloqueadas",
     "lookup_confirm": "Antes de importar, compare esta impressão digital com a que o dono passou para você (pessoalmente, por telefone).",
@@ -1893,14 +1923,19 @@
     "no_other_keys": "Nenhuma ainda.",
     "no_own_keys": "Nenhuma chave ainda.",
     "not_a_key": "Isto não é uma chave ou certificado que o aplicativo consiga ler.",
+    "others_description": "Chaves públicas e certificados para criptografar e verificar assinaturas. Chaves de e-mails assinados e dos seus contatos também são usadas.",
+    "others_title": "Chaves de outras pessoas",
+    "own_description": "Assine e descriptografe e-mails com OpenPGP ou S/MIME. As chaves privadas ficam no armazenamento seguro deste dispositivo e são desbloqueadas com a frase secreta uma vez por sessão do aplicativo.",
     "own_title": "Suas chaves",
     "p12_password_check_message": "Digite a senha usada para exportar o arquivo .p12.",
     "p12_opening": "Abrindo o certificado. Isso pode demorar um pouco…",
     "passphrase_checking": "Verificando a frase secreta…",
     "backup_restoring": "Restaurando suas chaves…",
+    "p12_password_message": "Digite a senha com que o arquivo .p12 foi exportado. Você vai precisar dela de novo para desbloquear a chave depois que o aplicativo reiniciar.",
     "p12_password_title": "Senha do certificado",
     "passphrase": "Frase secreta",
     "passphrase_check_message": "Digite a frase secreta desta chave. Ela é verificada agora.",
+    "passphrase_message": "Digite a frase secreta desta chave. Ela é verificada agora e pedida de novo uma vez por sessão do aplicativo.",
     "passphrase_title": "Frase secreta da chave",
     "password": "Senha",
     "paste_pgp": "Colar chave PGP",
@@ -2284,6 +2319,7 @@
     "publish_summary_sent": "{count} enviados"
   },
   "notifications": {
+    "none_in_spam": "Sem alterações: nenhuma destas mensagens está em Spam.",
     "vacation_filters_off": "Configurações de ausência salvas, mas seus filtros estão desativados. Salve de novo para reativá-los."
   },
   "offlineWipe": {

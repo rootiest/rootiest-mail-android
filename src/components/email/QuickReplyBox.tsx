@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TextInput, Pressable, ActivityIndicator, Alert, Keyboard } from 'react-native';
-import { Send, Maximize2 } from '../icons';
+import { Send, Maximize2, X } from '../icons';
 import type { Email } from '../../api/types';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
@@ -10,15 +10,17 @@ import { useEmailStore } from '../../stores/email-store';
 import { toast } from '../../stores/toast-store';
 import { currentSendLogin, useSendUndoStore } from '../../stores/send-undo-store';
 import { useAccountStore } from '../../stores/account-store';
+import { useNetworkStore } from '../../stores/network-store';
 import { loginMovedFrom } from '../../lib/compose-login';
 import { sendEmail, patchKeywordsForEmails, SendUnconfirmedError } from '../../api/email';
 import { jmapClient } from '../../api/jmap-client';
 import { pruneEmailSubmissions } from '../../api/submissions';
 import { buildReplyRecipients } from '../../lib/reply-recipients';
-import { composerSendFailureMessage, partlyRefusedWarning } from '../../lib/send-failure-message';
+import { composerSendFailureMessage, mayHaveGoneOut, partlyRefusedWarning } from '../../lib/send-failure-message';
 import { buildReplySubject } from '../../lib/subject-prefix';
 import { computeReplyThreadingHeaders } from '../../lib/email-threading';
 import { deliveryAddresses, resolveReplyIdentity } from '../../lib/reply-identity';
+import { defaultSenderIdentity } from '../../lib/identity-order';
 import { signatureIdentityFor, signPlainTextReply } from '../../lib/signature-utils';
 import { effectiveSignatureIdentity, finalizeOrgOutgoing, orgSignatureSetup } from '../../lib/org-signature';
 import { policyForSender } from '../../lib/sender-policy';
@@ -32,8 +34,12 @@ import { passesQuickReplyChecks, type SendQuestion } from '../../lib/compose-sen
 import { placeholderWordsFor } from '../../lib/placeholder-check';
 import { classifyOutgoing } from '../../lib/classification-labels';
 import { automaticLabel } from '../../lib/outgoing/classification';
+import { checkProtection } from '../../lib/outgoing/data-protection';
 import { recipientsToConfirm } from '../../lib/outgoing/external-recipients';
 import { confirmExternalRecipientsAlert } from '../../lib/outgoing/confirm-external-alert';
+import { quickReplyKey, useQuickReplyDraft } from '../../lib/quick-reply-drafts';
+import { replyKeywordPatch } from '../../lib/reply-mark-read';
+import { markEarlierUnreadInThread } from '../../lib/mark-answered-in-reply-to';
 
 interface Props {
   email: Email;
@@ -44,6 +50,12 @@ interface Props {
   onSent?: (email: Email) => void;
   onFocus?: () => void;
   onBlur?: () => void;
+  /** Focus the reply input once the reply dock opens. */
+  autoFocus?: boolean;
+  /** Close the reply dock when empty. */
+  onCancel?: () => void;
+  /** Expand the input to fill the reply dock pane. */
+  docked?: boolean;
 }
 
 /**
@@ -51,30 +63,35 @@ interface Props {
  * to the sender with the original quoted, sent through the identity that
  * received the message. "More options" hands the text to the full composer.
  */
-export function QuickReplyBox({ email, jmapAccountId, onMoreOptions, onSent, onFocus, onBlur }: Props) {
+export function QuickReplyBox({
+  email, jmapAccountId, onMoreOptions, onSent, onFocus, onBlur, autoFocus, onCancel, docked,
+}: Props) {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
   const locale = useLocaleStore((s) => s.locale);
   const timeFormat = useSettingsStore((s) => s.timeFormat);
   const identities = useSettingsStore((s) => s.identities);
+  const preferredIdentityIds = useSettingsStore((s) => s.preferredIdentityIds);
   const sendDelaySeconds = useSettingsStore((s) => s.sendDelaySeconds);
   const signaturePosition = useSettingsStore((s) => s.signaturePosition);
   const signatureSeparatorEnabled = useSettingsStore((s) => s.signatureSeparatorEnabled);
   const signatureReplyForwardEnabled = useSettingsStore((s) => s.signatureReplyForwardEnabled);
   const mailboxes = useEmailStore((s) => s.mailboxes);
-  const [text, setText] = React.useState('');
-  const [sending, setSending] = React.useState(false);
-
-  React.useEffect(() => { setText(''); }, [email.id]);
   // The login the message on screen belongs to: the one active when it was
   // shown. A switch while it stays on screen must not send the reply, or
   // flag the original, through the other login (lib/compose-login).
   const ownerLoginRef = React.useRef(useAccountStore.getState().activeAccountId);
   React.useEffect(() => { ownerLoginRef.current = useAccountStore.getState().activeAccountId; }, [email.id]);
-
-  // Taps while a send question is open do nothing.
-  const checkingRef = React.useRef(false);
+  const draftKey = quickReplyKey(ownerLoginRef.current, jmapAccountId, email.id);
+  const { text, setText, busy, run, markSending, transfer } = useQuickReplyDraft(draftKey);
+  const sending = busy === 'sending';
+  const inputRef = React.useRef<TextInput>(null);
+  React.useEffect(() => {
+    if (!autoFocus) return;
+    const id = setTimeout(() => inputRef.current?.focus(), 60);
+    return () => clearTimeout(id);
+  }, [autoFocus]);
 
   const from = email.from?.[0];
   if (!from?.email || email.keywords?.$draft) return null;
@@ -129,19 +146,11 @@ export function QuickReplyBox({ email, jmapAccountId, onMoreOptions, onSent, onF
     }
   });
 
-  const send = async () => {
-    if (checkingRef.current) return;
-    checkingRef.current = true;
-    try {
-      await sendInner();
-    } finally {
-      checkingRef.current = false;
-    }
-  };
+  const send = () => run(sendInner);
 
   const sendInner = async () => {
     const body = text.trim();
-    if (!body || sending) return;
+    if (!body) return;
     if (refuseAfterSwitch()) return;
     const ownEmails = identities.map((i) => i.email).filter(Boolean);
     // The own identity the message was delivered to (or, for our own message,
@@ -151,20 +160,34 @@ export function QuickReplyBox({ email, jmapAccountId, onMoreOptions, onSent, onF
       from, to: email.to ?? undefined, cc: email.cc ?? undefined, bcc: email.bcc ?? undefined,
       deliveredTo: deliveryAddresses(email.headers),
     }, { ownEmails, catchAll: false });
-    const identity = identities.find((i) => i.id === resolved?.identityId) ?? identities[0];
+    const activeEmail = useAccountStore.getState().getActiveAccount()?.email || jmapClient.username;
+    const connectedAccountId = jmapClient.connectedAccountId;
+    const preferredId = connectedAccountId ? preferredIdentityIds[connectedAccountId] : undefined;
+    const identity = identities.find((i) => i.id === resolved?.identityId)
+      ?? defaultSenderIdentity(identities, activeEmail, preferredId);
     if (!identity) {
       Alert.alert(t('common.error', 'Error'), t('email_viewer.unsubscribe_banner.no_identity', 'No sending identity available'));
       return;
     }
+    const sharedName = jmapAccountId && jmapAccountId !== jmapClient.accountId
+      ? jmapClient.currentSession?.accounts?.[jmapAccountId]?.name?.trim()
+      : undefined;
+    const selfSentEmails = sharedName && sharedName.includes('@') ? [sharedName] : ownEmails;
     const recipients = buildReplyRecipients(
       { from: email.from, replyToAddresses: email.replyTo, to: email.to, cc: email.cc },
       'reply',
       ownEmails,
+      selfSentEmails,
     );
     // The classification label (webmail mail-app.tsx quick reply): the
     // original's, else the default. A required label with neither: the full
     // composer, with the typed text, to pick one. Nothing is asked or sent.
     const quickLabel = automaticLabel(identity.email, { headers: email.headers, from: email.from });
+    if (quickLabel.label?.requireEncryption) {
+      toast.info(t('classification.encryption_required', 'This label requires encryption. Enable S/MIME or OpenPGP encryption in the composer.'));
+      onMoreOptions(text);
+      return;
+    }
     if (quickLabel.missing) {
       toast.info(t('classification.quick_reply_needs_label', 'This reply needs a classification label. Pick one here, then send.'));
       onMoreOptions(text);
@@ -193,7 +216,34 @@ export function QuickReplyBox({ email, jmapAccountId, onMoreOptions, onSent, onF
     if (!(await confirmExternalRecipientsAlert(external, t))) return;
     // The questions wait for the user, long enough for a switch of logins.
     if (refuseAfterSwitch()) return;
-    setSending(true);
+    const replySubject = buildReplySubject(email.subject, t('email_composer.prefix.reply', 'Re:'));
+    const protectionOk = await checkProtection({
+      senderEmail: identity.email,
+      label: quickLabel.label?.id,
+      recipients: [...recipients.to, ...recipients.cc].map((r) => r.email ?? '').filter(Boolean),
+      subject: replySubject,
+      text: body,
+      files: [],
+    }, {
+      block: (message) => toast.error(message),
+      inform: (message) => toast.info(message),
+      confirm: (message) => new Promise<boolean>((resolve) => {
+        Alert.alert(
+          t('email_composer.send_confirm.title', 'Send this message?'),
+          message,
+          [
+            { text: t('email_composer.cancel', 'Cancel'), style: 'cancel', onPress: () => resolve(false) },
+            { text: t('email_composer.send', 'Send'), onPress: () => resolve(true) },
+          ],
+          { cancelable: true, onDismiss: () => resolve(false) },
+        );
+      }),
+    });
+    if (!protectionOk) return;
+    if (refuseAfterSwitch()) return;
+    markSending();
+    // Whether the device was online when the reply went off; false before that.
+    let sentOnline = false;
     try {
       // The account, identity and folders the reply goes out through, as the
       // composer picks them (#1090): a group address sends from the group's
@@ -234,6 +284,7 @@ export function QuickReplyBox({ email, jmapAccountId, onMoreOptions, onSent, onF
       // Where the reply goes, read before it goes: Undo must reach that login
       // and account whatever the app switches to meanwhile.
       const sentThrough = { login: currentSendLogin(), accountId: target.accountId ?? jmapClient.connectedAccountId ?? undefined };
+      sentOnline = useNetworkStore.getState().online;
       const result = await sendEmail(
         {
           from: [{ name: identity.name, email: identity.email }],
@@ -267,13 +318,18 @@ export function QuickReplyBox({ email, jmapAccountId, onMoreOptions, onSent, onF
         from: [{ name: identity.name, email: identity.email }],
       });
       void pruneEmailSubmissions();
+      const markReadOnReply = useSettingsStore.getState().markReadOnReply !== false;
+      const keywordPatch = replyKeywordPatch('$answered', markReadOnReply);
       try {
         // After a switch during the send the id names another message.
         if (!loginMovedFrom(ownerLoginRef.current)) {
-          await patchKeywordsForEmails([email.id], { $answered: true }, jmapAccountId);
+          await patchKeywordsForEmails([email.id], keywordPatch, jmapAccountId);
+          if (markReadOnReply && !loginMovedFrom(ownerLoginRef.current)) {
+            void markEarlierUnreadInThread(email.id, email.threadId, jmapAccountId);
+          }
         }
       } catch { /* the reply is out; the flag is cosmetic */ }
-      onSent?.({ ...email, keywords: { ...email.keywords, $answered: true } });
+      onSent?.({ ...email, keywords: { ...email.keywords, ...keywordPatch } });
       setText('');
       // The keyboard would cover the undo bar or the toast.
       Keyboard.dismiss();
@@ -286,7 +342,7 @@ export function QuickReplyBox({ email, jmapAccountId, onMoreOptions, onSent, onF
         toast.success(t('notifications.email_sent', 'Email sent successfully'));
       }
     } catch (err) {
-      if (err instanceof SendUnconfirmedError) {
+      if (err instanceof SendUnconfirmedError || mayHaveGoneOut(err, sentOnline)) {
         // It may have gone out: the text stays, and Sent tells (#1019).
         Alert.alert(
           t('email_composer.send_unconfirmed_title', 'Send not confirmed'),
@@ -298,14 +354,13 @@ export function QuickReplyBox({ email, jmapAccountId, onMoreOptions, onSent, onF
         return;
       }
       Alert.alert(t('email_composer.send_failed', 'Failed to send'), composerSendFailureMessage(err, t));
-    } finally {
-      setSending(false);
     }
   };
 
   return (
-    <View style={styles.box}>
+    <View style={[styles.box, docked && styles.boxDocked]}>
       <TextInput
+        ref={inputRef}
         // No full-screen keyboard in landscape: it would hide the suggestions
         // and the text around the field.
         disableFullscreenUI
@@ -316,15 +371,29 @@ export function QuickReplyBox({ email, jmapAccountId, onMoreOptions, onSent, onF
         onBlur={onBlur}
         placeholder={t('email_viewer.quick_reply_placeholder', 'Write a quick reply...')}
         placeholderTextColor={c.mutedForeground}
-        style={styles.input}
+        style={[styles.input, docked && styles.inputDocked]}
         multiline
-        editable={!sending}
+        editable={busy === null}
       />
       <View style={styles.actions}>
-        <Pressable style={styles.more} onPress={() => onMoreOptions(text)} hitSlop={10} accessibilityRole="button">
-          <Maximize2 size={14} color={c.textSecondary} />
-          <Text style={styles.moreText}>{t('email_viewer.more_options', 'More options')}</Text>
-        </Pressable>
+        <View style={styles.leftActions}>
+          <Pressable style={styles.more} onPress={() => transfer(onMoreOptions)} disabled={busy !== null} hitSlop={10} accessibilityRole="button">
+            <Maximize2 size={14} color={c.textSecondary} />
+            <Text style={styles.moreText}>{t('email_viewer.more_options', 'More options')}</Text>
+          </Pressable>
+          {onCancel && !text.trim() && (
+            <Pressable
+              style={styles.cancelBtn}
+              onPress={() => { Keyboard.dismiss(); onCancel(); }}
+              disabled={busy !== null}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.close', 'Close')}
+            >
+              <X size={16} color={c.textSecondary} />
+            </Pressable>
+          )}
+        </View>
         <Pressable
           style={[styles.send, (!text.trim() || sending) && styles.sendDisabled]}
           onPress={send}
@@ -353,6 +422,14 @@ function makeStyles(c: ThemePalette) {
       padding: spacing.sm,
       gap: spacing.sm,
     },
+    boxDocked: {
+      flex: 1,
+      marginHorizontal: 0,
+      marginVertical: 0,
+      borderWidth: 0,
+      borderRadius: 0,
+      padding: spacing.md,
+    },
     input: {
       ...typography.body,
       color: c.text,
@@ -362,7 +439,14 @@ function makeStyles(c: ThemePalette) {
       paddingVertical: spacing.xs,
       textAlignVertical: 'top',
     },
+    inputDocked: {
+      flex: 1,
+      minHeight: 160,
+      maxHeight: undefined,
+    },
     actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    leftActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    cancelBtn: { padding: 4 },
     more: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
     moreText: { ...typography.caption, color: c.textSecondary },
     send: {

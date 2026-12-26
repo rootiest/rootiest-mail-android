@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
-import { AlertTriangle, FolderSync, X } from '../icons';
+import { AlertTriangle, X, Archive } from '../icons';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
 import { useColors } from '../../theme/colors';
@@ -16,9 +16,11 @@ import {
 } from '../../stores/settings-store';
 import { useEmailStore } from '../../stores/email-store';
 import { archiveEmails, queryEmails, getEmails } from '../../api/email';
-import { ownMailboxes } from '../../lib/mailbox-tree';
+import { assertSignedIn, LoginSwitchedError, signedInLogin } from '../../api/signed-in-login';
+import { findArchiveMailbox, ownMailboxes } from '../../lib/mailbox-tree';
 import { useLocaleStore } from '../../stores/locale-store';
 import { usePolicyFeature, useSettingHidden, useSettingLocked } from '../../stores/policy-store';
+import { MESSAGE_ZOOM_LEVELS, type MessageZoom } from '../../lib/mail-reading';
 
 export function ReadingSettings() {
   const c = useColors();
@@ -33,6 +35,7 @@ export function ReadingSettings() {
   // action off (webmail message-list-settings.tsx).
   const archiveEnabled = usePolicyFeature('archiveActionEnabled');
   const markAsReadDelay = useSettingsStore((s) => s.markAsReadDelay);
+  const markReadOnReply = useSettingsStore((s) => s.markReadOnReply);
   const deleteAction = useSettingsStore((s) => s.deleteAction);
   const permanentlyDeleteJunk = useSettingsStore((s) => s.permanentlyDeleteJunk);
   const showPreview = useSettingsStore((s) => s.showPreview);
@@ -52,6 +55,7 @@ export function ReadingSettings() {
   const hideInlineImageAttachments = useSettingsStore((s) => s.hideInlineImageAttachments);
   const plainTextFont = useSettingsStore((s) => s.plainTextFont);
   const messageSpacing = useSettingsStore((s) => s.messageSpacing);
+  const messageZoom = useSettingsStore((s) => s.messageZoom);
   const readReceiptResponse = useSettingsStore((s) => s.readReceiptResponse);
   // Settings the organisation pins or hides (webmail reading-settings.tsx,
   // message-list-settings.tsx, layout-settings.tsx).
@@ -83,9 +87,7 @@ export function ReadingSettings() {
   const handleReorganizeArchive = async () => {
     const { mailboxes, fetchMailboxes } = useEmailStore.getState();
     // Reorganising runs against the user's own archive only.
-    const archiveMailbox = ownMailboxes(mailboxes).find(
-      (m) => m.role === 'archive' || m.name.toLowerCase() === 'archive',
-    );
+    const archiveMailbox = findArchiveMailbox(ownMailboxes(mailboxes));
     if (!archiveMailbox) {
       setReorganizeResult(t('settings.email_behavior.archive_mode.no_archive', "No archive folder found."));
       return;
@@ -93,6 +95,9 @@ export function ReadingSettings() {
 
     setReorganizing(true);
     setReorganizeResult(null);
+    const login = signedInLogin();
+    // The folders in the store go to another account before the client does.
+    const owner = useEmailStore.getState().activeAccountId;
 
     try {
       // Drain the archive in pages so we don't OOM on huge mailboxes.
@@ -102,6 +107,7 @@ export function ReadingSettings() {
       let moved = 0;
 
       while (true) {
+        assertSignedIn(login);
         const { ids, total: pageTotal } = await queryEmails(archiveMailbox.id, {
           position,
           limit: PAGE,
@@ -109,7 +115,10 @@ export function ReadingSettings() {
         if (position === 0) total = pageTotal;
         if (ids.length === 0) break;
 
+        assertSignedIn(login);
         const list = await getEmails(ids);
+        assertSignedIn(login);
+        if (useEmailStore.getState().activeAccountId !== owner) throw new LoginSwitchedError();
         const refreshed = ownMailboxes(useEmailStore.getState().mailboxes);
         await archiveEmails(
           list.map((e) => ({ id: e.id, receivedAt: e.receivedAt })),
@@ -152,6 +161,13 @@ export function ReadingSettings() {
           />
         </SettingItem>
       )}
+
+      <SettingItem
+        label={t('settings.email_behavior.mark_read_on_reply.label', 'Mark as read after replying or forwarding')}
+        description={t('settings.email_behavior.mark_read_on_reply.description', 'A message you reply to or forward is marked as read, also when messages are never marked as read on opening.')}
+      >
+        <ToggleSwitch checked={markReadOnReply} onChange={(v) => update('markReadOnReply', v)} />
+      </SettingItem>
 
       {!deleteActionHidden && (
         <View style={styles.group}>
@@ -199,7 +215,7 @@ export function ReadingSettings() {
                 {reorganizing ? (
                   <ActivityIndicator size="small" color={c.text} />
                 ) : (
-                  <FolderSync size={14} color={c.text} />
+                  <Archive size={14} color={c.text} />
                 )}
                 <Text style={styles.inlineBtnText}>
                   {reorganizing ? t('settings.email_behavior.archive_mode.reorganizing', "Reorganizing…") : t('settings.email_behavior.archive_mode.reorganize', "Reorganize existing archive")}
@@ -381,6 +397,22 @@ export function ReadingSettings() {
           />
         </SettingItem>
       )}
+
+      <SettingItem
+        label={t('settings.email_behavior.message_zoom.label', 'Message zoom')}
+        description={t('settings.email_behavior.message_zoom.description', 'Default zoom for message content on this device.')}
+      >
+        <Select
+          value={String(messageZoom)}
+          onChange={(v) => update('messageZoom', Number(v) as MessageZoom)}
+          options={MESSAGE_ZOOM_LEVELS.map((level) => ({
+            value: String(level),
+            label: level === 100
+              ? t('settings.email_behavior.message_zoom.default', '100% (Default)')
+              : `${level}%`,
+          }))}
+        />
+      </SettingItem>
 
       <SettingItem label={t('settings.email_behavior.read_receipt_response.label', "Respond to read-receipt requests")} description={t('settings.email_behavior.read_receipt_response.description', "What to do when an incoming message asks for a read receipt.")}>
         <Select

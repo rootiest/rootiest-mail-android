@@ -4,16 +4,16 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView, useHeaderBesideWindowControls } from '../lib/window-controls';
-import { ArrowLeft, Clock, MoreHorizontal } from '../components/icons';
+import { ArrowLeft, CalendarClock, MoreVertical } from '../components/icons';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import {
   listScheduledEmails,
-  rescheduleScheduledSend,
   getFullEmail,
   type ScheduledEmail,
 } from '../api/email';
+import type { BccCopy, MissedBccCopy } from '../api/bcc-copies';
 import { jmapClient, ScheduleTooLateError, SubmissionQuotaError } from '../api/jmap-client';
 import { NoLongerScheduledError, RecipientsRefusedError, type RefusedRecipient } from '../api/jmap-result';
 import { partlyRefusedWarning, rescheduleFailureNotice, sendFailureMessage } from '../lib/send-failure-message';
@@ -27,12 +27,22 @@ import { formatScheduledSendAt, schedulePresetLabel, schedulePresets } from '../
 import { spacing, typography, componentSizes, radius, type ThemePalette } from '../theme/tokens';
 import { useColors } from '../theme/colors';
 import { MODAL_ORIENTATIONS } from '../lib/modal-orientations';
+import { createAfterDismissQueue } from '../lib/after-modal-dismiss';
 import { isPendingSend, sameScheduledSend, scheduledSendKey } from '../lib/scheduled-send-key';
 import { rescheduleErrorNotice, rescheduleLostMessage, restoredSubmission } from '../lib/compose-reschedule';
 import { cancelScheduledToDrafts, scheduledAccountOverride } from '../lib/compose-scheduled';
 import { useBackWhileFocused } from '../lib/use-back-while-focused';
-import { loginMovedFrom } from '../lib/compose-login';
+import { loginMovedFrom, uploadBytesForLogin } from '../lib/compose-login';
+import { bccStillSentMessage, missedBccNotice, rescheduleWithCopies, restoredBcc } from '../lib/bcc-copy-actions';
+import { rebuildBccCopies, SecureSendError } from '../lib/crypto/compose-secure';
+import { ownKeyFor, unlockIfUnprotected } from '../lib/crypto/keyring';
+import { secureKindHint } from '../lib/crypto/secure-message';
+import { fetchBlobBytes } from '../lib/email-export';
+import { mailboxesOfAccount } from '../lib/mailbox-tree';
+import { UnlockCancelledError, useUnlockKey } from '../components/crypto/use-unlock-key';
+import { useContactsStore } from '../stores/contacts-store';
 import { servedLoginOf } from '../lib/draft-login';
+import { stayInLogin } from '../lib/login-guard';
 import { useAuthStore } from '../stores/auth-store';
 import { ScheduledMessageView } from '../components/compose/ScheduledMessageView';
 import type { Email } from '../api/types';
@@ -54,7 +64,15 @@ export default function ScheduledScreen({ navigation }: Props) {
   const [error, setError] = React.useState<string | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [actionsFor, setActionsFor] = React.useState<ScheduledEmail | null>(null);
+  // The message the menu lists, kept while the menu fades out.
+  const menuItemRef = React.useRef(actionsFor);
+  if (actionsFor) menuItemRef.current = actionsFor;
+  const menuItem = menuItemRef.current;
+  // What a dialog opens next, which iOS only shows once that dialog is gone.
+  const afterDismiss = React.useRef(createAfterDismissQueue(Platform.OS)).current;
+  // The message being rescheduled: the presets are up first, then the picker.
   const [rescheduleFor, setRescheduleFor] = React.useState<ScheduledEmail | null>(null);
+  const [presetsOpen, setPresetsOpen] = React.useState(false);
   const [customStage, setCustomStage] = React.useState<'datetime' | 'date' | 'time' | null>(null);
   const customDraftRef = React.useRef<Date>(new Date());
   // The scheduled message open in the read-only view (native #84).
@@ -62,6 +80,7 @@ export default function ScheduledScreen({ navigation }: Props) {
   const [viewEmail, setViewEmail] = React.useState<Email | null>(null);
   const [viewError, setViewError] = React.useState<string | null>(null);
   const viewSeq = React.useRef(0);
+  const unlocking = useUnlockKey();
   // The login the rows were read for. Submission and email ids repeat across
   // logins: after a switch (a notification or link for another account) the
   // rows on screen are the old login's, and acting on them would cancel or
@@ -77,6 +96,14 @@ export default function ScheduledScreen({ navigation }: Props) {
     );
     return true;
   }, [t]);
+  // For what is picked in a menu or confirmed in a question: it is about a row
+  // of the login on screen now, and is dropped once another login's rows are.
+  const inThisLogin = (action: () => void) => {
+    const owner = ownerRef.current;
+    return () => {
+      if (ownerRef.current === owner) action();
+    };
+  };
   const openView = React.useCallback((item: ScheduledEmail) => {
     if (refuseOtherLogin()) return;
     const seq = ++viewSeq.current;
@@ -141,6 +168,7 @@ export default function ScheduledScreen({ navigation }: Props) {
       setItems([]);
       setActionsFor(null);
       setRescheduleFor(null);
+      setPresetsOpen(false);
       setCustomStage(null);
     }
     void load();
@@ -158,6 +186,11 @@ export default function ScheduledScreen({ navigation }: Props) {
     try {
       await action();
     } catch (e) {
+      if (e instanceof UnlockCancelledError) return;
+      if (e instanceof SecureSendError && e.code === 'missing-recipients') {
+        Alert.alert(failTitle, t('email_composer.secure_missing_keys', 'No key for {recipients}. Import one under Settings → Encryption.', { recipients: (e.detail ?? []).join(', ') }));
+        return;
+      }
       // A failed reschedule or "Send now" put the original back under a new
       // id, or could not, and the message is back in Drafts (#1308).
       const restored = restoredSubmission(e);
@@ -217,13 +250,38 @@ export default function ScheduledScreen({ navigation }: Props) {
     toast.warning(title, { message, duration: 10_000 });
   };
 
+  /** Bcc recipients whose copy could not be cancelled with the message. */
+  const warnStillSent = (recipients: string[] | undefined) => {
+    if (recipients?.length) Alert.alert(t('scheduled.send_cancelled', 'Send cancelled'), bccStillSentMessage(recipients, t));
+  };
+  const alertMissed = (missed: MissedBccCopy[] | undefined) => {
+    if (!missed?.length) return;
+    const { title, message } = missedBccNotice(missed, t);
+    Alert.alert(title, message);
+  };
+  const draftsOf = (item: ScheduledEmail): string | undefined => {
+    const drafts = mailboxesOfAccount(mailboxes, scheduledAccountOverride(item, jmapClient.accountId)).find((m) => m.role === 'drafts');
+    return drafts ? drafts.originalId ?? drafts.id : undefined;
+  };
+  /** The Bcc copies of an encrypted message once more, from the one in Sent. */
+  const remakeCopies = async (item: ScheduledEmail, recipients: string[]): Promise<BccCopy[]> => {
+    const email = await getFullEmail(item.emailId, item.accountId);
+    const own = ownKeyFor(secureKindHint(email) ?? 'smime', email.from?.[0]?.email ?? '');
+    if (own && !(await unlockIfUnprotected(own)) && !(await unlocking.ask(own, t('encryption.unlock_read_reason', 'The message is encrypted to this key.')))) throw new UnlockCancelledError();
+    const raw = await fetchBlobBytes(email.blobId!, 'message.eml', 'message/rfc822', item.accountId);
+    return rebuildBccCopies(raw, email.from?.[0]?.email ?? '', recipients, {
+      contacts: useContactsStore.getState().contacts,
+      upload: async (bytes) => (await uploadBytesForLogin(ownerRef.current, bytes, 'message/rfc822', item.accountId)).blobId,
+    });
+  };
+
   // Submission ids repeat across accounts: a row is its account and id.
   const removeItem = (item: ScheduledEmail) => {
     setItems((prev) => prev.filter((i) => !sameScheduledSend(i, item)));
     // It is gone from Scheduled: the view of it closes too.
     setViewing((v) => (v && sameScheduledSend(v, item) ? null : v));
   };
-  const updateItem = (item: ScheduledEmail, patch: Pick<ScheduledEmail, 'emailSubmissionId' | 'sendAt'>) => {
+  const updateItem = (item: ScheduledEmail, patch: Pick<ScheduledEmail, 'emailSubmissionId' | 'sendAt'> & { bccCopies?: ScheduledEmail['bccCopies'] }) => {
     setItems((prev) => prev
       .map((i) => (sameScheduledSend(i, item) ? { ...i, ...patch } : i))
       .sort((a, b) => new Date(a.sendAt).getTime() - new Date(b.sendAt).getTime()));
@@ -242,11 +300,13 @@ export default function ScheduledScreen({ navigation }: Props) {
         {
           text: t('email_list.cancel_scheduled_send', 'Cancel send'),
           style: 'destructive',
-          onPress: () => {
+          onPress: inThisLogin(() => {
             void runAction(item, async () => {
-              const { inDrafts, moveError } = await cancelScheduledToDrafts(item, mailboxes, jmapClient.accountId);
+              const stay = stayInLogin(jmapClient, ownerRef.current);
+              const { inDrafts, moveError, stillSentTo } = await cancelScheduledToDrafts(item, mailboxes, jmapClient.accountId, stay);
               clearUndoFor(item);
               removeItem(item);
+              warnStillSent(stillSentTo);
               if (moveError) {
                 // Not scheduled any more either way: it just stayed in Sent.
                 toast.warning(
@@ -262,7 +322,7 @@ export default function ScheduledScreen({ navigation }: Props) {
                   : undefined,
               );
             }, t('scheduled.cancel_failed', 'Cancel failed'));
-          },
+          }),
         },
       ],
     );
@@ -270,10 +330,11 @@ export default function ScheduledScreen({ navigation }: Props) {
 
   const onSendNow = (item: ScheduledEmail) => {
     void runAction(item, async () => {
-      const result = await rescheduleScheduledSend(item, 0);
+      const result = await rescheduleWithCopies(item, 0, draftsOf(item), (recipients) => remakeCopies(item, recipients));
       clearUndoFor(item);
       removeItem(item);
       warnRefused(result.refusedRecipients);
+      alertMissed(result.missedBcc);
     }, t('scheduled.send_now_failed', 'Could not send now'));
   };
 
@@ -295,13 +356,15 @@ export default function ScheduledScreen({ navigation }: Props) {
       return;
     }
     void runAction(item, async () => {
-      const result = await rescheduleScheduledSend(item, seconds);
+      const result = await rescheduleWithCopies(item, seconds, draftsOf(item), (recipients) => remakeCopies(item, recipients));
       clearUndoFor(item);
       updateItem(item, {
         emailSubmissionId: result.emailSubmissionId ?? item.emailSubmissionId,
         sendAt: result.sendAt ?? date.toISOString(),
+        bccCopies: result.bccCopies,
       });
       warnRefused(result.refusedRecipients);
+      alertMissed(result.missedBcc);
     }, t('scheduled.reschedule_failed', 'Reschedule failed'));
   };
 
@@ -310,20 +373,36 @@ export default function ScheduledScreen({ navigation }: Props) {
   const onEdit = (item: ScheduledEmail) => {
     void runAction(item, async () => {
       // A message held in a shared account goes back to that account's Drafts.
-      const { moveError } = await cancelScheduledToDrafts(item, mailboxes, jmapClient.accountId);
+      const stay = stayInLogin(jmapClient, ownerRef.current);
+      const { inDrafts, moveError, stillSentTo } = await cancelScheduledToDrafts(item, mailboxes, jmapClient.accountId, stay);
       clearUndoFor(item);
+      // It is not sent any more, whether or not it opens below.
+      removeItem(item);
+      warnStillSent(stillSentTo);
       if (moveError) {
         // Opening it in the composer would edit the copy in Sent.
-        removeItem(item);
         toast.warning(
           t('scheduled.cancelled_not_moved', 'Send cancelled, but not moved to Drafts'),
           { message: t('scheduled.cancelled_not_moved_body', 'The message will not be sent. It is still in Sent.') },
         );
         return;
       }
-      const email = await getFullEmail(item.emailId, item.accountId);
-      removeItem(item);
-      navigation.replace('Compose', { draft: draftContextFromEmail(email, scheduledAccountOverride(item, jmapClient.accountId)) });
+      let email: Email;
+      try {
+        stay();
+        email = await getFullEmail(item.emailId, item.accountId);
+        stay();
+      } catch {
+        toast.warning(t('scheduled.edit_failed', 'Could not open the message for editing'), {
+          message: inDrafts
+            ? t('scheduled.cancel_to_drafts_body', 'The message will not be sent. It goes back to your Drafts.')
+            : t('scheduled.cancelled_not_moved_body', 'The message will not be sent. It is still in Sent.'),
+          duration: 10_000,
+        });
+        return;
+      }
+      const draft = draftContextFromEmail(email, scheduledAccountOverride(item, jmapClient.accountId));
+      navigation.replace('Compose', { draft: { ...draft, bcc: restoredBcc(draft, (item.bccCopies ?? []).map((c) => ({ email: c.recipient })), stillSentTo ?? []) } });
     }, t('scheduled.edit_failed', 'Could not open the message for editing'));
   };
 
@@ -341,11 +420,27 @@ export default function ScheduledScreen({ navigation }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, rescheduleFor]);
 
+  const openPresets = (item: ScheduledEmail) => {
+    setRescheduleFor(item);
+    setPresetsOpen(true);
+  };
+  const closePresets = () => {
+    setRescheduleFor(null);
+    setPresetsOpen(false);
+  };
+
   const startCustomPicker = () => {
     // An hour ahead, or the latest time the server can hold it if sooner.
     const latest = jmapClient.latestHoldDate(rescheduleFor?.accountId)?.getTime() ?? Infinity;
     customDraftRef.current = new Date(Math.min(Date.now() + 3600 * 1000, latest));
-    setCustomStage(Platform.OS === 'ios' ? 'datetime' : 'date');
+    setPresetsOpen(false);
+    afterDismiss.run(() => setCustomStage(Platform.OS === 'ios' ? 'datetime' : 'date'));
+  };
+
+  // Without a time picked, back to the presets.
+  const cancelCustom = () => {
+    setCustomStage(null);
+    afterDismiss.run(() => setPresetsOpen(true));
   };
 
   const confirmCustom = (date: Date) => {
@@ -357,7 +452,7 @@ export default function ScheduledScreen({ navigation }: Props) {
 
   const onCustomPickerChange = (event: DateTimePickerEvent, selected?: Date) => {
     if (event.type === 'dismissed' || !selected) {
-      setCustomStage(null);
+      cancelCustom();
       return;
     }
     if (Platform.OS === 'ios') {
@@ -384,7 +479,7 @@ export default function ScheduledScreen({ navigation }: Props) {
       <Pressable style={styles.row} onPress={() => openView(item)} disabled={busy}>
         <View style={styles.rowMain}>
           <View style={styles.sendAtRow}>
-            <Clock size={13} color={c.primary} />
+            <CalendarClock size={14} color={c.primary} />
             <Text style={styles.sendAt}>{formatWhen(item.sendAt)}</Text>
           </View>
           <Text style={styles.subject} numberOfLines={1}>
@@ -409,22 +504,23 @@ export default function ScheduledScreen({ navigation }: Props) {
           {busy ? (
             <ActivityIndicator size="small" color={c.primary} />
           ) : (
-            <MoreHorizontal size={18} color={c.textSecondary} />
+            <MoreVertical size={18} color={c.textSecondary} />
           )}
         </Pressable>
       </Pressable>
     );
   };
 
-  const actionRows = actionsFor ? [
-    { label: t('email_viewer.send_now', 'Send now'), onPress: () => onSendNow(actionsFor) },
-    { label: t('email_list.reschedule_send', 'Reschedule'), onPress: () => setRescheduleFor(actionsFor) },
-    { label: t('common.edit', 'Edit'), onPress: () => onEdit(actionsFor) },
-    { label: t('email_list.cancel_scheduled_send', 'Cancel send'), destructive: true, onPress: () => onCancel(actionsFor) },
+  const actionRows = menuItem ? [
+    { label: t('email_viewer.send_now', 'Send now'), onPress: () => onSendNow(menuItem) },
+    { label: t('email_list.reschedule_send', 'Reschedule'), onPress: () => openPresets(menuItem) },
+    { label: t('common.edit', 'Edit'), onPress: () => onEdit(menuItem) },
+    { label: t('email_list.cancel_scheduled_send', 'Cancel send'), destructive: true, onPress: () => onCancel(menuItem) },
   ] : [];
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      {unlocking.dialog}
       {viewing ? (
         <ScheduledMessageView
           item={viewing}
@@ -436,7 +532,7 @@ export default function ScheduledScreen({ navigation }: Props) {
           onBack={closeView}
           onRetry={() => openView(viewing)}
           onSendNow={() => onSendNow(viewing)}
-          onReschedule={() => setRescheduleFor(viewing)}
+          onReschedule={() => openPresets(viewing)}
           onEdit={() => onEdit(viewing)}
           onCancelSend={() => onCancel(viewing)}
         />
@@ -470,7 +566,7 @@ export default function ScheduledScreen({ navigation }: Props) {
         </View>
       ) : items.length === 0 ? (
         <View style={styles.center}>
-          <Clock size={40} color={c.textMuted} style={{ opacity: 0.4 }} />
+          <CalendarClock size={40} color={c.textMuted} style={{ opacity: 0.4 }} />
           <Text style={styles.emptyText}>{t('email_list.no_scheduled_emails', 'No scheduled emails')}</Text>
           <Text style={styles.emptyHint}>
             {t('email_list.no_scheduled_emails_description', 'Messages scheduled for later will appear here.')}
@@ -492,17 +588,17 @@ export default function ScheduledScreen({ navigation }: Props) {
       )}
 
       {/* Per-message actions */}
-      <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={!!actionsFor} transparent animationType="fade" onRequestClose={() => setActionsFor(null)}>
+      <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={!!actionsFor} transparent animationType="fade" onRequestClose={() => setActionsFor(null)} onDismiss={afterDismiss.flush}>
         <Pressable accessible={false} style={styles.modalBackdrop} onPress={() => setActionsFor(null)}>
           <Pressable accessible={false} style={styles.card} onPress={() => {}}>
             <Text style={styles.cardTitle} numberOfLines={2}>
-              {actionsFor?.subject || t('email_composer.no_subject', '(No Subject)')}
+              {menuItem?.subject || t('email_composer.no_subject', '(No Subject)')}
             </Text>
             {actionRows.map((row) => (
               <Pressable
                 key={row.label}
                 style={styles.cardRow}
-                onPress={() => { setActionsFor(null); row.onPress(); }}
+                onPress={() => { setActionsFor(null); afterDismiss.run(inThisLogin(row.onPress)); }}
               >
                 <Text style={[styles.cardRowLabel, row.destructive && { color: c.error }]}>{row.label}</Text>
               </Pressable>
@@ -515,8 +611,8 @@ export default function ScheduledScreen({ navigation }: Props) {
       </Modal>
 
       {/* Reschedule presets */}
-      <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={!!rescheduleFor && customStage === null} transparent animationType="fade" onRequestClose={() => setRescheduleFor(null)}>
-        <Pressable accessible={false} style={styles.modalBackdrop} onPress={() => setRescheduleFor(null)}>
+      <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={presetsOpen} transparent animationType="fade" onRequestClose={closePresets} onDismiss={afterDismiss.flush}>
+        <Pressable accessible={false} style={styles.modalBackdrop} onPress={closePresets}>
           <Pressable accessible={false} style={styles.card} onPress={() => {}}>
             <Text style={styles.cardTitle}>{t('email_list.reschedule_send', 'Reschedule')}</Text>
             {reschedulePresets.map((preset) => (
@@ -525,11 +621,11 @@ export default function ScheduledScreen({ navigation }: Props) {
                 style={styles.cardRow}
                 onPress={() => {
                   const item = rescheduleFor;
-                  setRescheduleFor(null);
+                  closePresets();
                   if (item) onReschedule(item, preset.date);
                 }}
               >
-                <Clock size={16} color={c.textSecondary} />
+                <CalendarClock size={16} color={c.textSecondary} />
                 <Text style={styles.cardRowLabel}>{preset.label}</Text>
                 <Text style={styles.cardRowTime}>{formatWhen(preset.date.toISOString())}</Text>
               </Pressable>
@@ -537,16 +633,16 @@ export default function ScheduledScreen({ navigation }: Props) {
             <Pressable style={styles.cardRow} onPress={startCustomPicker}>
               <Text style={styles.cardRowLabel}>{t('email_composer.schedule_custom', 'Pick date & time…')}</Text>
             </Pressable>
-            <Pressable style={styles.cardCancel} onPress={() => setRescheduleFor(null)}>
+            <Pressable style={styles.cardCancel} onPress={closePresets}>
               <Text style={styles.cardCancelText}>{t('common.cancel', 'Cancel')}</Text>
             </Pressable>
           </Pressable>
         </Pressable>
       </Modal>
 
-      {customStage !== null && Platform.OS === 'ios' && (
-        <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent animationType="fade" onRequestClose={() => setCustomStage(null)}>
-          <Pressable accessible={false} style={styles.modalBackdrop} onPress={() => setCustomStage(null)}>
+      {Platform.OS === 'ios' && (
+        <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={customStage !== null} transparent animationType="fade" onRequestClose={cancelCustom} onDismiss={afterDismiss.flush}>
+          <Pressable accessible={false} style={styles.modalBackdrop} onPress={cancelCustom}>
             <Pressable accessible={false} style={styles.card} onPress={() => {}}>
               <DateTimePicker
                 value={customDraftRef.current}
@@ -557,7 +653,7 @@ export default function ScheduledScreen({ navigation }: Props) {
                 onChange={onCustomPickerChange}
               />
               <View style={styles.cardActions}>
-                <Pressable style={styles.cardCancel} onPress={() => setCustomStage(null)}>
+                <Pressable style={styles.cardCancel} onPress={cancelCustom}>
                   <Text style={styles.cardCancelText}>{t('common.cancel', 'Cancel')}</Text>
                 </Pressable>
                 <Pressable style={styles.cardConfirm} onPress={() => confirmCustom(customDraftRef.current)}>

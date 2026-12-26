@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Download, FileText, Plus, Star, Trash2, Upload, X } from '../icons';
+import { Download, Plus, Star, Trash2, Upload, X, LayoutTemplate } from '../icons';
 import { SettingsSection, ToggleSwitch } from './settings-section';
 import Button from '../Button';
 import { radius, spacing, typography, type ThemePalette } from '../../theme/tokens';
@@ -21,6 +21,7 @@ import { MODAL_ORIENTATIONS } from '../../lib/modal-orientations';
 import { useSheetInsets } from '../../lib/use-layout';
 import { useSheetBottomInset } from '../../lib/sheet-bottom-inset';
 import { withLongPressHaptic } from '../../lib/haptics';
+import { templateDraftChanged } from './template-draft';
 
 export function TemplateSettings() {
   // Centred on a wide window, clear of side insets in landscape.
@@ -89,6 +90,26 @@ export function TemplateSettings() {
   };
 
   const closeEditor = () => setEditing(null);
+  // Close, Cancel and Android Back ask first when something was typed.
+  const requestClose = () => {
+    const draft = {
+      name: draftName, subject: draftSubject, body: draftBody,
+      category: draftCategory, isFavorite: draftFavorite, isHTML: draftIsHtml,
+    };
+    if (!templateDraftChanged(editing, draft)) {
+      closeEditor();
+      return;
+    }
+    Alert.alert(
+      tr('settings.discard_changes', 'Discard changes?'),
+      undefined,
+      [
+        { text: tr('settings.keep_editing', 'Keep editing'), style: 'cancel' },
+        { text: tr('settings.discard', 'Discard'), style: 'destructive', onPress: closeEditor },
+      ],
+      { cancelable: true },
+    );
+  };
 
   const saveDraft = () => {
     const name = draftName.trim();
@@ -153,7 +174,7 @@ export function TemplateSettings() {
         )}
         <View style={styles.headerRow}>
           <View style={styles.countRow}>
-            <FileText size={16} color={c.mutedForeground} />
+            <LayoutTemplate size={16} color={c.mutedForeground} />
             <Text style={styles.count}>
               {tr('settings.templates.count', '{count, plural, one {# template} other {# templates}}', { count: templates.length })}
             </Text>
@@ -174,7 +195,7 @@ export function TemplateSettings() {
                 onLongPress={withLongPressHaptic(() => confirmDelete(t))}
                 style={({ pressed }) => [styles.listRow, pressed && styles.listRowPressed]}
               >
-                {t.isFavorite && <Star size={14} color={c.primary} fill={c.primary} />}
+                {t.isFavorite && <Star size={14} color={c.starred} fill={c.starred} />}
                 <View style={styles.listRowText}>
                   <Text style={styles.listRowName} numberOfLines={1}>{t.name}</Text>
                   {!!(t.subject || t.category) && (
@@ -215,14 +236,14 @@ export function TemplateSettings() {
       </SettingsSection>
 
       {/* Edit/Create modal */}
-      <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={!!editing} animationType="slide" transparent onRequestClose={closeEditor}>
+      <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={!!editing} animationType="slide" transparent onRequestClose={requestClose}>
         <View style={[styles.modalOverlay, { paddingLeft: sheetInsets.left, paddingRight: sheetInsets.right }]}>
           <View style={[styles.modalSheet, { paddingBottom: bottomInset }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
                 {editing?.id ? tr('settings.templates.edit', 'Edit Template') : tr('settings.templates.add', 'New Template')}
               </Text>
-              <Pressable onPress={closeEditor} hitSlop={8} accessibilityRole="button" accessibilityLabel={tr('common.close', 'Close')}>
+              <Pressable onPress={requestClose} hitSlop={8} accessibilityRole="button" accessibilityLabel={tr('common.close', 'Close')}>
                 <X size={20} color={c.text} />
               </Pressable>
             </View>
@@ -281,7 +302,7 @@ export function TemplateSettings() {
               </View>
             </ScrollView>
             <View style={styles.modalActions}>
-              <Button variant="outline" size="sm" onPress={closeEditor}>{tr('common.cancel', 'Cancel')}</Button>
+              <Button variant="outline" size="sm" onPress={requestClose}>{tr('common.cancel', 'Cancel')}</Button>
               <Button variant="default" size="sm" onPress={saveDraft}>{tr('common.save', 'Save')}</Button>
             </View>
           </View>

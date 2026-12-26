@@ -9,7 +9,7 @@ import {
   type MessageSpacing, type PlainTextFont, type PlainTextColors,
 } from './email-html';
 import { collapsePlainTextQuotes, type QuoteCollapseLabels } from './quote-collapse';
-import { mailBaseFontPx } from './mail-reading';
+import { mailBaseFontPx, type ReadingColumn } from './mail-reading';
 import type { AppFont } from '../theme/reading-fonts';
 
 export interface BodyDocumentInput {
@@ -27,7 +27,8 @@ export interface BodyDocumentInput {
   darkCanvas?: string;
   messageSpacing: MessageSpacing;
   plainTextFont: PlainTextFont;
-  quoteLabels: QuoteCollapseLabels;
+  /** Null leaves the quoted text of a plain-text body unfolded (printing). */
+  quoteLabels: QuoteCollapseLabels | null;
   /**
    * Factor for the text size (mailTextFactor): the base size of a plain-text
    * body. An HTML body is scaled by an injected pass instead. Default 1.
@@ -37,6 +38,7 @@ export interface BodyDocumentInput {
   plainDarkColors?: PlainTextColors;
   /** The reading font (Settings > Accessibility > Font) for a plain-text body. */
   appFont?: AppFont;
+  readingColumn?: ReadingColumn;
 }
 
 export interface BodyDocument {
@@ -59,14 +61,16 @@ export function buildBodyDocument(input: BodyDocumentInput): BodyDocument {
       isDark,
       darkCanvas: input.darkCanvas,
       messageSpacing: input.messageSpacing,
+      readingColumn: input.readingColumn,
     });
     return { ...res, isHtml: true };
   }
   if (!text) {
-    const res = prepareEmailHtml(`<em style="color:#71717a">${input.emptyLabel}</em>`, { isDark, darkCanvas: input.darkCanvas });
+    const res = prepareEmailHtml(`<em style="color:#71717a">${input.emptyLabel}</em>`, { isDark, darkCanvas: input.darkCanvas, readingColumn: input.readingColumn });
     return { ...res, isHtml: true };
   }
-  const safe = collapsePlainTextQuotes(plainTextToSafeHtml(text), input.quoteLabels);
+  const plain = plainTextToSafeHtml(text);
+  const safe = input.quoteLabels ? collapsePlainTextQuotes(plain, input.quoteLabels) : plain;
   return {
     html: wrapPlainTextEmail(safe, {
       isDark,
@@ -74,6 +78,7 @@ export function buildBodyDocument(input: BodyDocumentInput): BodyDocument {
       fontPx: mailBaseFontPx(input.textFactor ?? 1),
       darkColors: input.plainDarkColors,
       readingFont: input.appFont,
+      readingColumn: input.readingColumn,
     }),
     recolorDark: false,
     hasNativeDark: false,
@@ -102,8 +107,8 @@ function sameSources(a: BodyDocumentInput, b: BodyDocumentInput): boolean {
 export function bodyDocument(input: BodyDocumentInput): BodyDocument {
   const key = JSON.stringify([
     input.key, input.blockRemoteImages, input.isDark, input.messageSpacing, input.plainTextFont,
-    input.quoteLabels.show, input.quoteLabels.hide, input.emptyLabel, input.textFactor ?? 1,
-    input.plainDarkColors ?? null, input.appFont ?? 'default', input.darkCanvas ?? null,
+    input.quoteLabels?.show, input.quoteLabels?.hide, input.emptyLabel, input.textFactor ?? 1,
+    input.plainDarkColors ?? null, input.appFont ?? 'default', input.darkCanvas ?? null, input.readingColumn ?? null,
   ]);
   const hit = documents.get(key);
   if (hit && sameSources(hit.input, input)) {

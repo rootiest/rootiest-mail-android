@@ -218,6 +218,7 @@ function WeekViewInner({
                   <AllDayEventBar
                     key={`${segment.event.id}:${segment.startIndex}:${segment.row}`}
                     title={segment.event.title || t('calendar.events.no_title', '(No title)')}
+                    glyphEvent={segment.event}
                     colors={eventBlockColors(
                       paint(getEventColor(segment.event, calendars)),
                       isInactiveEvent(segment.event, currentUserEmails),
@@ -290,6 +291,7 @@ function WeekViewInner({
                         <TimedEventBlock
                           key={event.id}
                           title={event.title || t('calendar.events.no_title', '(No title)')}
+                          glyphEvent={event}
                           timeLabel={endMinutes - startMinutes >= TIME_LINE_MIN_MINUTES
                             ? minutesToTimeLabel(startMinutes, timeFormat)
                             : null}

@@ -4,6 +4,7 @@ import { CAPABILITIES } from './types';
 import type { Alert, Calendar, CalendarEvent, CalendarRights } from './types';
 import { JMAPSetError, assertSetResult, batched, jmapErrorType, requireMethodResult } from './jmap-result';
 import { formatWallClock, getEffectiveTimeZone, getTimeZoneOffsetMs } from '../lib/calendar-timezone';
+import { servedLoginOf } from '../lib/draft-login';
 import { SCAN_PROPERTIES, isTaskLikeObject, type ScannedCalendarObject } from '../lib/calendar-component-detection';
 import {
   RECURRENCE_BASE_PROPERTIES,
@@ -208,7 +209,7 @@ function buildInCalendarFilter(calendarIds: string[]): Record<string, unknown> {
 const CALENDAR_EVENT_PROPERTIES = [
   'id', '@type', 'uid', 'calendarIds', 'title', 'description', 'descriptionContentType',
   'start', 'duration', 'timeZone', 'showWithoutTime',
-  'utcStart', 'utcEnd', 'status', 'freeBusyStatus',
+  'utcStart', 'utcEnd', 'status', 'freeBusyStatus', 'privacy',
   'participants', 'alerts', 'useDefaultAlerts', 'recurrenceRule',
   'excludedRecurrenceRule', 'recurrenceId',
   'replyTo', 'organizerCalendarAddress', 'isOrigin', 'sequence',
@@ -450,7 +451,12 @@ const CALENDAR_PROPERTIES = [
   'myRights', 'shareWith', 'defaultAlertsWithTime', 'defaultAlertsWithoutTime',
 ];
 
-export async function getCalendars(): Promise<Calendar[]> {
+/**
+ * The user's calendars and the ones shared with them. `onAccountFailed` is
+ * told each shared account that did not answer, other than by refusing access:
+ * its calendars are missing from the result without being gone.
+ */
+export async function getCalendars(onAccountFailed?: (accountId: string) => void): Promise<Calendar[]> {
   const accountId = jmapClient.accountId;
   const accessGeneration = calendarAccessGeneration;
   const probeKey = syntheticIdProbeKey();
@@ -496,7 +502,9 @@ export async function getCalendars(): Promise<Calendar[]> {
           isShared: true,
         }));
       } catch (err) {
-        if (accessGeneration === calendarAccessGeneration) noteCalendarAccessError(sharedAccountId, err);
+        if (accessGeneration === calendarAccessGeneration && !noteCalendarAccessError(sharedAccountId, err)) {
+          onAccountFailed?.(sharedAccountId);
+        }
         return [];
       }
     }),
@@ -505,9 +513,24 @@ export async function getCalendars(): Promise<Calendar[]> {
 }
 
 const QUERY_PAGE_SIZE = 1000;
-// Backstop against a server that keeps returning full pages; 20 pages is far
-// beyond any real calendar window and keeps a bug from looping forever.
-const QUERY_MAX_PAGES = 20;
+// Backstop against a server that keeps returning pages; 20 full ones are far
+// beyond any real calendar window and keep a bug from looping forever.
+const QUERY_MAX_IDS = 20 * QUERY_PAGE_SIZE;
+
+interface QueryPage {
+  ids?: string[];
+  total?: number;
+}
+
+/**
+ * Whether results follow a query's page that ends at `reached`. A server may
+ * give fewer than asked for, so a short page is only the last one when the
+ * total (`calculateTotal`) is reached, or missing.
+ */
+function hasNextPage({ ids, total }: QueryPage, reached: number): boolean {
+  const received = ids?.length ?? 0;
+  return received >= QUERY_PAGE_SIZE || (received > 0 && typeof total === 'number' && reached < total);
+}
 
 /**
  * Query event ids in a date window. `after`/`before` are instants (ISO, as
@@ -540,11 +563,12 @@ export async function queryEvents(
         ? { operator: 'AND', conditions }
         : undefined;
     const ids: string[] = [];
-    for (let page = 0; page < QUERY_MAX_PAGES; page++) {
+    while (ids.length < QUERY_MAX_IDS) {
       const args: Record<string, unknown> = {
         accountId: account,
         limit: QUERY_PAGE_SIZE,
         position: ids.length,
+        calculateTotal: true,
       };
       if (timeZone) args.timeZone = timeZone;
       if (filter) args.filter = filter;
@@ -552,9 +576,9 @@ export async function queryEvents(
         [['CalendarEvent/query', args, '0']],
         USING,
       );
-      const batch = methodResult<{ ids: string[] }>(res).ids ?? [];
-      ids.push(...batch);
-      if (batch.length < QUERY_PAGE_SIZE) break;
+      const page = methodResult<QueryPage>(res);
+      ids.push(...(page.ids ?? []));
+      if (!hasNextPage(page, ids.length)) break;
     }
     return ids;
   });
@@ -809,27 +833,27 @@ async function queryExpandedEventsIn(
         },
         position: chunk.position,
         limit: QUERY_PAGE_SIZE,
+        calculateTotal: true,
       },
       String(i),
     ]), USING);
 
-    // The halves of a refused chunk, and the next page of a full one, go to
-    // the front of the queue.
+    // The halves of a refused chunk, and the next page of an answered one, go
+    // to the front of the queue.
     const again: RangeChunk[] = [];
     for (const [i, chunk] of batch.entries()) {
-      let page: string[];
+      let page: QueryPage;
       try {
-        page = methodResult<{ ids?: string[] }>(res, String(i)).ids ?? [];
+        page = methodResult<QueryPage>(res, String(i));
       } catch (error) {
         const halves = splitRefusedChunk(chunk, error);
         if (!halves) return null;
         again.push(...halves);
         continue;
       }
-      for (const id of page) ids.add(id);
-      // A server that keeps returning full pages stops after QUERY_MAX_PAGES.
-      const next = chunk.position + page.length;
-      if (page.length === QUERY_PAGE_SIZE && next < QUERY_MAX_PAGES * QUERY_PAGE_SIZE) {
+      for (const id of page.ids ?? []) ids.add(id);
+      const next = chunk.position + (page.ids?.length ?? 0);
+      if (hasNextPage(page, next) && next < QUERY_MAX_IDS) {
         again.push({ ...chunk, position: next });
       }
     }
@@ -847,19 +871,19 @@ async function queryExpandedRange(
   filter: Record<string, string>,
 ): Promise<string[] | null> {
   const ids: string[] = [];
-  for (let page = 0; page < QUERY_MAX_PAGES; page++) {
+  while (ids.length < QUERY_MAX_IDS) {
     const res = await jmapClient.request([['CalendarEvent/query', {
-      ...baseArgs, filter, position: ids.length, limit: QUERY_PAGE_SIZE,
+      ...baseArgs, filter, position: ids.length, limit: QUERY_PAGE_SIZE, calculateTotal: true,
     }, '0']], USING);
-    let batch: string[];
+    let page: QueryPage;
     try {
-      batch = methodResult<{ ids?: string[] }>(res).ids ?? [];
+      page = methodResult<QueryPage>(res);
     } catch (error) {
       if (jmapErrorType(error) === 'expandDurationTooLarge' || isOccurrenceLimitError(error)) return null;
       throw error;
     }
-    ids.push(...batch);
-    if (batch.length < QUERY_PAGE_SIZE) break;
+    ids.push(...(page.ids ?? []));
+    if (!hasNextPage(page, ids.length)) break;
   }
   return ids;
 }
@@ -942,16 +966,17 @@ async function fetchEventsById(
  */
 export async function scanCalendarObjects(accountId?: string): Promise<ScannedCalendarObject[]> {
   const account = accountId || jmapClient.accountId;
-  const pageSize = 1000;
   const ids: string[] = [];
-  for (let position = 0; ; position += pageSize) {
+  for (;;) {
     const res = await jmapClient.request(
-      [['CalendarEvent/query', { accountId: account, position, limit: pageSize }, '0']],
+      [['CalendarEvent/query', {
+        accountId: account, position: ids.length, limit: QUERY_PAGE_SIZE, calculateTotal: true,
+      }, '0']],
       USING,
     );
-    const page = methodResult<{ ids: string[] }>(res).ids ?? [];
-    ids.push(...page);
-    if (page.length < pageSize) break;
+    const page = methodResult<QueryPage>(res);
+    ids.push(...(page.ids ?? []));
+    if (!hasNextPage(page, ids.length)) break;
   }
   if (ids.length === 0) return [];
   const batchSize = jmapClient.getMaxObjectsInGet();
@@ -1192,17 +1217,24 @@ export function misreadsAllDayOverrides(accountId?: string): boolean {
   return !accountListsMetadata(accountId);
 }
 
+/** Destroy events, as many per request as the server takes; throws when it kept any of them. */
 export async function deleteEvents(
   ids: string[],
   sendSchedulingMessages?: boolean,
   targetAccountId?: string,
 ): Promise<void> {
   const accountId = targetAccountId || jmapClient.accountId;
-  const res = await jmapClient.request(
-    [['CalendarEvent/set', setArgs(accountId, { destroy: ids }, sendSchedulingMessages), '0']],
-    USING,
-  );
-  assertSetResult(methodResult(res), ids, 'event');
+  const login = servedLoginOf(jmapClient);
+  const notDestroyed: Record<string, unknown> = {};
+  for (const batch of batched(ids, jmapClient.getMaxObjectsInSet())) {
+    if (servedLoginOf(jmapClient) !== login) throw new Error('Another account took over before all events were removed');
+    const res = await jmapClient.request(
+      [['CalendarEvent/set', setArgs(accountId, { destroy: batch }, sendSchedulingMessages), '0']],
+      USING,
+    );
+    Object.assign(notDestroyed, methodResult<{ notDestroyed?: Record<string, unknown> }>(res).notDestroyed);
+  }
+  assertSetResult({ notDestroyed }, ids, 'event');
 }
 
 // RSVP to an invitation: patch the participant's participationStatus via a JSON
@@ -1435,22 +1467,30 @@ export async function clearCalendarEvents(
   targetAccountId?: string,
 ): Promise<number> {
   const accountId = targetAccountId || jmapClient.accountId;
+  // Account and calendar ids repeat across logins: the requests that follow
+  // a switch would empty a calendar of the other login.
+  const login = servedLoginOf(jmapClient);
+  const assertSameLogin = () => {
+    if (servedLoginOf(jmapClient) !== login) throw new Error('Another account took over before all events were removed');
+  };
+  const request = (call: [string, Record<string, unknown>, string]) => {
+    assertSameLogin();
+    return jmapClient.request([call], USING);
+  };
   let removed = 0;
   // Loop for accounts with more than one query page of objects.
   for (let pass = 0; pass < 20; pass++) {
+    assertSameLogin();
     const ids = await queryEvents([calendarId], '', '', accountId);
     if (ids.length === 0) break;
     const batchSize = jmapClient.getMaxObjectsInGet();
     const objects: Array<{ id: string; calendarIds?: Record<string, boolean> }> = [];
     for (let i = 0; i < ids.length; i += batchSize) {
-      const res = await jmapClient.request(
-        [['CalendarEvent/get', {
-          accountId,
-          ids: ids.slice(i, i + batchSize),
-          properties: ['id', 'calendarIds'],
-        }, '0']],
-        USING,
-      );
+      const res = await request(['CalendarEvent/get', {
+        accountId,
+        ids: ids.slice(i, i + batchSize),
+        properties: ['id', 'calendarIds'],
+      }, '0']);
       objects.push(...(methodResult<{ list: typeof objects }>(res).list ?? []));
     }
     const toDestroy: string[] = [];
@@ -1461,27 +1501,22 @@ export async function clearCalendarEvents(
       if (Object.keys(others).length === 0) toDestroy.push(obj.id);
       else toUnlink.push({ id: obj.id, calendarIds: others });
     }
-    if (toDestroy.length > 0) {
-      const res = await jmapClient.request(
-        [['CalendarEvent/set', { accountId, destroy: toDestroy }, '0']],
-        USING,
-      );
+    if (toDestroy.length === 0 && toUnlink.length === 0) break;
+    const setSize = jmapClient.getMaxObjectsInSet();
+    for (const destroy of batched(toDestroy, setSize)) {
+      const res = await request(['CalendarEvent/set', { accountId, destroy }, '0']);
       const result = methodResult<{ destroyed?: string[] }>(res);
-      assertSetResult(result, toDestroy, 'event');
+      assertSetResult(result, destroy, 'event');
       removed += (result.destroyed ?? []).length;
     }
-    if (toUnlink.length > 0) {
+    for (const batch of batched(toUnlink, setSize)) {
       const update: Record<string, unknown> = {};
-      for (const { id, calendarIds } of toUnlink) update[id] = { calendarIds };
-      const res = await jmapClient.request(
-        [['CalendarEvent/set', { accountId, update }, '0']],
-        USING,
-      );
+      for (const { id, calendarIds } of batch) update[id] = { calendarIds };
+      const res = await request(['CalendarEvent/set', { accountId, update }, '0']);
       const result = methodResult<{ updated?: Record<string, unknown> }>(res);
       assertSetResult(result, Object.keys(update), 'event');
       removed += Object.keys(result.updated ?? {}).length;
     }
-    if (toDestroy.length === 0 && toUnlink.length === 0) break;
     if (ids.length < 1000) break;
   }
   return removed;

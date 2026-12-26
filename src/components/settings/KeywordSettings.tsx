@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput, Alert, ActivityIndicator } from 'react-native';
-import { Plus, Pencil, Trash2, Check, X, RotateCcw, ScanSearch } from '../icons';
+import { Plus, Pencil, Trash2, Check, X, RotateCcw, Search } from '../icons';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
 import { SettingsKeyboardContext } from './keyboard-reveal';
 import { spacing, radius, typography, type ThemePalette } from '../../theme/tokens';
@@ -8,7 +8,7 @@ import { useColors } from '../../theme/colors';
 import { useKeywordsStore, currentTagsLogin, type KeywordDef, type KeywordVisibility } from '../../stores/keywords-store';
 import { useEmailStore } from '../../stores/email-store';
 import { supportsBulwarkMetadata } from '../../api/bulwark-metadata';
-import { DARK_COLORS } from '../../theme/tokens';
+import { TAG_COLOR_NAMES, type TagColorName } from '../../theme/data-palettes';
 import { useLocaleStore } from '../../stores/locale-store';
 import { discoverKeywords } from '../../api/keyword-discovery';
 import { findUnrecognizedKeywords, type UnrecognizedKeyword } from '../../lib/keyword-discovery';
@@ -22,9 +22,9 @@ import { showButtonName } from '../../lib/button-name';
 
 type Keyword = KeywordDef;
 
-// Palette keys are theme-agnostic (same names in both palettes), so use DARK_COLORS
-// at module load. The actual rendered swatch colors come from the active theme via `c.tags[key]`.
-const PALETTE_KEYS = Object.keys(DARK_COLORS.tags) as (keyof typeof DARK_COLORS.tags)[];
+// Palette keys are theme-agnostic (same names in both palettes). The actual
+// rendered swatch colors come from the active theme via `c.tags[key]`.
+const PALETTE_KEYS = TAG_COLOR_NAMES;
 
 export function KeywordSettings() {
   const c = useColors();
@@ -206,7 +206,7 @@ export function KeywordSettings() {
               {scan.phase === 'running' ? (
                 <ActivityIndicator size="small" color={c.mutedForeground} />
               ) : (
-                <ScanSearch size={14} color={c.mutedForeground} />
+                <Search size={14} color={c.mutedForeground} />
               )}
               <Text style={styles.outlineBtnText}>{t('settings.keywords.discover.scan', 'Find tags in mailbox')}</Text>
             </Pressable>
@@ -332,7 +332,7 @@ function KeywordForm({ initial, existingIds, keywords, nested, onSave, onCancel 
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
   const [label, setLabel] = useState(initial?.label ?? '');
-  const [color, setColor] = useState<keyof typeof DARK_COLORS.tags>(initial?.color ?? 'blue');
+  const [color, setColor] = useState<TagColorName>(initial?.color ?? 'blue');
   const [parentId, setParentId] = useState('');
 
   // A new tag takes the id of its name under its parent, or a generated one

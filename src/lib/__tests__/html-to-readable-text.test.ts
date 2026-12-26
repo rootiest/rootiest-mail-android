@@ -29,6 +29,16 @@ describe('htmlToReadableText', () => {
     expect(htmlToReadableText(html)).toBe('Name Ann\nCity Berlin\n\n• one\n• two');
   });
 
+  it('keeps a paragraph in a list item beside its bullet', () => {
+    expect(htmlToReadableText('<ul>\n<li>\n<p>one</p>\n</li>\n<li><div>two</div><div>more</div></li></ul>')).toBe('• one\n\n• two\nmore');
+    expect(htmlToReadableText('<ul><li><ul><li>inner</li></ul></li><li></li><li>last</li></ul>')).toBe('•\n• inner\n•\n• last');
+  });
+
+  it('puts no empty line between lines that only the source breaks apart', () => {
+    expect(htmlToReadableText('<div>a</div>\n<div>b</div>\n\n<div>&nbsp;</div>\n<div>c <b>d</b> <i>e</i></div>')).toBe('a\nb\n\nc d e');
+    expect(htmlToReadableText('<pre>a\n\n b</pre>')).toBe('a\n\n b');
+  });
+
   it('skips hidden preheaders and images without alt text', () => {
     expect(htmlToReadableText('<div style="display:none">preheader</div><img src="t.gif"><p>Body</p>')).toBe('Body');
   });
@@ -40,9 +50,20 @@ describe('htmlToReadableText', () => {
     expect(htmlToReadableText(html)).toBe('Fish & chips €5\n\nNext deal (https://ex.com/?a=1&b=2)\n\n• one\n• two');
   });
 
+  it('keeps currency signs, quotes, dashes and other characters written as entities', () => {
+    expect(htmlToReadableText('<p>Don&rsquo;t pay &euro;5 &ndash; 3&times;4 &ldquo;ok&rdquo; &copy; 20&deg;&hellip; &sigma;&Delta;</p>'))
+      .toBe('Don’t pay €5 – 3×4 “ok” © 20°… σΔ');
+    expect(htmlToReadableText('<img src="x.png" alt="Tom&rsquo;s caf&eacute;">')).toBe('[Tom’s café]');
+  });
+
   it('keeps preformatted text and marks quotes', () => {
     expect(htmlToReadableText('<pre>a  b\n  c</pre>')).toBe('a  b\n  c');
     expect(htmlToReadableText('<p>On Monday Bob wrote:</p><blockquote>hi</blockquote>')).toBe('On Monday Bob wrote:\n\n> hi');
+  });
+
+  it('marks every line of a quote, also of one inside another', () => {
+    expect(htmlToReadableText('<p>Yes.</p><blockquote><p>One<br>two</p><p>Three</p><blockquote><p>Older</p></blockquote></blockquote><p>End</p>'))
+      .toBe('Yes.\n\n> One\n> two\n>\n> Three\n>\n> > Older\n\nEnd');
   });
 });
 

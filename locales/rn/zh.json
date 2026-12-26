@@ -222,6 +222,10 @@
       "created_on": "创建于 {date}",
       "duplicate_failed": "创建副本失败",
       "duplicate_no_book": "没有通讯录，无法创建副本。",
+      "gender_animate": "有生命",
+      "gender_common": "通性",
+      "gender_inanimate": "无生命",
+      "gender_neuter": "中性",
       "no_address_book": "无通讯录",
       "not_found": "未找到联系人",
       "open_dialer_failed": "无法打开拨号程序",
@@ -392,6 +396,7 @@
     "save_draft": "保存草稿",
     "save_failed_no_drafts": "没有可用于保存此草稿的“草稿”文件夹。",
     "save_failed_no_identity": "无法加载您的发件身份，因此无法保存此草稿。请检查网络连接，或在关闭前复制您的文本。",
+    "save_without_failed_files": "草稿将在不包含上传失败文件的情况下保存。",
     "schedule_custom": "选择日期和时间…",
     "schedule_in_1h": "1 小时后",
     "schedule_in_3h": "3 小时后",
@@ -436,6 +441,11 @@
     "recipient_has_key": "已找到加密密钥",
     "secure_no_key": "此设备上没有 {email} 的密钥。请在“设置 → 加密”中导入。",
     "secure_offline": "已签名或加密的邮件不能在发件箱中等待。请在联网后发送。",
+    "bcc_not_sent": "未发送给以下密送收件人：{recipients}",
+    "bcc_unconfirmed": "以下密送收件人的发送未得到确认，他们可能已经收到邮件：{recipients}",
+    "bcc_not_cancelled": "以下密送收件人仍会收到邮件：{recipients}",
+    "draft_encrypted_note": "已加密的草稿。请解锁您的密钥后在 Bulwark 中打开。",
+    "readable_draft_left": "此草稿的较早版本仍在草稿箱中，且未加密。请在那里删除。",
     "secure_unlock_reason": "您的密钥将为这封邮件签名。",
     "send_unconfirmed_body": "服务器未确认发送。再次发送前，请先检查“已发送”文件夹。您的草稿已保留。",
     "send_unconfirmed_title": "发送未确认",
@@ -588,7 +598,12 @@
       "title": "来自邮件的应用安装包",
       "message": "“{name}”是 Android 应用安装包。从邮件安装的应用可能会控制此设备。只有在你预期收到此文件时才继续。",
       "continue": "继续"
-    }
+    },
+    "link_actions": {
+      "share": "分享链接",
+      "copy_text": "复制文字"
+    },
+    "print_failed": "无法打印此邮件。"
   },
   "files": {
     "delete_cascade_hint": "文件夹将连同其中的所有内容一起删除。此操作无法撤销。",
@@ -800,7 +815,10 @@
       "server_cert_active": "正在使用客户端证书“{alias}”登录。点按可选择其他证书。",
       "server_cert_clear": "不使用证书登录",
       "server_cert_failed": "无法选择证书",
-      "server_cert_hint": "您的服务器要求客户端证书吗？请选择此设备上已安装的证书。"
+      "server_cert_hint": "您的服务器要求客户端证书吗？请选择此设备上已安装的证书。",
+      "client_id_label": "OAuth 客户端 ID",
+      "client_id_show": "使用指定的 OAuth 客户端 ID",
+      "client_id_hint": "仅在管理员提供时填写。留空则由 Bulwark 自动选择。"
     }
   },
   "offline": {
@@ -1081,7 +1099,8 @@
         "description_synced_mobile": "此列表中发件人的外部内容始终会加载。其中 {count} 位通过通讯录同步。",
         "sync_add_failed": "无法同步到通讯录",
         "sync_remove_failed": "无法从通讯录中移除",
-        "synced_badge": "已通过通讯录同步"
+        "synced_badge": "已通过通讯录同步",
+        "undo_other_account": "此发件人在另一个账户的通讯录中。请切换回该账户再重新添加。"
       },
       "disable_threading": {
         "description": "将邮件显示为独立消息，而不是按会话分组",
@@ -1395,6 +1414,7 @@
         "disable_hint": "输入密码以关闭双因素身份验证。",
         "enable_error": "启用双因素身份验证失败。",
         "enabled_message": "下次登录时将要求您输入验证码。",
+        "enabled_sign_in_again": "请使用您的密码和身份验证器应用中的验证码重新登录。",
         "enabled_title": "已启用双因素身份验证",
         "enrol_hint": "请将此密钥添加到身份验证器应用中，然后输入 6 位验证码进行确认。",
         "inactive": "未启用",
@@ -1417,7 +1437,8 @@
         "description": "打开应用时要求验证指纹、人脸或屏幕锁定。",
         "label": "锁定应用",
         "no_screen_lock": "请先在此设备上设置屏幕锁定、指纹或人脸。",
-        "title": "应用锁"
+        "title": "应用锁",
+        "grace_30s": "30 秒"
       },
       "restricted": "您的服务器只允许管理员批准的应用更改密码、双因素身份验证、应用密码和 API 密钥。Bulwark 登录时未获此批准，因此邮件、联系人、日历和文件可以正常使用，但这些设置不行。请在服务器的网页界面或 Bulwark 网页邮箱中更改。",
       "restricted_sign_in_again": "Bulwark 在您的服务器允许应用管理这些设置之前就已登录。请重新登录，以便在此管理密码、双因素身份验证、应用密码和 API 密钥。",
@@ -1809,10 +1830,12 @@
       "invalid_reason": "签名无效（{kind}）：{reason}",
       "locked": "已加密（{kind}）。请解锁您的密钥以阅读。",
       "no_key": "已加密（{kind}），所用密钥不在此设备上。",
+      "not_downloaded": "无法下载邮件，因此未检查其加密和签名。",
       "self_signed": "该证书是自签名的，并非由已知机构颁发。",
       "signed": "签名有效（{kind}）",
       "signed_by": "签名有效（{kind}），签名者：{signer}",
       "signer_mismatch": "签名者不是“发件人”中显示的人。",
+      "too_large": "邮件超过 {size}，因此应用不会解密，也不会检查其签名。",
       "unknown_key": "已签名（{kind}），但所用密钥您尚未导入。",
       "unsupported": "使用 {algorithm} 加密，应用无法解密。",
       "key_offered": "此邮件包含 {email} 的公钥。指纹：{fingerprint}",
@@ -1823,15 +1846,19 @@
       "name_constraints": "证书链中的某个证书颁发机构限制了它可以担保的地址（名称约束），而此证书超出了这些约束，或者这些约束属于应用无法检查的类型。因此不计入该机构。",
       "path_limit": "邮件中的证书多于应用检查的数量，因此未找到通往受信任颁发者的路径。",
       "signer_trusted": "您已信任此证书",
-      "trust": "信任此证书",
-      "trust_confirm": "信任",
-      "trust_failed": "无法信任该证书",
-      "trust_message": "使用此证书签名的邮件来自 {emails} 时将显示为已验证。请先与发件人核对指纹。SHA-256：{fingerprint}",
+      "signer_unverified": "签名匹配，但签名者未经验证",
       "trust_title": "信任此证书？",
       "unverified": "签名匹配，但签名者未经验证",
       "usage": "此证书不用于签署邮件",
       "weak_digest": "使用弱哈希算法签名（SHA-1 或 MD5）",
-      "weak_key": "证书链中的某个密钥过短（RSA 少于 2048 位，或椭圆曲线少于 256 位）"
+      "weak_key": "证书链中的某个密钥过短（RSA 少于 2048 位，或椭圆曲线少于 256 位）",
+      "trust_message": "使用此证书签名的邮件来自 {emails} 时将显示为已验证。应用还会用它加密发往这些地址的邮件。请先与发件人核对指纹。\n\nSHA-256：{fingerprint}",
+      "trust": "信任",
+      "trust_confirm": "信任",
+      "trust_failed": "无法信任该证书",
+      "signer_unnamed": "签名者的密钥或证书没有邮箱地址，因此无法与“发件人”中显示的发件人对应。",
+      "partly_signed": "此邮件仅部分内容已签名；签名并未涵盖整封邮件",
+      "cert_expired": "该证书在邮件送达之后已过期。"
     },
     "biometric_prompt": "解锁您的加密密钥",
     "biometric_save_prompt": "用指纹或人脸保护您的密码",
@@ -1872,11 +1899,14 @@
     "find_key_any": "查找密钥",
     "import": "导入",
     "import_cert": "导入证书",
+    "import_p12": "导入 S/MIME 证书（.p12）",
+    "import_pgp_file": "导入 PGP 密钥文件",
     "import_public_file": "导入公钥文件",
     "imported": "已导入 {key}",
     "lock": "锁定",
     "lock_all": "锁定所有密钥",
     "lock_all_keys_description": "锁定所有已解锁的密钥，直到再次解锁。",
+    "lock_all_description": "忘记已解锁的密钥，直到您再次输入其密码。",
     "locked": "已锁定",
     "locked_all": "密钥已锁定",
     "lookup_confirm": "导入前，请将此指纹与密钥所有者（当面或通过电话）告诉您的指纹进行比对。",
@@ -1889,14 +1919,19 @@
     "no_other_keys": "暂无。",
     "no_own_keys": "暂无密钥。",
     "not_a_key": "这不是应用可以读取的密钥或证书。",
+    "others_description": "用于加密邮件和验证签名的公钥和证书。签名邮件中的密钥和联系人中的密钥也会被使用。",
+    "others_title": "他人的密钥",
+    "own_description": "使用 OpenPGP 或 S/MIME 为邮件签名和解密。私钥保存在此设备的安全存储中，每次应用会话中用其密码解锁一次。",
     "own_title": "您的密钥",
     "p12_password_check_message": "请输入导出 .p12 文件时设置的密码。",
     "p12_opening": "正在打开证书，可能需要一些时间…",
     "passphrase_checking": "正在检查密码…",
     "backup_restoring": "正在恢复您的密钥…",
+    "p12_password_message": "请输入导出 .p12 文件时使用的密码。应用重启后，解锁密钥时还需要再次输入。",
     "p12_password_title": "证书密码",
     "passphrase": "输入密码",
     "passphrase_check_message": "请输入此密钥的密码。会立即进行验证。",
+    "passphrase_message": "请输入此密钥的密码。现在会进行验证，之后每次应用会话中会再询问一次。",
     "passphrase_title": "密钥密码",
     "password": "密码",
     "paste_pgp": "粘贴 PGP 密钥",
@@ -2280,6 +2315,7 @@
     "publish_summary_sent": "已发送 {count} 个"
   },
   "notifications": {
+    "none_in_spam": "未更改：这些邮件都不在垃圾邮件中。",
     "vacation_filters_off": "外出设置已保存，但您的过滤器已关闭。再次保存即可重新开启。"
   },
   "offlineWipe": {

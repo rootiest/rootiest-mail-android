@@ -9,21 +9,24 @@
 
 import { withoutNotes } from '../lib/team-mailboxes/hidden-folders';
 import { jmapClient, rewriteSessionUrl, extractOrigin, type StoredCredentials } from './jmap-client';
-import { CAPABILITIES, type CalendarEvent, type ContactCard, type Email, type FileNode, type JMAPMethodCall, type JMAPSession } from './types';
+import { CAPABILITIES, type CalendarEvent, type ContactCard, type Email, type FileNode, type JMAPMethodCall, type JMAPSession, type Mailbox } from './types';
 import { detachedRequestSlots, fetchDetachedSession, fetchWithDeadline } from './unified-inbox';
-import { getAllFileNodesAcrossAccounts, fileNodeKind } from './files';
+import { fetchAllFileNodes, fileNodeKind, fileNodeOfAccount, type FileNodeSource } from './files';
 import { namespaceId } from './contacts';
 import { findTrashFolder, trashSubtreeIds } from '../lib/files-trash';
 import { freshStoredCredentials } from '../lib/stored-token-refresh';
+import { basicAuthHeader } from '../lib/basic-auth';
 import { generateAccountId } from '../lib/account-utils';
 import { accountSupports } from '../lib/account-capability';
+import { getEventStartDate } from '../lib/calendar-utils';
 import { contactFromWire } from '../lib/contact-wire';
 import { getContactDisplayName, getContactPrimaryEmail } from '../lib/contact-utils';
 import { textFilter } from '../lib/search-utils';
+import { subjectLine } from '../lib/single-line';
 import { snippetFilterFor, snippetHighlight, type SearchSnippetResult } from '../lib/search-snippet';
 import { matchesTerms, type ParsedQuery } from '../lib/global-search/query-parser';
 import {
-  calendarFilterFor, contactFields, emailFields, emailMatchesFilters, eventFields, isRecurringEvent,
+  calendarFilterFor, contactFields, emailFields, emailMatchesFilters, eventFields, hasMailboxRole, isRecurringEvent,
   mailFilterFor, pathOfNode, type MailboxRef,
 } from '../lib/global-search/filters';
 import type {
@@ -50,7 +53,6 @@ const EVENT_PROPERTIES = [
   'id', 'uid', 'calendarIds', 'title', 'description', 'start', 'duration', 'timeZone',
   'showWithoutTime', 'locations', 'participants', 'recurrenceRule', 'recurrenceId',
 ];
-const DETACHED_FILE_PROPERTIES = ['id', 'parentId', 'name', 'type', 'blobId', 'size', 'created', 'modified', 'nodeType'];
 
 // ── Logins ───────────────────────────────────────────────────────────────
 
@@ -72,7 +74,6 @@ export function getSearchAccounts(): SearchAccount[] {
 interface LoginSession {
   session: JMAPSession;
   post: (calls: JMAPMethodCall[], using: string[]) => Promise<MethodResponses>;
-  live: boolean;
 }
 
 const sessions = new Map<string, { at: number; value: Promise<LoginSession> }>();
@@ -92,7 +93,7 @@ function isLiveLogin(localAccountId: string): boolean {
 
 function authHeader(creds: StoredCredentials): string {
   if (creds.accessToken) return `Bearer ${creds.accessToken}`;
-  return `Basic ${btoa(`${creds.username}:${creds.password}`)}`;
+  return basicAuthHeader(creds);
 }
 
 async function openDetached(localAccountId: string): Promise<LoginSession> {
@@ -106,7 +107,6 @@ async function openDetached(localAccountId: string): Promise<LoginSession> {
   const slots = detachedRequestSlots(session);
   return {
     session,
-    live: false,
     post: async (calls, using) => {
       try {
         return await slots.run(async () => {
@@ -131,8 +131,20 @@ async function loginSession(account: SearchAccount): Promise<LoginSession> {
   if (isLiveLogin(account.localAccountId)) {
     return {
       session: jmapClient.currentSession!,
-      live: true,
-      post: async (calls, using) => (await jmapClient.request(calls, using)).methodResponses as MethodResponses,
+      post: async (calls, using) => {
+        // The client can go to another login while a search runs, and the ids
+        // in `calls` are this one's: from then on it is asked like the others
+        // (as in the unified inbox).
+        if (!isLiveLogin(account.localAccountId)) return (await loginSession(account)).post(calls, using);
+        try {
+          return (await jmapClient.request(calls, using)).methodResponses as MethodResponses;
+        } catch (err) {
+          // It went there while the request waited to go out.
+          const overtaken = err instanceof Error && err.name === 'SessionSupersededError';
+          if (!overtaken || isLiveLogin(account.localAccountId)) throw err;
+          return (await loginSession(account)).post(calls, using);
+        }
+      },
     };
   }
   const cached = sessions.get(account.localAccountId);
@@ -170,6 +182,18 @@ function abortIfNeeded(signal: AbortSignal): void {
   if (signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
 }
 
+/**
+ * The signed-in login the stores hold the data of. None while the app is on
+ * its way to another one than the search was started with: what they hold then
+ * is not this login's.
+ */
+function storesAccount(accounts: SearchAccount[]): SearchAccount | undefined {
+  const account = accounts.find((a) => a.active);
+  if (!account) return undefined;
+  const now = [useAuthStore.getState().activeAccountId, useEmailStore.getState().activeAccountId];
+  return now.every((id) => !id || id === account.localAccountId) ? account : undefined;
+}
+
 // ── Mail ─────────────────────────────────────────────────────────────────
 
 const mailboxCache = new Map<string, { at: number; list: MailboxRef[] }>();
@@ -197,7 +221,7 @@ function mailHit(
 ): MailHit {
   return {
     kind: 'mail', serverUrl: account.serverUrl, localAccountId: account.localAccountId, jmapAccountId, shared,
-    id: email.id, accountLabel: account.label, title: email.subject ?? '', subtitle: folder,
+    id: email.id, accountLabel: account.label, title: subjectLine(email.subject), subtitle: folder,
     date: email.receivedAt ?? null, source, email, snippet: email.searchSnippet ?? null,
   };
 }
@@ -211,6 +235,7 @@ async function searchMailAccount(
   login: LoginSession, parsed: ParsedQuery, accountId: string, mailboxes: MailboxRef[], limit: number, own: boolean,
 ): Promise<{ emails: Email[]; hasMore: boolean }> {
   const built = mailFilterFor(parsed, mailboxes);
+  if (!built) return { emails: [], hasMore: false };
   // A team's notes are never results.
   const filter = own ? built : withoutNotes(built);
   const calls: JMAPMethodCall[] = [
@@ -239,7 +264,7 @@ async function searchMailAccount(
 export const mailProvider: SearchProvider = {
   kind: 'mail',
   local: (parsed, accounts, limit) => {
-    const account = accounts.find((a) => a.active);
+    const account = storesAccount(accounts);
     if (!account) return [];
     const { emails, mailboxes } = useEmailStore.getState();
     let primary = '';
@@ -248,8 +273,15 @@ export const mailProvider: SearchProvider = {
     for (const email of emails) {
       if (!matchesTerms(parsed.terms, emailFields(email))) continue;
       if (!emailMatchesFilters(email, parsed)) continue;
-      const mailbox = mailboxes.find((mb) => email.mailboxIds?.[mb.originalId ?? mb.id] || email.mailboxIds?.[mb.id]);
-      const jmapAccountId = email.jmapAccountId ?? (mailbox?.isShared && mailbox.accountId ? mailbox.accountId : primary);
+      const inFolder = (mb: Mailbox) => !!(email.mailboxIds?.[mb.originalId ?? mb.id] || email.mailboxIds?.[mb.id]);
+      const accountOf = (mb: Mailbox | undefined) => (mb?.isShared && mb.accountId ? mb.accountId : primary);
+      let mailbox = mailboxes.find(inFolder);
+      const jmapAccountId = email.jmapAccountId ?? accountOf(mailbox);
+      const { mailboxRole } = parsed;
+      if (mailboxRole) {
+        mailbox = mailboxes.find((mb) => hasMailboxRole(mb, mailboxRole) && accountOf(mb) === jmapAccountId && inFolder(mb));
+        if (!mailbox) continue;
+      }
       hits.push(mailHit(email, account, jmapAccountId, jmapAccountId !== primary, mailbox?.name ?? '', 'local'));
       if (hits.length >= limit) break;
     }
@@ -294,7 +326,7 @@ function contactHit(
 export const contactsProvider: SearchProvider = {
   kind: 'contacts',
   local: (parsed, accounts, limit) => {
-    const account = accounts.find((a) => a.active);
+    const account = storesAccount(accounts);
     if (!account) return [];
     const { contacts, addressBooks } = useContactsStore.getState();
     const primary = jmapClient.currentSession?.primaryAccounts?.[CAPABILITIES.CONTACTS] ?? '';
@@ -349,6 +381,13 @@ export const contactsProvider: SearchProvider = {
 
 // ── Calendar ─────────────────────────────────────────────────────────────
 
+/** When the calendar shows the event, not the wall clock of the event's own zone. */
+function eventDate(event: CalendarEvent): string | null {
+  if (!event.start) return null;
+  const start = getEventStartDate(event);
+  return Number.isNaN(start.getTime()) ? event.start : start.toISOString();
+}
+
 function eventHit(
   event: CalendarEvent, account: SearchAccount, jmapAccountId: string, shared: boolean, calendarName: string, source: 'local' | 'remote',
 ): CalendarHit {
@@ -357,7 +396,7 @@ function eventHit(
     kind: 'calendar', serverUrl: account.serverUrl, localAccountId: account.localAccountId, jmapAccountId, shared,
     id: event.originalId ?? event.id, accountLabel: account.label, title: event.title || '',
     subtitle: [calendarName, location].filter(Boolean).join(' · '),
-    date: event.start ?? null, source, event, isRecurring: isRecurringEvent(event),
+    date: eventDate(event), source, event, isRecurring: isRecurringEvent(event),
   };
 }
 
@@ -370,7 +409,7 @@ function eventFromWire(raw: Record<string, any>): CalendarEvent {
 export const calendarProvider: SearchProvider = {
   kind: 'calendar',
   local: (parsed, accounts, limit) => {
-    const account = accounts.find((a) => a.active);
+    const account = storesAccount(accounts);
     if (!account) return [];
     const { events, calendars } = useCalendarStore.getState();
     const primary = jmapClient.currentSession?.primaryAccounts?.[CAPABILITIES.CALENDARS] ?? '';
@@ -446,20 +485,21 @@ export function rawFileNodeId(node: FileNode): string {
   return node.id;
 }
 
-async function listDetachedFiles(login: LoginSession): Promise<FileNode[]> {
+async function listFiles(login: LoginSession): Promise<FileNode[]> {
+  const core = login.session.capabilities?.[CAPABILITIES.CORE] as
+    | { maxObjectsInGet?: number; maxCallsInRequest?: number }
+    | undefined;
+  const source: FileNodeSource = {
+    post: (calls) => login.post(calls, [CAPABILITIES.CORE, CAPABILITIES.FILES]),
+    maxObjectsInGet: () => core?.maxObjectsInGet || 500,
+    maxCallsInRequest: () => core?.maxCallsInRequest || 16,
+  };
   const all: FileNode[] = [];
   for (const target of accountsFor(login.session, CAPABILITIES.FILES)) {
     if (!accountSupports(login.session.accounts?.[target.id], login.session.capabilities, CAPABILITIES.FILES)) continue;
     try {
-      const res = await login.post([['FileNode/get', { accountId: target.id, ids: null, properties: DETACHED_FILE_PROPERTIES }, '0']], [CAPABILITIES.CORE, CAPABILITIES.FILES]);
-      for (const node of (responseOf(res, '0', 'FileNode/get').list ?? []) as FileNode[]) {
-        all.push(target.primary ? node : {
-          ...node,
-          id: `${target.id}:${node.id}`,
-          parentId: node.parentId == null ? null : `${target.id}:${node.parentId}`,
-          accountId: target.id, accountName: target.name, isShared: true,
-        });
-      }
+      const nodes = await fetchAllFileNodes(target.id, source);
+      for (const node of nodes) all.push(fileNodeOfAccount(node, target));
     } catch (err) {
       if (target.primary) throw err;
     }
@@ -473,7 +513,7 @@ function fileListing(account: SearchAccount, login: LoginSession): FileListing {
   const entry: FileListing = {
     at: Date.now(),
     nodes: null,
-    promise: (login.live ? getAllFileNodesAcrossAccounts() : listDetachedFiles(login)).then((nodes) => {
+    promise: listFiles(login).then((nodes) => {
       entry.nodes = nodes;
       return nodes;
     }, (err) => {

@@ -11,8 +11,12 @@ const src = fs.readFileSync(path.resolve(__dirname, '..', 'ComposeScreen.tsx'), 
 
 describe('composer draft kept on the device', () => {
   it('keeps a draft the server could not take because of the session or the connection', () => {
-    expect(src).toMatch(/\(isAuthError\(err\) \|\| isTransientNetworkError\(err\)\)\) \{\s+keptOnDeviceRef\.current = true;\s+await rescueDraft\(ownerLoginRef\.current, \{/);
+    expect(src).toMatch(/\(isAuthError\(err\) \|\| isTransientNetworkError\(err\)\)\) \{\s+keptOnDeviceRef\.current = true;\s+try \{\s+await rescueDraft\(ownerLoginRef\.current, \{/);
     expect(src).toMatch(/throw new DraftKeptOnDeviceError\(err\);/);
+  });
+
+  it('reports the failed save when the device did not keep the draft either, and still saves it once the session is back', () => {
+    expect(src).toMatch(/\} catch \(keepErr\) \{(?:(?!keptOnDeviceRef)[^}])*throw err;\s+\}\s+throw new DraftKeptOnDeviceError\(err\);/);
   });
 
   it('closes on Save Draft once the draft is kept, and says where it goes', () => {
@@ -23,6 +27,13 @@ describe('composer draft kept on the device', () => {
   it('drops the kept copy once the server has the draft, or the message is sent or discarded', () => {
     expect(src).toMatch(/keptOnDeviceRef\.current = false;\s+void forgetRescuedDraft\(ownerLoginRef\.current, composeIdRef\.current\);/);
     expect(src).toMatch(/if \(allowLeaveRef\.current && !closedWithKeptDraftRef\.current\) void forgetRescuedDraft\(login, id\);/);
+  });
+
+  it('replaces no draft of a server that took the place of the one it was opened on', () => {
+    expect(src).toMatch(/onServerChange\(\(accountId\) => \{\s+if \(accountId !== ownerLoginRef\.current\) return;[^}]*draftIdRef\.current = null;/);
+    expect(src).toMatch(/assertSameServer\(\);\s+const saved = await saveDraftVersion\(/);
+    expect(src).toMatch(/assertSameServer\(\);\s+\/\/[^\n]*\n\s+const holdFor = [^\n]*\n[^\n]*\n\s+const result = await sendEmail\(/);
+    expect(src).toMatch(/assertSameServer\(\);[^;]*await discardDraft\(/);
   });
 
   it('saves a kept draft of an open composer once the session is back', () => {

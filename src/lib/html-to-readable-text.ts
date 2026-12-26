@@ -14,7 +14,7 @@
  * before the next one, table cells and rows).
  */
 
-import { decodeEntities } from './verification-code';
+import { decodeCharacterReferences } from './structured-mail/html-parser';
 
 const BLOCK = new Set([
   'ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'CENTER', 'DD', 'DETAILS', 'DIV', 'DL', 'DT', 'FIELDSET', 'FIGCAPTION',
@@ -56,7 +56,7 @@ function parseAttrs(raw: string): Map<string, string> {
   let m: RegExpExecArray | null;
   while ((m = ATTR.exec(raw)) !== null) {
     const name = m[1].toLowerCase();
-    if (!attrs.has(name)) attrs.set(name, decodeEntities(m[2] ?? m[3] ?? m[4] ?? ''));
+    if (!attrs.has(name)) attrs.set(name, decodeCharacterReferences(m[2] ?? m[3] ?? m[4] ?? '', true));
   }
   return attrs;
 }
@@ -70,6 +70,19 @@ interface Frame {
   /** out.length when the element opened, for a link's text. */
   start: number;
   href: string | null;
+  /** What was written before a quote, whose lines are collected on their own. */
+  around?: { out: string[]; pendingBreaks: number; atLineStart: boolean; afterBullet: boolean };
+}
+
+/** The written pieces as text: no blanks at line ends, at most one blank line in a row, none around it. */
+function tidyLines(pieces: string[]): string {
+  return pieces
+    .join('')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+$/g, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 /** Open elements an element closes when it starts, as an HTML parser does. */
@@ -87,10 +100,12 @@ const SCOPE = new Set(['UL', 'OL', 'TABLE', 'DL', 'BLOCKQUOTE', 'DIV', 'TD', 'TH
 
 export function htmlToReadableText(html: string): string {
   if (!html) return '';
-  const out: string[] = [];
+  let out: string[] = [];
   // Pending line breaks, so runs of empty blocks collapse to one blank line.
   let pendingBreaks = 0;
   let atLineStart = true;
+  // Only the bullet of a list item is written yet: its text goes beside it.
+  let afterBullet = false;
 
   const breakLine = (count: number) => {
     if (out.length === 0) return;
@@ -107,6 +122,7 @@ export function htmlToReadableText(html: string): string {
     if (!text) return;
     out.push(text);
     atLineStart = text.endsWith('\n');
+    afterBullet = false;
   };
 
   const stack: Frame[] = [];
@@ -119,9 +135,15 @@ export function htmlToReadableText(html: string): string {
       const text = out.slice(frame.start).join('').trim();
       if (frame.href && !sameTarget(text, frame.href)) write(text ? ` (${frame.href})` : frame.href);
     }
-    if (BLOCK.has(tag)) {
+    if (frame.around) {
+      const quoted = tidyLines(out);
+      ({ out, pendingBreaks, atLineStart, afterBullet } = frame.around);
+      if (quoted) write(quoted.split('\n').map((line) => (line ? `> ${line}` : '>')).join('\n'));
+    }
+    if (BLOCK.has(tag) && (tag === 'LI' || !afterBullet)) {
       const gap = PARAGRAPH.has(tag) && !(tag === 'UL' || tag === 'OL') ? 2 : 1;
       breakLine(tag === 'LI' ? 1 : gap);
+      afterBullet = false;
     }
   };
 
@@ -150,6 +172,7 @@ export function htmlToReadableText(html: string): string {
         out.push('\n');
         pendingBreaks = 0;
         atLineStart = true;
+        afterBullet = false;
       } else if (tag === 'IMG' || (tag === 'INPUT' && attrs.get('type') === 'image')) {
         const alt = normalize(attrs.get('alt') ?? '').trim();
         if (alt) write(`[${alt}]`);
@@ -164,12 +187,23 @@ export function htmlToReadableText(html: string): string {
     if (!skip) {
       const isBlock = BLOCK.has(tag);
       const gap = PARAGRAPH.has(tag) && !(tag === 'UL' || tag === 'OL') ? 2 : 1;
-      if (isBlock) breakLine(listDepth > 0 && (tag === 'UL' || tag === 'OL') ? 1 : gap);
-      if (tag === 'LI') write(`${'  '.repeat(Math.max(0, listDepth - 1))}• `);
-      if (tag === 'TD' || tag === 'TH') {
-        if (!atLineStart && pendingBreaks === 0) write(' ');
+      const besideBullet = afterBullet && tag !== 'UL' && tag !== 'OL' && tag !== 'LI';
+      if (isBlock && !besideBullet) breakLine(listDepth > 0 && (tag === 'UL' || tag === 'OL') ? 1 : gap);
+      if (tag === 'LI') {
+        write(`${'  '.repeat(Math.max(0, listDepth - 1))}• `);
+        afterBullet = true;
       }
-      if (tag === 'BLOCKQUOTE') write('> ');
+      if (tag === 'TD' || tag === 'TH') {
+        if (!atLineStart && pendingBreaks === 0 && !besideBullet) write(' ');
+      }
+    }
+    // A quote is written on its own first, so that each of its lines gets the mark.
+    const around = !skip && tag === 'BLOCKQUOTE' ? { out, pendingBreaks, atLineStart, afterBullet } : undefined;
+    if (around) {
+      out = [];
+      pendingBreaks = 0;
+      atLineStart = true;
+      afterBullet = false;
     }
     stack.push({
       tag,
@@ -178,6 +212,7 @@ export function htmlToReadableText(html: string): string {
       listDepth: tag === 'UL' || tag === 'OL' ? listDepth + 1 : listDepth,
       start: out.length,
       href: tag === 'A' ? shownHref(attrs.get('href') ?? null) : null,
+      around,
     });
   };
 
@@ -191,7 +226,9 @@ export function htmlToReadableText(html: string): string {
   const text = (raw: string) => {
     const frame = top();
     if (frame?.skip || !raw) return;
-    const value = decodeEntities(raw);
+    const value = decodeCharacterReferences(raw);
+    // The source's own line breaks between blocks are no text (a &nbsp; is).
+    if (!frame?.pre && (pendingBreaks > 0 || atLineStart || afterBullet) && /^[ \t\f\v\r\n]*$/.test(value)) return;
     write(frame?.pre ? value : normalize(value));
   };
 
@@ -224,13 +261,7 @@ export function htmlToReadableText(html: string): string {
   if (pos < html.length) text(html.slice(pos));
   while (stack.length > 0) close(stack.pop()!);
 
-  return out
-    .join('')
-    .split('\n')
-    .map((line) => line.replace(/[ \t]+$/g, ''))
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return tidyLines(out);
 }
 
 /**

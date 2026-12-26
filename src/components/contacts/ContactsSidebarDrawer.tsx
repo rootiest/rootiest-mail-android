@@ -5,14 +5,21 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
-  X, Users, Tag, BookUser, Inbox, ChevronDown, ChevronRight, Plus, Share2, Check, Trash2,
+  X, Users, UsersGroup, Tag, ChevronDown, ChevronRight, Check, Trash2,
+  Book, UsersPlus,
+  Share,
 } from '../icons';
 import { toast } from '../../stores/toast-store';
 import type { RootStackParamList } from '../../navigation/types';
 import type { AddressBook } from '../../api/types';
 import type { ContactCategory } from '../../stores/contacts-store';
 import {
-  useContactsStore, selectCreateTargetBookId, selectGroupMembers, selectUncategorized,
+  useContactsStore,
+  isTrustedSenderOnlyContact,
+  selectCreateTargetBookId,
+  selectGroupMembers,
+  selectUncategorized,
+  trustedSenderBookIds,
 } from '../../stores/contacts-store';
 import { getContactDisplayName, getContactKeywords, isGroup } from '../../lib/contact-utils';
 import { spacing, radius, typography, componentSizes, type ThemePalette } from '../../theme/tokens';
@@ -49,14 +56,20 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
   const setSelectedCategory = useContactsStore((s) => s.setSelectedCategory);
   const contacts = useContactsStore((s) => s.contacts);
   const addressBooks = useContactsStore((s) => s.addressBooks);
+  const trustedSendersBookId = useContactsStore((s) => s.trustedSendersBookId);
   const renameKeyword = useContactsStore((s) => s.renameKeyword);
   const removeKeyword = useContactsStore((s) => s.removeKeyword);
   const addKeyword = useContactsStore((s) => s.addKeyword);
 
-  const totalCount = React.useMemo(
-    () => contacts.filter((c) => !isGroup(c)).length,
-    [contacts],
+  const trustedBookIds = React.useMemo(
+    () => trustedSenderBookIds(addressBooks, trustedSendersBookId),
+    [addressBooks, trustedSendersBookId],
   );
+  const regularIndividuals = React.useMemo(
+    () => contacts.filter((c) => !isGroup(c) && !isTrustedSenderOnlyContact(c, trustedBookIds)),
+    [contacts, trustedBookIds],
+  );
+  const totalCount = regularIndividuals.length;
   const books = React.useMemo(
     () =>
       addressBooks.map((book) => ({
@@ -90,7 +103,7 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
   }, [groups, contacts]);
   const keywords = React.useMemo(() => {
     const counts = new Map<string, number>();
-    for (const contact of contacts) {
+    for (const contact of regularIndividuals) {
       for (const kw of getContactKeywords(contact)) {
         counts.set(kw, (counts.get(kw) || 0) + 1);
       }
@@ -98,8 +111,8 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
     return Array.from(counts.entries())
       .map(([keyword, count]) => ({ keyword, count }))
       .sort((a, b) => a.keyword.localeCompare(b.keyword));
-  }, [contacts]);
-  const uncategorizedCount = React.useMemo(() => selectUncategorized(contacts).length, [contacts]);
+  }, [regularIndividuals]);
+  const uncategorizedCount = React.useMemo(() => selectUncategorized(regularIndividuals).length, [regularIndividuals]);
 
   const [expanded, setExpanded] = React.useState({
     books: true,
@@ -138,8 +151,9 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
     if (renameBusy) return;
     setRenameBusy(true);
     let ids: string[];
+    let failed: string[];
     try {
-      ids = await removeKeyword(keyword);
+      ({ ids, failed } = await removeKeyword(keyword));
       setRenaming(null);
     } catch {
       toast.error(t('contacts.category_delete_failed', "Couldn't delete the category"));
@@ -147,20 +161,27 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
     } finally {
       setRenameBusy(false);
     }
-    toast.success(t('contacts.category_deleted', 'Category "{name}" deleted', { name: keyword }), {
-      action: {
-        label: t('contacts.undo', 'Undo'),
-        onPress: () => {
-          void addKeyword(keyword, ids).catch(() => toast.error(t('contacts.toast.error_update', 'Failed to update contact')));
-        },
+    const undo = {
+      label: t('contacts.undo', 'Undo'),
+      onPress: () => {
+        void addKeyword(keyword, ids).catch(() => toast.error(t('contacts.toast.error_update', 'Failed to update contact')));
       },
-    });
+    };
+    if (failed.length > 0) {
+      // A contact that can't be changed kept it.
+      toast.error(t('contacts.category_delete_failed', "Couldn't delete the category"), {
+        message: `${t('contacts.toast.error_update', 'Failed to update contact')}: ${failed.join(', ')}`,
+        ...(ids.length > 0 ? { action: undo } : {}),
+      });
+      return;
+    }
+    toast.success(t('contacts.category_deleted', 'Category "{name}" deleted', { name: keyword }), { action: undo });
   };
 
   const renderBook = (book: AddressBook & { count: number }) => (
     <CategoryRow
       key={book.id}
-      icon={<BookUser size={16} color={c.textSecondary} />}
+      icon={<Book size={16} color={c.textSecondary} />}
       label={collectionNames.addressBook(book)}
       count={book.count}
       badge={book.isDefault ? t('contacts.address_books.default', 'Default') : undefined}
@@ -185,9 +206,9 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
             <Text style={styles.headerTitle}>{t('contacts.title', 'Contacts')}</Text>
           </View>
 
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
             <CategoryRow
-              icon={<Inbox size={16} color={c.primary} />}
+              icon={<Users size={16} color={c.primary} />}
               label={t('contacts.all_contacts', 'All Contacts')}
               count={totalCount}
               active={selectedCategory.type === 'all'}
@@ -205,7 +226,7 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
               <React.Fragment key={section.accountId}>
                 <SectionHeader
                   label={t('contacts.address_books.shared_prefix', 'Shared: {name}', { name: section.name })}
-                  icon={<Share2 size={12} color={c.textMuted} />}
+                  icon={<Share size={12} color={c.textMuted} />}
                   expanded={expanded.shared}
                   onPress={() => setExpanded((e) => ({ ...e, shared: !e.shared }))}
                 />
@@ -221,7 +242,7 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
             {expanded.groups && groups.map((g) => (
               <CategoryRow
                 key={g.id}
-                icon={<Users size={16} color={c.textSecondary} />}
+                icon={<UsersGroup size={16} color={c.textSecondary} />}
                 label={getContactDisplayName(g) || t('contacts.group', 'Group')}
                 count={memberCountByGroup.get(g.id) ?? 0}
                 active={isSameCategory(selectedCategory, { type: 'group', groupId: g.id })}
@@ -230,7 +251,7 @@ export default function ContactsSidebarDrawer({ visible, onClose }: Props) {
             ))}
             {expanded.groups && (
               <CategoryRow
-                icon={<Plus size={16} color={c.primary} />}
+                icon={<UsersPlus size={16} color={c.primary} />}
                 label={t('contacts.groups.create', 'New Group')}
                 count={0}
                 active={false}

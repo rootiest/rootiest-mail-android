@@ -222,6 +222,10 @@
       "created_on": "Vytvorené {date}",
       "duplicate_failed": "Duplikovanie zlyhalo",
       "duplicate_no_book": "Bez adresára nie je možné kontakt duplikovať.",
+      "gender_animate": "Životný",
+      "gender_common": "Spoločný",
+      "gender_inanimate": "Neživotný",
+      "gender_neuter": "Stredný",
       "no_address_book": "Žiadny adresár",
       "not_found": "Kontakt sa nenašiel",
       "open_dialer_failed": "Nie je možné otvoriť vytáčanie",
@@ -392,6 +396,7 @@
     "save_draft": "Uložiť koncept",
     "save_failed_no_drafts": "Chýba priečinok Koncepty, do ktorého by sa dal koncept uložiť.",
     "save_failed_no_identity": "Vaše identity odosielateľa sa nepodarilo načítať, preto tento koncept nemožno uložiť. Skontrolujte pripojenie alebo si pred zatvorením skopírujte text.",
+    "save_without_failed_files": "Koncept sa uloží bez súborov, ktoré sa nepodarilo nahrať.",
     "schedule_custom": "Vybrať dátum a čas…",
     "schedule_in_1h": "O 1 hodinu",
     "schedule_in_3h": "O 3 hodiny",
@@ -436,6 +441,11 @@
     "recipient_has_key": "Šifrovací kľúč sa našiel",
     "secure_no_key": "V tomto zariadení nie je kľúč pre {email}. Importujte ho v časti Nastavenia → Šifrovanie.",
     "secure_offline": "Podpísané alebo zašifrované správy nemôžu čakať v priečinku Pošta na odoslanie. Odošlite ju, keď budete online.",
+    "bcc_not_sent": "Neodoslané týmto príjemcom v skrytej kópii: {recipients}",
+    "bcc_unconfirmed": "Nepotvrdené pre týchto príjemcov v skrytej kópii, ktorí už správu možno majú: {recipients}",
+    "bcc_not_cancelled": "Títo príjemcovia v skrytej kópii správu napriek tomu dostanú: {recipients}",
+    "draft_encrypted_note": "Zašifrovaný koncept. Otvorte ho v Bulwarku s odomknutým kľúčom.",
+    "readable_draft_left": "Staršia verzia tohto konceptu je stále v Konceptoch, nezašifrovaná. Odstráňte ju tam.",
     "secure_unlock_reason": "Váš kľúč podpíše túto správu.",
     "send_unconfirmed_body": "Server nepotvrdil odoslanie. Pred opätovným odoslaním skontrolujte priečinok Odoslané. Koncept zostal zachovaný.",
     "send_unconfirmed_title": "Odoslanie nebolo potvrdené",
@@ -588,7 +598,12 @@
       "title": "Balík aplikácie z e-mailu",
       "message": "„{name}“ je balík aplikácie pre Android. Aplikácia nainštalovaná z e-mailu môže prevziať kontrolu nad týmto zariadením. Pokračujte, len ak ste tento súbor očakávali.",
       "continue": "Pokračovať"
-    }
+    },
+    "link_actions": {
+      "share": "Zdieľať odkaz",
+      "copy_text": "Kopírovať text"
+    },
+    "print_failed": "Správu sa nepodarilo vytlačiť."
   },
   "files": {
     "delete_cascade_hint": "Priečinky sa odstránia spolu so všetkým obsahom. Túto akciu nie je možné vrátiť späť.",
@@ -800,7 +815,10 @@
       "server_cert_active": "Prihlasovanie pomocou klientskeho certifikátu „{alias}“. Ťuknutím vyberiete iný.",
       "server_cert_clear": "Prihlásiť sa bez certifikátu",
       "server_cert_failed": "Certifikát sa nepodarilo vybrať",
-      "server_cert_hint": "Vyžaduje váš server klientsky certifikát? Vyberte niektorý z nainštalovaných v tomto zariadení."
+      "server_cert_hint": "Vyžaduje váš server klientsky certifikát? Vyberte niektorý z nainštalovaných v tomto zariadení.",
+      "client_id_label": "ID klienta OAuth",
+      "client_id_show": "Použiť konkrétne ID klienta OAuth",
+      "client_id_hint": "Len ak vám ho dal správca. Nechajte pole prázdne a Bulwark ho vyberie za vás."
     }
   },
   "offline": {
@@ -1081,7 +1099,8 @@
         "description_synced_mobile": "Pri odosielateľoch z tohto zoznamu sa externý obsah načíta vždy. Synchronizované cez adresár: {count}.",
         "sync_add_failed": "Synchronizácia do adresára zlyhala",
         "sync_remove_failed": "Odstránenie z adresára zlyhalo",
-        "synced_badge": "Synchronizované cez adresár"
+        "synced_badge": "Synchronizované cez adresár",
+        "undo_other_account": "Tento odosielateľ bol v adresári iného účtu. Ak ho chcete znova pridať, prepnite sa späť na tento účet."
       },
       "disable_threading": {
         "description": "Zobrazovať e-maily ako jednotlivé správy namiesto zoskupovania do vlákien",
@@ -1395,6 +1414,7 @@
         "disable_hint": "Na vypnutie dvojfaktorového overenia zadajte heslo.",
         "enable_error": "Dvojfaktorové overenie sa nepodarilo zapnúť.",
         "enabled_message": "Pri ďalšom prihlásení budete požiadaní o kód.",
+        "enabled_sign_in_again": "Prihláste sa znova heslom a kódom z overovacej aplikácie.",
         "enabled_title": "Dvojfaktorové overenie zapnuté",
         "enrol_hint": "Pridajte tento kľúč do overovacej aplikácie a na potvrdenie zadajte 6-miestny kód.",
         "inactive": "Neaktívne",
@@ -1417,7 +1437,8 @@
         "description": "Pri otvorení aplikácie vyžadovať odtlačok prsta, tvár alebo zámku obrazovky.",
         "label": "Zamykať aplikáciu",
         "no_screen_lock": "Najprv v tomto zariadení nastavte zámku obrazovky, odtlačok prsta alebo odomknutie tvárou.",
-        "title": "Zámka aplikácie"
+        "title": "Zámka aplikácie",
+        "grace_30s": "30 sekúnd"
       },
       "restricted": "Váš server umožňuje meniť heslo, dvojfaktorové prihlásenie, heslá aplikácií a kľúče API iba aplikáciám schváleným správcom. Bulwark sa prihlásil bez tohto schválenia, takže pošta, kontakty, kalendáre a súbory fungujú, ale tieto nastavenia nie. Zmeňte ich vo webovom rozhraní servera alebo vo webmaile Bulwark.",
       "restricted_sign_in_again": "Bulwark sa prihlásil skôr, ako váš server dovolil aplikáciám spravovať tieto nastavenia. Prihláste sa znova, aby ste tu mohli spravovať heslo, dvojfaktorové prihlásenie, heslá aplikácií a kľúče API.",
@@ -1809,10 +1830,12 @@
       "invalid_reason": "Neplatný podpis ({kind}): {reason}",
       "locked": "Zašifrované ({kind}). Ak si správu chcete prečítať, odomknite svoj kľúč.",
       "no_key": "Zašifrované ({kind}) kľúčom, ktorý nie je v tomto zariadení.",
+      "not_downloaded": "Správu sa nepodarilo stiahnuť, preto sa jej šifrovanie ani podpis neskontrolovali.",
       "self_signed": "Certifikát je podpísaný sám sebou, nevydala ho známa certifikačná autorita.",
       "signed": "Platný podpis ({kind})",
       "signed_by": "Platný podpis ({kind}) od {signer}",
       "signer_mismatch": "Podpisovateľ nie je odosielateľ uvedený v poli Od.",
+      "too_large": "Správa je väčšia ako {size}, preto ju aplikácia nedešifruje ani nekontroluje jej podpis.",
       "unknown_key": "Podpísané ({kind}) kľúčom, ktorý ste neimportovali.",
       "unsupported": "Zašifrované algoritmom {algorithm}, ktorý aplikácia nedokáže dešifrovať.",
       "key_offered": "Správa obsahuje verejný kľúč pre {email}. Odtlačok: {fingerprint}",
@@ -1823,15 +1846,19 @@
       "name_constraints": "Certifikačná autorita v reťazci obmedzuje, za ktoré adresy smie ručiť (obmedzenia mien), a tento certifikát je mimo ne, alebo sú druhu, ktorý aplikácia nevie skontrolovať. Preto sa táto autorita nepočíta.",
       "path_limit": "Správa obsahuje viac certifikátov, než aplikácia kontroluje, preto sa nenašla cesta k dôveryhodnému vydavateľovi.",
       "signer_trusted": "Tomuto certifikátu dôverujete",
-      "trust": "Dôverovať tomuto certifikátu",
-      "trust_confirm": "Dôverovať",
-      "trust_failed": "Certifikát sa nepodarilo označiť ako dôveryhodný",
-      "trust_message": "Správy podpísané týmto certifikátom sa zobrazia ako overené, keď prídu z {emails}. Najprv porovnajte odtlačok s odosielateľom. SHA-256: {fingerprint}",
+      "signer_unverified": "Podpis sedí, podpisovateľ neoverený",
       "trust_title": "Dôverovať tomuto certifikátu?",
       "unverified": "Podpis sedí, podpisovateľ neoverený",
       "usage": "Certifikát nie je určený na podpisovanie pošty",
       "weak_digest": "Podpísané slabým hašovacím algoritmom (SHA-1 alebo MD5)",
-      "weak_key": "Kľúč v reťazci certifikátov je príliš krátky (RSA pod 2048 bitov alebo eliptická krivka pod 256 bitov)"
+      "weak_key": "Kľúč v reťazci certifikátov je príliš krátky (RSA pod 2048 bitov alebo eliptická krivka pod 256 bitov)",
+      "trust_message": "Správy podpísané týmto certifikátom sa zobrazia ako overené, keď prídu z {emails}. Aplikácia ním tiež šifruje správy na tieto adresy. Najprv porovnajte odtlačok s odosielateľom.\n\nSHA-256: {fingerprint}",
+      "trust": "Dôverovať",
+      "trust_confirm": "Dôverovať",
+      "trust_failed": "Certifikát sa nepodarilo označiť ako dôveryhodný",
+      "signer_unnamed": "Kľúč alebo certifikát podpisovateľa neobsahuje e-mailovú adresu, preto ho nemožno priradiť k odosielateľovi uvedenému v poli Od.",
+      "partly_signed": "Podpísaná je iba časť tejto správy; podpis sa nevzťahuje na celú správu",
+      "cert_expired": "Platnosť certifikátu vypršala až po doručení správy."
     },
     "biometric_prompt": "Odomknite svoj šifrovací kľúč",
     "biometric_save_prompt": "Chrániť heslo odtlačkom prsta alebo tvárou",
@@ -1872,11 +1899,14 @@
     "find_key_any": "Nájsť kľúč",
     "import": "Importovať",
     "import_cert": "Importovať certifikát",
+    "import_p12": "Importovať certifikát S/MIME (.p12)",
+    "import_pgp_file": "Importovať súbor s kľúčom PGP",
     "import_public_file": "Importovať súbor s verejným kľúčom",
     "imported": "Importované: {key}",
     "lock": "Zamknúť",
     "lock_all": "Zamknúť všetky kľúče",
     "lock_all_keys_description": "Zamknúť všetky odomknuté kľúče, kým ich znova neodomknete.",
+    "lock_all_description": "Zabudnúť odomknuté kľúče, kým znova nezadáte ich heslo.",
     "locked": "Zamknutý",
     "locked_all": "Kľúče sú zamknuté",
     "lookup_confirm": "Pred importom porovnajte tento odtlačok s tým, ktorý vám dal vlastník (osobne, telefonicky).",
@@ -1889,14 +1919,19 @@
     "no_other_keys": "Zatiaľ žiadne.",
     "no_own_keys": "Zatiaľ žiadne kľúče.",
     "not_a_key": "Toto nie je kľúč ani certifikát, ktorý aplikácia dokáže prečítať.",
+    "others_description": "Verejné kľúče a certifikáty na šifrovanie pre iných a na overovanie podpisov. Používajú sa aj kľúče z podpísaných správ a kľúče vo vašich kontaktoch.",
+    "others_title": "Kľúče ostatných ľudí",
+    "own_description": "Podpisujte a dešifrujte poštu pomocou OpenPGP alebo S/MIME. Súkromné kľúče zostávajú v zabezpečenom úložisku tohto zariadenia a odomykajú sa heslom raz za reláciu aplikácie.",
     "own_title": "Vaše kľúče",
     "p12_password_check_message": "Zadajte heslo, s ktorým bol súbor .p12 exportovaný.",
     "p12_opening": "Otvára sa certifikát. Môže to chvíľu trvať…",
     "passphrase_checking": "Kontroluje sa heslo…",
     "backup_restoring": "Obnovujú sa vaše kľúče…",
+    "p12_password_message": "Zadajte heslo, s ktorým bol súbor .p12 exportovaný. Budete ho znova potrebovať na odomknutie kľúča po reštarte aplikácie.",
     "p12_password_title": "Heslo certifikátu",
     "passphrase": "Heslo",
     "passphrase_check_message": "Zadajte heslo tohto kľúča. Hneď sa overí.",
+    "passphrase_message": "Zadajte heslo tohto kľúča. Overí sa teraz a znova sa vyžiada raz za reláciu aplikácie.",
     "passphrase_title": "Heslo kľúča",
     "password": "Heslo",
     "paste_pgp": "Vložiť kľúč PGP",
@@ -2280,6 +2315,7 @@
     "publish_summary_sent": "odoslané {count}"
   },
   "notifications": {
+    "none_in_spam": "Bez zmeny: žiadna z týchto správ nie je v priečinku Spam.",
     "vacation_filters_off": "Nastavenia neprítomnosti boli uložené, ale vaše filtre sú vypnuté. Ak ich chcete znova zapnúť, uložte ešte raz."
   },
   "offlineWipe": {

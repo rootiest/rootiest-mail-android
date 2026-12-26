@@ -9,9 +9,35 @@
 // never posted `change` messages). Never rely on a backslash reaching the
 // page verbatim; write escape-free code or double the backslash.
 
-import type { ThemePalette } from '../theme/tokens';
+import { LIGHT_COLORS, type ThemePalette } from '../theme/tokens';
 import { randomHex } from './random';
 import { PAGE_DOM_SOURCE } from './page-dom';
+import { htmlIcon } from './html-glyphs';
+
+// A reply's quoted original keeps the sender's colours, and mail often writes
+// black text inline (Outlook: color: rgb(0, 0, 0) on most lines), which is
+// unreadable on the dark editor. On a dark theme the quote is drawn light and
+// then inverted, its pictures inverted back (not `picture` itself: its `img`
+// would be inverted twice). Only the editor's style sheet
+// changes, so the quote is sent as it came (webmail #2232).
+function isDarkBackground(color: string): boolean {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color.trim());
+  if (!hex) return false;
+  const n = parseInt(hex[1], 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 128;
+}
+
+function quoteDarkCss(c: ThemePalette): string {
+  if (!isDarkBackground(c.background)) return '';
+  const q = '#editor [data-quoted-html]';
+  return `@media not (forced-colors: active) {
+    ${q} { color: #1a1a1a; color-scheme: light; filter: invert(1) hue-rotate(180deg); }
+    ${q} :is(img, video, canvas, svg) { filter: invert(1) hue-rotate(180deg); }
+    ${q} blockquote { color: ${LIGHT_COLORS.textSecondary}; border-left-color: ${LIGHT_COLORS.border}; }
+    ${q} a { color: ${LIGHT_COLORS.primary}; }
+    ${q} :is(pre, code) { background: ${LIGHT_COLORS.surfaceActive}; }
+  }`;
+}
 
 // Minimum visible editor height (px). The editor auto-grows beyond this as the
 // user types, and the parent ScrollView handles overflow.
@@ -22,7 +48,7 @@ export const MIN_EDITOR_HEIGHT = 220;
 // page with `getHtml` instead of waiting for the next post.
 export const CHANGE_THROTTLE_MS = 400;
 
-// Room above a reply's quote for its "•••" toggle (px).
+// Room above a reply's quote for its dots toggle (px).
 const QUOTE_TOGGLE_SPACE = 30;
 
 /**
@@ -170,7 +196,7 @@ export function buildEditorHtml(opts: {
   pinVisualViewport?: boolean;
   /**
    * A reply: the quoted original (the top-level `data-quoted-html` block,
-   * attribution included) starts hidden behind a "•••" toggle (webmail
+   * attribution included) starts hidden behind a dots toggle (webmail
    * reply-quote-collapse, #1405). Hiding is styling on the editor element
    * only, so the quote stays in the body that is saved and sent.
    */
@@ -261,8 +287,9 @@ export function buildEditorHtml(opts: {
     background: ${c.surfaceActive};
     color: ${c.textMuted};
     font-size: 11px;
-    letter-spacing: 2px;
   }
+  #rne-quote-toggle svg { vertical-align: middle; }
+  ${quoteDarkCss(c)}
 </style>
 </head>
 <body>
@@ -443,7 +470,7 @@ export function buildEditorHtml(opts: {
     quoteToggle = pageCall(document, 'createElement', ['button']);
     quoteToggle.id = 'rne-quote-toggle';
     quoteToggle.type = 'button';
-    quoteToggle.textContent = '•••';
+    quoteToggle.innerHTML = '${htmlIcon('dots', 16)}';
     // Keep the caret and the keyboard where they are.
     quoteToggle.addEventListener('mousedown', function (e) { e.preventDefault(); });
     quoteToggle.addEventListener('click', function (e) {

@@ -10,6 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { jmapClient } from './jmap-client';
 import { CAPABILITIES } from './types';
 import { generateAccountId } from '../lib/account-utils';
+import { stayInLogin } from '../lib/login-guard';
 
 // The account-management extension: Stalwart's, or Inbuxa's registry, which
 // takes the same x:* methods (webmail lib/stalwart/management-capability.ts).
@@ -282,8 +283,7 @@ function encryptionMemoryKey(): string | null {
   return username && serverUrl ? `${ENCRYPTION_ON_KEY}${generateAccountId(username, serverUrl)}` : null;
 }
 
-async function rememberEncryptionOn(on: boolean): Promise<void> {
-  const key = encryptionMemoryKey();
+async function rememberEncryptionOn(on: boolean, key: string | null): Promise<void> {
   if (!key) return;
   try {
     if (on) await AsyncStorage.setItem(key, '1');
@@ -297,6 +297,7 @@ async function rememberEncryptionOn(on: boolean): Promise<void> {
 
 export async function fetchAuthInfo(): Promise<AuthInfo> {
   const accountId = jmapClient.accountId;
+  const stay = stayInLogin(jmapClient);
   const responses = await send([
     ['x:AccountPassword/get', { accountId, ids: ['singleton'] }, 'p'],
     ['x:AppPassword/query', { accountId }, 'aq'],
@@ -328,6 +329,7 @@ export async function fetchAuthInfo(): Promise<AuthInfo> {
   let appPasswords: AppPasswordInfo[] = [];
   let apiKeys: ApiKeyInfo[] = [];
   if (followUps.length) {
+    stay();
     const followUpResponses = await send(followUps);
     if (appPwQuery.ids?.length) {
       const r = resultFor<{ list?: Array<Record<string, unknown>> }>(followUpResponses, 'app');
@@ -348,6 +350,8 @@ export async function fetchEncryptionType(): Promise<EncryptionType> {
 
 export async function fetchCryptoInfo(): Promise<CryptoInfo> {
   const accountId = jmapClient.accountId;
+  const memoryKey = encryptionMemoryKey();
+  const stay = stayInLogin(jmapClient);
   const responses = await send([['x:AccountSettings/get', { accountId, ids: ['singleton'] }, '0']]);
   const result = resultFor<{ list?: Array<{ encryptionAtRest?: unknown }> }>(responses, '0');
   const raw = (result.list?.[0]?.encryptionAtRest ?? {}) as {
@@ -358,12 +362,12 @@ export async function fetchCryptoInfo(): Promise<CryptoInfo> {
   };
   const type = extractEncryptionType(result.list?.[0]?.encryptionAtRest);
   let turnedOffOnServer = false;
-  const memoryKey = encryptionMemoryKey();
   if (type === 'Disabled') {
     if (memoryKey) turnedOffOnServer = (await AsyncStorage.getItem(memoryKey).catch(() => null)) === '1';
   } else {
-    await rememberEncryptionOn(true);
+    await rememberEncryptionOn(true, memoryKey);
   }
+  stay();
   let dialect: EncryptionDialect = type === 'Enabled' ? 'enabled' : type === 'Disabled' ? null : 'cipher';
   if (dialect === null && (await serverListsStalwartScopes())) dialect = 'enabled';
   return {
@@ -409,9 +413,11 @@ export async function updateEncryptionAtRest(input: {
   headerProtection?: unknown;
   dialect?: EncryptionDialect;
 }): Promise<void> {
+  const memoryKey = encryptionMemoryKey();
+  const stay = stayInLogin(jmapClient);
   if (input.type === 'Disabled') {
     await setEncryptionAtRest({ '@type': 'Disabled' });
-    await rememberEncryptionOn(false);
+    await rememberEncryptionOn(false, memoryKey);
     return;
   }
   if (!input.publicKeyId) throw new Error('A public key is required to enable encryption');
@@ -432,6 +438,7 @@ export async function updateEncryptionAtRest(input: {
       await setEncryptionAtRest({ '@type': input.type, ...settings });
     } catch (err) {
       if (input.dialect === 'cipher' || err instanceof AccountSecurityForbiddenError) throw err;
+      stay();
       try {
         await setEncryptionAtRest(enabled);
       } catch {
@@ -439,7 +446,7 @@ export async function updateEncryptionAtRest(input: {
       }
     }
   }
-  await rememberEncryptionOn(true);
+  await rememberEncryptionOn(true, memoryKey);
 }
 
 function publicKeyFromResult(raw: Record<string, unknown>): PublicKeyInfo {
@@ -465,9 +472,11 @@ function publicKeyFromResult(raw: Record<string, unknown>): PublicKeyInfo {
 /** S/MIME certificates and PGP public keys stored on the server (`x:PublicKey`). */
 export async function fetchPublicKeys(): Promise<PublicKeyInfo[]> {
   const accountId = jmapClient.accountId;
+  const stay = stayInLogin(jmapClient);
   const queryResponses = await send([['x:PublicKey/query', { accountId }, '0']]);
   const query = resultFor<{ ids?: string[] }>(queryResponses, '0');
   if (!query.ids?.length) return [];
+  stay();
   const getResponses = await send([['x:PublicKey/get', { accountId, ids: query.ids }, '0']]);
   const got = resultFor<{ list?: Array<Record<string, unknown>> }>(getResponses, '0');
   return (got.list ?? []).map(publicKeyFromResult);
@@ -482,6 +491,7 @@ export async function fetchPublicKeys(): Promise<PublicKeyInfo[]> {
  */
 export async function createPublicKey(input: PublicKeyInput): Promise<string> {
   const accountId = jmapClient.accountId;
+  const stay = stayInLogin(jmapClient);
   const tmpId = 'new';
   const base: Record<string, unknown> = { description: input.description, key: input.key };
   const extra: Record<string, unknown> = {};
@@ -499,6 +509,7 @@ export async function createPublicKey(input: PublicKeyInput): Promise<string> {
   let result = await attempt({ ...base, ...extra });
   const refused = result.notCreated?.[tmpId];
   if (refused && Object.keys(extra).length && /server set property/i.test(refused.description ?? '')) {
+    stay();
     result = await attempt(base);
   }
   const notCreated = result.notCreated?.[tmpId];
@@ -607,6 +618,7 @@ function otpCodePatch(otpCode: string | undefined): Record<string, string> {
 /** `otpCode` is required once TOTP is on. */
 export async function changePassword(currentPassword: string, newPassword: string, otpCode?: string): Promise<void> {
   const accountId = jmapClient.accountId;
+  const { login } = jmapClient;
   const responses = await send([
     [
       'x:AccountPassword/set',
@@ -622,7 +634,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
   if (failure) throw new Error(failure.description || failure.type || 'Failed to change password');
   // The stored credential must follow, otherwise the next request 401s and
   // the next launch evicts the account.
-  await jmapClient.updatePassword(newPassword);
+  await jmapClient.updatePassword(newPassword, login);
 }
 
 export async function updateDisplayName(displayName: string): Promise<void> {
@@ -670,18 +682,52 @@ export async function disableTotp(currentPassword: string, otpCode?: string): Pr
 
 type SetMethod = 'x:AppPassword/set' | 'x:ApiKey/set';
 
+/**
+ * The permissions Stalwart names when it refuses a credential, from its
+ * "You are not authorized to grant permissions: a, b, c and 3 more". Null for
+ * any other refusal.
+ */
+export function refusedGrantPermissions(description: string | undefined): string[] | null {
+  const match = /^You are not authorized to grant permissions: (.+)$/.exec(description ?? '');
+  if (!match) return null;
+  return match[1].replace(/ and \d+ more$/, '').split(', ').map((name) => name.trim()).filter(Boolean);
+}
+
+/**
+ * Rounds of leaving out what the server refused. Stalwart names up to five
+ * per answer; a session that lacks more than this many is not one to make
+ * credentials from.
+ */
+const MAX_GRANT_ROUNDS = 10;
+
 async function createCredential(method: SetMethod, input: AppCredentialInput): Promise<{ id: string; secret: string }> {
   const accountId = jmapClient.accountId;
+  const stay = stayInLogin(jmapClient);
   const tmpId = 'new';
-  const responses = await send([[method, { accountId, create: { [tmpId]: buildCreateBody(input) } }, '0']]);
-  const result = resultFor<{
-    created?: Record<string, { id: string; secret: string }>;
-    notCreated?: Record<string, { type?: string; description?: string }>;
-  }>(responses, '0');
+  const leftOut: Record<string, true> = {};
+  let created: { id: string; secret: string } | undefined;
+  for (let round = 0; !created; round++) {
+    const body = buildCreateBody(input);
+    if (round > 0) body.permissions = { '@type': 'Disable', permissions: { ...leftOut } };
+    stay();
+    const responses = await send([[method, { accountId, create: { [tmpId]: body } }, '0']]);
+    const result = resultFor<{
+      created?: Record<string, { id: string; secret: string }>;
+      notCreated?: Record<string, { type?: string; description?: string }>;
+    }>(responses, '0');
 
-  const notCreated = result.notCreated?.[tmpId];
-  if (notCreated) throw new Error(notCreated.description || notCreated.type || 'Failed to create credential');
-  const created = result.created?.[tmpId];
+    const notCreated = result.notCreated?.[tmpId];
+    if (notCreated) {
+      const refused = notCreated.type === 'forbidden' && round < MAX_GRANT_ROUNDS
+        ? refusedGrantPermissions(notCreated.description)?.filter((name) => !leftOut[name])
+        : null;
+      if (!refused?.length) throw new Error(notCreated.description || notCreated.type || 'Failed to create credential');
+      for (const name of refused) leftOut[name] = true;
+      continue;
+    }
+    created = result.created?.[tmpId];
+    if (!created) break;
+  }
   if (!created?.id || !created.secret) throw new Error('Server did not return the created credential');
   return { id: created.id, secret: created.secret };
 }

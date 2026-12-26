@@ -18,6 +18,7 @@ import { useEmailStore } from '../../stores/email-store';
 import { useOfflineCacheStore } from '../../stores/offline-cache-store';
 import { useOutboxStore } from '../../stores/outbox-store';
 import { REFUSED_KEEP_MS, refusedDataGoesAt, sweepRefusedAccounts, useRefusedAccounts } from '../refused-accounts';
+import { keepQuickReply, quickReplyKey, readQuickReply } from '../quick-reply-drafts';
 import '../device-policy';
 import { ADA, account, givenPolicy } from './org-policy-helpers';
 
@@ -82,6 +83,15 @@ describe('sweepRefusedAccounts', () => {
     expect(clearOutbox).toHaveBeenCalledWith(ADA);
   });
 
+  it('wipes the account\'s unsent quick replies too, so signing in again does not bring them back', async () => {
+    givenPolicy({ organisation: { devices: { wipeOnForcedSignOut: true } } }, { accounts: accounts(true) });
+    keepQuickReply(quickReplyKey(ADA, undefined, 'M1'), 'Confidential answer');
+    keepQuickReply(quickReplyKey(BOB, undefined, 'M1'), 'See you');
+    await sweepRefusedAccounts(NOW);
+    expect(readQuickReply(quickReplyKey(ADA, undefined, 'M1'))).toBe('');
+    expect(readQuickReply(quickReplyKey(BOB, undefined, 'M1'))).toBe('See you');
+  });
+
   it('forgets the refusal once the account is signed in again, and remembers it across starts', async () => {
     givenPolicy({}, { accounts: accounts(true) });
     await sweepRefusedAccounts(NOW);
@@ -96,6 +106,6 @@ describe('sweepRefusedAccounts', () => {
 
   it('shows the sign-in prompt instead of the cached list', () => {
     const source = readFileSync(join(__dirname, '../../screens/EmailListScreen.tsx'), 'utf8');
-    expect(source).toMatch(/\{refusedAccountId \? \(\s*<RefusedAccountPrompt accountId=\{refusedAccountId\} \/>\s*\) : loading && emails\.length === 0 \? \(/);
+    expect(source).toMatch(/if \(viewState === 'refused' && refusedAccountId\) \{\s*return <RefusedAccountPrompt accountId=\{refusedAccountId\} \/>;\s*\}\s*if \(viewState === 'loading'\)/);
   });
 });

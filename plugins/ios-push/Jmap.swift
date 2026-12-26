@@ -87,18 +87,31 @@ enum Jmap {
     let expiresIn: Double?
   }
 
-  static func refreshToken(url: URL, refreshToken: String, clientId: String) async throws -> FreshTokens {
+  private static let formAllowed = CharacterSet(
+    charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+  )
+
+  private static func formEncode(_ value: String) -> String {
+    value.addingPercentEncoding(withAllowedCharacters: formAllowed) ?? value
+  }
+
+  static func refreshTokenRequest(url: URL, refreshToken: String, clientId: String) -> URLRequest {
     var request = URLRequest(url: url)
     request.httpMethod = "POST"
     request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
-    var form = URLComponents()
-    form.queryItems = [
-      URLQueryItem(name: "grant_type", value: "refresh_token"),
-      URLQueryItem(name: "refresh_token", value: refreshToken),
-      URLQueryItem(name: "client_id", value: clientId),
+    let fields = [
+      ("grant_type", "refresh_token"),
+      ("refresh_token", refreshToken),
+      ("client_id", clientId),
     ]
-    request.httpBody = form.percentEncodedQuery?.data(using: .utf8)
+    let body = fields.map { "\(formEncode($0.0))=\(formEncode($0.1))" }.joined(separator: "&")
+    request.httpBody = Data(body.utf8)
+    return request
+  }
+
+  static func refreshToken(url: URL, refreshToken: String, clientId: String) async throws -> FreshTokens {
+    let request = refreshTokenRequest(url: url, refreshToken: refreshToken, clientId: clientId)
     let (data, response) = try await session.data(for: request)
     guard let http = response as? HTTPURLResponse else { throw JmapError.badResponse }
     guard http.statusCode == 200 else { throw JmapError.http(http.statusCode) }
@@ -238,6 +251,27 @@ enum Jmap {
       ], "1"],
     ])
     return JmapFetchResult(emails: emails(in: responses, order: queryIds(in: responses)), inboxUnread: inbox.unread)
+  }
+
+  /// Bounded Email/get body fetch used when subject and preview have no code.
+  static func fetchBodyText(apiUrl: URL, accountId: String, emailId: String, authorization: String) async throws -> String {
+    let responses = try await call(apiUrl: apiUrl, authorization: authorization, using: mailUsing, methodCalls: [
+      ["Email/get", [
+        "accountId": accountId,
+        "ids": [emailId],
+        "properties": ["id", "textBody", "htmlBody", "bodyValues"],
+        "fetchTextBodyValues": true,
+        "fetchHTMLBodyValues": true,
+        "maxBodyValueBytes": 65_536,
+      ], "b0"],
+    ])
+    for response in responses where response.count >= 3 && response[0] as? String == "Email/get" && response[2] as? String == "b0" {
+      let list = (response[1] as? [String: Any])?["list"] as? [[String: Any]]
+      if let first = list?.first {
+        return VerificationCode.extractBodyText(from: first)
+      }
+    }
+    return ""
   }
 
   static func inbox(in responses: [[Any]]) -> (id: String, unread: Int?)? {

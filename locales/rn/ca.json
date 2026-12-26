@@ -222,6 +222,10 @@
       "created_on": "Creat el {date}",
       "duplicate_failed": "No s'ha pogut duplicar",
       "duplicate_no_book": "No es pot duplicar sense una llibreta d'adreces.",
+      "gender_animate": "Animat",
+      "gender_common": "Comú",
+      "gender_inanimate": "Inanimat",
+      "gender_neuter": "Neutre",
       "no_address_book": "Cap llibreta d'adreces",
       "not_found": "No s'ha trobat el contacte",
       "open_dialer_failed": "No es pot obrir el marcador",
@@ -393,6 +397,7 @@
     "save_draft": "Desa l'esborrany",
     "save_failed_no_drafts": "No hi ha cap carpeta Esborranys on desar aquest esborrany.",
     "save_failed_no_identity": "No s'han pogut carregar les vostres identitats de remitent, per tant no es pot desar aquest esborrany. Comproveu la connexió o copieu el text abans de tancar.",
+    "save_without_failed_files": "L'esborrany es desa sense els fitxers que no s'han pogut pujar.",
     "schedule_custom": "Tria la data i l'hora…",
     "schedule_in_1h": "D'aquí a 1 hora",
     "schedule_in_3h": "D'aquí a 3 hores",
@@ -437,6 +442,11 @@
     "recipient_has_key": "S'ha trobat una clau de xifratge",
     "secure_no_key": "No hi ha cap clau per a {email} en aquest dispositiu. Importeu-ne una a Configuració → Xifratge.",
     "secure_offline": "Els missatges signats o xifrats no poden esperar a la Safata de sortida. Envieu-lo quan tingueu connexió.",
+    "bcc_not_sent": "No s'ha enviat a aquests destinataris en CCO: {recipients}",
+    "bcc_unconfirmed": "Sense confirmar per a aquests destinataris en CCO, que potser ja tenen el missatge: {recipients}",
+    "bcc_not_cancelled": "Aquests destinataris en CCO reben el missatge igualment: {recipients}",
+    "draft_encrypted_note": "Esborrany xifrat. Obriu-lo al Bulwark amb la vostra clau desbloquejada.",
+    "readable_draft_left": "Una versió anterior d'aquest esborrany encara és a Esborranys, sense xifrar. Suprimiu-la allà.",
     "secure_unlock_reason": "La vostra clau signa aquest missatge.",
     "send_unconfirmed_body": "El servidor no ha confirmat l'enviament. Comproveu la carpeta Enviats abans de tornar a enviar. S'ha conservat l'esborrany.",
     "send_unconfirmed_title": "Enviament no confirmat",
@@ -589,7 +599,12 @@
       "title": "Paquet d'aplicació d'un correu",
       "message": "«{name}» és un paquet d'aplicació d'Android. Una aplicació instal·lada des d'un correu pot prendre el control d'aquest dispositiu. Continueu només si esperàveu aquest fitxer.",
       "continue": "Continua"
-    }
+    },
+    "link_actions": {
+      "share": "Comparteix l’enllaç",
+      "copy_text": "Copia el text"
+    },
+    "print_failed": "No s’ha pogut imprimir aquest missatge."
   },
   "files": {
     "delete_cascade_hint": "Les carpetes se suprimeixen amb tot el que contenen. Això no es pot desfer.",
@@ -801,7 +816,10 @@
       "server_cert_active": "S'inicia la sessió amb el certificat de client «{alias}». Toqueu per triar-ne un altre.",
       "server_cert_clear": "Inicia la sessió sense el certificat",
       "server_cert_failed": "No s'ha pogut triar cap certificat",
-      "server_cert_hint": "El vostre servidor demana un certificat de client? Trieu-ne un d'instal·lat en aquest dispositiu."
+      "server_cert_hint": "El vostre servidor demana un certificat de client? Trieu-ne un d'instal·lat en aquest dispositiu.",
+      "client_id_label": "ID de client OAuth",
+      "client_id_show": "Utilitza un ID de client OAuth concret",
+      "client_id_hint": "Només si l’administrador te n’ha donat un. Deixa-ho buit i Bulwark el triarà."
     }
   },
   "offline": {
@@ -1082,7 +1100,8 @@
         "description_synced_mobile": "El contingut extern sempre es carrega per als remitents d'aquesta llista. {count, plural, one {# sincronitzat} other {# sincronitzats}} mitjançant la llibreta d'adreces.",
         "sync_add_failed": "No s'ha pogut sincronitzar amb la llibreta d'adreces",
         "sync_remove_failed": "No s'ha pogut eliminar de la llibreta d'adreces",
-        "synced_badge": "Sincronitzat mitjançant la llibreta d'adreces"
+        "synced_badge": "Sincronitzat mitjançant la llibreta d'adreces",
+        "undo_other_account": "Aquest remitent era a la llibreta d'adreces d'un altre compte. Torneu a aquell compte per afegir-lo de nou."
       },
       "disable_threading": {
         "description": "Mostra els correus com a missatges individuals en lloc d'agrupar-los per conversa",
@@ -1396,6 +1415,7 @@
         "disable_hint": "Introduïu la contrasenya per desactivar l'autenticació de dos factors.",
         "enable_error": "No s'ha pogut activar l'autenticació de dos factors.",
         "enabled_message": "Se us demanarà un codi el proper cop que inicieu la sessió.",
+        "enabled_sign_in_again": "Torneu a iniciar la sessió amb la contrasenya i un codi de l'aplicació d'autenticació.",
         "enabled_title": "Autenticació de dos factors activada",
         "enrol_hint": "Afegiu aquest secret a l'aplicació d'autenticació i, després, introduïu el codi de 6 dígits per confirmar.",
         "inactive": "Desactivada",
@@ -1418,7 +1438,8 @@
         "description": "Demana l'empremta digital, la cara o el bloqueig de pantalla en obrir l'aplicació.",
         "label": "Bloqueja l'aplicació",
         "no_screen_lock": "Primer configureu un bloqueig de pantalla, una empremta digital o la cara en aquest dispositiu.",
-        "title": "Bloqueig de l'aplicació"
+        "title": "Bloqueig de l'aplicació",
+        "grace_30s": "30 segons"
       },
       "restricted": "El vostre servidor només permet que les aplicacions aprovades per l'administrador canviïn la contrasenya, l'autenticació de dos factors, les contrasenyes d'aplicació i les claus d'API. El Bulwark ha iniciat la sessió sense aquesta aprovació, de manera que el correu, els contactes, els calendaris i els fitxers funcionen, però aquestes opcions no. Canvieu-les a la interfície web del servidor o al webmail del Bulwark.",
       "restricted_sign_in_again": "El Bulwark va iniciar la sessió abans que el vostre servidor permetés a les aplicacions gestionar aquesta configuració. Torneu a iniciar la sessió per gestionar aquí la contrasenya, l'autenticació de dos factors, les contrasenyes d'aplicació i les claus d'API.",
@@ -1810,10 +1831,12 @@
       "invalid_reason": "Signatura no vàlida ({kind}): {reason}",
       "locked": "Xifrat ({kind}). Desbloquegeu la clau per llegir-lo.",
       "no_key": "Xifrat ({kind}) per a una clau que no és en aquest dispositiu.",
+      "not_downloaded": "No s'ha pogut baixar el missatge; per això no se n'han comprovat el xifratge ni la signatura.",
       "self_signed": "El certificat és autosignat, no l'ha emès cap autoritat coneguda.",
       "signed": "Signatura vàlida ({kind})",
       "signed_by": "Signatura vàlida ({kind}) de {signer}",
       "signer_mismatch": "El signant no és el remitent que es mostra a De.",
+      "too_large": "El missatge supera els {size}; per això l'aplicació no el desxifra ni en comprova la signatura.",
       "unknown_key": "Signat ({kind}) amb una clau que no heu importat.",
       "unsupported": "Xifrat amb {algorithm}, que l'aplicació no pot desxifrar.",
       "key_offered": "El missatge conté una clau pública per a {email}. Empremta: {fingerprint}",
@@ -1824,15 +1847,19 @@
       "name_constraints": "Una autoritat de certificació del camí limita les adreces que pot avalar (restriccions de nom), i aquest certificat en queda fora, o són d'un tipus que l'aplicació no pot comprovar. Així que aquesta autoritat no compta.",
       "path_limit": "El missatge porta més certificats dels que l'aplicació comprova, així que no s'ha trobat cap camí fins a un emissor de confiança.",
       "signer_trusted": "Confieu en aquest certificat",
-      "trust": "Confia en aquest certificat",
-      "trust_confirm": "Confia",
-      "trust_failed": "No s'ha pogut confiar en el certificat",
-      "trust_message": "Els missatges signats amb aquest certificat es mostraran com a verificats quan vinguin de {emails}. Abans compareu l'empremta amb el remitent. SHA-256: {fingerprint}",
-      "trust_title": "Voleu confiar en aquest certificat?",
+      "signer_unverified": "La signatura coincideix, signant no verificat",
+      "trust_title": "Vols confiar en aquest certificat?",
       "unverified": "La signatura coincideix, signant no verificat",
       "usage": "El certificat no està pensat per signar correu",
       "weak_digest": "Signat amb un algorisme de resum feble (SHA-1 o MD5)",
-      "weak_key": "Una clau de la cadena de certificats és massa curta (RSA de menys de 2048 bits o corba el·líptica de menys de 256 bits)"
+      "weak_key": "Una clau de la cadena de certificats és massa curta (RSA de menys de 2048 bits o corba el·líptica de menys de 256 bits)",
+      "trust_message": "Els missatges signats amb aquest certificat es mostraran com a verificats quan vinguin de {emails}. L’aplicació també el fa servir per xifrar els missatges a aquestes adreces. Abans compara l’empremta digital amb el remitent.\n\nSHA-256: {fingerprint}",
+      "trust": "Confia",
+      "trust_confirm": "Confia",
+      "trust_failed": "No s'ha pogut confiar en el certificat",
+      "signer_unnamed": "La clau o el certificat del signant no té cap adreça de correu, de manera que no es pot relacionar amb el remitent que es mostra a «De».",
+      "partly_signed": "Només una part d’aquest missatge està signada; la signatura no cobreix tot el missatge",
+      "cert_expired": "El certificat ha caducat després de l’arribada del missatge."
     },
     "biometric_prompt": "Desbloquegeu la clau de xifratge",
     "biometric_save_prompt": "Protegiu la contrasenya amb l'empremta digital o la cara",
@@ -1873,11 +1900,14 @@
     "find_key_any": "Cerca una clau",
     "import": "Importa",
     "import_cert": "Importa un certificat",
+    "import_p12": "Importa un certificat S/MIME (.p12)",
+    "import_pgp_file": "Importa un fitxer de clau PGP",
     "import_public_file": "Importa un fitxer de clau pública",
     "imported": "S'ha importat {key}",
     "lock": "Bloqueja",
     "lock_all": "Bloqueja totes les claus",
     "lock_all_keys_description": "Bloqueja totes les claus desbloquejades fins que es tornin a desbloquejar.",
+    "lock_all_description": "Oblida les claus desbloquejades fins que torneu a introduir-ne la contrasenya.",
     "locked": "Bloquejada",
     "locked_all": "Claus bloquejades",
     "lookup_confirm": "Compareu aquesta empremta digital amb la que us ha donat el propietari (en persona o per telèfon) abans d'importar la clau.",
@@ -1890,14 +1920,19 @@
     "no_other_keys": "Encara no n'hi ha cap.",
     "no_own_keys": "Encara no hi ha cap clau.",
     "not_a_key": "Això no és una clau ni un certificat que l'aplicació pugui llegir.",
+    "others_description": "Claus públiques i certificats per xifrar per a altres persones i comprovar-ne les signatures. També es fan servir les claus del correu signat i les dels vostres contactes.",
+    "others_title": "Claus d'altres persones",
+    "own_description": "Signeu i desxifreu correu amb OpenPGP o S/MIME. Les claus privades es queden a l'emmagatzematge segur d'aquest dispositiu i es desbloquegen amb la seva contrasenya un cop per sessió de l'aplicació.",
     "own_title": "Les vostres claus",
     "p12_password_check_message": "Introduïu la contrasenya amb què es va exportar el fitxer .p12.",
     "p12_opening": "S'està obrint el certificat. Pot trigar una estona…",
     "passphrase_checking": "S'està comprovant la contrasenya…",
     "backup_restoring": "S'estan restaurant les claus…",
+    "p12_password_message": "Introduïu la contrasenya amb què es va exportar el fitxer .p12. La tornareu a necessitar per desbloquejar la clau quan es reiniciï l'aplicació.",
     "p12_password_title": "Contrasenya del certificat",
     "passphrase": "Contrasenya",
     "passphrase_check_message": "Introduïu la contrasenya d'aquesta clau. Es comprova ara.",
+    "passphrase_message": "Introduïu la contrasenya d'aquesta clau. Es comprova ara i es tornarà a demanar un cop per sessió de l'aplicació.",
     "passphrase_title": "Contrasenya de la clau",
     "password": "Contrasenya",
     "paste_pgp": "Enganxa una clau PGP",
@@ -2281,6 +2316,7 @@
     "publish_summary_sent": "{count} enviades"
   },
   "notifications": {
+    "none_in_spam": "Sense canvis: cap d'aquests missatges és a Correu brossa.",
     "vacation_filters_off": "S'ha desat la configuració d'absència, però els filtres estan desactivats. Torneu a desar per activar-los de nou."
   },
   "offlineWipe": {

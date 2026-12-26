@@ -3,6 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as swipeGesture from '../swipe-gesture';
+import * as swipePressGuard from '../swipe-press-guard';
 
 const requireFromRoot = createRequire(path.resolve(__dirname, '..', '..', '..', 'package.json'));
 
@@ -82,7 +83,7 @@ function mountSwipeableRow(initialProps: {
   leftAction: string;
   rightAction: string;
   mode?: 'instant' | 'reveal';
-  context: { unread: boolean; starred: boolean; pinned: boolean; inJunk?: boolean };
+  context: { unread: boolean; starred: boolean; pinned: boolean; inJunk?: boolean; inArchive?: boolean };
 }) {
   const states: unknown[] = [];
   const refs: Array<{ current: unknown }> = [];
@@ -149,6 +150,7 @@ function mountSwipeableRow(initialProps: {
     'context_menu.pin': 'Pin',
     'context_menu.unpin': 'Unpin',
     'context_menu.not_spam': 'Not spam',
+    'mail_p3_actions.move_to_inbox': 'Move to Inbox',
     'email_list.swipe_spam': 'Spam',
     'email_list.swipe_move': 'Move',
   };
@@ -267,6 +269,7 @@ function mountSwipeableRow(initialProps: {
     if (id === './icons') {
       return {
         Archive: makeIcon('Archive'),
+        Inbox: makeIcon('Inbox'),
         Trash2: makeIcon('Trash2'),
         ShieldAlert: makeIcon('ShieldAlert'),
         ShieldCheck: makeIcon('ShieldCheck'),
@@ -288,6 +291,7 @@ function mountSwipeableRow(initialProps: {
     }
     if (id === '../lib/haptics') return { haptic: () => undefined };
     if (id === './swipe-gesture') return swipeGesture;
+    if (id === './swipe-press-guard') return swipePressGuard;
     if (id === './SwipeLockedFlatList') {
       return { SwipeScrollLockContext: scrollLockContext, SwipeScrollGestureContext: scrollGestureContext };
     }
@@ -459,6 +463,23 @@ describe('swipe action band visibility', () => {
     const transforms = archiveBand!.iconHandle.current.transform as Array<Record<string, number>>;
     expect(transforms.find((t) => 'translateX' in t)?.translateX).toBeLessThan(0);
     expect(transforms.find((t) => 'scale' in t)?.scale).toBeGreaterThan(1);
+  });
+
+  it('offers Move to Inbox with the Inbox icon instead of Archive inside the Archive folder', () => {
+    const row = mountSwipeableRow({
+      leftAction: 'archive',
+      rightAction: 'read',
+      mode: 'instant',
+      context: { unread: true, starred: false, pinned: false, inArchive: true },
+    });
+
+    row.getGesture().onBegin?.();
+    const mountedTree = row.render();
+
+    expect(findBandForLabel(mountedTree, 'Archive')).toBeNull();
+    const band = findBandForLabel(mountedTree, 'Move to Inbox');
+    expect(band).not.toBeNull();
+    expect(band?.iconName).toBe('Inbox');
   });
 
   it('shows Mark as unread and the closed-mail icon when swiping an already-read row right', () => {

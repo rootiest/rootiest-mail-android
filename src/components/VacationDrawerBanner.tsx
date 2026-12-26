@@ -4,6 +4,7 @@ import { Palmtree } from './icons';
 import { spacing, typography, type ThemePalette } from '../theme/tokens';
 import { useColors } from '../theme/colors';
 import { useLocaleStore } from '../stores/locale-store';
+import { useAuthStore } from '../stores/auth-store';
 import { useVacationStore } from '../stores/vacation-store';
 import { toast } from '../stores/toast-store';
 import { vacationBannerShown } from '../lib/vacation-banner';
@@ -18,26 +19,37 @@ export function VacationDrawerBanner({ onOpenSettings }: { onOpenSettings: () =>
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const t = useLocaleStore((s) => s.t);
   const isEnabled = useVacationStore((s) => s.isEnabled);
+  const fromDate = useVacationStore((s) => s.fromDate);
+  const toDate = useVacationStore((s) => s.toDate);
   const isSupported = useVacationStore((s) => s.isSupported);
   const isSaving = useVacationStore((s) => s.isSaving);
   const hasLoaded = useVacationStore((s) => s.hasLoaded);
   const accountId = useVacationStore((s) => s.accountId);
   const [turningOff, setTurningOff] = React.useState(false);
 
+  // The account with a live session, once no switch or sign-in is under way:
+  // those empty the store while this list stays on screen.
+  const settledLogin = useAuthStore((s) => (s.session != null && !s.isLoading ? s.activeAccountId : null));
+
   // Settings loads the reply; the drawer needs it before that.
   React.useEffect(() => {
+    if (!settledLogin) return;
     const state = useVacationStore.getState();
     if (!state.hasLoaded && !state.isLoading) void state.fetch().catch(() => undefined);
-  }, []);
+  }, [settledLogin]);
 
-  if (!vacationBannerShown({ isEnabled, isSupported, hasLoaded, accountId })) return null;
+  if (!vacationBannerShown({ isEnabled, isSupported, hasLoaded, accountId, fromDate, toDate })) return null;
 
-  // Like Gmail's "End now": off on the server, without opening Settings.
+  // Like Gmail's "End now": off on the server, ending linked forwarding too (#2219).
   const turnOff = async () => {
     if (turningOff) return;
     setTurningOff(true);
     try {
-      await useVacationStore.getState().save({ isEnabled: false });
+      const hasForward = !!useVacationStore.getState().forward?.enabled;
+      await useVacationStore.getState().save({
+        isEnabled: false,
+        ...(hasForward ? { forward: null } : {}),
+      });
     } catch {
       toast.error(t('notifications.vacation_save_failed', 'Failed to save out of office settings'));
     } finally {

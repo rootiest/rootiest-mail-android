@@ -222,6 +222,10 @@
       "created_on": "Utworzono {date}",
       "duplicate_failed": "Nie udało się zduplikować",
       "duplicate_no_book": "Nie można zduplikować kontaktu bez książki adresowej.",
+      "gender_animate": "Żywotny",
+      "gender_common": "Wspólny",
+      "gender_inanimate": "Nieżywotny",
+      "gender_neuter": "Nijaki",
       "no_address_book": "Brak książki adresowej",
       "not_found": "Nie znaleziono kontaktu",
       "open_dialer_failed": "Nie można otworzyć aplikacji telefonu",
@@ -393,6 +397,7 @@
     "save_draft": "Zapisz szkic",
     "save_failed_no_drafts": "Brak folderu Szkice, w którym można zapisać ten szkic.",
     "save_failed_no_identity": "Nie udało się wczytać Twoich tożsamości nadawcy, więc nie można zapisać tego szkicu. Sprawdź połączenie lub skopiuj tekst przed zamknięciem.",
+    "save_without_failed_files": "Szkic zostanie zapisany bez plików, których nie udało się przesłać.",
     "schedule_custom": "Wybierz datę i godzinę…",
     "schedule_in_1h": "Za 1 godzinę",
     "schedule_in_3h": "Za 3 godziny",
@@ -437,6 +442,11 @@
     "recipient_has_key": "Znaleziono klucz szyfrowania",
     "secure_no_key": "Na tym urządzeniu nie ma klucza dla {email}. Zaimportuj go w Ustawienia → Szyfrowanie.",
     "secure_offline": "Podpisane lub zaszyfrowane wiadomości nie mogą czekać w Skrzynce nadawczej. Wyślij ją, gdy będziesz online.",
+    "bcc_not_sent": "Nie wysłano do tych odbiorców UDW: {recipients}",
+    "bcc_unconfirmed": "Brak potwierdzenia dla tych odbiorców UDW, którzy mogą już mieć wiadomość: {recipients}",
+    "bcc_not_cancelled": "Ci odbiorcy UDW i tak otrzymają wiadomość: {recipients}",
+    "draft_encrypted_note": "Zaszyfrowana wersja robocza. Otwórz ją w Bulwark z odblokowanym kluczem.",
+    "readable_draft_left": "Wcześniejsza wersja tej wiadomości roboczej jest nadal w Wersjach roboczych, niezaszyfrowana. Usuń ją tam.",
     "secure_unlock_reason": "Twój klucz podpisuje tę wiadomość.",
     "send_unconfirmed_body": "Serwer nie potwierdził wysłania. Sprawdź folder Wysłane, zanim wyślesz ponownie. Szkic został zachowany.",
     "send_unconfirmed_title": "Wysłanie niepotwierdzone",
@@ -589,7 +599,12 @@
       "title": "Pakiet aplikacji z e-maila",
       "message": "„{name}” to pakiet aplikacji na Androida. Aplikacja zainstalowana z e-maila może przejąć kontrolę nad tym urządzeniem. Kontynuuj tylko wtedy, gdy spodziewasz się tego pliku.",
       "continue": "Kontynuuj"
-    }
+    },
+    "link_actions": {
+      "share": "Udostępnij link",
+      "copy_text": "Kopiuj tekst"
+    },
+    "print_failed": "Nie udało się wydrukować tej wiadomości."
   },
   "files": {
     "delete_cascade_hint": "Foldery są usuwane wraz z całą zawartością. Tej operacji nie można cofnąć.",
@@ -801,7 +816,10 @@
       "server_cert_active": "Logowanie z certyfikatem klienta „{alias}”. Stuknij, aby wybrać inny.",
       "server_cert_clear": "Zaloguj się bez certyfikatu",
       "server_cert_failed": "Nie udało się wybrać certyfikatu",
-      "server_cert_hint": "Czy Twój serwer wymaga certyfikatu klienta? Wybierz jeden z zainstalowanych na tym urządzeniu."
+      "server_cert_hint": "Czy Twój serwer wymaga certyfikatu klienta? Wybierz jeden z zainstalowanych na tym urządzeniu.",
+      "client_id_label": "Identyfikator klienta OAuth",
+      "client_id_show": "Użyj konkretnego identyfikatora klienta OAuth",
+      "client_id_hint": "Tylko jeśli podał go administrator. Zostaw puste, a Bulwark wybierze go za Ciebie."
     }
   },
   "offline": {
@@ -1082,7 +1100,8 @@
         "description_synced_mobile": "Treści zewnętrzne zawsze ładują się dla nadawców z tej listy. Synchronizowani przez książkę adresową: {count}.",
         "sync_add_failed": "Nie udało się zsynchronizować z książką adresową",
         "sync_remove_failed": "Nie udało się usunąć z książki adresowej",
-        "synced_badge": "Synchronizowany przez książkę adresową"
+        "synced_badge": "Synchronizowany przez książkę adresową",
+        "undo_other_account": "Ten nadawca był w książce adresowej innego konta. Przełącz się na to konto, aby dodać go ponownie."
       },
       "disable_threading": {
         "description": "Pokazuj wiadomości e-mail jako pojedyncze wiadomości zamiast grupowania według konwersacji",
@@ -1396,6 +1415,7 @@
         "disable_hint": "Wpisz hasło, aby wyłączyć uwierzytelnianie dwuskładnikowe.",
         "enable_error": "Nie udało się włączyć uwierzytelniania dwuskładnikowego.",
         "enabled_message": "Przy następnym logowaniu pojawi się prośba o kod.",
+        "enabled_sign_in_again": "Zaloguj się ponownie hasłem i kodem z aplikacji uwierzytelniającej.",
         "enabled_title": "Uwierzytelnianie dwuskładnikowe włączone",
         "enrol_hint": "Dodaj ten sekret do aplikacji uwierzytelniającej, a następnie wpisz 6-cyfrowy kod, aby potwierdzić.",
         "inactive": "Nieaktywne",
@@ -1418,7 +1438,8 @@
         "description": "Proś o odcisk palca, twarz lub blokadę ekranu przy otwieraniu aplikacji.",
         "label": "Blokuj aplikację",
         "no_screen_lock": "Najpierw skonfiguruj na tym urządzeniu blokadę ekranu, odcisk palca lub rozpoznawanie twarzy.",
-        "title": "Blokada aplikacji"
+        "title": "Blokada aplikacji",
+        "grace_30s": "30 sekund"
       },
       "restricted": "Twój serwer pozwala zmieniać hasło, logowanie dwuskładnikowe, hasła aplikacji i klucze API tylko aplikacjom zatwierdzonym przez administratora. Bulwark zalogował się bez tego zatwierdzenia, więc poczta, kontakty, kalendarze i pliki działają, ale te ustawienia nie. Zmień je w interfejsie webowym serwera lub w webmailu Bulwark.",
       "restricted_sign_in_again": "Bulwark zalogował się, zanim Twój serwer pozwolił aplikacjom zarządzać tymi ustawieniami. Zaloguj się ponownie, aby zarządzać tutaj hasłem, logowaniem dwuskładnikowym, hasłami aplikacji i kluczami API.",
@@ -1810,10 +1831,12 @@
       "invalid_reason": "Nieprawidłowy podpis ({kind}): {reason}",
       "locked": "Zaszyfrowano ({kind}). Odblokuj klucz, aby przeczytać.",
       "no_key": "Zaszyfrowano ({kind}) kluczem, którego nie ma na tym urządzeniu.",
+      "not_downloaded": "Nie udało się pobrać wiadomości, więc jej szyfrowanie i podpis nie zostały sprawdzone.",
       "self_signed": "Certyfikat jest samopodpisany, a nie wystawiony przez znany urząd certyfikacji.",
       "signed": "Prawidłowy podpis ({kind})",
       "signed_by": "Prawidłowy podpis ({kind}) od {signer}",
       "signer_mismatch": "Podpisujący nie jest nadawcą widocznym w polu Od.",
+      "too_large": "Wiadomość przekracza {size}, więc aplikacja jej nie odszyfrowuje ani nie sprawdza jej podpisu.",
       "unknown_key": "Podpisano ({kind}) kluczem, którego nie zaimportowano.",
       "unsupported": "Zaszyfrowano algorytmem {algorithm}, którego aplikacja nie potrafi odszyfrować.",
       "key_offered": "Wiadomość zawiera klucz publiczny dla {email}. Odcisk: {fingerprint}",
@@ -1824,15 +1847,19 @@
       "name_constraints": "Urząd certyfikacji w łańcuchu ogranicza adresy, za które może poręczać (ograniczenia nazw), a ten certyfikat wykracza poza nie albo są one rodzaju, którego aplikacja nie potrafi sprawdzić. Dlatego ten urząd się nie liczy.",
       "path_limit": "Wiadomość zawiera więcej certyfikatów, niż aplikacja sprawdza, więc nie znaleziono ścieżki do zaufanego wystawcy.",
       "signer_trusted": "Ufasz temu certyfikatowi",
-      "trust": "Ufaj temu certyfikatowi",
-      "trust_confirm": "Ufaj",
-      "trust_failed": "Nie udało się zaufać certyfikatowi",
-      "trust_message": "Wiadomości podpisane tym certyfikatem będą pokazywane jako zweryfikowane, gdy przyjdą z {emails}. Najpierw porównaj odcisk z nadawcą. SHA-256: {fingerprint}",
+      "signer_unverified": "Podpis się zgadza, podpisujący niezweryfikowany",
       "trust_title": "Zaufać temu certyfikatowi?",
       "unverified": "Podpis się zgadza, podpisujący niezweryfikowany",
       "usage": "Certyfikat nie jest przeznaczony do podpisywania poczty",
       "weak_digest": "Podpisano słabym algorytmem skrótu (SHA-1 lub MD5)",
-      "weak_key": "Klucz w łańcuchu certyfikatów jest za krótki (RSA poniżej 2048 bitów lub krzywa eliptyczna poniżej 256 bitów)"
+      "weak_key": "Klucz w łańcuchu certyfikatów jest za krótki (RSA poniżej 2048 bitów lub krzywa eliptyczna poniżej 256 bitów)",
+      "trust_message": "Wiadomości podpisane tym certyfikatem będą pokazywane jako zweryfikowane, gdy przyjdą z {emails}. Aplikacja szyfruje nim także wiadomości na te adresy. Najpierw porównaj odcisk palca z nadawcą.\n\nSHA-256: {fingerprint}",
+      "trust": "Ufaj",
+      "trust_confirm": "Ufaj",
+      "trust_failed": "Nie udało się zaufać certyfikatowi",
+      "signer_unnamed": "Klucz lub certyfikat podpisującego nie zawiera adresu e-mail, więc nie można go powiązać z nadawcą widocznym w polu Od.",
+      "partly_signed": "Podpisana jest tylko część tej wiadomości; podpis nie obejmuje całej wiadomości",
+      "cert_expired": "Certyfikat wygasł już po otrzymaniu wiadomości."
     },
     "biometric_prompt": "Odblokuj swój klucz szyfrowania",
     "biometric_save_prompt": "Chroń hasło odciskiem palca lub twarzą",
@@ -1873,11 +1900,14 @@
     "find_key_any": "Znajdź klucz",
     "import": "Importuj",
     "import_cert": "Importuj certyfikat",
+    "import_p12": "Importuj certyfikat S/MIME (.p12)",
+    "import_pgp_file": "Importuj plik klucza PGP",
     "import_public_file": "Importuj plik klucza publicznego",
     "imported": "Zaimportowano {key}",
     "lock": "Zablokuj",
     "lock_all": "Zablokuj wszystkie klucze",
     "lock_all_keys_description": "Zablokuj wszystkie odblokowane klucze do czasu ponownego odblokowania.",
+    "lock_all_description": "Zapomnij odblokowane klucze, dopóki nie wpiszesz ponownie ich haseł.",
     "locked": "Zablokowany",
     "locked_all": "Klucze zablokowane",
     "lookup_confirm": "Zanim go zaimportujesz, porównaj ten odcisk z tym, który podał Ci właściciel (osobiście, telefonicznie).",
@@ -1890,14 +1920,19 @@
     "no_other_keys": "Jeszcze brak.",
     "no_own_keys": "Jeszcze brak kluczy.",
     "not_a_key": "To nie jest klucz ani certyfikat, który aplikacja potrafi odczytać.",
+    "others_description": "Klucze publiczne i certyfikaty do szyfrowania dla innych osób i sprawdzania podpisów. Używane są też klucze z podpisanej poczty i z Twoich kontaktów.",
+    "others_title": "Klucze innych osób",
+    "own_description": "Podpisuj i odszyfrowuj pocztę za pomocą OpenPGP lub S/MIME. Klucze prywatne pozostają w bezpiecznym magazynie tego urządzenia i są odblokowywane hasłem raz na sesję aplikacji.",
     "own_title": "Twoje klucze",
     "p12_password_check_message": "Wpisz hasło, z którym wyeksportowano plik .p12.",
     "p12_opening": "Otwieranie certyfikatu. To może chwilę potrwać…",
     "passphrase_checking": "Sprawdzanie hasła…",
     "backup_restoring": "Przywracanie kluczy…",
+    "p12_password_message": "Wpisz hasło, z którym wyeksportowano plik .p12. Będzie ono znowu potrzebne do odblokowania klucza po ponownym uruchomieniu aplikacji.",
     "p12_password_title": "Hasło certyfikatu",
     "passphrase": "Hasło",
     "passphrase_check_message": "Wpisz hasło tego klucza. Zostanie od razu sprawdzone.",
+    "passphrase_message": "Wpisz hasło tego klucza. Zostanie sprawdzone teraz, a potem będzie wymagane raz na sesję aplikacji.",
     "passphrase_title": "Hasło klucza",
     "password": "Hasło",
     "paste_pgp": "Wklej klucz PGP",
@@ -2281,6 +2316,7 @@
     "publish_summary_sent": "wysłano {count}"
   },
   "notifications": {
+    "none_in_spam": "Nie zmieniono: żadna z tych wiadomości nie znajduje się w folderze Spam.",
     "vacation_filters_off": "Ustawienia nieobecności zapisane, ale Twoje filtry są wyłączone. Zapisz ponownie, aby je włączyć."
   },
   "offlineWipe": {
