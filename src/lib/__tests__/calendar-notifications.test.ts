@@ -542,6 +542,26 @@ describe('exact alarms on Android (#251)', () => {
     expect(vi.mocked(N.scheduleNotificationAsync).mock.calls[0][0].content.data).not.toHaveProperty('exact');
   });
 
+  it('keeps a reminder that is due but not delivered yet, and sets none for a time that passed', async () => {
+    // Two minutes after its time the inexact alarm is still on its way, and
+    // exact alarms were just allowed.
+    vi.setSystemTime(new Date('2026-09-24T09:47:00Z'));
+    h.exact = true;
+    h.pending = [reminder('late', upcomingKey)];
+    await mod.rescheduleCalendarNotifications();
+    expect(N.cancelScheduledNotificationAsync).not.toHaveBeenCalled();
+
+    h.pending = [];
+    await mod.rescheduleCalendarNotifications();
+    expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
+
+    // Its event is gone: so is the reminder.
+    h.pending = [reminder('late', upcomingKey)];
+    h.loadEventsInRange.mockResolvedValue([]);
+    await mod.rescheduleCalendarNotifications();
+    expect(N.cancelScheduledNotificationAsync).toHaveBeenCalledWith('late');
+  });
+
   it('leaves the reminders alone while it cannot tell', async () => {
     h.exact = null;
     h.pending = [{

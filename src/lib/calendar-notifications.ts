@@ -41,6 +41,9 @@ const HORIZON_MS = 7 * DAY_MS;
 // week before the start).
 const LOOKBEHIND_MS = DAY_MS;
 const LOOKAHEAD_MS = 7 * DAY_MS;
+// How long a reminder that is due may still be on its way: Android holds back
+// an inexact alarm for minutes, longer while the phone is asleep.
+const DELIVERY_GRACE_MS = 15 * 60 * 1000;
 // iOS keeps at most 64 pending local notifications per app; leave room for
 // the rest of the app.
 const MAX_SCHEDULED = 48;
@@ -315,21 +318,27 @@ export async function rescheduleCalendarNotifications(): Promise<void> {
       // the app language.
       const { locale, t } = useLocaleStore.getState();
       const wanted = getUpcomingAlerts(ownEvents, tasks, calendars, {
-        now,
-        horizonMs: HORIZON_MS,
+        now: now - DELIVERY_GRACE_MS,
+        horizonMs: HORIZON_MS + DELIVERY_GRACE_MS,
         limit: MAX_SCHEDULED,
       }, t);
       const wantedByKey = new Map(wanted.map((a) => [a.key, a]));
 
       const exact = await exactAlarmsAllowed();
       const pending = await Notifications.getAllScheduledNotificationsAsync();
+      const reconciledAt = Date.now();
       const present = new Set<string>();
       for (const request of pending) {
         const key = alertKeyOf(request);
         if (key === null) continue;
+        const alert = wantedByKey.get(key);
+        // One that is due but not delivered yet stays as it is: set again, it
+        // would never come, since its time has passed.
+        const due = alert !== undefined && alert.fireTimeMs <= reconciledAt;
         if (
-          wantedByKey.has(key) && !isStaleLanguage(request, locale) && !isStaleDelivery(request)
-          && !isStaleInexact(request, exact)
+          due
+          || (alert && !isStaleLanguage(request, locale) && !isStaleDelivery(request)
+            && !isStaleInexact(request, exact))
         ) {
           present.add(key);
         } else {
@@ -337,7 +346,7 @@ export async function rescheduleCalendarNotifications(): Promise<void> {
         }
       }
       for (const alert of wanted) {
-        if (present.has(alert.key)) continue;
+        if (present.has(alert.key) || alert.fireTimeMs <= reconciledAt) continue;
         try {
           await scheduleOne(alert, locale, exact === true);
         } catch (err) {
