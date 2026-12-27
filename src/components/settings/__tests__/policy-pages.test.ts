@@ -51,6 +51,6 @@ describe('Settings list', () => {
   it('leaves out the pages the active policy takes away', () => {
     expect(screen).toContain('const policy = usePolicyStore((s) => s.effective);');
     expect(screen).toContain('for (const page of policyHiddenPages(policy)) set.add(page as Tab);');
-    expect(screen).toContain('}, [recoveryAvailable, delegationAvailable, policy]);');
+    expect(screen).toContain('}, [recoveryAvailable, delegationAvailable, shareLinksAvailable, policy]);');
   });
 });

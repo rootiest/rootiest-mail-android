@@ -66,6 +66,12 @@ export const ROOTIEST_SMIME_CERT_URL = 'https://wks.rootiest.dev/api/v1/smime-ce
 export const ROOTIEST_KEY_RELEASE_URL = 'https://wks.rootiest.dev/api/v1/key-release';
 export const ROOTIEST_KEY_RELEASE_REDIRECT_URI = 'dev.rootiest.mail://key-release/callback';
 
+/**
+ * Rootiest's file sharing service (rootiest-share): creates, lists, updates and
+ * revokes public download links for files in the member's own account.
+ */
+export const ROOTIEST_SHARE_LINKS_URL = `${ROOTIEST_WEBMAIL_URL}/api/rootiest-share/shares`;
+
 // RootiestID sign-in in the app: PKCE in the browser against RootiestID with the app's own public client
 // ("Rootiest Mail App"). Its id is in Stalwart's acceptedAudiences, so Stalwart takes the access token as it
 // takes the webmail's, and the app renews it with RootiestID. Shows in RootiestID as its own app, revocable alone.

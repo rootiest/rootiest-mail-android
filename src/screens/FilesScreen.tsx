@@ -26,7 +26,7 @@ import {
   FolderOpen, Plus, type AppIcon,
   TrashX, Restore,
   History,
-  CursorText, Share, ArrowDownWideNarrow, ArrowUpNarrowWide, LayoutList,
+  CursorText, Share, Link2, ArrowDownWideNarrow, ArrowUpNarrowWide, LayoutList,
 } from '../components/icons';
 import ActionListSheet, { type ActionListItem } from '../components/contacts/ActionListSheet';
 import { useFocusEffect } from '@react-navigation/native';
@@ -93,6 +93,9 @@ import { useAuthStore } from '../stores/auth-store';
 import { useLocaleStore, type TranslateFn } from '../stores/locale-store';
 import Dialog from '../components/Dialog';
 import ShareSheet from '../components/files/ShareSheet';
+import ShareByLinkSheet, { type ShareByLinkFileItem } from '../components/files/ShareByLinkSheet';
+import { useShareLinksAvailable } from '../lib/use-share-links-available';
+import { canShareFilesByLink } from '../lib/share-links';
 import { FilePreviewModal, canPreviewInApp } from '../components/files/FilePreviewModal';
 import { previewNeighbours } from '../lib/files-preview-neighbours';
 import { UploadConflictDialog, type UploadConflictQuestion } from '../components/files/UploadConflictDialog';
@@ -289,6 +292,7 @@ export default function FilesScreen() {
   // Width inside the side insets, for the list next to a docked preview.
   const [contentWidth, setContentWidth] = useState(0);
   const [shareTarget, setShareTarget] = useState<FileRow | null>(null);
+  const [shareByLinkTargets, setShareByLinkTargets] = useState<ShareByLinkFileItem[] | null>(null);
   const [moveTarget, setMoveTarget] = useState<FileRow | null>(null);
   const [previewTarget, setPreviewTarget] = useState<FileRow | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -337,6 +341,7 @@ export default function FilesScreen() {
   const trashLabel = t('files.trash', 'Trash');
   const headerName = inTrash ? trashLabel : path.length === 0 ? rootLabel : path[path.length - 1].name;
   const sharingEnabled = supportsSharing();
+  const shareByLinkAvailable = useShareLinksAvailable();
 
   // Only the latest read is shown: one started before an account switch or a
   // write may finish after the next one.
@@ -429,6 +434,7 @@ export default function FilesScreen() {
       setSelection(new Set());
       setActionsTarget(null);
       setShareTarget(null);
+      setShareByLinkTargets(null);
       setMoveTarget(null);
       // Confirming would act in the drive signed in now.
       setConfirmDelete(null);
@@ -1068,6 +1074,11 @@ export default function FilesScreen() {
   // Rows another account shared stay out, as in toggleSelect.
   const selectable = visibleFiles.filter((r) => !r.isShared);
   const allVisibleSelected = selectable.length > 0 && selectable.every((r) => selection.has(r.id));
+  const selectedRows = useMemo(
+    () => (selection.size > 0 ? visibleFiles.filter((r) => selection.has(r.id)) : []),
+    [visibleFiles, selection],
+  );
+  const canShareSelectedByLink = !inTrash && canShareFilesByLink(selectedRows, shareByLinkAvailable);
   const toggleSelectAll = () => {
     setSelection(allVisibleSelected ? new Set() : new Set(selectable.map((r) => r.id)));
   };
@@ -1662,9 +1673,7 @@ export default function FilesScreen() {
             <Plus size={24} color={c.primaryForeground} />
           </Pressable>
         ) : null}
-        {selectionMode ? (() => {
-          const selectedRows = visibleFiles.filter((r) => selection.has(r.id));
-          return (
+        {selectionMode ? (
             <View style={styles.selectionBar}>
               <Pressable
                 onPress={clearSelection}
@@ -1715,8 +1724,7 @@ export default function FilesScreen() {
                 <MoreVertical size={20} color={c.text} />
               </Pressable>
             </View>
-          );
-        })() : null}
+        ) : null}
       </View>
       {previewDocked && (
         <View style={styles.previewPane}>
@@ -1764,12 +1772,14 @@ export default function FilesScreen() {
         target={actionsTarget}
         access={actionsTarget ? fileNodeAccess(actionsTarget, allNodes) : null}
         sharingEnabled={sharingEnabled}
+        shareByLinkAvailable={shareByLinkAvailable}
         t={t}
         onClose={() => setActionsTarget(null)}
         onPreview={openPreview}
         onOpenWith={(r) => void openFileWith(r)}
         onDownload={(r) => void downloadFile(r)}
         onShare={setShareTarget}
+        onShareByLink={(r) => setShareByLinkTargets([r])}
         onMove={setMoveTarget}
         onDuplicate={(r) => void duplicateFile(r)}
         onRename={(r) => {
@@ -1860,11 +1870,17 @@ export default function FilesScreen() {
             label: t('files.select_all', 'Select all'),
             onPress: toggleSelectAll,
           }] : []),
+          ...(canShareSelectedByLink ? [{
+            key: 'share-by-link',
+            icon: <Link2 size={16} color={c.textSecondary} />,
+            label: t('files.share_links.action', 'Share by link'),
+            onPress: () => setShareByLinkTargets(selectedRows),
+          }] : []),
           {
             key: 'delete',
             icon: <Trash2 size={16} color={c.error} />,
             label: inTrash ? t('files.delete_forever', 'Delete permanently') : t('files.delete', 'Delete'),
-            onPress: () => requestDelete(visibleFiles.filter((r) => selection.has(r.id))),
+            onPress: () => requestDelete(selectedRows),
             destructive: true,
           },
         ]}
@@ -1894,6 +1910,11 @@ export default function FilesScreen() {
         node={shareTarget}
         onClose={() => setShareTarget(null)}
         onChanged={() => void loadFiles('refresh')}
+      />
+      <ShareByLinkSheet
+        files={shareByLinkTargets}
+        onClose={() => setShareByLinkTargets(null)}
+        onCreated={() => clearSelection()}
       />
 
       <Dialog
@@ -2002,12 +2023,14 @@ interface ActionsSheetProps {
   /** The writes the target allows (lib/files-access). */
   access: FileNodeAccess | null;
   sharingEnabled: boolean;
+  shareByLinkAvailable: boolean;
   t: Translate;
   onClose: () => void;
   onPreview: (r: FileRow) => void;
   onOpenWith: (r: FileRow) => void;
   onDownload: (r: FileRow) => void;
   onShare: (r: FileRow) => void;
+  onShareByLink: (r: FileRow) => void;
   onMove: (r: FileRow) => void;
   onDuplicate: (r: FileRow) => void;
   onRename: (r: FileRow) => void;
@@ -2045,7 +2068,7 @@ function inThisAccount(action: () => void): () => void {
  * or sheet the action opens only shows on iOS once this one is gone.
  */
 function ActionsSheet({
-  target: openTarget, access: openAccess, sharingEnabled, t, onClose, onPreview, onOpenWith, onDownload, onShare, onMove, onDuplicate,
+  target: openTarget, access: openAccess, sharingEnabled, shareByLinkAvailable, t, onClose, onPreview, onOpenWith, onDownload, onShare, onShareByLink, onMove, onDuplicate,
   onRename, onDelete, onRestore, starred: openStarred, onToggleStar,
 }: ActionsSheetProps) {
   const visible = openTarget != null;
@@ -2072,6 +2095,7 @@ function ActionsSheet({
   // nodes are shared on by their owner, and get the writes their rights
   // allow (`access`).
   const canShare = sharingEnabled && !link && !target.isShared && (target.myRights?.mayShare ?? true);
+  const canShareByLink = canShareFilesByLink([target], shareByLinkAvailable);
   const modified = rowDateOf(target);
   // A deleted item can be restored, looked at or deleted for good, nothing else.
   if (target.trash) {
@@ -2164,6 +2188,12 @@ function ActionsSheet({
                 <Pressable style={styles.action} onPress={pick(onShare)}>
                   <Share size={18} color={c.text} />
                   <Text style={styles.actionLabel}>{t('files.sharing_access', 'Sharing & access')}</Text>
+                </Pressable>
+              ) : null}
+              {canShareByLink ? (
+                <Pressable style={styles.action} onPress={pick(onShareByLink)}>
+                  <Link2 size={18} color={c.text} />
+                  <Text style={styles.actionLabel}>{t('files.share_links.action', 'Share by link')}</Text>
                 </Pressable>
               ) : null}
               {access.move ? (
