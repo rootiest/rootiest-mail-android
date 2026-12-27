@@ -51,10 +51,11 @@ import { LanguageSettings } from '../components/settings/LanguageSettings';
 import { ComposingSettings } from '../components/settings/ComposingSettings';
 import { LayoutSettings } from '../components/settings/LayoutSettings';
 import { DownloadsSettings } from '../components/settings/DownloadsSettings';
-import { DelegateSettings } from '../components/settings/DelegateSettings';
+import { SharingSettings } from '../components/settings/SharingSettings';
 import { RecoverDeletedSettings } from '../components/settings/RecoverDeletedSettings';
 import { useDeletedItemsRecovery } from '../lib/recovery/use-deleted-items-recovery';
 import { useDelegationAvailable } from '../lib/delegation/use-delegation-available';
+import { useShareLinksAvailable } from '../lib/use-share-links-available';
 import { useLocaleStore } from '../stores/locale-store';
 import { useAuthStore } from '../stores/auth-store';
 import { useManagedAccountStore } from '../stores/managed-account-store';
@@ -185,7 +186,7 @@ const TAB_COMPONENTS: Partial<Record<Tab, React.ComponentType<any>>> = {
   folders: FolderSettings,
   keywords: KeywordSettings,
   downloads: DownloadsSettings,
-  sharing: DelegateSettings,
+  sharing: SharingSettings,
   recovery: RecoverDeletedSettings,
   security: AccountSecuritySettings,
   content_senders: ContentSendersSettings,
@@ -245,15 +246,17 @@ export default function SettingsScreen({ onLogout, onBack, onTabSelect }: Settin
   // list, not shown as "Not on this server", where the server lacks them.
   const recoveryAvailable = useDeletedItemsRecovery().available;
   const delegationAvailable = useDelegationAvailable();
+  // Rootiest: links to files are on the Sharing page too, so it stays without delegation.
+  const shareLinksAvailable = useShareLinksAvailable();
   // Pages the organisation's policy takes away (feature gates, hidden pages).
   const policy = usePolicyStore((s) => s.effective);
   const hiddenTabs = React.useMemo(() => {
     const set = new Set<Tab>();
     if (!recoveryAvailable) set.add('recovery');
-    if (!delegationAvailable) set.add('sharing');
+    if (!delegationAvailable && !shareLinksAvailable) set.add('sharing');
     for (const page of policyHiddenPages(policy)) set.add(page as Tab);
     return set;
-  }, [recoveryAvailable, delegationAvailable, policy]);
+  }, [recoveryAvailable, delegationAvailable, shareLinksAvailable, policy]);
 
   // A shared/group account picked under "Shared with me" scopes Settings to
   // the panes that account can be managed in (webmail: scoped settings).

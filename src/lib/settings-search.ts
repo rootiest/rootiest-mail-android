@@ -313,7 +313,7 @@ export const SETTINGS_SEARCH_PATHS: Record<SettingsTabId, string[]> = {
 // translation doesn't contain the literal word.
 export const SETTINGS_SEARCH_KEYWORDS: Record<SettingsTabId, string> = {
   account: 'profile email password user signin signout reorder switch default multi-account shared storage quota',
-  sharing: 'delegate delegation share access assistant permissions revoke folders calendars contacts colleague',
+  sharing: 'delegate delegation share access assistant permissions revoke folders calendars contacts colleague shared links files public download',
   recovery: 'recover restore undelete deleted trash emptied lost messages',
   language: 'locale region date time format translation',
   notifications: 'alert push badge unifiedpush relay device reminder do not disturb dnd pause quiet hours',
